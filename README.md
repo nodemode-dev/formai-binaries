@@ -6,8 +6,9 @@ verify when it needs them. Today it holds two sets:
 
 - **ffmpeg**, the LGPL builds the media apps use, one archive per platform.
   The rest of this page describes them.
-- **FormCAD's 3D workers**, the two LGPL programs behind its geometry kernel
-  and its mesher. They have their own folder and page: [`formcad/`](formcad/README.md).
+- **FormCAD's workers**, the two LGPL programs behind its geometry kernel
+  and its mesher, and two GPL program sets it runs as separate processes: the
+  BIM worker and the DWG tools. They have their own folder and page: [`formcad/`](formcad/README.md).
 
 A dependency another Form app needs later gets its own folder and its own
 release tags here in the same way.
@@ -67,8 +68,8 @@ same files, and is then the only source. On disk the apps keep the install folde
 ## Other apps
 
 This repository is being renamed formai-binaries, so that every form app pulls
-its binaries from one place. formCAD's worker releases, tagged `occt-<release>`
-and `mesher-<release>`, and their records live under `formcad/`; see
+its binaries from one place. formCAD's worker releases, tagged `occt-<release>`,
+`mesher-<release>`, `bim-<release>` and `dwg-<release>`, and their records live under `formcad/`; see
 [`formcad/README.md`](formcad/README.md). They never touch the `ffmpeg-<release>`
 releases above.
 

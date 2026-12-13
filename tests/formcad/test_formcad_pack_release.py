@@ -507,4 +507,4 @@ def test_real_records_are_not_changed_by_these_tests(repo_root, build, run_tool,
     result = run_tool(TOOL, *build.args("pack"), cwd=tmp_path)
     assert result.returncode == 0, result.stderr
     assert {p.name: p.read_bytes() for p in records} == before
-    assert sorted(before) == ["mesher-licence.json", "occt-licence.json"]
+    assert sorted(before) == ["bim-licence.json", "dwg-licence.json", "mesher-licence.json", "occt-licence.json"]
