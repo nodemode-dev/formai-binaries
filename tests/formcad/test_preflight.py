@@ -26,6 +26,27 @@ KINDS = {
         "documents": ["LGPL-2.1.txt", "NETGEN-LICENSE.txt", "THIRD-PARTY-NOTICES.txt"],
         "protocol": 1,
     },
+    "bim": {
+        "program": "formcad-bim",
+        "tag": "bim",
+        "record": "bim-licence.json",
+        "app": "bim-licence.json",
+        "release": "0.9.0",
+        "licence": "GPL-3.0-or-later",
+        "documents": ["GPL-3.0.txt", "LGPL-3.0.txt", "THIRD-PARTY-NOTICES.txt"],
+        "protocol": 1,
+    },
+    "dwg": {
+        "program": "formcad-dwg-tools",
+        "executable": "dwg2dxf",
+        "tag": "dwg",
+        "record": "dwg-licence.json",
+        "app": "dwg-licence.json",
+        "release": "0.14",
+        "licence": "GPL-3.0-or-later",
+        "documents": ["GPL-3.0.txt", "THIRD-PARTY-NOTICES.txt"],
+        "protocol": 0,
+    },
 }
 
 
@@ -43,7 +64,8 @@ def make_record(repo_root, kind, release=None):
     release = info["release"] if release is None else release
     program = info["program"]
     documents = {name: digest(notice_bytes(repo_root, name)) for name in info["documents"]}
-    files = [{"path": program, "sha256": digest(program.encode()), "bytes": len(program)}]
+    first = info.get("executable", program)
+    files = [{"path": first, "sha256": digest(first.encode()), "bytes": len(first)}]
     for name in info["documents"]:
         files.append({"path": name, "sha256": documents[name], "bytes": len(notice_bytes(repo_root, name))})
     files.append({"path": "_internal/libexample.so", "sha256": digest(b"lib"), "bytes": 3})
@@ -51,7 +73,7 @@ def make_record(repo_root, kind, release=None):
         "protocol": info["protocol"],
         "archive": f"{info['tag']}-lgpl-{release}-{TRIPLE}.tar.gz",
         "folder": f"{info['tag']}-lgpl-{release}-{TRIPLE}",
-        "programs": [program],
+        "programs": [first],
         "library_dir": "_internal",
         "libraries_found_by": "rpath",
         "minimum_os": "glibc 2.35",

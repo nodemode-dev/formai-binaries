@@ -416,7 +416,7 @@ def test_result_passes_preflight(tmp_path, repo_root, update, run_tool):
     records = tmp_path / "records"
     records.mkdir()
     originals = {}
-    for name in ("occt-licence.json", "mesher-licence.json"):
+    for name in ("occt-licence.json", "mesher-licence.json", "bim-licence.json", "dwg-licence.json"):
         source = repo_root / "formcad" / "records" / name
         originals[name] = source.read_bytes()
         shutil.copyfile(source, records / name)
@@ -426,8 +426,9 @@ def test_result_passes_preflight(tmp_path, repo_root, update, run_tool):
     mesher_stage = make_stage(tmp_path / "mesher", repo_root, kind="mesher", triple=WINDOWS)
     result = update(*arguments(mesher_stage, records / "mesher-licence.json", kind="mesher", triple=WINDOWS, release="6.2.2608"))
     assert result.returncode == 0, result.stderr
-    check = run_tool(repo_root / PREFLIGHT, "--records", records, "--published")
-    assert check.returncode == 0, check.stdout + check.stderr
-    assert "preflight passed" in check.stdout
+    for kind in ("kernel", "mesher"):
+        check = run_tool(repo_root / PREFLIGHT, "--records", records, "--published", "--kind", kind)
+        assert check.returncode == 0, check.stdout + check.stderr
+        assert "preflight passed" in check.stdout
     for name, content in originals.items():
         assert (repo_root / "formcad" / "records" / name).read_bytes() == content

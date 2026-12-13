@@ -292,8 +292,8 @@ def test_templates_hold_only_placeholders_the_stage_tool_fills(repo_root):
     folder = repo_root / "formcad" / "templates"
     names = sorted(p.name for p in folder.iterdir())
     assert names == [
-        "README-mesher.md", "README-occt.md",
-        "THIRD-PARTY-NOTICES-kernel.txt", "THIRD-PARTY-NOTICES-mesher.txt",
+        "README-bim.md", "README-dwg.md", "README-mesher.md", "README-occt.md",
+        "THIRD-PARTY-NOTICES-bim.txt", "THIRD-PARTY-NOTICES-dwg.txt", "THIRD-PARTY-NOTICES-kernel.txt", "THIRD-PARTY-NOTICES-mesher.txt",
     ]
     for name in names:
         text = (folder / name).read_text(encoding="utf-8")
@@ -309,13 +309,16 @@ def test_templates_name_the_release_page_of_their_program(repo_root):
     pairs = {
         "THIRD-PARTY-NOTICES-kernel.txt": ("occt", "formcad-kernel", "OCCT-EXCEPTION.txt"),
         "THIRD-PARTY-NOTICES-mesher.txt": ("mesher", "formcad-mesher", "NETGEN-LICENSE.txt"),
+        "THIRD-PARTY-NOTICES-bim.txt": ("bim", "formcad-bim", "GPL-3.0.txt"),
+        "THIRD-PARTY-NOTICES-dwg.txt": ("dwg", "formcad-dwg-tools", "GPL-3.0.txt"),
     }
     for name, (tag, program, licence) in pairs.items():
         text = (base / name).read_text(encoding="utf-8")
         assert text.startswith(program + " {release}")
         assert f"releases/tag/{tag}-{{release}}" in text
         assert f"{tag}-source-{{release}}.tar.gz" in text
-        assert licence in text and "LGPL-2.1.txt" in text
+        assert licence in text
+        assert ("LGPL-2.1.txt" in text) == (tag in ("occt", "mesher"))
 
 
 def test_offer_and_third_party_notices_agree_with_the_records(repo_root, records):
