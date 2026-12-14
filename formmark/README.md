@@ -1,0 +1,64 @@
+# FormMark binaries
+
+ttfautohint, the program that adds TrueType hinting to fonts, built for FormMark. FormMark does not carry it in its installer or its repository: the first time a person builds a TrueType font with automatic hinting, FormMark downloads the archive for its computer from a release here, checks every file against the SHA-256 in the record it ships, and runs the program as a separate process. If one file differs, nothing is installed and the font is built unhinted, with a message that says so.
+
+ttfautohint is offered under the FreeType License or the GNU GPL version 2, and these builds are distributed under the FreeType License. It also links gnulib code under the GNU LGPL 2.1 or later. Keeping it here, outside FormMark, keeps FormMark's repository and build free of both, as the Form family's licence law asks. FormMark's own PostScript (CFF) hinting uses otfautohint from AFDKO, which is Apache-2.0 and ships inside FormMark.
+
+Git holds text only. Every binary lives on a release of this repository, never in the git history.
+
+| Program | Contains | Tag | Asset per platform |
+| --- | --- | --- | --- |
+| `ttfautohint` | ttfautohint 1.8.4, with FreeType 2.14.3 and HarfBuzz 15.2.0 built in | `ttfautohint-<release>` | `ttfautohint-<release>-<triple>.tar.gz` |
+
+Triples: `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-unknown-linux-gnu`, `x86_64-pc-windows-msvc`. A published tag is never replaced; a rebuild gets a new number such as `1.8.4-2`. The `ttfautohint-` prefix is FormMark's and never collides with `ffmpeg-`, `occt-`, `mesher-`, `bim-` or `dwg-`.
+
+## Layout
+
+The paths below are relative to `formmark/`.
+
+| Path | What it is |
+| --- | --- |
+| `records/ttfautohint-licence.json` | the schema 2 record: the pins of every source, and one `targets` entry per triple once built |
+| `build/ttfautohint.sh` | builds the program for one triple from the pinned sources: static FreeType, static HarfBuzz, then ttfautohint without Qt. It refuses an unpinned or changed source and any build that needs a shared library the system does not have |
+| `tools/fmbin.py` | `stage`, `record`, `pack`, `app-record` and `check`, standard library only, Python 3.12 |
+| `licences/` | `FTL.TXT` (from FreeType 2.14.3) and `HARFBUZZ-COPYING.txt` (from HarfBuzz 15.2.0), unedited; the LGPL 2.1 text is the repository's `LGPL-2.1.txt` |
+| `templates/` | the archive's `README.md`, `THIRD-PARTY-NOTICES.txt` and the release notes |
+| `LGPL-OFFER.txt`, `SOURCES.md` | the written offer of source, and where each source lives |
+| `../.github/workflows/formmark-ttfautohint.yml` | builds all four triples on native runners (Windows cross-compiled with mingw-w64), stages, records, packs, and uploads the release folder as an artifact |
+
+## An archive
+
+```
+ttfautohint-<release>-<triple>/
+  ttfautohint[.exe]        the program, first in the record
+  FTL.TXT  HARFBUZZ-COPYING.txt  LGPL-2.1.txt  LGPL-OFFER.txt  THIRD-PARTY-NOTICES.txt  README.md
+```
+
+The record is published as a release asset beside the archives, never inside them, because a file cannot hold its own hash. FormMark ships the flat record that `tools/fmbin.py app-record` writes from it.
+
+## Publishing a release
+
+1. Run the `formmark-ttfautohint` workflow on `main` (Actions, Run workflow). It uploads `formmark-ttfautohint-release` with the archives, the source asset, the record, `SHA256SUMS` and `RELEASE_NOTES.md`, and `formmark-ttfautohint-record` with the record filled for all four triples.
+2. Put the filled record into `formmark/records/` through a pull request, so the record in git is the one the release carries.
+3. Publish, as a release rather than a draft, since FormMark downloads anonymously:
+
+   ```
+   gh release create ttfautohint-1.8.4 path/to/release/* -R nodemode-dev/formai-binaries --title "ttfautohint 1.8.4 for FormMark" --notes-file path/to/release/RELEASE_NOTES.md
+   ```
+
+4. Copy the flat record (`python3 formmark/tools/fmbin.py app-record --out ttfautohint-licence.json`) into FormMark at `backend/app/data/ttfautohint-licence.json`.
+
+Never replace an asset under a published tag.
+
+## Local check
+
+```
+python3 formmark/tools/fmbin.py check
+formmark/build/ttfautohint.sh x86_64-unknown-linux-gnu
+```
+
+The build needs a C and C++ compiler, make, pkg-config, git, curl, Python 3 with meson and ninja, and for Windows the mingw-w64 cross compiler.
+
+## Licence
+
+The files of this folder are Apache-2.0 (`LICENSE` in this folder). The program in the releases carries its own licences, listed in `THIRD-PARTY-NOTICES.txt` inside each archive.

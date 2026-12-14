@@ -2,13 +2,16 @@
 
 The programs the Form apps depend on and do not carry in their installers,
 published as release archives for every app of the family to download and
-verify when it needs them. Today it holds two sets:
+verify when it needs them. Today it holds three sets:
 
 - **ffmpeg**, the LGPL builds the media apps use, one archive per platform.
   The rest of this page describes them.
 - **FormCAD's workers**, the two LGPL programs behind its geometry kernel
   and its mesher, and two GPL program sets it runs as separate processes: the
   BIM worker and the DWG tools. They have their own folder and page: [`formcad/`](formcad/README.md).
+- **FormMark's ttfautohint**, the program that adds TrueType hinting to the
+  fonts FormMark builds, under the FreeType License with LGPL gnulib code
+  inside. It has its own folder and page: [`formmark/`](formmark/README.md).
 
 A dependency another Form app needs later gets its own folder and its own
 release tags here in the same way.
@@ -71,7 +74,8 @@ This repository is being renamed formai-binaries, so that every form app pulls
 its binaries from one place. formCAD's worker releases, tagged `occt-<release>`,
 `mesher-<release>`, `bim-<release>` and `dwg-<release>`, and their records live under `formcad/`; see
 [`formcad/README.md`](formcad/README.md). They never touch the `ffmpeg-<release>`
-releases above.
+releases above. FormMark's ttfautohint releases, tagged `ttfautohint-<release>`,
+and their record live under `formmark/`; see [`formmark/README.md`](formmark/README.md).
 
 ## Licences
 
