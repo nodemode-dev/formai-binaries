@@ -1,0 +1,26 @@
+Written offer of source code
+===========================
+
+The ttfautohint program in the ttfautohint-<release> releases of formai-binaries contains
+code from gnulib, free software under the GNU Lesser General Public License, version 2.1 or
+(at your option) any later version. gnulib is linked into the program statically. Together
+with the complete source of every other part and the build script, the source lets you
+change gnulib and build the program again, as the licence asks.
+
+You may obtain the complete corresponding source from the same release page that hosts the
+binary:
+
+  https://github.com/nodemode-dev/formai-binaries/releases/tag/ttfautohint-<release>
+  asset: ttfautohint-source-<release>.tar.gz
+
+It holds the pinned upstream archives of ttfautohint and FreeType, the commit of HarfBuzz,
+and formmark/build/ttfautohint.sh, which builds the program from them.
+
+If you cannot reach that page, write to us through
+
+  https://github.com/nodemode-dev/formai-binaries/issues
+
+and we will send the source on a physical medium or by download for no more than the cost of
+performing the distribution. This offer is valid for at least three years after the last time
+we distributed the corresponding binary, and the source asset stays on the release for that
+period. A published release is never replaced.
