@@ -1,0 +1,86 @@
+name: formmark-ttfautohint
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - triple: aarch64-apple-darwin
+            runner: macos-14
+          - triple: x86_64-apple-darwin
+            runner: macos-15-intel
+          - triple: x86_64-unknown-linux-gnu
+            runner: ubuntu-22.04
+          - triple: x86_64-pc-windows-msvc
+            runner: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Toolchain (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config git curl
+          if [ "${{ matrix.triple }}" = x86_64-pc-windows-msvc ]; then sudo apt-get install -y mingw-w64; fi
+          pip install meson ninja
+      - name: Toolchain (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install pkg-config
+          pip install meson ninja
+      - name: Build
+        run: WORK=$RUNNER_TEMP/build formmark/build/ttfautohint.sh ${{ matrix.triple }}
+      - name: Stage
+        run: python3 formmark/tools/fmbin.py stage --triple ${{ matrix.triple }} --built $RUNNER_TEMP/build/${{ matrix.triple }}/stage --out $RUNNER_TEMP/staged
+      - uses: actions/upload-artifact@v4
+        with:
+          name: staged-${{ matrix.triple }}
+          path: |
+            ${{ runner.temp }}/staged/
+            ${{ runner.temp }}/build/${{ matrix.triple }}/build.out
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          path: ${{ runner.temp }}/artifacts
+      - name: Record every triple
+        run: |
+          for triple in aarch64-apple-darwin x86_64-apple-darwin x86_64-unknown-linux-gnu x86_64-pc-windows-msvc; do
+            folder=$(ls -d "$RUNNER_TEMP/artifacts/staged-$triple"/staged/ttfautohint-*-"$triple")
+            mkdir -p "$RUNNER_TEMP/staged"
+            cp -R "$folder" "$RUNNER_TEMP/staged/"
+            python3 formmark/tools/fmbin.py record --triple "$triple" --stage "$RUNNER_TEMP/staged/$(basename "$folder")" \
+              --toolchain "$(grep '^compiler' "$RUNNER_TEMP/artifacts/staged-$triple"/build/"$triple"/build.out | cut -d' ' -f2-)" \
+              --verification "build script: pinned sources verified; shared libraries checked against the system's; --version run on native builds"
+          done
+      - name: Pack
+        run: python3 formmark/tools/fmbin.py pack --stage-root $RUNNER_TEMP/staged --out $RUNNER_TEMP/release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: formmark-ttfautohint-release
+          path: ${{ runner.temp }}/release/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: formmark-ttfautohint-record
+          path: formmark/records/ttfautohint-licence.json
+          if-no-files-found: error

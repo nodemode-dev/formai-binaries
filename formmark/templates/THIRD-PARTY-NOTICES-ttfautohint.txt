@@ -1,0 +1,36 @@
+ttfautohint {release} ({triple}) for FormMark
+
+ttfautohint adds TrueType hinting instructions to fonts. FormMark downloads this program when
+a person builds a TrueType font with automatic hinting, checks every file against the record
+it ships, and runs it as a separate process. It never sits inside FormMark's installer and
+FormMark never links it.
+
+Licence choice
+
+ttfautohint and FreeType are each offered under two licences, the FreeType License (FTL) and
+the GNU General Public License, version 2. This build is distributed under the FreeType
+License. Portions of this software are copyright (c) 2011-2021 Werner Lemberg (ttfautohint)
+and copyright (c) The FreeType Project (https://freetype.org). All rights reserved.
+
+Parts and their licences
+  ttfautohint {release}       FTL (chosen; FTL OR GPL-2.0-or-later upstream)
+  FreeType {freetype}         FTL (chosen; FTL OR GPL-2.0-only upstream)
+  HarfBuzz {harfbuzz}         Old MIT, HARFBUZZ-COPYING.txt
+  gnulib (as bundled by ttfautohint {release})   LGPL-2.1-or-later, LGPL-2.1.txt
+
+Licence texts in this archive
+  FTL.TXT                 The FreeType Project License
+  HARFBUZZ-COPYING.txt    HarfBuzz's licence
+  LGPL-2.1.txt            GNU Lesser General Public License, version 2.1
+  LGPL-OFFER.txt          the written offer of source code for the LGPL part
+
+Bytecode in hinted fonts
+
+As a special exception from the copyright holder of ttfautohint, the bytecode ttfautohint
+embeds in the fonts it processes may be copied, distributed and modified without limit; the
+FTL and the GPL do not govern that bytecode.
+
+Source
+
+The complete source, with the build script, is the asset ttfautohint-source-{release}.tar.gz
+on https://github.com/nodemode-dev/formai-binaries/releases/tag/ttfautohint-{release}
