@@ -8,7 +8,9 @@ verify when it needs them. Today it holds three sets:
   The rest of this page describes them.
 - **FormCAD's workers**, the two LGPL programs behind its geometry kernel
   and its mesher, and two GPL program sets it runs as separate processes: the
-  BIM worker and the DWG tools. They have their own folder and page: [`formcad/`](formcad/README.md).
+  BIM worker and the DWG tools, and EnergyPlus version 26.2.0, unmodified files
+  of its official release archives that FormCAD installs on request for its
+  energy study. They have their own folder and page: [`formcad/`](formcad/README.md).
 - **FormMark's ttfautohint**, the program that adds TrueType hinting to the
   fonts FormMark builds, under the FreeType License with LGPL gnulib code
   inside. It has its own folder and page: [`formmark/`](formmark/README.md).
@@ -72,7 +74,8 @@ same files, and is then the only source. On disk the apps keep the install folde
 
 This repository is being renamed formai-binaries, so that every form app pulls
 its binaries from one place. formCAD's worker releases, tagged `occt-<release>`,
-`mesher-<release>`, `bim-<release>` and `dwg-<release>`, and their records live under `formcad/`; see
+`mesher-<release>`, `bim-<release>` and `dwg-<release>`, its EnergyPlus releases,
+tagged `energyplus-<release>`, and their records live under `formcad/`; see
 [`formcad/README.md`](formcad/README.md). They never touch the `ffmpeg-<release>`
 releases above. FormMark's ttfautohint releases, tagged `ttfautohint-<release>`,
 and their record live under `formmark/`; see [`formmark/README.md`](formmark/README.md).
