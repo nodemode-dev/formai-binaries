@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "program": "ttfautohint",
+  "release": "1.8.4",
+  "licence": "FTL AND LGPL-2.1-or-later AND MIT-Modern-Variant",
+  "licence_choice": "ttfautohint and FreeType are each offered under the FreeType License or the GNU GPL version 2; these builds are distributed under the FreeType License",
+  "documents": {},
+  "source": {
+    "upstream": [
+      {
+        "key": "ttfautohint",
+        "name": "ttfautohint",
+        "version": "1.8.4",
+        "licence": "FTL OR GPL-2.0-or-later",
+        "url": "https://download.savannah.gnu.org/releases/freetype/ttfautohint-1.8.4.tar.gz",
+        "sha256": "8a876117fa6ebfd2ffe1b3682a9a98c802c0f47189f57d3db4b99774206832e1"
+      },
+      {
+        "key": "freetype",
+        "name": "FreeType",
+        "version": "2.14.3",
+        "licence": "FTL OR GPL-2.0-only",
+        "url": "https://download.savannah.gnu.org/releases/freetype/freetype-2.14.3.tar.xz",
+        "sha256": "36bc4f1cc413335368ee656c42afca65c5a3987e8768cc28cf11ba775e785a5f"
+      },
+      {
+        "key": "harfbuzz",
+        "name": "HarfBuzz",
+        "version": "15.2.0",
+        "licence": "MIT-Modern-Variant",
+        "url": "https://github.com/harfbuzz/harfbuzz",
+        "commit": "ed51d202cfd0c29372d3ee056eb0dc715688a410"
+      }
+    ],
+    "asset": "ttfautohint-source-1.8.4.tar.gz"
+  },
+  "targets": {},
+  "licence_gates": {
+    "forbidden_names": ["Qt", "libQt", "ttfautohintGUI"],
+    "needs_review": ["HarfBuzz's Old MIT is recorded as the SPDX id MIT-Modern-Variant; confirm against spdx.org before the first publication"]
+  }
+}
