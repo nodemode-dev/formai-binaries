@@ -17,7 +17,7 @@ The EnergyPlus set has the same layout in `../energyplus/energyplus-licence.json
 | `targets[triple]` | one entry per triple below |
 | `licence_gates` | name patterns that must not appear (`forbidden_names`) and patterns that need a person's review (`needs_review`) |
 
-Triples: `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-unknown-linux-gnu`, `x86_64-pc-windows-msvc`.
+Triples: `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-unknown-linux-gnu`, `x86_64-pc-windows-msvc`, and `aarch64-linux-android` (in `dwg-licence.json` only; its programs need only Android's C library, so its `library_dir` is `.`, and `system_libraries_needed` lists the Android system libraries they import).
 
 A `targets[triple]` entry holds `protocol` (engine to worker wire version, 2 for the kernel and 1 for the mesher at this release), `archive` and `folder` (names), `programs` (the executable first), `library_dir` (the folder beside the program that holds the shared libraries), `libraries_found_by`, `minimum_os`, `toolchain`, `verification` (what was run on the built files), `system_libraries_needed` (shared libraries the files import that are not in the archive; Linux and macOS only) and `files`, a list of `{path, sha256, bytes}` with the program first and a `link` field on symbolic links (the hash is of the file the link points to).
 

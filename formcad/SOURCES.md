@@ -34,6 +34,7 @@ Where the source of every LGPL part of a binary release lives. The pin of each u
 | Part | Licence | Source | Notes |
 | --- | --- | --- | --- |
 | GNU LibreDWG 0.14 | GPL-3.0-or-later | `https://ftp.gnu.org/gnu/libredwg/libredwg-0.14.tar.xz` (SHA-256 `62ebb73b984f865960f20ed26619ea5f8789d5e3fd088fa40a2598384da81275`) | `dwg2dxf` and `dxf2dwg` only; the app's record `dwg-licence.json` names the same archive |
+| Android build script | Apache-2.0 | `formcad/build/dwg-android.sh` of this repository, also inside `dwg-source-<release>.tar.gz` under `worker/` | the configure line and NDK 28.2.13676358 of the `aarch64-linux-android` build; LibreDWG is linked in, and the programs import only Android system libraries |
 
 ## energyplus (tag `energyplus-<release>`)
 
