@@ -40,7 +40,7 @@ NEW_TARGETS = {
         "ffmpeg": "7.1.5",
         "programs": [f"ffmpeg-{ANDROID}", f"ffprobe-{ANDROID}"],
         "library_dir": f"lib-{ANDROID}",
-        "libraries_found_by": f"RUNPATH $ORIGIN/lib-{ANDROID} on the programs and $ORIGIN on each library, set at link time",
+        "libraries_found_by": f"RUNPATH $ORIGIN/lib-{ANDROID}:$ORIGIN on the programs and $ORIGIN on each library, set at link time, so the files work in this layout and flat in an APK's jniLibs",
         "must_stay_together": f"the two programs and lib-{ANDROID}/ must remain siblings wherever they are installed",
         "minimum_os": "Android 14 (API level 34), arm64-v8a",
         "system_libraries_needed": [],
@@ -50,7 +50,7 @@ NEW_TARGETS = {
         "static_libraries": ["libopus 1.6.1", "libvpx 1.17.0"],
         "build_notes": [
             "the configure of build/linux.sh, cross-compiled; NVENC and VA-API do not exist on Android, so --enable-mediacodec takes their place for H.264 and HEVC through libmediandk",
-            "Android 10 and later refuse to exec a file an app downloaded, so the apps start each program as /system/bin/linker64 <program> <arguments>",
+            f"Android does not let an app run a program from its writable storage, so an app takes this archive when its APK is built and ships the files in jniLibs/arm64-v8a: ffmpeg-{ANDROID} as libffmpeg.so, ffprobe-{ANDROID} as libffprobe.so (position-independent executables), each library under its own name; it starts them from nativeLibraryDir",
         ],
         "licence_gates": {
             "configure_reported": "License: LGPL version 2.1 or later",

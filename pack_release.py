@@ -130,8 +130,9 @@ def notes(record: dict, version: str, packed: list[str], skipped: list[str], sou
         lines += [
             "",
             "The Android archive is built with NDK 28.2.13676358 for API level 34 and uses MediaCodec for H.264 and HEVC.",
-            "Android 10 and later refuse to exec a downloaded file, so an app starts it as",
-            "`/system/bin/linker64 ffmpeg-aarch64-linux-android <arguments>`.",
+            "An Android app takes it when its APK is built and ships the files in `jniLibs/arm64-v8a`:",
+            "`ffmpeg-aarch64-linux-android` as `libffmpeg.so`, `ffprobe-aarch64-linux-android` as `libffprobe.so`,",
+            "and each library of `lib-aarch64-linux-android/` under its own name.",
         ]
     if skipped:
         lines += ["", "Not in this upload yet: " + ", ".join(f"`{triple}`" for triple in skipped) + "."]
