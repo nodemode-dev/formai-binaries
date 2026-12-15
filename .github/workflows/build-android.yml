@@ -1,0 +1,103 @@
+name: build-android
+
+# Builds the LGPL ffmpeg for Android (aarch64-linux-android, API level 34) with
+# build/android.sh and NDK 28.2.13676358, then makes a new ffmpeg-<release> that
+# carries all five targets: the four desktop builds of the release the record
+# names, unpacked from its published archives and checked against the record,
+# and the Android build, recorded by update_record.py. The published release is
+# only read; the result is uploaded for the owner to publish under the new tag.
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "The new release name, e.g. 7.1.5-3; it must not be a published tag"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  NDK_VERSION: 28.2.13676358
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" >/dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+      - name: Toolchain
+        run: sudo apt-get update && sudo apt-get install -y pkg-config make
+      - name: Build
+        run: build/android.sh
+      - name: Compiler
+        run: echo "$("$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" --version | head -1), NDK $NDK_VERSION, Ubuntu 24.04 on GitHub Actions" > /tmp/abuild/toolchain.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-lgpl-7.1.5-aarch64-linux-android
+          path: |
+            /tmp/abuild/stage/
+            /tmp/abuild/configure.out
+            /tmp/abuild/toolchain.txt
+          if-no-files-found: error
+
+  release:
+    needs: android
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE: ${{ inputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" >/dev/null
+          echo "$ANDROID_HOME/ndk/$NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/bin" >> "$GITHUB_PATH"
+      - name: The new tag is free and differs from the recorded release
+        run: |
+          current=$(python3 -c 'import json; print(json.load(open("ffmpeg-licence.json"))["release"])')
+          [ "$RELEASE" != "$current" ] || { echo "::error::$RELEASE is the release the record already names"; exit 1; }
+          if gh release view "ffmpeg-$RELEASE" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "::error::ffmpeg-$RELEASE is published; a published tag is never replaced"; exit 1; fi
+          echo "CURRENT=$current" >> "$GITHUB_ENV"
+      - name: The four desktop builds of the recorded release, checked
+        run: |
+          mkdir -p "$RUNNER_TEMP/published" "$RUNNER_TEMP/binaries"
+          gh release download "ffmpeg-$CURRENT" -R "$GITHUB_REPOSITORY" -D "$RUNNER_TEMP/published" -p "ffmpeg-lgpl-*.tar.gz" -p SHA256SUMS
+          (cd "$RUNNER_TEMP/published" && sha256sum -c --ignore-missing SHA256SUMS)
+          for archive in "$RUNNER_TEMP"/published/ffmpeg-lgpl-*.tar.gz; do
+            tar -xzf "$archive" -C "$RUNNER_TEMP/binaries" --strip-components=1
+          done
+          cp LGPL-2.1.txt THIRD-PARTY-NOTICES.txt "$RUNNER_TEMP/binaries/"
+      - uses: actions/download-artifact@v4
+        with:
+          name: ffmpeg-lgpl-7.1.5-aarch64-linux-android
+          path: ${{ runner.temp }}/android
+      - name: Record the Android build
+        run: |
+          cp -R "$RUNNER_TEMP"/android/stage/. "$RUNNER_TEMP/binaries/"
+          python3 update_record.py --binaries "$RUNNER_TEMP/binaries" --triple aarch64-linux-android --release "$RELEASE" \
+            --toolchain "$(cat "$RUNNER_TEMP/android/toolchain.txt")" \
+            --check "configure reported LGPL version 2.1 or later; config.h has CONFIG_GPL 0 and CONFIG_NONFREE 0" \
+            --check "h264_mediacodec, hevc_mediacodec, libvpx_vp9 and libopus encoders enabled in config_components.h" \
+            --check "AArch64 ELF throughout, every LOAD segment aligned for 16 KB pages" \
+            --check "position-independent programs with RUNPATH \$ORIGIN/lib-aarch64-linux-android:\$ORIGIN; \$ORIGIN on the libraries" \
+            --check "every NEEDED library is bundled or a public API level 34 system library of the NDK"
+      - name: Pack all five targets
+        run: python3 pack_release.py --binaries "$RUNNER_TEMP/binaries" --out "$RUNNER_TEMP/dist" --sources
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-${{ inputs.release }}-release
+          path: ${{ runner.temp }}/dist/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-${{ inputs.release }}-record
+          path: ffmpeg-licence.json
+          if-no-files-found: error
