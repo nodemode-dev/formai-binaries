@@ -12,8 +12,12 @@ GitHub release and names its archives, is set with --release.
       --check "ran ffmpeg -version" --check "every library loads from the bundle"
 
 STAGED holds ffmpeg-<triple>, ffprobe-<triple>, lib-<triple>/ and the
-documents, as pack_release.py expects. Needs objdump, and for Windows
-x86_64-w64-mingw32-objdump.
+documents, as pack_release.py expects. Needs objdump, for Windows
+x86_64-w64-mingw32-objdump, and for Android the NDK's llvm-objdump on PATH.
+
+A triple that is not yet in the record and is named in NEW_TARGETS gets its
+entry the first time it is recorded, so the record the apps carry never lists
+a target with no files.
 """
 
 from __future__ import annotations
@@ -29,6 +33,34 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 RECORD = HERE / "ffmpeg-licence.json"
 DOCUMENTS = ("LGPL-2.1.txt", "THIRD-PARTY-NOTICES.txt")
+ANDROID = "aarch64-linux-android"
+NEW_TARGETS = {
+    ANDROID: {
+        "status": "planned",
+        "ffmpeg": "7.1.5",
+        "programs": [f"ffmpeg-{ANDROID}", f"ffprobe-{ANDROID}"],
+        "library_dir": f"lib-{ANDROID}",
+        "libraries_found_by": f"RUNPATH $ORIGIN/lib-{ANDROID} on the programs and $ORIGIN on each library, set at link time",
+        "must_stay_together": f"the two programs and lib-{ANDROID}/ must remain siblings wherever they are installed",
+        "minimum_os": "Android 14 (API level 34), arm64-v8a",
+        "system_libraries_needed": [],
+        "toolchain": "",
+        "built_by": "build/android.sh in the build-android workflow, NDK 28.2.13676358",
+        "configure": "",
+        "static_libraries": ["libopus 1.6.1", "libvpx 1.17.0"],
+        "build_notes": [
+            "the configure of build/linux.sh, cross-compiled; NVENC and VA-API do not exist on Android, so --enable-mediacodec takes their place for H.264 and HEVC through libmediandk",
+            "Android 10 and later refuse to exec a file an app downloaded, so the apps start each program as /system/bin/linker64 <program> <arguments>",
+        ],
+        "licence_gates": {
+            "configure_reported": "License: LGPL version 2.1 or later",
+            "config_h": "CONFIG_GPL 0, CONFIG_NONFREE 0",
+            "binary_configure": "no --enable-gpl, --enable-nonfree, libx264, libx265 or libfdk",
+        },
+        "verification": {},
+        "files": [],
+    }
+}
 
 
 def digest(path: Path) -> str:
@@ -57,7 +89,7 @@ def configure_line(libraries: list[Path]) -> str:
 def imports(paths: list[Path], triple: str) -> list[str]:
     """System libraries imported by the shipped files, the bundled ones left out."""
     windows = "windows" in triple
-    tool = "x86_64-w64-mingw32-objdump" if windows else "objdump"
+    tool = "x86_64-w64-mingw32-objdump" if windows else "llvm-objdump" if "android" in triple else "objdump"
     pattern = re.compile(r"DLL Name: (\S+)" if windows else r"NEEDED\s+(\S+)")
     bundled = {path.name.lower() for path in paths}
     found = set()
@@ -77,6 +109,8 @@ def main() -> int:
     args = parser.parse_args()
 
     record = json.loads(RECORD.read_text(encoding="utf-8"))
+    if args.triple not in record["targets"] and args.triple in NEW_TARGETS:
+        record["targets"][args.triple] = json.loads(json.dumps(NEW_TARGETS[args.triple]))
     target = record["targets"].get(args.triple)
     if target is None:
         raise SystemExit(f"{args.triple} is not a target in the record")
@@ -88,7 +122,8 @@ def main() -> int:
     target["configure"] = configure_line(libraries)
     target["system_libraries_needed"] = imports(paths, args.triple)
     target["toolchain"] = args.toolchain
-    target["verification"] = {"method": "executed" if "windows" not in args.triple else "inspected", "checks": args.check}
+    executed = "windows" not in args.triple and "android" not in args.triple
+    target["verification"] = {"method": "executed" if executed else "inspected", "checks": args.check}
     target["status"] = "shipped"
     record["release"] = args.release
     record["documents"] = {name: digest(args.binaries / name) for name in DOCUMENTS}
