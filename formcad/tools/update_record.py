@@ -146,6 +146,8 @@ def main():
     ap.add_argument("--upstream-archive", help="for a repacked kind: the official archive of this triple")
     ap.add_argument("--fetch", help="for a repacked kind: download the pinned official archive into this folder")
     args = ap.parse_args()
+    if args.triple not in fcbin.triples_of(args.kind):
+        sys.exit(f"{args.kind} has no build for {args.triple}")
 
     upstream = repack(args) if args.kind in fcbin.REPACKS else None
     kind = fcbin.spec_of(args.kind)

@@ -64,6 +64,7 @@ KINDS = {
         "documents": ["GPL-3.0.txt", "THIRD-PARTY-NOTICES.txt"],
         "offer": "GPL-OFFER.txt",
         "protocol": 0,
+        "android": True,
     },
 }
 
@@ -134,6 +135,7 @@ TRIPLES = (
     "x86_64-apple-darwin",
     "x86_64-unknown-linux-gnu",
     "x86_64-pc-windows-msvc",
+    "aarch64-linux-android",
 )
 
 EPOCH = int(os.environ.get("SOURCE_DATE_EPOCH", "315532800"))
@@ -155,6 +157,10 @@ def sha256_file(path):
 
 def spec_of(kind):
     return KINDS[kind] if kind in KINDS else REPACKS[kind]
+
+
+def triples_of(kind):
+    return TRIPLES if spec_of(kind).get("android") else tuple(t for t in TRIPLES if "android" not in t)
 
 
 def all_kinds():

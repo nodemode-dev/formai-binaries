@@ -24,7 +24,7 @@ def check_record(kind_name, path, problems):
         if licence.is_file() and fcbin.sha256_file(licence) != digest:
             problems.append(f"{path.name}: document {name} differs from licences/{name}")
     for triple, target in record.get("targets", {}).items():
-        if triple not in fcbin.TRIPLES:
+        if triple not in fcbin.triples_of(kind_name):
             problems.append(f"{path.name}: unknown triple {triple}")
         program = fcbin.program_name(kind_name, triple)
         files = target.get("files", [])

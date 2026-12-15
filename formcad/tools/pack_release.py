@@ -162,7 +162,7 @@ def app_record(args):
         "source": REPO,
         "url": f"{REPO}/releases/download/{kind['tag']}-{{release}}/{kind['asset']}",
         "folder": kind["folder"],
-        "triples": list(fcbin.TRIPLES),
+        "triples": list(fcbin.triples_of(args.kind)),
         "files": [],
     }
     for triple, target in record["targets"].items():
