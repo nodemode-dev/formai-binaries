@@ -158,11 +158,10 @@ tagged `energyplus-<release>`, and their records live under `formcad/`; see
 releases above. FormMark's ttfautohint releases, tagged `ttfautohint-<release>`,
 and their record live under `formmark/`; see [`formmark/README.md`](formmark/README.md).
 
-On Android, FormMark's ttfautohint and FormCAD's DWG tools are built for
-`aarch64-linux-android` by their own workflows (`formmark-ttfautohint`, which
-builds all five triples, and `formcad-android`). FormCAD's kernel, mesher and BIM
-workers have no Android build; [`formcad/README.md`](formcad/README.md#android)
-says why.
+On Android, FormMark's ttfautohint is built for `aarch64-linux-android` by the
+`formmark-ttfautohint` workflow, which builds all five triples. FormCAD's
+workers (kernel, mesher, BIM and the DWG tools) are desktop only;
+[`formcad/README.md`](formcad/README.md#android) says why.
 
 ## Licences
 

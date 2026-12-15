@@ -12,7 +12,7 @@ Binary releases of the worker programs that FormCAD downloads on first use: two 
 
 The GPL programs are never linked by FormCAD: the app starts them as separate processes and talks to them over standard input and output, the same way it talks to the LGPL workers. Their archives carry `GPL-OFFER.txt` in place of `LGPL-OFFER.txt`.
 
-Triples: `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-unknown-linux-gnu`, `x86_64-pc-windows-msvc`, and `aarch64-linux-android` for the DWG tools only (see [Android](#android)). A published tag is never replaced; a rebuild gets a new number such as `8.0.1-2`.
+Triples: `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-unknown-linux-gnu`, `x86_64-pc-windows-msvc`. FormCAD's workers are desktop only (see [Android](#android)). A published tag is never replaced; a rebuild gets a new number such as `8.0.1-2`.
 
 The tags `occt-<release>`, `mesher-<release>`, `bim-<release>`, `dwg-<release>` and `energyplus-<release>` are formCAD's. The ffmpeg builds of formcut use `ffmpeg-<release>`, so the prefixes never collide and a release of one app never touches another's.
 
@@ -29,8 +29,6 @@ The paths below are relative to `formcad/`.
 | `licences/EnergyPlus-LICENSE.txt` | the EnergyPlus licence, copied unedited from `LICENSE.txt` of the EnergyPlus repository at tag `v26.2.0` |
 | `LGPL-OFFER.txt`, `GPL-OFFER.txt`, `SOURCES.md` | the written offers of source, and where each source lives |
 | `tools/` | `stage_notices.py`, `update_record.py`, `pack_release.py`, `merge_records.py`, `preflight.py` (standard library only, Python 3.12) |
-| `build/dwg-android.sh` | builds LibreDWG's `dwg2dxf` and `dxf2dwg` for `aarch64-linux-android` with NDK 28.2.13676358 and stages the archive folder with its notices |
-| `../.github/workflows/formcad-android.yml` | runs `build/dwg-android.sh`, records the Android target in a copy of `dwg-licence.json`, packs and checks the archive, the source asset and the app's record, and uploads them for the owner to publish |
 | `../.github/workflows/formcad-preflight.yml` | record checks, including equality with the copies inside the app; it runs only when `formcad/**` or the workflow itself changes, and it checks out `nodemode-dev/formCAD` to compare, which needs read access to that repository; the FormCAD mirror keeps it at `release/formCAD-binaries/.github/workflows/preflight.yml` |
 
 The build workflow lives in formcompiler (`.github/workflows/binaries.yml` there), where the family's signing values are; it checks the FormCAD repository out and freezes the programs from FormCAD's own source with FormCAD's own scripts. It builds one archive per triple on native runners (ubuntu-22.04 for a glibc 2.35 floor), signs, records, merges the records, writes `SHA256SUMS`, the source asset and `RELEASE_NOTES.md`, and creates a draft release in `nodemode-dev/formai-binaries`.
@@ -93,17 +91,16 @@ gh release create energyplus-26.2.0 dist/* --title "EnergyPlus version 26.2.0 fo
 
 ## Android
 
-Each set was judged on its own for `aarch64-linux-android` (Android 14, API level 34, arm64-v8a, NDK 28.2.13676358):
+Every set here is desktop only; FormCAD treats these features as desktop only on Android. Each set was judged on its own for `aarch64-linux-android` (Android 14, API level 34, arm64-v8a, NDK 28.2.13676358):
 
 | Set | Android | Why |
 | --- | --- | --- |
-| `formcad-dwg-tools` | built | LibreDWG is C with no dependency outside the C library; `dwg2dxf` and `dxf2dwg` build with the NDK and stay separate programs, as the GPL set requires |
+| `formcad-dwg-tools` | not built | LibreDWG would build with the NDK, but it is GPL, and no Form APK bundles a GPL program (FormSlot is the one exception), so there is no use for an Android build |
 | `formcad-kernel` | not built | OpenCascade itself builds with the NDK, but the worker is a frozen Python program: PyInstaller has no Android target, and cadquery-ocp, build123d's OpenCascade binding, has no Android build. A port means building OCP's generated binding against an Android CPython, which is a project of its own |
 | `formcad-mesher` | not built | the same: a frozen Python program over Netgen's and OpenCascade's Python bindings, with no Android build of either |
 | `formcad-bim` | not built | a frozen Python program over IfcOpenShell's binding, with no Android build; it would also have to stay a separate GPL program |
 | `energyplus` | not built | unmodified files of the official release archives, and EnergyPlus publishes none for Android |
 
-The DWG archive for Android has the layout of the others, with LibreDWG linked into the two programs, which need only Android's C library, so there is no library folder (`library_dir` is `.` in the record). Android does not let an app run a program from its writable storage, so FormCAD's `setup/build_android` takes the archive when the APK is built, checks it against the record, and ships the two position-independent programs as `jniLibs/arm64-v8a/libdwg2dxf.so` and `libdxf2dwg.so`, started from the app's `nativeLibraryDir`. The `formcad-android` workflow builds it and leaves the archive, `dwg-source-<release>.tar.gz` (the LibreDWG archive, `SOURCES.md` and `build/dwg-android.sh`), the record with the Android target, the app's flat record, `SHA256SUMS` and `RELEASE_NOTES.md` as one artifact. No `dwg-<release>` is published yet; when the desktop DWG builds come, their per-triple records join this one with `tools/merge_records.py` before the first `dwg-<release>` is published, or the Android build is published alone and the desktop builds take the next number.
 
 ## Licence
 
