@@ -119,7 +119,7 @@ export PKG_CONFIG_LIBDIR=$PREFIX/lib/pkgconfig
 echo "== FreeType $FREETYPE_VERSION, static, with no optional libraries"
 (
   cd "$SRC/freetype-$FREETYPE_VERSION"
-  ./configure --prefix="$PREFIX" "${HOST_ARGS[@]}" --enable-static --disable-shared \
+  ./configure --prefix="$PREFIX" ${HOST_ARGS[@]+"${HOST_ARGS[@]}"} --enable-static --disable-shared \
     --with-zlib=no --with-bzip2=no --with-png=no --with-harfbuzz=no --with-brotli=no >"$WORK/freetype-configure.out"
   make -j"$JOBS" >/dev/null
   make install >/dev/null
@@ -128,7 +128,7 @@ echo "== FreeType $FREETYPE_VERSION, static, with no optional libraries"
 echo "== HarfBuzz $HARFBUZZ_VERSION, static, with FreeType and nothing else"
 (
   cd "$SRC/harfbuzz"
-  meson setup build "${MESON_CROSS[@]}" --prefix="$PREFIX" --libdir=lib --buildtype=release \
+  meson setup build ${MESON_CROSS[@]+"${MESON_CROSS[@]}"} --prefix="$PREFIX" --libdir=lib --buildtype=release \
     -Ddefault_library=static -Dfreetype=enabled -Dglib=disabled -Dgobject=disabled -Dcairo=disabled \
     -Dicu=disabled -Dgraphite2=disabled -Dchafa=disabled -Dtests=disabled -Ddocs=disabled \
     -Dutilities=disabled -Dintrospection=disabled -Dbenchmark=disabled >"$WORK/harfbuzz-setup.out"
@@ -138,17 +138,18 @@ echo "== HarfBuzz $HARFBUZZ_VERSION, static, with FreeType and nothing else"
 echo "== ttfautohint $TTFAUTOHINT_VERSION, the command line program only"
 STATIC_LINK=""
 TA_CACHE=()
+TA_MAKE=()
 case "$TRIPLE" in
   x86_64-unknown-linux-gnu) STATIC_LINK="-static-libstdc++ -static-libgcc" ;;
-  x86_64-pc-windows-msvc) STATIC_LINK="-static" ;;
+  x86_64-pc-windows-msvc) STATIC_LINK="-static"; TA_MAKE=(LDFLAGS="-all-static") ;;
   aarch64-linux-android) STATIC_LINK="-static-libstdc++ -Wl,-z,max-page-size=16384"; TA_CACHE=(ac_cv_have_decl_strerror_r=no) ;;
 esac
 (
   cd "$SRC/ttfautohint-$TTFAUTOHINT_VERSION"
-  LDFLAGS="$LDFLAGS $STATIC_LINK" ./configure --prefix="$PREFIX" "${HOST_ARGS[@]}" "${TA_CACHE[@]}" \
+  LDFLAGS="$LDFLAGS $STATIC_LINK" ./configure --prefix="$PREFIX" ${HOST_ARGS[@]+"${HOST_ARGS[@]}"} ${TA_CACHE[@]+"${TA_CACHE[@]}"} \
     --enable-static --disable-shared --without-qt --without-doc >"$WORK/ttfautohint-configure.out"
-  make -j"$JOBS" >/dev/null
-  make install >/dev/null
+  make -j"$JOBS" ${TA_MAKE[@]+"${TA_MAKE[@]}"} >/dev/null
+  make install ${TA_MAKE[@]+"${TA_MAKE[@]}"} >/dev/null
 )
 
 PROGRAM=$PREFIX/bin/ttfautohint$EXE
