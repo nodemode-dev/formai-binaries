@@ -24,7 +24,7 @@ The paths below are relative to `formmark/`.
 | `licences/` | `FTL.TXT` (from FreeType 2.14.3) and `HARFBUZZ-COPYING.txt` (from HarfBuzz 15.2.0), unedited; the LGPL 2.1 text is the repository's `LGPL-2.1.txt` |
 | `templates/` | the archive's `README.md`, `THIRD-PARTY-NOTICES.txt` and the release notes |
 | `LGPL-OFFER.txt`, `SOURCES.md` | the written offer of source, and where each source lives |
-| `../.github/workflows/formmark-ttfautohint.yml` | builds all five triples on native runners (Windows cross-compiled with mingw-w64, Android with NDK 28.2.13676358), stages, records, packs, and uploads the release folder as an artifact |
+| `../.github/workflows/formmark-ttfautohint.yml` | builds all five triples on native runners (Windows cross-compiled with mingw-w64, Android with NDK 28.2.13676358), stages, records, packs, publishes `ttfautohint-<release>` unless it is already published, and keeps the release folder as an artifact |
 
 ## An archive
 
@@ -38,15 +38,9 @@ The record is published as a release asset beside the archives, never inside the
 
 ## Publishing a release
 
-1. Run the `formmark-ttfautohint` workflow on `main` (Actions, Run workflow). It uploads `formmark-ttfautohint-release` with the archives, the source asset, the record, `SHA256SUMS` and `RELEASE_NOTES.md`, and `formmark-ttfautohint-record` with the record filled for all five triples.
+1. The `formmark-ttfautohint` workflow runs by itself when it, `formmark/build/` or `tools/fmbin.py` changes on `main`, or from Actions (Run workflow). It builds, records and packs all five triples and publishes `ttfautohint-<release>`, the release the record names, as a release rather than a draft, since FormMark downloads anonymously: the archives, the source asset, the record and `SHA256SUMS`, with `RELEASE_NOTES.md` as its text. When that tag is already published it publishes nothing and says so. The same files stay as the run's artifacts, `formmark-ttfautohint-release` and `formmark-ttfautohint-record`.
 2. Put the filled record into `formmark/records/` through a pull request, so the record in git is the one the release carries.
-3. Publish, as a release rather than a draft, since FormMark downloads anonymously:
-
-   ```
-   gh release create ttfautohint-1.8.4 path/to/release/* -R nodemode-dev/formai-binaries --title "ttfautohint 1.8.4 for FormMark" --notes-file path/to/release/RELEASE_NOTES.md
-   ```
-
-4. Copy the flat record (`python3 formmark/tools/fmbin.py app-record --out ttfautohint-licence.json`) into FormMark at `backend/app/data/ttfautohint-licence.json`.
+3. Copy the flat record (`python3 formmark/tools/fmbin.py app-record --out ttfautohint-licence.json`) into FormMark at `backend/app/data/ttfautohint-licence.json`.
 
 Never replace an asset under a published tag.
 

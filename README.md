@@ -120,16 +120,15 @@ published in a new release that carries all five targets. The `build-android`
 workflow builds Android, takes the four desktop builds from the archives of the
 release the record names (checked against its `SHA256SUMS` and against the
 record before they are packed again, unchanged), records the Android build with
-`update_record.py` and packs everything with `pack_release.py`. Run it from
-Actions with the new release name (for `ffmpeg-7.1.5-2` in the record,
-`7.1.5-3`); it uploads `ffmpeg-<release>-release` (the five archives, the
-source, `SHA256SUMS`, `RELEASE_NOTES.md`) and `ffmpeg-<release>-record` (the
-record with the Android target filled in). Put the record here and into each
-app through pull requests, then publish:
-
-```
-gh release create ffmpeg-7.1.5-3 path/to/release/* --title "ffmpeg 7.1.5 (LGPL) for the Form apps" --notes-file path/to/release/RELEASE_NOTES.md
-```
+`update_record.py` and packs everything with `pack_release.py`. It runs by
+itself when the workflow or `build/android.sh` changes on `main`, or from
+Actions with nothing to type: it takes the next free name after the release the
+record names (for `ffmpeg-7.1.5-2` in the record, `7.1.5-3`), or a name given
+there. It publishes `ffmpeg-<release>` (the five archives, the source,
+`SHA256SUMS` and `ffmpeg-licence.json`, the record with the Android target
+filled in, with `RELEASE_NOTES.md` as its text) and keeps the same files as the
+run's artifacts. It never replaces a published tag. Then put the record here
+and into each app through pull requests, so the apps pin the new release.
 
 `ffmpeg-7.1.5-2` and every other published release stay as they are. A desktop
 app that takes the new record downloads the same desktop files again under the
