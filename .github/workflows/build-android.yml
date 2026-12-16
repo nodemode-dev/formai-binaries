@@ -4,15 +4,26 @@ name: build-android
 # build/android.sh and NDK 28.2.13676358, then makes a new ffmpeg-<release> that
 # carries all five targets: the four desktop builds of the release the record
 # names, unpacked from its published archives and checked against the record,
-# and the Android build, recorded by update_record.py. The published release is
-# only read; the result is uploaded for the owner to publish under the new tag.
+# and the Android build, recorded by update_record.py. The release it reads is
+# never changed; the new one is published under the next free name, with the
+# record beside the archives, and also kept as this run's artifacts. It runs by
+# hand, or by itself when this workflow or build/android.sh changes on main.
 on:
   workflow_dispatch:
     inputs:
       release:
-        description: "The new release name, e.g. 7.1.5-3; it must not be a published tag"
+        description: "Leave empty for the next free name after the recorded release (7.1.5-2 makes 7.1.5-3); a name given must not be a published tag"
         type: string
-        required: true
+        required: false
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/build-android.yml
+      - build/android.sh
+
+concurrency:
+  group: build-android
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -48,9 +59,11 @@ jobs:
   release:
     needs: android
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     env:
       GH_TOKEN: ${{ github.token }}
-      RELEASE: ${{ inputs.release }}
+      RELEASE_GIVEN: ${{ inputs.release || '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -63,6 +76,16 @@ jobs:
       - name: The new tag is free and differs from the recorded release
         run: |
           current=$(python3 -c 'import json; print(json.load(open("ffmpeg-licence.json"))["release"])')
+          RELEASE="$RELEASE_GIVEN"
+          if [ -z "$RELEASE" ]; then
+            base="${current%-*}"; n="${current##*-}"
+            if [ "$base" = "$current" ] || ! [ "$n" -eq "$n" ] 2>/dev/null; then base="$current"; n=1; fi
+            n=$((n + 1))
+            while gh release view "ffmpeg-$base-$n" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; do n=$((n + 1)); done
+            RELEASE="$base-$n"
+            echo "::notice title=Release name::ffmpeg-$RELEASE, the next free name after the recorded $current"
+          fi
+          echo "RELEASE=$RELEASE" >> "$GITHUB_ENV"
           [ "$RELEASE" != "$current" ] || { echo "::error::$RELEASE is the release the record already names"; exit 1; }
           if gh release view "ffmpeg-$RELEASE" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "::error::ffmpeg-$RELEASE is published; a published tag is never replaced"; exit 1; fi
           echo "CURRENT=$current" >> "$GITHUB_ENV"
@@ -93,11 +116,19 @@ jobs:
         run: python3 pack_release.py --binaries "$RUNNER_TEMP/binaries" --out "$RUNNER_TEMP/dist" --sources
       - uses: actions/upload-artifact@v4
         with:
-          name: ffmpeg-${{ inputs.release }}-release
+          name: ffmpeg-${{ env.RELEASE }}-release
           path: ${{ runner.temp }}/dist/
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: ffmpeg-${{ inputs.release }}-record
+          name: ffmpeg-${{ env.RELEASE }}-record
           path: ffmpeg-licence.json
           if-no-files-found: error
+      - name: Publish ffmpeg-${{ env.RELEASE }}
+        run: |
+          if gh release view "ffmpeg-$RELEASE" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "::error::ffmpeg-$RELEASE was published while this ran; a published tag is never replaced"; exit 1; fi
+          cp ffmpeg-licence.json "$RUNNER_TEMP/dist/ffmpeg-licence.json"
+          find "$RUNNER_TEMP/dist" -maxdepth 1 -type f ! -name RELEASE_NOTES.md -print0 | xargs -0 \
+            gh release create "ffmpeg-$RELEASE" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "ffmpeg 7.1.5 (LGPL) for the Form apps, $RELEASE" --notes-file "$RUNNER_TEMP/dist/RELEASE_NOTES.md"
+          echo "::notice title=Published::ffmpeg-$RELEASE with the Android archive and ffmpeg-licence.json"
