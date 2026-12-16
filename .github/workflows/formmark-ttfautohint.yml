@@ -1,7 +1,21 @@
 name: formmark-ttfautohint
 
+# Builds ttfautohint for all five triples, records and packs them, and publishes
+# ttfautohint-<release> (the release formmark/records/ttfautohint-licence.json
+# names) unless that tag is already published, which is never replaced. It runs
+# by hand, or by itself when this workflow or FormMark's build changes on main.
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/formmark-ttfautohint.yml
+      - formmark/build/**
+      - formmark/tools/fmbin.py
+
+concurrency:
+  group: formmark-ttfautohint
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -60,6 +74,10 @@ jobs:
   release:
     needs: build
     runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -90,3 +108,15 @@ jobs:
           name: formmark-ttfautohint-record
           path: formmark/records/ttfautohint-licence.json
           if-no-files-found: error
+      - name: Publish ttfautohint
+        run: |
+          release=$(python3 -c 'import json; print(json.load(open("formmark/records/ttfautohint-licence.json"))["release"])')
+          tag="ttfautohint-$release"
+          if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::notice title=Not published::$tag is already published and is never replaced; a new build needs a new release number in formmark/records/ttfautohint-licence.json"
+            exit 0
+          fi
+          find "$RUNNER_TEMP/release" -maxdepth 1 -type f ! -name RELEASE_NOTES.md -print0 | xargs -0 \
+            gh release create "$tag" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "ttfautohint $release for FormMark" --notes-file "$RUNNER_TEMP/release/RELEASE_NOTES.md"
+          echo "::notice title=Published::$tag with all five triples and ttfautohint-licence.json"
