@@ -207,14 +207,16 @@ tag here.
 
 ## Android releases to publish
 
-The Android builds are made by two workflows, each started by hand from
-Actions on `main` (Run workflow). Each uploads its release folder as an
-artifact; nothing is published until the owner runs `gh release create`.
+The Android builds are made by two workflows. Each runs by itself when its own
+files change on `main` (so merging the change that made them publish runs both
+once), and can be run again from Actions with nothing to type. Each publishes
+its release itself and never replaces a published tag; its files also stay as
+the run's artifacts.
 
-| Workflow | Input | Tag to publish | What it carries |
+| Workflow | Input | Tag it publishes | What it carries |
 | --- | --- | --- | --- |
-| `build-android` | `release`: `7.1.5-3` | `ffmpeg-7.1.5-3` | the five ffmpeg archives (the four desktop builds of `ffmpeg-7.1.5-2`, unchanged, and Android), the source, `SHA256SUMS`, `RELEASE_NOTES.md`; the record with the Android target as its own artifact |
-| `formmark-ttfautohint` | none | `ttfautohint-1.8.4` | the first ttfautohint release, five triples, its source asset, record and notes |
+| `build-android` | none (or a name) | `ffmpeg-7.1.5-3`, the next free name after the record's `7.1.5-2` | the five ffmpeg archives (the four desktop builds of `ffmpeg-7.1.5-2`, unchanged, and Android), the source, `SHA256SUMS`, `ffmpeg-licence.json` with the Android target; `RELEASE_NOTES.md` as its text |
+| `formmark-ttfautohint` | none | `ttfautohint-1.8.4` | the first ttfautohint release, five triples, its source asset, record and `SHA256SUMS`; `RELEASE_NOTES.md` as its text |
 
 After each, the filled record goes into this repository and into the apps
 through pull requests, so the record in git is the one the release carries.
