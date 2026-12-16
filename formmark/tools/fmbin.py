@@ -14,7 +14,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
 REPO = "https://github.com/nodemode-dev/formai-binaries"
-TRIPLES = ("aarch64-apple-darwin", "x86_64-apple-darwin", "x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc")
+TRIPLES = ("aarch64-apple-darwin", "x86_64-apple-darwin", "x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc", "aarch64-linux-android")
 TAG = "ttfautohint-{release}"
 ARCHIVE = "ttfautohint-{release}-{triple}.tar.gz"
 FOLDER = "ttfautohint-{release}-{triple}"
@@ -31,6 +31,7 @@ MINIMUM_OS = {
     "x86_64-apple-darwin": "macOS 10.15",
     "x86_64-unknown-linux-gnu": "glibc 2.35",
     "x86_64-pc-windows-msvc": "Windows 10",
+    "aarch64-linux-android": "Android 14 (API level 34), arm64-v8a",
 }
 EPOCH = int(os.environ.get("SOURCE_DATE_EPOCH", "315532800"))
 

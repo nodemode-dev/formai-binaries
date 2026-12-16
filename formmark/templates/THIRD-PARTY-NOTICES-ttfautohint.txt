@@ -17,6 +17,9 @@ Parts and their licences
   FreeType {freetype}         FTL (chosen; FTL OR GPL-2.0-only upstream)
   HarfBuzz {harfbuzz}         Old MIT, HARFBUZZ-COPYING.txt
   gnulib (as bundled by ttfautohint {release})   LGPL-2.1-or-later, LGPL-2.1.txt
+  LLVM libc++ and libc++abi of NDK 28.2.13676358, Android builds only
+                              Apache-2.0 WITH LLVM-exception; linked statically, and the
+                              LLVM exception waives the notice for code compiled into a program
 
 Licence texts in this archive
   FTL.TXT                 The FreeType Project License

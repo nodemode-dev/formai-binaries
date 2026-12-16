@@ -47,8 +47,20 @@ A release is tagged `ffmpeg-<release>`: the FFmpeg version, as in `ffmpeg-7.1.5`
 | `ffmpeg-lgpl-7.1.5-x86_64-apple-darwin.tar.gz` | macOS, Intel |
 | `ffmpeg-lgpl-7.1.5-x86_64-unknown-linux-gnu.tar.gz` | Linux, x86_64 |
 | `ffmpeg-lgpl-7.1.5-x86_64-pc-windows-msvc.tar.gz` | Windows, x86_64 |
+| `ffmpeg-lgpl-7.1.5-aarch64-linux-android.tar.gz` | Android 14 (API level 34) and later, arm64, from the first release that carries it; see [Android](#android) |
 | `ffmpeg-7.1.5.tar.xz`, `libopus-1.6.1.tar.gz`, `libvpx-1.17.0.tar.gz` | the source these were built from |
 | `SHA256SUMS` | the SHA-256 of every asset |
+
+The table shows the names of `ffmpeg-7.1.5`; a later release puts its own name
+in the same place (`ffmpeg-lgpl-7.1.5-2-<triple>.tar.gz`).
+
+| Triple | Platform | Built by |
+| --- | --- | --- |
+| `aarch64-apple-darwin` | macOS 11 and later, Apple silicon | the build Mac |
+| `x86_64-apple-darwin` | macOS 11 and later, Intel | the build Mac |
+| `x86_64-unknown-linux-gnu` | Linux, x86_64, glibc 2.35 and later | `build/linux.sh`, `build` workflow |
+| `x86_64-pc-windows-msvc` | Windows, x86_64 | `build/windows-cross.sh`, `build` workflow |
+| `aarch64-linux-android` | Android 14 (API level 34) and later, arm64-v8a | `build/android.sh`, `build-android` workflow |
 
 Each archive holds one folder of the same name:
 
@@ -70,6 +82,72 @@ exactly these. `FORMCUT_FFMPEG_RELEASE` points an app at a mirror holding the
 same files, and is then the only source. On disk the apps keep the install folder
 `formcut-binaries/ffmpeg-<release>`, so a build that is already installed is found.
 
+## Android
+
+The Android build (`aarch64-linux-android`) comes from `build/android.sh`: the
+same pinned FFmpeg, libopus and libvpx and the same configure as the Linux build,
+cross-compiled with Android NDK 28.2.13676358 for API level 34, in the same
+archive layout. NVENC and VA-API do not exist on Android; `--enable-mediacodec` takes
+their place, so H.264 and HEVC are encoded and decoded by the device's own
+hardware through the system's `libmediandk`, which is not bundled. Every file is
+an AArch64 ELF aligned for 16 KB pages and needs only bundled libraries and
+public Android system libraries; the script refuses a build that does not.
+
+Android does not let an app run a program from its writable storage, so nothing
+here is downloaded at run time on Android. An app's `setup/build_android`
+downloads the archive when the APK is built, from the same address with the
+triple `aarch64-linux-android`, checks every file against the same record, and
+places the files flat in `jniLibs/arm64-v8a/`, where Android installs them as
+executable files in the app's `nativeLibraryDir` (with
+`android:extractNativeLibs="true"` and `packaging.jniLibs.useLegacyPackaging = true`):
+
+| In the archive | In `jniLibs/arm64-v8a/` |
+| --- | --- |
+| `ffmpeg-aarch64-linux-android` | `libffmpeg.so` |
+| `ffprobe-aarch64-linux-android` | `libffprobe.so` |
+| `lib-aarch64-linux-android/libavcodec.so` and the six other libraries | the same name: `libavcodec.so`, `libavdevice.so`, `libavfilter.so`, `libavformat.so`, `libavutil.so`, `libswresample.so`, `libswscale.so` |
+
+The two programs are position-independent executables (`-fPIE -pie`) built for
+API level 34; the app starts them from `nativeLibraryDir` as separate processes
+and never links them. Their RUNPATH is `$ORIGIN/lib-aarch64-linux-android:$ORIGIN`,
+so they find the libraries both in the archive's layout and flat in
+`nativeLibraryDir`; each library carries `$ORIGIN`. The libraries keep their
+names because the programs ask for them by name. `build/android.sh` refuses a
+build in which a program is not position-independent or a RUNPATH differs.
+
+Since every app reads one `release` from the record, the Android archive is
+published in a new release that carries all five targets. The `build-android`
+workflow builds Android, takes the four desktop builds from the archives of the
+release the record names (checked against its `SHA256SUMS` and against the
+record before they are packed again, unchanged), records the Android build with
+`update_record.py` and packs everything with `pack_release.py`. Run it from
+Actions with the new release name (for `ffmpeg-7.1.5-2` in the record,
+`7.1.5-3`); it uploads `ffmpeg-<release>-release` (the five archives, the
+source, `SHA256SUMS`, `RELEASE_NOTES.md`) and `ffmpeg-<release>-record` (the
+record with the Android target filled in). Put the record here and into each
+app through pull requests, then publish:
+
+```
+gh release create ffmpeg-7.1.5-3 path/to/release/* --title "ffmpeg 7.1.5 (LGPL) for the Form apps" --notes-file path/to/release/RELEASE_NOTES.md
+```
+
+`ffmpeg-7.1.5-2` and every other published release stay as they are. A desktop
+app that takes the new record downloads the same desktop files again under the
+new tag, once. An Android app's build stops while no release carries the
+Android archive, as its own build script says.
+
+Written offer of source for the Android archives: they are built from
+`ffmpeg-7.1.5.tar.xz`, `libopus-1.6.1.tar.gz` and `libvpx-1.17.0.tar.gz`, which
+the release that carries them holds as assets, with the configure line in the
+record and `build/android.sh` in this repository at the commit the release was
+built from. The source stays on that release page for at least three years after
+the last distribution of the build; if the page cannot be reached, write through
+https://github.com/nodemode-dev/formai-binaries/issues and the source will be sent
+for no more than the cost of distribution. The FFmpeg libraries are shared files
+in `lib-aarch64-linux-android/` (in an app, separate `.so` files in its
+`jniLibs`) and can be replaced with your own build, as the LGPL asks; an app
+that ships them puts this offer and `LGPL-2.1.txt` in its notices.
+
 ## Other apps
 
 This repository is being renamed formai-binaries, so that every form app pulls
@@ -79,6 +157,11 @@ tagged `energyplus-<release>`, and their records live under `formcad/`; see
 [`formcad/README.md`](formcad/README.md). They never touch the `ffmpeg-<release>`
 releases above. FormMark's ttfautohint releases, tagged `ttfautohint-<release>`,
 and their record live under `formmark/`; see [`formmark/README.md`](formmark/README.md).
+
+On Android, FormMark's ttfautohint is built for `aarch64-linux-android` by the
+`formmark-ttfautohint` workflow, which builds all five triples. FormCAD's
+workers (kernel, mesher, BIM and the DWG tools) are desktop only;
+[`formcad/README.md`](formcad/README.md#android) says why.
 
 ## Licences
 
@@ -122,6 +205,20 @@ The scripts and documents of this repository are Apache-2.0 ([`LICENSE`](LICENSE
 Never replace an asset under a tag that has been published. The apps pin every
 file by hash, so a changed build goes out as a new record in the apps and a new
 tag here.
+
+## Android releases to publish
+
+The Android builds are made by two workflows, each started by hand from
+Actions on `main` (Run workflow). Each uploads its release folder as an
+artifact; nothing is published until the owner runs `gh release create`.
+
+| Workflow | Input | Tag to publish | What it carries |
+| --- | --- | --- | --- |
+| `build-android` | `release`: `7.1.5-3` | `ffmpeg-7.1.5-3` | the five ffmpeg archives (the four desktop builds of `ffmpeg-7.1.5-2`, unchanged, and Android), the source, `SHA256SUMS`, `RELEASE_NOTES.md`; the record with the Android target as its own artifact |
+| `formmark-ttfautohint` | none | `ttfautohint-1.8.4` | the first ttfautohint release, five triples, its source asset, record and notes |
+
+After each, the filled record goes into this repository and into the apps
+through pull requests, so the record in git is the one the release carries.
 
 ## Checking a download
 

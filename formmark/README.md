@@ -10,7 +10,7 @@ Git holds text only. Every binary lives on a release of this repository, never i
 | --- | --- | --- | --- |
 | `ttfautohint` | ttfautohint 1.8.4, with FreeType 2.14.3 and HarfBuzz 15.2.0 built in | `ttfautohint-<release>` | `ttfautohint-<release>-<triple>.tar.gz` |
 
-Triples: `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-unknown-linux-gnu`, `x86_64-pc-windows-msvc`. A published tag is never replaced; a rebuild gets a new number such as `1.8.4-2`. The `ttfautohint-` prefix is FormMark's and never collides with `ffmpeg-`, `occt-`, `mesher-`, `bim-` or `dwg-`.
+Triples: `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-unknown-linux-gnu`, `x86_64-pc-windows-msvc`, `aarch64-linux-android`. A published tag is never replaced; a rebuild gets a new number such as `1.8.4-2`. The `ttfautohint-` prefix is FormMark's and never collides with `ffmpeg-`, `occt-`, `mesher-`, `bim-` or `dwg-`.
 
 ## Layout
 
@@ -24,7 +24,7 @@ The paths below are relative to `formmark/`.
 | `licences/` | `FTL.TXT` (from FreeType 2.14.3) and `HARFBUZZ-COPYING.txt` (from HarfBuzz 15.2.0), unedited; the LGPL 2.1 text is the repository's `LGPL-2.1.txt` |
 | `templates/` | the archive's `README.md`, `THIRD-PARTY-NOTICES.txt` and the release notes |
 | `LGPL-OFFER.txt`, `SOURCES.md` | the written offer of source, and where each source lives |
-| `../.github/workflows/formmark-ttfautohint.yml` | builds all four triples on native runners (Windows cross-compiled with mingw-w64), stages, records, packs, and uploads the release folder as an artifact |
+| `../.github/workflows/formmark-ttfautohint.yml` | builds all five triples on native runners (Windows cross-compiled with mingw-w64, Android with NDK 28.2.13676358), stages, records, packs, and uploads the release folder as an artifact |
 
 ## An archive
 
@@ -38,7 +38,7 @@ The record is published as a release asset beside the archives, never inside the
 
 ## Publishing a release
 
-1. Run the `formmark-ttfautohint` workflow on `main` (Actions, Run workflow). It uploads `formmark-ttfautohint-release` with the archives, the source asset, the record, `SHA256SUMS` and `RELEASE_NOTES.md`, and `formmark-ttfautohint-record` with the record filled for all four triples.
+1. Run the `formmark-ttfautohint` workflow on `main` (Actions, Run workflow). It uploads `formmark-ttfautohint-release` with the archives, the source asset, the record, `SHA256SUMS` and `RELEASE_NOTES.md`, and `formmark-ttfautohint-record` with the record filled for all five triples.
 2. Put the filled record into `formmark/records/` through a pull request, so the record in git is the one the release carries.
 3. Publish, as a release rather than a draft, since FormMark downloads anonymously:
 
@@ -57,7 +57,11 @@ python3 formmark/tools/fmbin.py check
 formmark/build/ttfautohint.sh x86_64-unknown-linux-gnu
 ```
 
-The build needs a C and C++ compiler, make, pkg-config, git, curl, Python 3 with meson and ninja, and for Windows the mingw-w64 cross compiler.
+The build needs a C and C++ compiler, make, pkg-config, git, curl, Python 3 with meson and ninja, for Windows the mingw-w64 cross compiler, and for Android NDK 28.2.13676358 named by `ANDROID_NDK_HOME`.
+
+## Android
+
+`formmark/build/ttfautohint.sh aarch64-linux-android` cross-compiles the same pinned sources with the NDK's clang for API level 34, with LLVM's libc++ linked in, so the program needs only Android's C library; the script refuses a build that needs anything else or is not a position-independent executable. Android does not let an app run a program from its writable storage, so FormMark's `setup/build_android` takes the archive when the APK is built, checks it against the record, and ships `ttfautohint` as `jniLibs/arm64-v8a/libttfautohint.so`, started from the app's `nativeLibraryDir` as a separate process. The archive, its notices and its written offer are those of the other triples; `THIRD-PARTY-NOTICES.txt` names libc++ for the Android build.
 
 ## Licence
 

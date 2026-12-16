@@ -126,6 +126,14 @@ def notes(record: dict, version: str, packed: list[str], skipped: list[str], sou
     for triple in packed:
         minimum = str(record["targets"][triple].get("minimum_os") or "").split(" (")[0]
         lines.append(f"| {triple} | `ffmpeg-lgpl-{version}-{triple}.tar.gz` | {minimum} |")
+    if "aarch64-linux-android" in packed:
+        lines += [
+            "",
+            "The Android archive is built with NDK 28.2.13676358 for API level 34 and uses MediaCodec for H.264 and HEVC.",
+            "An Android app takes it when its APK is built and ships the files in `jniLibs/arm64-v8a`:",
+            "`ffmpeg-aarch64-linux-android` as `libffmpeg.so`, `ffprobe-aarch64-linux-android` as `libffprobe.so`,",
+            "and each library of `lib-aarch64-linux-android/` under its own name.",
+        ]
     if skipped:
         lines += ["", "Not in this upload yet: " + ", ".join(f"`{triple}`" for triple in skipped) + "."]
     if sources:

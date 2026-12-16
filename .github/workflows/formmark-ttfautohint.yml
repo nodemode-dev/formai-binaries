@@ -20,6 +20,8 @@ jobs:
             runner: ubuntu-22.04
           - triple: x86_64-pc-windows-msvc
             runner: ubuntu-24.04
+          - triple: aarch64-linux-android
+            runner: ubuntu-24.04
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
     steps:
@@ -33,6 +35,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y build-essential pkg-config git curl
           if [ "${{ matrix.triple }}" = x86_64-pc-windows-msvc ]; then sudo apt-get install -y mingw-w64; fi
+          if [ "${{ matrix.triple }}" = aarch64-linux-android ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;28.2.13676358" >/dev/null
+            echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          fi
           pip install meson ninja
       - name: Toolchain (macOS)
         if: runner.os == 'macOS'
@@ -64,7 +70,7 @@ jobs:
           path: ${{ runner.temp }}/artifacts
       - name: Record every triple
         run: |
-          for triple in aarch64-apple-darwin x86_64-apple-darwin x86_64-unknown-linux-gnu x86_64-pc-windows-msvc; do
+          for triple in aarch64-apple-darwin x86_64-apple-darwin x86_64-unknown-linux-gnu x86_64-pc-windows-msvc aarch64-linux-android; do
             folder=$(ls -d "$RUNNER_TEMP/artifacts/staged-$triple"/staged/ttfautohint-*-"$triple")
             mkdir -p "$RUNNER_TEMP/staged"
             cp -R "$folder" "$RUNNER_TEMP/staged/"

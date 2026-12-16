@@ -3,7 +3,8 @@ set -euo pipefail
 
 usage() {
   echo "usage: formmark/build/ttfautohint.sh <triple>" >&2
-  echo "  triples: aarch64-apple-darwin x86_64-apple-darwin x86_64-unknown-linux-gnu x86_64-pc-windows-msvc" >&2
+  echo "  triples: aarch64-apple-darwin x86_64-apple-darwin x86_64-unknown-linux-gnu x86_64-pc-windows-msvc aarch64-linux-android" >&2
+  echo "  aarch64-linux-android needs NDK 28.2.13676358 in ANDROID_NDK_HOME or NDK_HOME" >&2
   exit 2
 }
 
@@ -12,6 +13,7 @@ TRIPLE=$1
 case "$TRIPLE" in
   aarch64-apple-darwin|x86_64-apple-darwin|x86_64-unknown-linux-gnu) CROSS="" ;;
   x86_64-pc-windows-msvc) CROSS=x86_64-w64-mingw32 ;;
+  aarch64-linux-android) CROSS=aarch64-linux-android ;;
   *) usage ;;
 esac
 
@@ -55,7 +57,34 @@ tar -xf "$TA_TAR" -C "$SRC"
 HOST_ARGS=()
 MESON_CROSS=()
 EXE=""
-if [ -n "$CROSS" ]; then
+STRIP_TOOL=${CROSS:+$CROSS-}strip
+OBJDUMP_TOOL=${CROSS:+$CROSS-}objdump
+COMPILER="${CROSS:+$CROSS-}${CXX:-g++}"
+if [ "$TRIPLE" = aarch64-linux-android ]; then
+  NDK=${ANDROID_NDK_HOME:-${NDK_HOME:-}}
+  [ -n "$NDK" ] && grep -q "^Pkg.Revision = 28.2.13676358\$" "$NDK/source.properties" 2>/dev/null || { echo "set ANDROID_NDK_HOME to NDK 28.2.13676358" >&2; exit 1; }
+  TC=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin
+  export CC=$TC/aarch64-linux-android34-clang CXX=$TC/aarch64-linux-android34-clang++ AR=$TC/llvm-ar RANLIB=$TC/llvm-ranlib
+  STRIP_TOOL=$TC/llvm-strip
+  OBJDUMP_TOOL=$TC/llvm-objdump
+  COMPILER=$CXX
+  HOST_ARGS=(--host="$CROSS")
+  cat > "$WORK/android.ini" <<EOF
+[binaries]
+c = '$CC'
+cpp = '$CXX'
+ar = '$AR'
+strip = '$STRIP_TOOL'
+pkg-config = 'pkg-config'
+
+[host_machine]
+system = 'android'
+cpu_family = 'aarch64'
+cpu = 'aarch64'
+endian = 'little'
+EOF
+  MESON_CROSS=(--cross-file "$WORK/android.ini")
+elif [ -n "$CROSS" ]; then
   HOST_ARGS=(--host="$CROSS")
   EXE=.exe
   cat > "$WORK/mingw.ini" <<EOF
@@ -108,13 +137,15 @@ echo "== HarfBuzz $HARFBUZZ_VERSION, static, with FreeType and nothing else"
 
 echo "== ttfautohint $TTFAUTOHINT_VERSION, the command line program only"
 STATIC_LINK=""
+TA_CACHE=()
 case "$TRIPLE" in
   x86_64-unknown-linux-gnu) STATIC_LINK="-static-libstdc++ -static-libgcc" ;;
   x86_64-pc-windows-msvc) STATIC_LINK="-static" ;;
+  aarch64-linux-android) STATIC_LINK="-static-libstdc++ -Wl,-z,max-page-size=16384"; TA_CACHE=(ac_cv_have_decl_strerror_r=no) ;;
 esac
 (
   cd "$SRC/ttfautohint-$TTFAUTOHINT_VERSION"
-  LDFLAGS="$LDFLAGS $STATIC_LINK" ./configure --prefix="$PREFIX" "${HOST_ARGS[@]}" \
+  LDFLAGS="$LDFLAGS $STATIC_LINK" ./configure --prefix="$PREFIX" "${HOST_ARGS[@]}" "${TA_CACHE[@]}" \
     --enable-static --disable-shared --without-qt --without-doc >"$WORK/ttfautohint-configure.out"
   make -j"$JOBS" >/dev/null
   make install >/dev/null
@@ -131,7 +162,7 @@ if [ -z "$CROSS" ]; then
   strip "$STAGE/ttfautohint$EXE" 2>/dev/null || strip -x "$STAGE/ttfautohint$EXE"
   "$STAGE/ttfautohint$EXE" --version | head -1
 else
-  "$CROSS-strip" "$STAGE/ttfautohint$EXE"
+  "$STRIP_TOOL" "$STAGE/ttfautohint$EXE"
 fi
 
 case "$TRIPLE" in
@@ -144,8 +175,14 @@ case "$TRIPLE" in
     otool -L "$STAGE/ttfautohint" | tail -n +2 | awk '{print $1}' | while read -r lib; do
       case "$lib" in /usr/lib/libSystem.B.dylib|/usr/lib/libc++.1.dylib) ;; *) echo "ttfautohint needs $lib, which macOS does not have" >&2; exit 1 ;; esac
     done ;;
+  aarch64-linux-android)
+    "$TC/llvm-readelf" -h "$STAGE/ttfautohint" | grep "Type:.*DYN" >/dev/null || { echo "ttfautohint is not a position-independent executable" >&2; exit 1; }
+    NEEDED=$("$OBJDUMP_TOOL" -p "$STAGE/ttfautohint" | awk '/NEEDED/ {print $2}' | sort | tr '\n' ' ')
+    for lib in $NEEDED; do
+      case "$lib" in libc.so|libm.so|libdl.so) ;; *) echo "ttfautohint needs $lib, which is not part of Android's C library" >&2; exit 1 ;; esac
+    done ;;
   x86_64-pc-windows-msvc)
-    NEEDED=$("$CROSS-objdump" -p "$STAGE/ttfautohint.exe" | awk '/DLL Name/ {print tolower($3)}' | sort | tr '\n' ' ')
+    NEEDED=$("$OBJDUMP_TOOL" -p "$STAGE/ttfautohint.exe" | awk '/DLL Name/ {print tolower($3)}' | sort | tr '\n' ' ')
     for lib in $NEEDED; do
       case "$lib" in kernel32.dll|msvcrt.dll|user32.dll|advapi32.dll|api-ms-win-*) ;; *) echo "ttfautohint.exe needs $lib, which Windows does not have" >&2; exit 1 ;; esac
     done ;;
@@ -156,6 +193,6 @@ esac
   echo "ttfautohint $TTFAUTOHINT_VERSION $TTFAUTOHINT_PIN"
   echo "freetype $FREETYPE_VERSION $FREETYPE_PIN"
   echo "harfbuzz $HARFBUZZ_VERSION $HARFBUZZ_PIN"
-  echo "compiler $(${CROSS:+$CROSS-}${CXX:-g++} --version 2>/dev/null | head -1 || c++ --version | head -1)"
+  echo "compiler $($COMPILER --version 2>/dev/null | head -1 || c++ --version | head -1)"
 } > "$WORK/build.out"
 echo "== done: $STAGE/ttfautohint$EXE"
