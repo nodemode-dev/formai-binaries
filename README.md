@@ -174,17 +174,17 @@ FormMorpheus share: FormPath's document engine, its drawing and editing tools,
 their cursors, icons and option descriptors, and their strings in 25
 languages, with a registry where every tool says which kinds of object it
 acts on. It is source, not a build, and it is published like the binaries:
-the tag `formvector-<version>` carries `formvector-<version>.tar.gz` (one top
+the tag `formvector-<version>` carries `formvector-<version>.tar`, uncompressed so its hash does not depend on a zlib (one top
 folder `formvector-<version>/` with the source, `LICENSE` and
 `THIRD-PARTY-NOTICES.txt`), the record `formvector-<version>.json` and
 `SHA256SUMS`. The record is also committed as
 `formvector/records/formvector-<version>.json`.
 
 An app carries a copy of the record, downloads
-`https://github.com/nodemode-dev/formai-binaries/releases/download/formvector-<version>/formvector-<version>.tar.gz`,
+`https://github.com/nodemode-dev/formai-binaries/releases/download/formvector-<version>/formvector-<version>.tar`,
 checks its SHA-256 against the record, and unpacks the top folder to its
 vendor folder; if the hash differs, nothing is installed.
-`FORMVECTOR_ARCHIVE=/path/to/formvector-<version>.tar.gz` makes it use a local
+`FORMVECTOR_ARCHIVE=/path/to/formvector-<version>.tar` makes it use a local
 archive instead, still checked against the record. The app resolves
 `@formai/vector` to that folder through a path alias.
 

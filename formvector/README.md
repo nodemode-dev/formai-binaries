@@ -6,7 +6,7 @@ Git holds the source. The release archive lives on the [releases](https://github
 
 | Tag | Assets |
 | --- | --- |
-| `formvector-<version>` | `formvector-<version>.tar.gz`, `formvector-<version>.json` (the record), `SHA256SUMS` |
+| `formvector-<version>` | `formvector-<version>.tar`, `formvector-<version>.json` (the record), `SHA256SUMS` |
 
 A published tag is never replaced; a change goes out as a new version.
 
@@ -55,9 +55,9 @@ A tool may carry its own `acts`; FormPath's tools take theirs from `tools/acts.t
 
 1. Carry a copy of the record (`frontend/formvector.json` in FormPath). The app reads `version`, `asset` and `sha256`.
 2. A setup script downloads
-   `https://github.com/nodemode-dev/formai-binaries/releases/download/formvector-<version>/formvector-<version>.tar.gz`,
+   `https://github.com/nodemode-dev/formai-binaries/releases/download/formvector-<version>/formvector-<version>.tar`,
    checks its SHA-256 against the record, and unpacks the contents of the one top folder `formvector-<version>/` to `frontend/vendor/formvector/`, which git ignores. If the hash differs, nothing is installed and the script says so.
-3. `FORMVECTOR_ARCHIVE=/path/to/formvector-<version>.tar.gz` makes the script use that file instead of the download, for a version not yet published. It is still checked against the record's hash.
+3. `FORMVECTOR_ARCHIVE=/path/to/formvector-<version>.tar` makes the script use that file instead of the download, for a version not yet published. It is still checked against the record's hash.
 4. The app's npm `preinstall` or `prebuild` and its CI run the script.
 5. TypeScript and Vite resolve `@formai/vector` to `frontend/vendor/formvector/index.ts` and `@formai/vector/*` to the files under it, through a path alias.
 6. The app installs `paper` 0.12.18 itself; the engine imports `paper/dist/paper-core`.
@@ -88,7 +88,7 @@ The typecheck covers the library and its extras on their own, with no app around
 5. After the merge, push the tag `formvector-<version>` on the merge commit. The workflow checks the tag against `package.json`, refuses if that release exists, checks the record again, and publishes the archive, the record and `SHA256SUMS`.
 6. Copy the record into each app (`frontend/formvector.json`) through a pull request, so the app pins the new hash.
 
-The archive is reproducible: the same commit gives the same bytes and the same SHA-256 (entries sorted, times, owners and groups 0, files 0644, folders 0755, gzip with no name or time). The record also keeps `tar_sha256`, the hash of the tar inside, so a difference made only by another zlib can be told from a change of content.
+The archive is reproducible: the same commit gives the same bytes and the same SHA-256 (entries sorted, times, owners and groups 0, files 0644, folders 0755). It is an uncompressed tar on purpose: gzip's bytes depend on the zlib that writes them (CI's stock zlib and zlib-ng gave different `.tar.gz` files from the same content), and the record has to match the archive CI publishes.
 
 ## Licence
 

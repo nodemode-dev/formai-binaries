@@ -19,15 +19,15 @@
 
 ## A release
 
-The tag `formvector-<version>` carries `formvector-<version>.tar.gz`, the record `formvector-<version>.json` and `SHA256SUMS`. The archive holds one folder, `formvector-<version>/`, with `index.ts`, `package.json`, `tsconfig.json`, `README.md`, `LICENSE`, `THIRD-PARTY-NOTICES.txt` and the folders `engine`, `tools`, `ui`, `i18n` and `extras`. The record names the version, the asset, its SHA-256 (and the SHA-256 of the tar inside), the file count, the source commit and the licence. The record is beside the archive, never inside it.
+The tag `formvector-<version>` carries `formvector-<version>.tar`, the record `formvector-<version>.json` and `SHA256SUMS`. The archive holds one folder, `formvector-<version>/`, with `index.ts`, `package.json`, `tsconfig.json`, `README.md`, `LICENSE`, `THIRD-PARTY-NOTICES.txt` and the folders `engine`, `tools`, `ui`, `i18n` and `extras`. The record names the version, the asset, its SHA-256, the file count, the source commit and the licence. The record is beside the archive, never inside it.
 
-The archive is reproducible: `pack.py` reads the files from git at a commit, sorts them, sets every time, owner and group to 0 and gzips with no name or time, so the same commit gives the same SHA-256.
+The archive is reproducible: `pack.py` reads the files from git at a commit, sorts them, sets every time, owner and group to 0 and leaves the tar uncompressed, so the same commit gives the same SHA-256 on any machine. gzip is left out because its bytes depend on the zlib that writes them.
 
 ## How an app uses it
 
 1. It carries a copy of the record (FormPath: `frontend/formvector.json`).
-2. Its setup script downloads `https://github.com/nodemode-dev/formai-binaries/releases/download/formvector-<version>/formvector-<version>.tar.gz`, checks the SHA-256 against the record, and unpacks the top folder to `frontend/vendor/formvector/`, which git ignores. If the hash differs, nothing is installed.
-3. `FORMVECTOR_ARCHIVE=/path/to/formvector-<version>.tar.gz` uses a local archive instead, for a version not yet published, still checked against the record.
+2. Its setup script downloads `https://github.com/nodemode-dev/formai-binaries/releases/download/formvector-<version>/formvector-<version>.tar`, checks the SHA-256 against the record, and unpacks the top folder to `frontend/vendor/formvector/`, which git ignores. If the hash differs, nothing is installed.
+3. `FORMVECTOR_ARCHIVE=/path/to/formvector-<version>.tar` uses a local archive instead, for a version not yet published, still checked against the record.
 4. npm `preinstall` or `prebuild` and the app's CI run the script; TypeScript and Vite resolve `@formai/vector` to the vendor folder through a path alias.
 5. The app installs `paper` 0.12.18, calls `setFontSource` at boot, and its text editor sets `typing.editor`.
 
