@@ -1,7 +1,7 @@
-import { geomBounds } from './bounds';
+import { geomBounds, visualBounds } from './bounds';
 import { childrenOf } from './doc';
 import { effectPath, strokeOutline } from './effects';
-import { toSvgD } from './geometry';
+import { emptyRect, inflate, toSvgD, unionRect } from './geometry';
 import { lowerDoc } from './kinds';
 import { liveChildren } from './live';
 import { cssColor, resolvePaint } from './paint';
@@ -103,7 +103,24 @@ class Writer {
     return (childrenOf(n) ?? []).flatMap((c) => this.geometry(c));
   }
 
-  kids(nodes: VNode[]): string { return nodes.map((c) => this.node(c)).join(''); }
+  kids(nodes: VNode[]): string {
+    const clips = (n: VNode): boolean => n.kind === 'layer' && !!n.clipBelow;
+    if (!nodes.some(clips)) return nodes.map((c) => this.node(c)).join('');
+    let out = '';
+    for (let i = 0; i < nodes.length; i++) {
+      const base = nodes[i];
+      let j = i + 1;
+      while (j < nodes.length && clips(nodes[j])) j++;
+      const below = this.node(base), run = nodes.slice(i + 1, j).filter((k) => !k.hidden);
+      out += below;
+      i = j - 1;
+      if (!run.length || !below) continue;
+      const b = inflate(run.reduce((r, k) => unionRect(r, visualBounds(this.doc, k)), emptyRect()), 2), id = this.id('mk');
+      this.defs.push(`<mask id="${id}" mask-type="alpha" maskUnits="userSpaceOnUse" x="${num(b.x, this.p)}" y="${num(b.y, this.p)}" width="${num(b.w, this.p)}" height="${num(b.h, this.p)}">${below}</mask>`);
+      out += `<g mask="url(#${id})">${run.map((k) => this.node(k)).join('')}</g>`;
+    }
+    return out;
+  }
 
   node(n: VNode): string {
     if (n.hidden) return '';
@@ -126,7 +143,7 @@ class Writer {
 export function docSvg(doc: Doc, o: DocSvgOptions): string {
   const p = o.precision ?? 3, src = lowerDoc(doc, { guides: o.guides }), w = new Writer(src, p);
   const vb = o.viewBox ?? src.artboards[0] ?? { x: 0, y: 0, w: o.width, h: o.height };
-  const body = src.layers.map((l) => w.node(l)).join('');
+  const body = w.kids(src.layers);
   const bg = o.background ? `<rect x="${num(vb.x, p)}" y="${num(vb.y, p)}" width="${num(vb.w, p)}" height="${num(vb.h, p)}" fill="${esc(o.background)}"/>` : '';
   const defs = w.defs.length ? `<defs>${w.defs.join('')}</defs>` : '';
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${num(o.width, p)}" height="${num(o.height, p)}" viewBox="${num(vb.x, p)} ${num(vb.y, p)} ${num(vb.w, p)} ${num(vb.h, p)}">${defs}${bg}${body}</svg>`;
