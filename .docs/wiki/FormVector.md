@@ -33,7 +33,13 @@ The archive is reproducible: `pack.py` reads the files from git at a commit, sor
 
 ## Kinds
 
-Every tool has `acts`, a list of `ActKind`: FormPath's node kinds (`layer`, `group`, `path`, `compound`, `text`, `image`, `symbol`, `blend`, `envelope`, `mesh`, `repeat`) and `shape` (a path with a live shape), `canvas` (makes new objects) and `view` (acts on the view). `canAct(id, nodes)` and `toolsActingOn(nodes)` let an app dim the tools that cannot act on the selection.
+Every tool has `acts`, a list of `ActKind`: the node kinds (`layer`, `group`, `path`, `compound`, `stroke`, `text`, `image`, `symbol`, `blend`, `envelope`, `mesh`, `repeat`) and `shape` (a path with a live shape), `canvas` (makes new objects) and `view` (acts on the view). `canAct(id, nodes)` and `toolsActingOn(nodes)` let an app dim the tools that cannot act on the selection, and `convertToPath` gives the one-click conversion.
+
+Since 0.2.0 a brush stroke is a node kind of its own, `stroke`: a centre line of samples with a size, pressure, tapers and a brush style. `registerNodeKind` adds a kind that the engine renders, hit-tests, bounds and transforms as the path it gives; `lowerDoc` turns every such node into its path for an app's own exporter, and `docSvg` writes a document's vector art as SVG.
+
+## Seams for animating hosts
+
+FormMorpheus keys points per frame, so 0.2.0 adds `engine.replaceDocument` (a document in without a history step), `engine.commitHook` (sees and may change every commit before it is kept), the `commit` event, stable point ids (`engine.pointIds`, `keepPointIds`), `LayerNode.clipBelow` (a layer clipped by alpha to the one below) and `setDirectFalloff`. None of them changes what FormPath does unless it turns them on.
 
 ## Cutting a version
 

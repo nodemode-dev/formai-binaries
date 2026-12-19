@@ -17,7 +17,7 @@ The paths below are relative to `formvector/`.
 | Path | What it is |
 | --- | --- |
 | `index.ts` | the public entry: everything the engine exports, the registry, the kinds, the app seams, cursors, icons and strings |
-| `engine/` | the document model, geometry, path operations, paint, rendering to a 2D canvas, hit testing, history; FormPath's `frontend/src/engine/`, unchanged except an optional `ext` record on nodes and on the document |
+| `engine/` | the document model, geometry, path operations, paint, rendering to a 2D canvas, hit testing, history; FormPath's `frontend/src/engine/`, plus an optional `ext` record on nodes and on the document, the node-kind registry (`kinds.ts`), stable point ids (`point-ids.ts`), `docSvg` (`svg.ts`) and the host seams |
 | `tools/` | every FormPath tool, registered on import; FormPath's `frontend/src/tools/` with only their imports changed |
 | `tools/registry.ts` | `registerTool`, `Tool`, `ToolContext`, `OptionSpec` (the option bar descriptors), the kinds each tool acts on, and the panel registry; FormPath's `extensions/registry.ts` plus the kinds |
 | `tools/acts.ts` | the kinds each of FormPath's tools acts on, by tool id |
@@ -29,10 +29,11 @@ The paths below are relative to `formvector/`.
 | `strings.py` | copies the strings' rows from a FormPath checkout (`--check` compares) |
 | `records/formvector-<version>.json` | the record of each version |
 | `HASHOUT_LOG.md` | why things are the way they are |
+| `CHANGELOG.md` | what each version changed |
 
 ## Kinds
 
-Each tool says which kinds of object it acts on, so an app can dim a tool that cannot act on the selection, say why, and offer a conversion. `ActKind` is FormPath's node kind (`layer`, `group`, `path`, `compound`, `text`, `image`, `symbol`, `blend`, `envelope`, `mesh`, `repeat`) or one of `shape` (a path with a live shape), `canvas` (the tool makes new objects and needs no selection) and `view` (it acts on the view only). A stroke is not a kind of its own: it is an appearance item of a path, compound or text.
+Each tool says which kinds of object it acts on, so an app can dim a tool that cannot act on the selection, say why, and offer a conversion. `ActKind` is a node kind (`layer`, `group`, `path`, `compound`, `stroke`, `text`, `image`, `symbol`, `blend`, `envelope`, `mesh`, `repeat`) or one of `shape` (a path with a live shape), `canvas` (the tool makes new objects and needs no selection) and `view` (it acts on the view only). Since 0.2.0 a brush stroke is a node kind of its own, `stroke`; a path's outline stroke is still an appearance item of the path. `canConvertToPath(n)` and `convertToPath(n, doc)` give the one-click conversion for a node whose kind a tool does not take, and `extras.convertToStrokes(engine)` goes the other way.
 
 ```ts
 import { actsOf, canAct, toolsActingOn } from '@formai/vector';
@@ -42,12 +43,36 @@ canAct('scissors', engine.selected()); // false for a text object
 
 A tool may carry its own `acts`; FormPath's tools take theirs from `tools/acts.ts`.
 
+## Node kinds
+
+`registerNodeKind(module)` adds a kind of node. The engine renders, hit-tests, bounds, clips and outlines a node of that kind as the path `module.asPath(n, doc)` returns, transforms it with `module.transform(n, m)`, warps it with `mapPoints`, labels it with `label`, and lets Direct Selection edit `editPath(n)` and write it back with `withEditPath(n, d)`. `drawn(n, guides)` can hide a node or draw it faint, `migrate(n, doc)` turns an older node into this kind when a document opens (`migrateDoc`, run by `addProject` and `replaceDocument`), and `toPath(n, doc)` is its Convert to Path.
+
+The library registers one kind, `stroke` (in `extras/vbrush/node.ts`): `StrokeNode { kind: 'stroke'; pts; size; thin?; taper?; closed?; bstyle?; guide?; ids? }`, a centre line of samples `[x, y, pressure, ...]` with a size, a thinning, tapers and a brush style. Its fill item is the line's colour. A `guide` stroke is a gap line: it is not drawn, exported or printed, it is drawn at 35% when `RenderContext.guides` is set, and the Fill tool treats it as an edge. A 0.1.0 path that carries its centre line in `ext['formvector.vbrush']` opens as a stroke.
+
+Exporters that do not know a kind call `lowerDoc(doc, { guides? })` first: every node of a registered kind becomes its path, and guides are left out. `docSvg(doc, { width, height, viewBox?, precision?, guides?, background? })` writes the vector art of a document as SVG (layers, groups, clip groups, paths, compounds, strokes, live blends, envelopes and repeats, symbols and data-URL images; solid, gradient and pattern paints; caps, joins, dashes, alignment and width profiles; opacity and blend). Text and raster effects are the host's.
+
+## Seams for hosts
+
+| Seam | What it does |
+| --- | --- |
+| `engine.replaceDocument(doc, { selection?, keepAnchors? })` | Puts a document in the current project without a history step, for a host that keeps its own undo or shows another frame |
+| `engine.commitHook(name, before, after)` | Called on every commit (`edit` and `commitDrag`) before the document is kept; the document it returns is kept and pushed |
+| event `commit: { name, doc, merge }` | After each push; `merge` is true when the push merged into the step before |
+| `engine.pointIds`, `keepPointIds(before, after)` | Stable ids on path anchors (`Anchor.id`) and stroke samples (`StrokeNode.ids`): carried by index when the count is the same, by position otherwise, fresh and unique per node for new points |
+| `LayerNode.clipBelow` | A layer that draws only where the sibling below its run of `clipBelow` layers draws, by alpha; `renderNodes` draws a node list with it |
+| `setDirectFalloff(on, radius)` | Shows Direct Selection's Falloff field and turns it on; off by default |
+| `vectorLanguage(code)` | Maps `zh-CN`, `zh-SG`, `zh-TW`, `zh-HK`, `pt` and `no` to the tables' codes; `vectorStrings` and `extraStrings` accept them |
+
 ## Extras
 
 `extras/` holds features ported from FormMorpheus 0.91.0, registered like the other tools. Call `registerExtras(icons)` once at boot with the app's icon record; `@formai/vector` exports it, and the rest of `extras/index.ts` as `extras`.
 
-- **Vector Brush** (`vectorBrush`, Shift+F): a brush stroke that stays a stroke. Its width follows the pen (or the mouse's speed), the ends taper, Smooth or Rope steadies the line, and a line that ends where it began closes. The stroke is a path node holding its outline, with the centre line in `ext['formvector.vbrush']`; moves, scales and turns made by any tool carry onto the centre line, and an outline edited point by point becomes a plain path. Convert to Path, or Draw as Paths, gives the same smooth outline FormMorpheus gives.
-- **Magnet** (`magnet`, Shift+K): every point inside the circle follows the drag by (1-(d/r)^2)^3, most at the centre and none at the edge, with its handles. No points are added, so a sparse path shows corners where it bends. [ and ], Alt-drag or the Radius field change the radius, which is kept between sessions.
+- **Vector Brush** (`vectorBrush`, Shift+F): a brush stroke that stays a stroke. Its width follows the pen (or the mouse's speed), the ends taper, Smooth or Rope steadies the line, and a line that ends where it began closes. Each stroke is a `stroke` node: moves, scales and turns made by any tool change its centre line, and Direct Selection edits the centre line's points and the segments between them, not the outline. Snap reach (Off, Low, Medium, High) joins a new stroke's ends to path points, other stroke ends or the nearest line. Convert to Path, or Draw as Paths, gives the same smooth outline FormMorpheus gives.
+- **Stroke Eraser** (`strokeEraser`, Shift+Z): cuts brush strokes and fills along the drag; Erase is Cut Everything, Cut Lines, Cut Fills, Cut Picked or Whole Lines.
+- **Magnet** (`magnet`, Shift+K): every point inside the circle follows the drag by (1-(d/r)^2)^3, most at the centre and none at the edge, with its handles. On a brush stroke it pulls the samples. No points are added, so a sparse path shows corners where it bends. [ and ], Alt-drag or the Radius field change the radius, which is kept between sessions.
+- **Fill Tool** (`areaFill`, Shift+Y): a click fills the closed area under it, bounded by brush strokes and stroked paths together, with breaks of No, Small, Medium or Large gaps closed; Shift-drag fills every closed area in a lasso. A click on a filled shape recolors it.
+- **Close Gap Tool** (`closeGap`, Shift+U): a drag across an opening joins the two nearest line ends with a gap line (a `guide` stroke), so the Fill tool can close the area.
+- **Brush Strokes** (panel `brush-strokes`, Alt+Mod+K): Smooth Lines, Thicker, Thinner, Weld (two open strokes into one), Split (at the point picked with Direct Selection), Merge (a fill and its strokes into one shape), Convert to Path and Convert to Stroke.
 - **Linked Palette** (panel `linked-palette`, Alt+Mod+L): a color group of global swatches used as a palette. Palette from Selection links the selection's colors to new entries; editing an entry repaints everything linked to it; Delete Entry asks whether linked objects keep their color or move to another entry. Custom styles (brush profiles, stamps along a stroke, generated tiles) are kept in the document under `doc.ext['formvector.styles']`; editing one redraws every stroke and fill linked to it.
 - Strings: `extras/i18n/locales/<lang>.json`, loaded with `extraStrings(code)`.
 
