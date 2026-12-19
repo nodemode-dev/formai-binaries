@@ -1,0 +1,14 @@
+export * from './engine';
+export { registerTool, toolList, getTool, toolForShortcut, digitOf, dashed, toolHost, actsOf, kindsOf, canAct, toolsActingOn, registerPanel, panelList, getPanel } from './tools/registry';
+export type { ActKind, Tool, ToolContext, ToolPointer, ToolVariant, ViewInfo, SnapAt, OptionSpec, PanelModule, Paint as ToolPaint } from './tools/registry';
+export { TOOL_ACTS } from './tools/acts';
+export { typing, setFontSource, families, stylesOf, aliasesOf, type TypingEditor, type TypeRequest, type FontSource } from './tools/host';
+export { registerBuiltinTools } from './tools';
+export { CURSORS, cursorFor } from './ui/cursors';
+export { VECTOR_ICONS } from './ui/icons-vector';
+export { isMac } from './ui/platform';
+export { VECTOR_LANGUAGES, isVectorLanguage, vectorStrings, type VectorLanguage } from './i18n';
+export * as extras from './extras';
+export { registerExtras } from './extras';
+
+export const FORMVECTOR_VERSION = '0.1.0';

@@ -2,7 +2,8 @@
 
 The programs the Form apps depend on and do not carry in their installers,
 published as release archives for every app of the family to download and
-verify when it needs them. Today it holds three sets:
+verify when it needs them. Today it holds three sets of programs and one
+library:
 
 - **ffmpeg**, the LGPL builds the media apps use, one archive per platform.
   The rest of this page describes them.
@@ -14,6 +15,10 @@ verify when it needs them. Today it holds three sets:
 - **FormMark's ttfautohint**, the program that adds TrueType hinting to the
   fonts FormMark builds, under the FreeType License with LGPL gnulib code
   inside. It has its own folder and page: [`formmark/`](formmark/README.md).
+- **formvector**, the vector library FormPath and FormMorpheus share: the
+  document engine, the drawing and editing tools, their icons, settings and
+  strings, as TypeScript source under Apache-2.0. See [formvector](#formvector)
+  below and its page, [`formvector/`](formvector/README.md).
 
 A dependency another Form app needs later gets its own folder and its own
 release tags here in the same way.
@@ -162,6 +167,34 @@ On Android, FormMark's ttfautohint is built for `aarch64-linux-android` by the
 workers (kernel, mesher, BIM and the DWG tools) are desktop only;
 [`formcad/README.md`](formcad/README.md#android) says why.
 
+## formvector
+
+`formvector/` holds `@formai/vector`, the vector library FormPath and
+FormMorpheus share: FormPath's document engine, its drawing and editing tools,
+their cursors, icons and option descriptors, and their strings in 25
+languages, with a registry where every tool says which kinds of object it
+acts on. It is source, not a build, and it is published like the binaries:
+the tag `formvector-<version>` carries `formvector-<version>.tar`, uncompressed so its hash does not depend on a zlib (one top
+folder `formvector-<version>/` with the source, `LICENSE` and
+`THIRD-PARTY-NOTICES.txt`), the record `formvector-<version>.json` and
+`SHA256SUMS`. The record is also committed as
+`formvector/records/formvector-<version>.json`.
+
+An app carries a copy of the record, downloads
+`https://github.com/nodemode-dev/formai-binaries/releases/download/formvector-<version>/formvector-<version>.tar`,
+checks its SHA-256 against the record, and unpacks the top folder to its
+vendor folder; if the hash differs, nothing is installed.
+`FORMVECTOR_ARCHIVE=/path/to/formvector-<version>.tar` makes it use a local
+archive instead, still checked against the record. The app resolves
+`@formai/vector` to that folder through a path alias.
+
+`python3 formvector/pack.py` packs the committed tree reproducibly and writes
+the record; `--check` compares a fresh pack with the committed record. The
+`formvector` workflow typechecks the library and runs that check on every pull
+request that touches it, and on the tag `formvector-<version>` it publishes
+the release, refusing a release that exists. How to cut a version is in
+[`formvector/README.md`](formvector/README.md#cutting-a-new-version).
+
 ## Licences
 
 ffmpeg is built with `--disable-gpl --disable-nonfree`, so it is
@@ -175,6 +208,9 @@ record names every upstream download, its SHA-256 and the configure line of
 each target.
 
 The scripts and documents of this repository are Apache-2.0 ([`LICENSE`](LICENSE)).
+formvector is Apache-2.0 too ([`formvector/LICENSE`](formvector/LICENSE), FormPath's,
+the same owner); its one dependency, paper.js (MIT), is installed by each app
+and is not inside its archive.
 
 ## Publishing a build
 

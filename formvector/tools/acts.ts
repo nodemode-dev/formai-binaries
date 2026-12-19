@@ -1,0 +1,76 @@
+import type { ActKind } from './registry';
+
+const OBJECTS: readonly ActKind[] = ['group', 'path', 'compound', 'text', 'image', 'symbol', 'blend', 'envelope', 'mesh', 'repeat'];
+const PATHS: readonly ActKind[] = ['path', 'compound'];
+const WARPABLE: readonly ActKind[] = ['path', 'compound', 'group'];
+const MAKES: readonly ActKind[] = ['canvas'];
+const VIEW: readonly ActKind[] = ['view'];
+
+const GRAPHS = ['columnGraph', 'stackedColumnGraph', 'barGraph', 'stackedBarGraph', 'lineGraph', 'areaGraph', 'scatterGraph', 'pieGraph', 'radarGraph'];
+const SYMBOLISM = ['symbolShifter', 'symbolScruncher', 'symbolSizer', 'symbolSpinner', 'symbolStainer', 'symbolScreener', 'symbolStyler'];
+const SHAPES = ['rectangle', 'roundedRectangle', 'ellipse', 'polygon', 'star', 'flare', 'line', 'arc', 'spiral', 'rectGrid', 'polarGrid'];
+
+export const TOOL_ACTS: Readonly<Record<string, readonly ActKind[]>> = {
+  selection: [...OBJECTS, 'shape'],
+  direct: ['path', 'compound', 'shape', 'text', 'mesh', 'envelope'],
+  groupSelect: OBJECTS,
+  magicWand: OBJECTS,
+  lasso: ['path', 'compound', 'shape', 'mesh'],
+  pen: ['canvas', 'path'],
+  penAdd: PATHS,
+  penDelete: PATHS,
+  anchorPoint: PATHS,
+  curvature: ['canvas', 'path'],
+  ...Object.fromEntries(SHAPES.map((id) => [id, MAKES])),
+  pencil: ['canvas', 'path'],
+  smooth: PATHS,
+  pathEraser: PATHS,
+  join: ['path'],
+  shaper: ['canvas', 'group'],
+  paintbrush: ['canvas', 'path'],
+  blob: ['canvas', 'path', 'compound'],
+  eraser: WARPABLE,
+  scissors: ['path'],
+  knife: WARPABLE,
+  rotate: OBJECTS,
+  reflect: OBJECTS,
+  scale: OBJECTS,
+  shear: OBJECTS,
+  freeTransform: OBJECTS,
+  puppetWarp: OBJECTS,
+  reshape: PATHS,
+  width: ['path', 'compound', 'text'],
+  warp: WARPABLE,
+  twirl: WARPABLE,
+  pucker: WARPABLE,
+  bloat: WARPABLE,
+  scallop: WARPABLE,
+  crystallize: WARPABLE,
+  wrinkle: WARPABLE,
+  eyedropper: OBJECTS,
+  gradient: ['path', 'compound', 'text', 'group'],
+  mesh: ['path', 'mesh'],
+  shapeBuilder: PATHS,
+  livePaint: ['path', 'compound', 'group'],
+  livePaintSelect: ['group'],
+  intertwine: WARPABLE,
+  perspectiveGrid: VIEW,
+  perspectiveSelect: OBJECTS,
+  blend: ['path', 'compound', 'group', 'text', 'symbol', 'blend'],
+  symbolSprayer: ['canvas', 'symbol'],
+  ...Object.fromEntries(SYMBOLISM.map((id) => [id, ['symbol'] as readonly ActKind[]])),
+  ...Object.fromEntries(GRAPHS.map((id) => [id, ['canvas', 'group'] as readonly ActKind[]])),
+  measure: VIEW,
+  dimension: ['canvas', 'group'],
+  type: ['canvas', 'text'],
+  areaType: ['canvas', 'text', 'path'],
+  typePath: ['text', 'path'],
+  typeVertical: ['canvas', 'text'],
+  areaTypeVertical: ['canvas', 'text', 'path'],
+  typePathVertical: ['text', 'path'],
+  touchType: ['text'],
+  artboard: MAKES,
+  hand: VIEW,
+  rotateView: VIEW,
+  zoom: VIEW,
+};

@@ -1,0 +1,31 @@
+import { registerPanel, registerTool, type ExtraPanel, type ExtraTool } from './core';
+import { EXTRA_ICONS } from './icons';
+import { linkedPalettePanel } from './palette/panel';
+import { magnetTool } from './magnet/tool';
+import { vectorBrushTool } from './vbrush/tool';
+
+export { EXTRA_ICONS } from './icons';
+export { VBRUSH, isVStroke, vstrokeOf, makeVStroke, restroke, plainPath, strokeToAnchors, vstrokeToPath, type VStroke } from './vbrush/node';
+export { convertSelected, vectorBrushTool, brushSettings } from './vbrush/tool';
+export { strokeRings, finishStroke, BRUSH_PRESETS } from './vbrush/outline';
+export { magnetTool, magnetSettings, setMagnetRadius } from './magnet/tool';
+export { magnetWeight, magnetGrab, magnetNode, magnetTargets, MAGNET_HALF, MAGNET_MIN, MAGNET_MAX } from './magnet/magnet';
+export { linkedPalettePanel } from './palette/panel';
+export * from './palette/ops';
+export { STYLES_KEY, stylesOf, styleById, addStyle, patchStyle, deleteStyle, applyStyle, styleUse, nodesUsingStyle } from './styles/store';
+export { styleKinds, styleKind, registerStyleKind, type BrushStyle, type StyleKind } from './styles/kinds';
+export type { ExtraTool, ExtraPanel } from './core';
+export { EXTRA_LANGUAGES, extraStrings } from './i18n';
+
+export const EXTRA_TOOLS: readonly ExtraTool[] = [vectorBrushTool, magnetTool];
+export const EXTRA_PANELS: readonly ExtraPanel[] = [linkedPalettePanel];
+
+let registered = false;
+
+export function registerExtras(icons?: Record<string, string>): void {
+  if (icons) Object.assign(icons, EXTRA_ICONS);
+  if (registered) return;
+  registered = true;
+  for (const t of EXTRA_TOOLS) registerTool(t);
+  for (const p of EXTRA_PANELS) registerPanel(p);
+}
