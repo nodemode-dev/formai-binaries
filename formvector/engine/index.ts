@@ -50,6 +50,8 @@ import type { IntertwineSpec } from './types';
 import { cleanData, graphNode, graphSpec, GRAPH_TYPES, restyleText, seriesOfPart } from './graph';
 import { applyDataSetDoc, captureValues, kindFits, uniqueName, type ResolvedImage } from './variables';
 import { History } from './history';
+import { migrateDoc } from './kinds';
+import { keepPointIds } from './point-ids';
 import { withDefaults } from './color-management';
 import type { ColorSettings } from './types';
 import type { DataSet, GraphColumnDesign, GraphData, GraphSeriesType, GraphSpec, GraphType, Variable, VariableKind } from './types';
@@ -67,6 +69,9 @@ export { documentInfo, documentInfoText, type DocumentInfo } from './document-in
 export type { SymbolismArgs, SymbolismMethod, SymbolismOp } from './symbolism';
 export const SYMBOLISM_NAMES: Record<SymbolismOp, string> = { shift: 'Symbol Shifter', scrunch: 'Symbol Scruncher', size: 'Symbol Sizer', spin: 'Symbol Spinner', stain: 'Symbol Stainer', screen: 'Symbol Screener', style: 'Symbol Styler' };
 export { Viewport } from './viewport';
+export { registerNodeKind, nodeKind, nodeKinds, isKindNode, lowerNode, lowerDoc, canConvertToPath, convertToPath, editPath, withEditPath, migrateDoc, type NodeKindModule, type KindPart } from './kinds';
+export { keepPointIds } from './point-ids';
+export { docSvg, type DocSvgOptions } from './svg';
 
 export interface ViewFlags {
   outline: boolean; rulers: boolean; guides: boolean; guidesLocked: boolean; grid: boolean; smartGuides: boolean; smartLabels: boolean; smartMeasure: boolean; smartHighlight: boolean; smartSpacing: boolean; snapGrid: boolean; snapPoint: boolean;
@@ -164,7 +169,7 @@ export class Engine extends Emitter<EngineEvents> {
   }
 
   addProject(doc: Doc, name: string): Project {
-    const p = new Project(newId('d'), reflow(withDefaults(doc, this.colorDefaults)), name);
+    const p = new Project(newId('d'), reflow(migrateDoc(withDefaults(doc, this.colorDefaults))), name);
     p.viewport.width = this.viewSize.w || p.viewport.width;
     p.viewport.height = this.viewSize.h || p.viewport.height;
     const ab = doc.artboards[0];
@@ -198,13 +203,16 @@ export class Engine extends Emitter<EngineEvents> {
     if (this.dragBase) this.cancelDrag();
     try {
       const r = fn(p.doc, p);
-      const next = this.syncSymbolEdit(p, reflow('layers' in r ? r : r.doc)), sel = 'layers' in r ? undefined : r.select;
-      if (next === p.doc && sel === undefined) return false;
+      const made = this.syncSymbolEdit(p, reflow('layers' in r ? r : r.doc)), sel = 'layers' in r ? undefined : r.select;
+      if (made === p.doc && sel === undefined) return false;
+      const next = made === p.doc ? made : this.kept(name, p.doc, made);
       p.doc = next;
       if (sel) p.selection = new Set(sel);
       this.pruneSelection(p, opts.keepAnchors);
-      if (p.history.push(name, next, [...p.selection], opts.merge || (this.gestureDepth > 0 && this.gestureEdits > 0))) this.gestureEdits++;
+      const pushed = p.history.push(name, next, [...p.selection], opts.merge || (this.gestureDepth > 0 && this.gestureEdits > 0));
+      if (pushed) this.gestureEdits++;
       this.refresh();
+      if (pushed) this.emit('commit', { name, doc: next, merge: p.history.merged });
       return true;
     } catch (err) {
       this.notice(`${name}: ${message(err)}`, 'error');
@@ -267,17 +275,38 @@ export class Engine extends Emitter<EngineEvents> {
     const p = this.current;
     if (!p || !this.dragBase) return false;
     const changed = p.doc !== this.dragBase;
+    if (changed) p.doc = this.kept(this.dragName, this.dragBase, p.doc);
     this.dragBase = null;
     if (select) p.selection = new Set(select);
     this.pruneSelection(p);
-    if (changed) p.history.push(this.dragName, p.doc, [...p.selection]);
+    const pushed = changed && p.history.push(this.dragName, p.doc, [...p.selection]);
     const xf = this.dragXf;
     this.dragXf = null;
     if (changed && xf) { this.lastTransform = { m: xf.m, copy: xf.copy }; this.rec({ op: 'transform', m: xf.m, c: xf.c, copy: xf.copy, name: this.dragName }); }
     this.refresh();
+    if (pushed) this.emit('commit', { name: this.dragName, doc: p.doc, merge: p.history.merged });
     return changed;
   }
   cancelDrag(): void { const p = this.current; if (!p || !this.dragBase) return; p.doc = this.dragBase; this.dragBase = null; this.dragXf = null; this.refresh(); }
+
+  commitHook: ((name: string, before: Doc, after: Doc) => Doc) | null = null;
+  pointIds = false;
+  private kept(name: string, before: Doc, after: Doc): Doc {
+    let out = this.pointIds ? keepPointIds(before, after) : after;
+    if (this.commitHook) {
+      try { out = this.commitHook(name, before, out) ?? out; } catch (err) { this.notice(`${name}: ${message(err)}`, 'error'); }
+    }
+    return out;
+  }
+  replaceDocument(doc: Doc, opts: { selection?: string[]; keepAnchors?: boolean } = {}): void {
+    const p = this.current;
+    if (!p) return;
+    if (this.dragBase) { this.dragBase = null; this.dragXf = null; }
+    p.doc = reflow(migrateDoc(this.pointIds ? keepPointIds(p.doc, doc) : doc));
+    if (opts.selection) p.selection = new Set(opts.selection);
+    this.pruneSelection(p, opts.keepAnchors ?? true);
+    this.refresh();
+  }
 
   undo(steps = 1): boolean { const p = this.current; if (!p) return false; let s = null; for (let i = 0; i < steps; i++) s = p.history.undo() ?? s; if (!s) return false; this.restore(p, s.doc, s.selection); return true; }
   redo(steps = 1): boolean { const p = this.current; if (!p) return false; let s = null; for (let i = 0; i < steps; i++) s = p.history.redo() ?? s; if (!s) return false; this.restore(p, s.doc, s.selection); return true; }

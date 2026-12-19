@@ -9,6 +9,7 @@ export class History {
   private dropped = 0;
   private savedDoc: Doc | null;
   private dirty = false;
+  merged = false;
 
   constructor(doc: Doc) {
     this.states = [{ name: 'Open', doc, selection: [] }];
@@ -25,8 +26,9 @@ export class History {
   get modified(): boolean { return this.dirty || this.current.doc !== this.savedDoc; }
 
   push(name: string, doc: Doc, selection: string[], merge = false): boolean {
+    this.merged = false;
     if (doc === this.current.doc) { this.states[this.at] = { ...this.current, selection }; return false; }
-    if (merge && this.at > 0 && this.at === this.states.length - 1 && this.current.name === name) { this.states[this.at] = { name, doc, selection }; this.rev += 1; return true; }
+    if (merge && this.at > 0 && this.at === this.states.length - 1 && this.current.name === name) { this.states[this.at] = { name, doc, selection }; this.rev += 1; this.merged = true; return true; }
     this.states = this.states.slice(0, this.at + 1);
     this.states.push({ name, doc, selection });
     if (this.states.length > History.limit + 1) {
