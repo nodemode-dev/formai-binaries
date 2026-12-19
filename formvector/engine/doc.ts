@@ -1,6 +1,7 @@
 import { basicAppearance, BLACK, defaultSwatches, emptyAppearance, NONE, solid, WHITE } from './paint';
 import type { Artboard, ContainerNode, Doc, LayerNode, Units, VNode } from './types';
 import { clampArtboardSide } from './types';
+import { nodeKind } from './kinds';
 
 export const LAYER_COLORS = ['#4f80ff', '#ff4f4f', '#4fbf4f', '#4f4fff', '#ffd400', '#ff4fff', '#4fdfff', '#9f9f9f', '#ff8f2f', '#2f9f8f', '#9f4fff', '#bf8f4f'];
 
@@ -198,6 +199,7 @@ export function nodeLabel(n: VNode): string {
     case 'envelope': return 'Envelope';
     case 'mesh': return 'Mesh';
     case 'repeat': return `Repeat ${n.spec.kind[0].toUpperCase()}${n.spec.kind.slice(1)}`;
+    default: return nodeKind(n.kind)?.label?.(n) ?? `${n.kind[0].toUpperCase()}${n.kind.slice(1)}`;
   }
 }
 

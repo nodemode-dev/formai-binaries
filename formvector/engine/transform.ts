@@ -6,6 +6,7 @@ import { dimHandles, dimOffsetFor } from './dimension';
 import { transformIntertwine } from './intertwine';
 import { mapShaper } from './shaper';
 import { xfGraph } from './graph';
+import { nodeKind } from './kinds';
 import type { Appearance, AppearanceItem, DimensionSpec, Gradient, LiveShape, Mat, Paint, VNode } from './types';
 
 function xfDim(s: DimensionSpec, m: Mat): DimensionSpec {
@@ -83,5 +84,6 @@ export function transformNode<T extends VNode>(n: T, m: Mat, o: XfOpts = { strok
       const spec = s.kind === 'radial' ? (() => { const c = apply(m, s.cx, s.cy); return { ...s, cx: c.x, cy: c.y, radius: s.radius * matScale(m) }; })() : s.kind === 'mirror' ? (() => { const c = apply(m, s.cx, s.cy), a = (s.angle * Math.PI) / 180, vx = m[0] * -Math.sin(a) + m[2] * Math.cos(a), vy = m[1] * -Math.sin(a) + m[3] * Math.cos(a); return { ...s, cx: c.x, cy: c.y, angle: (Math.atan2(-vx, vy) * 180) / Math.PI }; })() : s;
       return { ...base, children: n.children.map((c) => transformNode(c, m, o)), spec } as T;
     }
+    default: { const k = nodeKind(n.kind); return (k ? k.transform(base, m) : base) as T; }
   }
 }
