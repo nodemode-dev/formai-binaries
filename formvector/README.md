@@ -42,6 +42,15 @@ canAct('scissors', engine.selected()); // false for a text object
 
 A tool may carry its own `acts`; FormPath's tools take theirs from `tools/acts.ts`.
 
+## Extras
+
+`extras/` holds features ported from FormMorpheus 0.91.0, registered like the other tools. Call `registerExtras(icons)` once at boot with the app's icon record; `@formai/vector` exports it, and the rest of `extras/index.ts` as `extras`.
+
+- **Vector Brush** (`vectorBrush`, Shift+F): a brush stroke that stays a stroke. Its width follows the pen (or the mouse's speed), the ends taper, Smooth or Rope steadies the line, and a line that ends where it began closes. The stroke is a path node holding its outline, with the centre line in `ext['formvector.vbrush']`; moves, scales and turns made by any tool carry onto the centre line, and an outline edited point by point becomes a plain path. Convert to Path, or Draw as Paths, gives the same smooth outline FormMorpheus gives.
+- **Magnet** (`magnet`, Shift+K): every point inside the circle follows the drag by (1-(d/r)^2)^3, most at the centre and none at the edge, with its handles. No points are added, so a sparse path shows corners where it bends. [ and ], Alt-drag or the Radius field change the radius, which is kept between sessions.
+- **Linked Palette** (panel `linked-palette`, Alt+Mod+L): a color group of global swatches used as a palette. Palette from Selection links the selection's colors to new entries; editing an entry repaints everything linked to it; Delete Entry asks whether linked objects keep their color or move to another entry. Custom styles (brush profiles, stamps along a stroke, generated tiles) are kept in the document under `doc.ext['formvector.styles']`; editing one redraws every stroke and fill linked to it.
+- Strings: `extras/i18n/locales/<lang>.json`, loaded with `extraStrings(code)`.
+
 ## How an app uses it
 
 1. Carry a copy of the record (`frontend/formvector.json` in FormPath). The app reads `version`, `asset` and `sha256`.
