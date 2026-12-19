@@ -1,4 +1,5 @@
 import { pathBounds, toSvgD, transformPath } from '../../engine/geometry';
+import { nodePath } from '../../engine/bounds';
 import { rgb, toRgb, type Doc, type Engine, type ExtraPanel, type OptionSpec, type PathData, type RGB, type VNode } from '../core';
 import { addStyle, applyStyle, deleteStyle, nodesUsingStyle, patchStyle, setParam, styleById, stylesOf, styleUse } from '../styles/store';
 import { pcolor, pnum, styleKind, styleKinds, type StyleParam } from '../styles/kinds';
@@ -7,7 +8,7 @@ function asPathOf(n: VNode): PathData {
   if (n.kind === 'path') return n.d;
   if (n.kind === 'compound') return n.children.flatMap((c) => c.d);
   if (n.kind === 'group' || n.kind === 'layer') return n.children.flatMap(asPathOf);
-  return [];
+  return nodePath(n) ?? [];
 }
 
 const S = { group: '', entry: '', relink: 'unlink', style: '', newKind: 'tapered' };
@@ -78,7 +79,7 @@ function options(e: Engine): OptionSpec[] {
 
 export const linkedPalettePanel: ExtraPanel = {
   id: 'linked-palette', label: 'Linked Palette', icon: 'xPalette', shortcut: 'Alt+Mod+L',
-  acts: ['path', 'compound', 'shape', 'text', 'group'],
+  acts: ['path', 'compound', 'shape', 'stroke', 'text', 'group'],
   hint: 'Global swatches as a linked palette: editing an entry repaints every object linked to it. Custom styles are kept in the document.',
   options,
 };

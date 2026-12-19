@@ -5,7 +5,7 @@ import { magnetTool } from './magnet/tool';
 import { vectorBrushTool } from './vbrush/tool';
 
 export { EXTRA_ICONS } from './icons';
-export { VBRUSH, isVStroke, vstrokeOf, makeVStroke, restroke, plainPath, strokeToAnchors, vstrokeToPath, type VStroke } from './vbrush/node';
+export { VBRUSH, isVStroke, vstrokeOf, makeVStroke, makeStroke, restroke, plainPath, strokeToAnchors, vstrokeToPath, strokeOutline, strokePath, centreLine, withCentreLine, withSamples, legacyStroke, strokeFromLegacy, type VStroke } from './vbrush/node';
 export { convertSelected, vectorBrushTool, brushSettings } from './vbrush/tool';
 export { strokeRings, finishStroke, BRUSH_PRESETS } from './vbrush/outline';
 export { magnetTool, magnetSettings, setMagnetRadius } from './magnet/tool';

@@ -1,8 +1,8 @@
-// A Vector Brush stroke is a path node whose `d` is the stroke's outline, with the centre line kept in
-// node.ext['formvector.vbrush']. `ref` holds a few outline points as they were drawn, so a move, scale or turn made
-// by any core tool is read back onto the centre line; an outline edited point by point is a plain path from then on.
+// A Vector Brush stroke is a `stroke` node: its centre line of samples (x, y, pressure), its size and shape, and its
+// brush style. The outline is made from those on demand. 0.1.0 kept a stroke as a path whose `d` was the outline, with
+// the centre line in node.ext['formvector.vbrush'] and `ref` to read moves back; such a path loads as a stroke node.
 import { polyToPath } from '../../engine/geometry';
-import { anchor, newId, type Doc, type Mat, type PathData, type PathNode, type VNode } from '../core';
+import { anchor, newId, registerNodeKind, type Anchor, type Doc, type Mat, type PathData, type PathNode, type Pt, type StrokeNode, type VNode } from '../core';
 import { styleById } from '../styles/list';
 import { styleKind, type BrushStyle } from '../styles/kinds';
 import { simplify, strokeRings, type Ring, type StrokeGeom } from './outline';
@@ -24,7 +24,6 @@ export function vstrokeOutline(g: StrokeGeom, s: BrushStyle | undefined): PathDa
 }
 
 const flat = (d: PathData): Array<{ x: number; y: number }> => d.flatMap((sp) => sp.pts);
-const REF = 8;
 
 function sumsOf(d: PathData): number[] {
   const s = [0, 0, 0, 0, 0, 0, 0];
@@ -35,12 +34,6 @@ function sumsOf(d: PathData): number[] {
     k++;
   }
   return s;
-}
-
-function refOf(d: PathData): { n: number; ref: number[]; sum: number[] } {
-  const pts = flat(d), n = pts.length, ref: number[] = [];
-  for (let k = 0; k < Math.min(REF, n); k++) { const i = Math.floor((k * n) / Math.min(REF, n)); ref.push(i, pts[i].x, pts[i].y); }
-  return { n, ref, sum: sumsOf(d) };
 }
 
 function sumsAgree(s: number[], m: Mat, d: PathData): boolean {
@@ -92,7 +85,7 @@ export function transformGeom<T extends VStroke>(g: T, m: Mat): T {
 
 const seen = new WeakMap<object, VStroke | null>();
 
-export function vstrokeOf(n: VNode | null | undefined): VStroke | null {
+export function legacyStroke(n: VNode | null | undefined): VStroke | null {
   if (!n || n.kind !== 'path') return null;
   const raw = n.ext?.[VBRUSH] as Stored | undefined;
   if (!raw || !Array.isArray(raw.pts) || typeof raw.size !== 'number') return null;
@@ -105,19 +98,98 @@ export function vstrokeOf(n: VNode | null | undefined): VStroke | null {
   return out;
 }
 
-export const isVStroke = (n: VNode | null | undefined): n is PathNode => !!vstrokeOf(n);
+export function vstrokeOf(n: VNode | null | undefined): VStroke | null {
+  if (!n || n.kind !== 'stroke') return null;
+  return { pts: n.pts, size: n.size, ...(n.thin !== undefined ? { thin: n.thin } : {}), ...(n.taper ? { taper: n.taper } : {}), ...(n.closed ? { closed: true } : {}), ...(n.bstyle ? { bstyle: n.bstyle } : {}) };
+}
 
-export function restroke(n: PathNode, g: VStroke, doc: Doc | null): PathNode {
-  const d = vstrokeOutline(g, styleById(doc, g.bstyle));
-  const geom: VStroke = { pts: g.pts, size: g.size, ...(g.thin !== undefined ? { thin: g.thin } : {}), ...(g.taper ? { taper: g.taper } : {}), ...(g.closed ? { closed: true } : {}), ...(g.bstyle ? { bstyle: g.bstyle } : {}) };
-  const out: PathNode = { ...n, d, rule: 'nonzero', live: undefined, ext: { ...(n.ext ?? {}), [VBRUSH]: { ...geom, ...refOf(d) } } };
-  seen.set(out, geom);
+export const isVStroke = (n: VNode | null | undefined): n is StrokeNode => !!n && n.kind === 'stroke';
+
+export function restroke(n: StrokeNode, g: VStroke, _doc?: Doc | null): StrokeNode {
+  const { thin: _t, taper: _p, closed: _c, bstyle: _b, ...rest } = n;
+  const out: StrokeNode = { ...rest, pts: g.pts, size: g.size, ...(g.thin !== undefined ? { thin: g.thin } : {}), ...(g.taper ? { taper: g.taper } : {}), ...(g.closed ? { closed: true } : {}), ...(g.bstyle ? { bstyle: g.bstyle } : {}) };
+  if (n.ids && n.ids.length * 3 !== g.pts.length) delete out.ids;
   return out;
 }
 
-export function makeVStroke(g: VStroke, base: Omit<PathNode, 'd' | 'rule' | 'kind'>, doc: Doc | null): PathNode {
-  return restroke({ ...base, kind: 'path', d: [], rule: 'nonzero' }, g, doc);
+export function makeVStroke(g: VStroke, base: Omit<StrokeNode, 'kind' | 'pts' | 'size'>, _doc?: Doc | null): StrokeNode {
+  return restroke({ ...base, kind: 'stroke', pts: [], size: g.size }, g);
 }
+
+const STROKE_FIELDS = ['kind', 'pts', 'size', 'thin', 'taper', 'closed', 'bstyle', 'guide', 'ids'] as const;
+
+function baseOf(n: StrokeNode): Omit<PathNode, 'kind' | 'd' | 'rule'> {
+  const out: Record<string, unknown> = { ...n };
+  for (const k of STROKE_FIELDS) delete out[k];
+  return out as unknown as Omit<PathNode, 'kind' | 'd' | 'rule'>;
+}
+
+const outlines = new WeakMap<StrokeNode, { style: unknown; path: PathNode }>();
+
+export const strokeOutline = (n: VNode, doc: Doc | null): PathData => (n.kind === 'stroke' ? strokePath(n, doc).d : []);
+export const makeStroke = (g: VStroke, base: Omit<StrokeNode, 'kind' | 'pts' | 'size'>): StrokeNode => makeVStroke(g, base);
+
+export function strokePath(n: StrokeNode, doc: Doc | null): PathNode {
+  const hit = outlines.get(n), style = doc ? styleById(doc, n.bstyle) : hit?.style;
+  if (hit && hit.style === style) return hit.path;
+  const path: PathNode = { ...baseOf(n), kind: 'path', d: vstrokeOutline(n, style as Parameters<typeof vstrokeOutline>[1]), rule: 'nonzero' };
+  outlines.set(n, { style, path });
+  return path;
+}
+
+export function centreLine(n: StrokeNode): PathData {
+  const pts: Anchor[] = [];
+  for (let k = 0, i = 0; k + 2 < n.pts.length; k += 3, i++) { const a = anchor(n.pts[k], n.pts[k + 1]); if (n.ids?.[i]) a.id = n.ids[i]; pts.push(a); }
+  return pts.length ? [{ closed: !!n.closed, pts }] : [];
+}
+
+function nearestPressure(n: StrokeNode, p: Pt): number {
+  let best = 1, bd = Infinity;
+  for (let k = 0; k + 2 < n.pts.length; k += 3) { const d = (n.pts[k] - p.x) ** 2 + (n.pts[k + 1] - p.y) ** 2; if (d < bd) { bd = d; best = n.pts[k + 2]; } }
+  return best;
+}
+
+export function withCentreLine(n: StrokeNode, d: PathData): StrokeNode {
+  const flat = d.flatMap((sp) => sp.pts), same = flat.length * 3 === n.pts.length;
+  const pts: number[] = [], ids: string[] = [];
+  flat.forEach((a, i) => { pts.push(a.x, a.y, same ? n.pts[i * 3 + 2] : nearestPressure(n, a)); if (a.id) ids.push(a.id); });
+  const out: StrokeNode = { ...n, pts };
+  if (ids.length === flat.length) out.ids = ids; else delete out.ids;
+  if (d.length === 1 && d[0].closed !== !!n.closed) { if (d[0].closed) out.closed = true; else delete out.closed; }
+  return out;
+}
+
+export function withSamples(n: StrokeNode, at: Pt[]): StrokeNode {
+  const pts = n.pts.slice();
+  at.forEach((p, i) => { if (i * 3 + 1 < pts.length) { pts[i * 3] = p.x; pts[i * 3 + 1] = p.y; } });
+  return { ...n, pts };
+}
+
+export function strokeFromLegacy(n: VNode): StrokeNode | null {
+  const g = legacyStroke(n);
+  if (!g || n.kind !== 'path') return null;
+  const { kind: _k, d: _d, rule: _r, live: _l, guide: _g, ...rest } = n;
+  const ext = { ...(n.ext ?? {}) };
+  delete ext[VBRUSH];
+  const base = { ...rest, ext: Object.keys(ext).length ? ext : undefined };
+  if (!base.ext) delete base.ext;
+  return restroke({ ...base, kind: 'stroke', pts: [], size: g.size }, g);
+}
+
+registerNodeKind<StrokeNode>({
+  kind: 'stroke',
+  label: (n) => (n.guide ? 'Gap Line' : 'Stroke'),
+  asPath: strokePath,
+  transform: (n, m) => transformGeom(n, m),
+  mapPoints: (n, f) => withSamples(n, Array.from({ length: Math.floor(n.pts.length / 3) }, (_, i) => f({ x: n.pts[i * 3], y: n.pts[i * 3 + 1] }))),
+  drawn: (n, guides) => (n.guide ? (guides ? 0.35 : 0) : 1),
+  editPath: centreLine,
+  withEditPath: withCentreLine,
+  points: (n) => Array.from({ length: Math.floor(n.pts.length / 3) }, (_, i) => ({ x: n.pts[i * 3], y: n.pts[i * 3 + 1] })),
+  withPoints: withSamples,
+  migrate: (n) => strokeFromLegacy(n),
+  toPath: (n) => vstrokeToPath(n, 0.75, false),
+});
 
 export function plainPath(n: PathNode): PathNode {
   if (!n.ext?.[VBRUSH]) return n;
@@ -143,9 +215,9 @@ export function strokeToAnchors(g: StrokeGeom, tol: number): PathData | null {
   return [{ closed: true, pts: pts.map((_, i) => autoSmooth(pts, i)) }];
 }
 
-export function vstrokeToPath(n: PathNode, tol: number, fresh = true): PathNode | null {
+export function vstrokeToPath(n: VNode, tol: number, fresh = true): PathNode | null {
   const g = vstrokeOf(n);
-  const d = g ? strokeToAnchors(g, tol) : null;
-  if (!d) return null;
-  return { ...plainPath(n), ...(fresh ? { id: newId('p') } : {}), d, rule: 'nonzero', live: undefined };
+  const d = g && n.kind === 'stroke' ? strokeToAnchors(g, tol) : null;
+  if (!d || n.kind !== 'stroke') return null;
+  return { ...baseOf(n), kind: 'path', ...(fresh ? { id: newId('p') } : {}), d, rule: 'nonzero' };
 }
