@@ -83,11 +83,11 @@ Convert to Path of a closed stroke keeps only the outside ring, and a styled str
 ## strokes, fill and erase
 
 ### index.ts · the 0.2.0 extras are opt-in
-- refers-to: index.ts :: registerExtras, EXTRAS_0_1
+- refers-to: index.ts :: registerExtras, EXTRA_TOOLS, EXTRA_PANELS, ALL_EXTRA_TOOLS, ALL_EXTRA_PANELS
 - kind: rationale
 - logged: v0.2.0 · 2026-12-19
 
-FormPath 0.74.0 calls `registerExtras(ICONS)`. Installed with a 0.2.0 pack, that call registered the Brush Strokes panel too, and FormPath's panel rail gained a tab (the only difference in the screenshot comparison). FormPath must behave the same on 0.2.0, so the plain call registers the 0.1.0 set only and `{ set: 'all' }` adds the Stroke Eraser, Fill, Close Gap and the Brush Strokes panel; registration is per id, so the two calls can follow each other.
+FormPath 0.74.0 calls `registerExtras(ICONS)` and builds its extra panel tabs from `EXTRA_PANELS`. Installed with a first 0.2.0 pack, its panel rail gained a Brush Strokes tab (the only difference in the screenshot comparison). FormPath must behave the same on 0.2.0, so `EXTRA_TOOLS` and `EXTRA_PANELS` keep the 0.1.0 set and the plain call registers only that; `ALL_EXTRA_TOOLS`, `ALL_EXTRA_PANELS` and `{ set: 'all' }` add the Stroke Eraser, Fill, Close Gap and the Brush Strokes panel. Registration is per id, so the two calls can follow each other.
 
 ### strokes/ops.ts, strokes/panel.ts · the Brush Strokes panel
 - refers-to: strokes/ops.ts :: smoothStroke, widthScaled, weldStrokes, splitStroke, pathToStroke; strokes/panel.ts :: strokeActionsPanel, weldSelected, splitSelected, mergeSelected, convertToStrokes

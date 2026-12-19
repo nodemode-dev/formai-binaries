@@ -28,16 +28,16 @@ export { smoothStroke, widthScaled, weldStrokes, splitStroke, pathToStroke, gapL
 export { strokeEraserTool, eraserSettings, eraseAlong } from './erase/tool';
 export { cutStroke, strokeTouched, ERASE_MODES, type EraseMode } from './erase/erase';
 
-export const EXTRA_TOOLS: readonly ExtraTool[] = [vectorBrushTool, strokeEraserTool, magnetTool, fillTool, closeGapTool];
-export const EXTRA_PANELS: readonly ExtraPanel[] = [linkedPalettePanel, strokeActionsPanel];
-
-export const EXTRAS_0_1: ReadonlySet<string> = new Set(['vectorBrush', 'magnet', 'linked-palette']);
+export const EXTRA_TOOLS: readonly ExtraTool[] = [vectorBrushTool, magnetTool];
+export const EXTRA_PANELS: readonly ExtraPanel[] = [linkedPalettePanel];
+export const ALL_EXTRA_TOOLS: readonly ExtraTool[] = [vectorBrushTool, strokeEraserTool, magnetTool, fillTool, closeGapTool];
+export const ALL_EXTRA_PANELS: readonly ExtraPanel[] = [linkedPalettePanel, strokeActionsPanel];
 
 const registered = new Set<string>();
 
 export function registerExtras(icons?: Record<string, string>, opts: { set?: '0.1' | 'all' } = {}): void {
   if (icons) Object.assign(icons, EXTRA_ICONS);
-  const want = (id: string): boolean => (opts.set === 'all' || EXTRAS_0_1.has(id)) && !registered.has(id);
-  for (const t of EXTRA_TOOLS) if (want(t.id)) { registered.add(t.id); registerTool(t); }
-  for (const p of EXTRA_PANELS) if (want(p.id)) { registered.add(p.id); registerPanel(p); }
+  const all = opts.set === 'all';
+  for (const t of all ? ALL_EXTRA_TOOLS : EXTRA_TOOLS) if (!registered.has(t.id)) { registered.add(t.id); registerTool(t); }
+  for (const p of all ? ALL_EXTRA_PANELS : EXTRA_PANELS) if (!registered.has(p.id)) { registered.add(p.id); registerPanel(p); }
 }
