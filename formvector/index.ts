@@ -8,5 +8,7 @@ export { CURSORS, cursorFor } from './ui/cursors';
 export { VECTOR_ICONS } from './ui/icons-vector';
 export { isMac } from './ui/platform';
 export { VECTOR_LANGUAGES, isVectorLanguage, vectorStrings, type VectorLanguage } from './i18n';
+export * as extras from './extras';
+export { registerExtras } from './extras';
 
 export const FORMVECTOR_VERSION = '0.1.0';

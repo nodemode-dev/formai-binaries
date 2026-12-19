@@ -56,6 +56,8 @@ def git(*args: str) -> bytes:
 
 def packed(path: str) -> bool:
     inner = path[len(FOLDER) + 1:]
+    if posixpath.basename(inner) == "HASHOUT_LOG.md":
+        return False
     return inner in TOP_FILES or inner.split("/", 1)[0] in TOP_FOLDERS and "/" in inner
 
 
