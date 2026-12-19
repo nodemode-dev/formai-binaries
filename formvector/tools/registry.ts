@@ -78,6 +78,25 @@ export function canAct(id: ToolId, nodes: readonly VNode[]): boolean {
 }
 export const toolsActingOn = (nodes: readonly VNode[]): Tool[] => toolList().filter((t) => canAct(t.id, nodes));
 
+export interface PanelModule {
+  id: string;
+  label: string;
+  icon: string;
+  acts: readonly ActKind[];
+  shortcut?: string;
+  order?: number;
+  options(engine: Engine): OptionSpec[];
+}
+
+const panels = new Map<string, PanelModule>();
+
+export function registerPanel(panel: PanelModule): void {
+  if (panels.has(panel.id)) throw new Error(`duplicate panel: ${panel.id}`);
+  panels.set(panel.id, panel);
+}
+export const panelList = (): PanelModule[] => [...panels.values()].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+export const getPanel = (id: string): PanelModule | undefined => panels.get(id);
+
 export function digitOf(e: KeyboardEvent): number | null {
   return e.code.startsWith('Digit') ? Number(e.code.slice(5)) : null;
 }

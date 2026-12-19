@@ -1,6 +1,6 @@
 export * from './engine';
-export { registerTool, toolList, getTool, toolForShortcut, digitOf, dashed, toolHost, actsOf, kindsOf, canAct, toolsActingOn } from './tools/registry';
-export type { ActKind, Tool, ToolContext, ToolPointer, ToolVariant, ViewInfo, SnapAt, OptionSpec, Paint as ToolPaint } from './tools/registry';
+export { registerTool, toolList, getTool, toolForShortcut, digitOf, dashed, toolHost, actsOf, kindsOf, canAct, toolsActingOn, registerPanel, panelList, getPanel } from './tools/registry';
+export type { ActKind, Tool, ToolContext, ToolPointer, ToolVariant, ViewInfo, SnapAt, OptionSpec, PanelModule, Paint as ToolPaint } from './tools/registry';
 export { TOOL_ACTS } from './tools/acts';
 export { typing, setFontSource, families, stylesOf, aliasesOf, type TypingEditor, type TypeRequest, type FontSource } from './tools/host';
 export { registerBuiltinTools } from './tools';

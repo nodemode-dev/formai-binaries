@@ -105,6 +105,7 @@ export interface NodeBase {
   part?: string;
   persp?: PerspAttach;
   smode?: ShapeMode;
+  ext?: Record<string, unknown>;
 }
 
 export type ShapeMode = 'add' | 'subtract' | 'intersect' | 'exclude';
@@ -251,6 +252,7 @@ export type Units = 'pt' | 'px' | 'mm' | 'cm' | 'in' | 'pc';
 export interface Doc {
   version: 1;
   title: string;
+  ext?: Record<string, unknown>;
   units: Units;
   colorMode: 'rgb' | 'cmyk';
   artboards: Artboard[];
