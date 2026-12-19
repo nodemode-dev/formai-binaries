@@ -3,6 +3,8 @@ import { EXTRA_ICONS } from './icons';
 import { linkedPalettePanel } from './palette/panel';
 import { magnetTool } from './magnet/tool';
 import { vectorBrushTool } from './vbrush/tool';
+import { closeGapTool, fillTool } from './fill/tool';
+import { strokeActionsPanel } from './strokes/panel';
 
 export { EXTRA_ICONS } from './icons';
 export { VBRUSH, isVStroke, vstrokeOf, makeVStroke, makeStroke, restroke, plainPath, strokeToAnchors, vstrokeToPath, strokeOutline, strokePath, centreLine, withCentreLine, withSamples, legacyStroke, strokeFromLegacy, type VStroke } from './vbrush/node';
@@ -17,8 +19,13 @@ export { styleKinds, styleKind, registerStyleKind, type BrushStyle, type StyleKi
 export type { ExtraTool, ExtraPanel } from './core';
 export { EXTRA_LANGUAGES, extraStrings } from './i18n';
 
-export const EXTRA_TOOLS: readonly ExtraTool[] = [vectorBrushTool, magnetTool];
-export const EXTRA_PANELS: readonly ExtraPanel[] = [linkedPalettePanel];
+export { fillTool, closeGapTool, fillSettings } from './fill/tool';
+export { fillAt, fillAllIn, wallNodes, FILL_GAPS, type FillResult } from './fill/fill';
+export { strokeActionsPanel, weldSelected, splitSelected, convertToStrokes } from './strokes/panel';
+export { smoothStroke, widthScaled, weldStrokes, splitStroke, pathToStroke, gapLine, makeGap, lineEnds } from './strokes/ops';
+
+export const EXTRA_TOOLS: readonly ExtraTool[] = [vectorBrushTool, magnetTool, fillTool, closeGapTool];
+export const EXTRA_PANELS: readonly ExtraPanel[] = [linkedPalettePanel, strokeActionsPanel];
 
 let registered = false;
 
