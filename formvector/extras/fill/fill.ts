@@ -7,6 +7,7 @@ import { cachedPath } from '../../engine/render';
 import { nodePath } from '../../engine/bounds';
 import { lowerNode } from '../../engine/kinds';
 import { simplify, type Ring } from '../vbrush/outline';
+import { brushIn } from '../vbrush/node';
 
 export type FillResult = { rings: Ring[] } | { error: 'leak' | 'line' | 'tiny' };
 export const FILL_GAPS: ReadonlyArray<readonly [number, string]> = [[0, 'No gap'], [3, 'Small gaps'], [8, 'Medium gaps'], [16, 'Large gaps']];
@@ -88,7 +89,7 @@ function chaikin(r: Ring, most: number): Ring {
 const strokeWidth = (n: VNode): number => n.ap.items.reduce((m, i) => (i.kind === 'stroke' && i.visible && i.paint.type !== 'none' ? Math.max(m, i.width) : m), 0);
 
 export function wallNodes(doc: Doc, skip?: Set<string>): VNode[] {
-  return allNodes(doc).filter((n) => !n.hidden && !skip?.has(n.id) && (n.kind === 'stroke' || ((n.kind === 'path' || n.kind === 'compound') && !(n.kind === 'path' && n.guide) && strokeWidth(n) > 0)) && isVisible(doc, n.id));
+  return allNodes(doc).filter((n) => !n.hidden && !skip?.has(n.id) && (n.kind === 'stroke' || !!brushIn(n) || ((n.kind === 'path' || n.kind === 'compound') && !(n.kind === 'path' && n.guide) && strokeWidth(n) > 0)) && isVisible(doc, n.id));
 }
 
 interface Mask { wall: Uint8Array; w: number; h: number; s: number; r: Rect }
@@ -100,9 +101,10 @@ function wallMask(doc: Doc, r: Rect, gap: number, skip?: Set<string>): Mask | nu
   if (!ctx) return null;
   ctx.setTransform(s, 0, 0, s, 1 - r.x * s, 1 - r.y * s);
   ctx.fillStyle = '#000'; ctx.strokeStyle = '#000'; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  for (const n of wallNodes(doc, skip)) {
-    if (n.kind === 'stroke') {
-      const lp = lowerNode(n, doc) as { d: PathData }, p = cachedPath(lp.d);
+  for (const node of wallNodes(doc, skip)) {
+    const n = brushIn(node);
+    if (n) {
+      const lp = (node.kind === 'path' ? node : lowerNode(n, doc)) as { d: PathData }, p = cachedPath(lp.d);
       ctx.fill(p, 'nonzero');
       if (gap > 0) { ctx.lineWidth = gap * 2; ctx.stroke(p); }
       if (n.pts.length >= 6) {
@@ -114,9 +116,9 @@ function wallMask(doc: Doc, r: Rect, gap: number, skip?: Set<string>): Mask | nu
       }
       continue;
     }
-    const d = nodePath(n);
+    const d = nodePath(node);
     if (!d) continue;
-    ctx.lineWidth = Math.max(0.5 / s, strokeWidth(n) + gap * 2);
+    ctx.lineWidth = Math.max(0.5 / s, strokeWidth(node) + gap * 2);
     ctx.stroke(cachedPath(d));
   }
   const img = ctx.getImageData(0, 0, w, h).data;

@@ -82,7 +82,7 @@ function options(e: Engine): OptionSpec[] {
 
 export const vectorBrushTool: ExtraTool = {
   id: 'vectorBrush', label: 'Vector Brush Tool', group: 'brush', order: 46, shortcut: 'Shift+F',
-  acts: ['canvas', 'stroke'],
+  acts: ['canvas', 'path', 'stroke'],
   icon: () => 'xVectorBrush',
   hint: () => 'Drag to draw a brush stroke that stays a stroke: its width follows the pen, and Convert to Path turns it into a path. Shift draws a straight line, [ and ] change the size.',
   cursor: () => CURSORS.pencil,

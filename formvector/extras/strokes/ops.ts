@@ -4,6 +4,7 @@ import { flattenSub } from '../../engine/geometry';
 import { firstStroke } from '../../engine/paint';
 import { allNodes, fill, newId, NONE, type Doc, type PathNode, type Pt, type StrokeNode, type VNode } from '../core';
 import { finishStroke } from '../vbrush/outline';
+import { brushIn, vstrokeOf } from '../vbrush/node';
 
 const r2 = (v: number): number => Math.round(v * 100) / 100;
 const count = (s: StrokeNode): number => Math.floor(s.pts.length / 3);
@@ -76,8 +77,9 @@ export function pathToStroke(n: PathNode, tol = 0.5): StrokeNode | null {
 
 export function lineEnds(doc: Doc): Array<{ p: Pt; id: string }> {
   const out: Array<{ p: Pt; id: string }> = [];
-  for (const n of allNodes(doc)) {
-    if (n.kind !== 'stroke' || n.closed || n.guide || n.hidden || n.pts.length < 6) continue;
+  for (const node of allNodes(doc)) {
+    const n = brushIn(node);
+    if (!n || n.closed || n.guide || node.hidden || n.pts.length < 6) continue;
     out.push({ p: sample(n, 0), id: n.id }, { p: sample(n, count(n) - 1), id: n.id });
   }
   return out;
@@ -104,5 +106,9 @@ export function makeGap(a: Pt, b: Pt, size: number): StrokeNode {
   return { id: newId('p'), kind: 'stroke', pts: [r2(a.x), r2(a.y), 1, r2(b.x), r2(b.y), 1], size: Math.max(1, size), thin: 0, guide: true, opacity: 1, blend: 'normal', ap: { items: [fill({ type: 'color', color: { kind: 'rgb', r: 0, g: 0, b: 0 } })], effects: [] } };
 }
 
-export const strokesIn = (doc: Doc, ids: Iterable<string>): StrokeNode[] => { const want = new Set(ids); return allNodes(doc).filter((n): n is StrokeNode => n.kind === 'stroke' && want.has(n.id)); };
-export const isPlainPath = (n: VNode | null | undefined): n is PathNode => !!n && n.kind === 'path' && !n.guide;
+export function strokesIn(doc: Doc, ids: Iterable<string>): Array<{ node: VNode; s: StrokeNode }> {
+  const want = new Set(ids), out: Array<{ node: VNode; s: StrokeNode }> = [];
+  for (const node of allNodes(doc)) { if (!want.has(node.id)) continue; const s = brushIn(node); if (s) out.push({ node, s }); }
+  return out;
+}
+export const isPlainPath = (n: VNode | null | undefined): n is PathNode => !!n && n.kind === 'path' && !n.guide && !vstrokeOf(n);

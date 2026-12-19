@@ -8,7 +8,8 @@ import { strokeEraserTool } from './erase/tool';
 import { strokeActionsPanel } from './strokes/panel';
 
 export { EXTRA_ICONS } from './icons';
-export { VBRUSH, isVStroke, vstrokeOf, makeVStroke, makeStroke, restroke, plainPath, strokeToAnchors, vstrokeToPath, strokeOutline, strokePath, centreLine, withCentreLine, withSamples, legacyStroke, strokeFromLegacy, type VStroke } from './vbrush/node';
+export { VBRUSH, isVStroke, vstrokeOf, makeVStroke, makeStroke, restroke, plainPath, strokeToAnchors, vstrokeToPath, strokeOutline, strokePath, centreLine, withCentreLine, withSamples, legacyStroke, strokeFromLegacy, setStrokeKind, strokeMode, brushIn, brushOut, type BrushNode, type VStroke } from './vbrush/node';
+import { setStrokeKind } from './vbrush/node';
 export { convertSelected, vectorBrushTool, brushSettings } from './vbrush/tool';
 export { strokeRings, finishStroke, BRUSH_PRESETS } from './vbrush/outline';
 export { magnetTool, magnetSettings, setMagnetRadius } from './magnet/tool';
@@ -35,8 +36,9 @@ export const ALL_EXTRA_PANELS: readonly ExtraPanel[] = [linkedPalettePanel, stro
 
 const registered = new Set<string>();
 
-export function registerExtras(icons?: Record<string, string>, opts: { set?: '0.1' | 'all' } = {}): void {
+export function registerExtras(icons?: Record<string, string>, opts: { set?: '0.1' | 'all'; strokeKind?: boolean } = {}): void {
   if (icons) Object.assign(icons, EXTRA_ICONS);
+  if (opts.strokeKind !== undefined) setStrokeKind(opts.strokeKind);
   const all = opts.set === 'all';
   for (const t of all ? ALL_EXTRA_TOOLS : EXTRA_TOOLS) if (!registered.has(t.id)) { registered.add(t.id); registerTool(t); }
   for (const p of all ? ALL_EXTRA_PANELS : EXTRA_PANELS) if (!registered.has(p.id)) { registered.add(p.id); registerPanel(p); }

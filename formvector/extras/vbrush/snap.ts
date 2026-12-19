@@ -2,6 +2,7 @@
 // the reach of a path point or another line end joins it; failing that, it joins the nearest line. Pure.
 import { nearestOnPath } from '../../engine/geometry';
 import { allNodes, type Doc, type Pt } from '../core';
+import { brushIn } from './node';
 
 export type SnapLevel = 'off' | 'low' | 'medium' | 'high';
 export const SNAP_LEVELS: ReadonlyArray<readonly [SnapLevel, string]> = [['off', 'Off'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']];
@@ -24,8 +25,9 @@ export function snapEnd(doc: Doc, at: Pt, reach: number): Pt | null {
   if (reach <= 0) return null;
   let point: Pt | null = null, pd = reach, line: Pt | null = null, ld = reach;
   const consider = (x: number, y: number): void => { const d = Math.hypot(x - at.x, y - at.y); if (d < pd) { pd = d; point = { x, y }; } };
-  for (const n of allNodes(doc)) {
-    if (n.hidden || n.locked) continue;
+  for (const node of allNodes(doc)) {
+    if (node.hidden || node.locked) continue;
+    const n = brushIn(node) ?? node;
     if (n.kind === 'stroke' && n.pts.length >= 3) {
       consider(n.pts[0], n.pts[1]); consider(n.pts[n.pts.length - 3], n.pts[n.pts.length - 2]);
       const r = nearestOnPolyline(n.pts, !!n.closed, at);

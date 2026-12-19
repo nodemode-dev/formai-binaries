@@ -5,6 +5,7 @@ import { geomBounds } from '../../engine/bounds';
 import { allNodes, isLocked, isVisible, updateNodes, type Doc, type Engine, type ExtraTool, type OptionSpec, type PathData, type Pt, type StrokeNode, type VNode } from '../core';
 import { loadSettings, saveSettings } from '../settings';
 import { cutStroke, ERASE_MODES, strokeTouched, type EraseMode } from './erase';
+import { brushIn, brushOut } from '../vbrush/node';
 
 const KEY = 'formvector.strokeEraser';
 export const eraserSettings = loadSettings(KEY, { size: 16, mode: 'all' as string });
@@ -22,7 +23,7 @@ function pool(doc: Doc, mode: EraseMode, picked: Set<string>): VNode[] {
   return nodes.filter((n) => {
     if (inner.has(n.id) || n.hidden || n.locked || !isVisible(doc, n.id) || isLocked(doc, n.id)) return false;
     if (mode === 'picked' && !picked.has(n.id)) return false;
-    if (n.kind === 'stroke') return mode !== 'fills';
+    if (n.kind === 'stroke' || brushIn(n)) return mode !== 'fills';
     if (n.kind === 'path') return !n.guide && (mode === 'all' || mode === 'fills' || mode === 'picked');
     return n.kind === 'compound' && (mode === 'all' || mode === 'fills' || mode === 'picked');
   });
@@ -33,15 +34,16 @@ export function eraseAlong(e: Engine, trail: Pt[], size: number, mode: EraseMode
   if (!doc || !trail.length) return false;
   const picked = new Set(e.selectedIds()), radius = size / 2;
   const targets = pool(doc, mode, picked);
-  const strokes = targets.filter((n): n is StrokeNode => n.kind === 'stroke');
-  const cut = new Map<string, StrokeNode[]>();
-  for (const s of strokes) {
+  const cut = new Map<string, VNode[]>();
+  for (const node of targets) {
+    const s = brushIn(node);
+    if (!s) continue;
     if (mode === 'whole') { if (strokeTouched(s, trail, radius)) cut.set(s.id, []); continue; }
     const r = cutStroke(s, trail, radius);
-    if (r) cut.set(s.id, r);
+    if (r) cut.set(s.id, r.map((x: StrokeNode) => brushOut(x, doc, node)));
   }
   const reg = region(trail, size), rb = pathBounds(reg);
-  const shapes = mode === 'whole' || mode === 'lines' ? [] : targets.filter((n) => n.kind !== 'stroke' && rectsTouch(geomBounds(doc, n), rb)).map((n) => n.id);
+  const shapes = mode === 'whole' || mode === 'lines' ? [] : targets.filter((n) => !brushIn(n) && rectsTouch(geomBounds(doc, n), rb)).map((n) => n.id);
   if (!cut.size && !shapes.length) return false;
   return e.edit('Eraser', (d) => {
     let out = cut.size ? updateNodes(d, cut.keys(), (n) => (cut.get(n.id)?.length ? (cut.get(n.id) as VNode[]) : null)) : d;

@@ -6,6 +6,7 @@ import { allNodes, fill, findNode, newId, updateNodes, type Doc, type Engine, ty
 import { loadSettings, saveSettings } from '../settings';
 import { gapLine, makeGap } from '../strokes/ops';
 import { FILL_GAPS, fillAllIn, fillAt } from './fill';
+import { isVStroke } from '../vbrush/node';
 import type { Ring } from '../vbrush/outline';
 
 const KEY = 'formvector.fill';
@@ -47,7 +48,7 @@ function fillClick(ctx: ToolContext, at: Pt): void {
   }
   const r = fillAt(doc, region(doc, at), at.x, at.y, fillSettings.gap);
   if ('rings' in r) { addFills(e, 'Fill', [r.rings]); return; }
-  if (r.error === 'line' && target && target.kind === 'stroke') {
+  if (r.error === 'line' && target && isVStroke(target)) {
     const paint = e.fillPaint.type !== 'none' ? e.fillPaint : e.strokePaint;
     e.edit('Color', (d) => updateNodes(d, [target.id], (n) => ({ ...n, ap: { ...n.ap, items: n.ap.items.map((i) => (i.kind === 'fill' ? { ...i, paint } : i)) } })));
     return;
