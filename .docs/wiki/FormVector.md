@@ -1,0 +1,53 @@
+# formvector
+
+`@formai/vector`, the vector library FormPath and FormMorpheus share: FormPath's document engine, its drawing and editing tools, their cursors, icons and option descriptors, and their strings in 25 languages, with a registry where each tool says which kinds of object it acts on. It is TypeScript source under Apache-2.0, published here like the binaries so every Form app with vector drawing runs the same code. `formvector/README.md` is the full reference.
+
+## Layout
+
+| Path | What lives there |
+| --- | --- |
+| `formvector/index.ts` | The public entry and `FORMVECTOR_VERSION` |
+| `formvector/engine/` | FormPath's document engine: model, geometry, path operations, paint, canvas rendering, hit testing, history |
+| `formvector/tools/` | FormPath's tools, `registry.ts` (tools, kinds, panels, option descriptors), `acts.ts` (the kinds of each FormPath tool), `host.ts` (the app seams) |
+| `formvector/ui/` | Cursors, the tool icons as currentColor SVG, `isMac` |
+| `formvector/i18n/` | The library's strings, rows copied from FormPath's 25 tables |
+| `formvector/extras/` | Features ported from FormMorpheus |
+| `formvector/pack.py` | Packs the archive from a commit, writes the record, `SHA256SUMS` and the release notes; `--check` compares |
+| `formvector/strings.py` | Copies the strings' rows from a FormPath checkout; `--check` compares |
+| `formvector/records/formvector-<version>.json` | The record of each version |
+| `.github/workflows/formvector.yml` | Typecheck and record check on pull requests; publish on the tag |
+
+## A release
+
+The tag `formvector-<version>` carries `formvector-<version>.tar.gz`, the record `formvector-<version>.json` and `SHA256SUMS`. The archive holds one folder, `formvector-<version>/`, with `index.ts`, `package.json`, `tsconfig.json`, `README.md`, `LICENSE`, `THIRD-PARTY-NOTICES.txt` and the folders `engine`, `tools`, `ui`, `i18n` and `extras`. The record names the version, the asset, its SHA-256 (and the SHA-256 of the tar inside), the file count, the source commit and the licence. The record is beside the archive, never inside it.
+
+The archive is reproducible: `pack.py` reads the files from git at a commit, sorts them, sets every time, owner and group to 0 and gzips with no name or time, so the same commit gives the same SHA-256.
+
+## How an app uses it
+
+1. It carries a copy of the record (FormPath: `frontend/formvector.json`).
+2. Its setup script downloads `https://github.com/nodemode-dev/formai-binaries/releases/download/formvector-<version>/formvector-<version>.tar.gz`, checks the SHA-256 against the record, and unpacks the top folder to `frontend/vendor/formvector/`, which git ignores. If the hash differs, nothing is installed.
+3. `FORMVECTOR_ARCHIVE=/path/to/formvector-<version>.tar.gz` uses a local archive instead, for a version not yet published, still checked against the record.
+4. npm `preinstall` or `prebuild` and the app's CI run the script; TypeScript and Vite resolve `@formai/vector` to the vendor folder through a path alias.
+5. The app installs `paper` 0.12.18, calls `setFontSource` at boot, and its text editor sets `typing.editor`.
+
+## Kinds
+
+Every tool has `acts`, a list of `ActKind`: FormPath's node kinds (`layer`, `group`, `path`, `compound`, `text`, `image`, `symbol`, `blend`, `envelope`, `mesh`, `repeat`) and `shape` (a path with a live shape), `canvas` (makes new objects) and `view` (acts on the view). `canAct(id, nodes)` and `toolsActingOn(nodes)` let an app dim the tools that cannot act on the selection.
+
+## Cutting a version
+
+1. Change the source on a branch; bump `package.json` and `FORMVECTOR_VERSION` in `index.ts`; log the reason in `formvector/HASHOUT_LOG.md`.
+2. Commit, then run `python3 formvector/pack.py` and commit the record last as `chore(release): formvector <version>`.
+3. After the pull request merges, push the tag `formvector-<version>`. The workflow checks the tag against `package.json`, refuses if the release exists, checks the record against a fresh pack and publishes.
+4. Put the record into each app through a pull request.
+
+## The contract
+
+1. The `formvector-` prefix is the library's.
+2. A published tag is never replaced; a change is a new version.
+3. The app pins the archive's SHA-256; a different archive is never installed.
+
+## Related
+
+[[Records-and-Archives]] · [[Using-the-Binaries]] · [[Releasing]]

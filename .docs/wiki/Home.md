@@ -27,6 +27,7 @@ This is a pipeline repository with no user interface, so it has no user manual.
 | [[FFmpeg-Builds]] | The FFmpeg targets, build scripts and configure choices |
 | [[FormCAD-Workers]] | FormCAD's worker programs and EnergyPlus |
 | [[FormMark-ttfautohint]] | FormMark's ttfautohint |
+| [[FormVector]] | formvector, the vector library FormPath and FormMorpheus share |
 | [[Records-and-Archives]] | The record format (schema 2), archive layout, tags and names |
 | [[Using-the-Binaries]] | How the apps find, download, check and install a release, on the desktop and in an APK |
 | [[Releasing]] | Publishing a release, the workflows, and getting the record into the apps |

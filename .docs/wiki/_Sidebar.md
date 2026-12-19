@@ -9,6 +9,7 @@
 - [[FFmpeg-Builds]]
 - [[FormCAD-Workers]]
 - [[FormMark-ttfautohint]]
+- [[FormVector]]
 - [[Records-and-Archives]]
 - [[Using-the-Binaries]]
 
