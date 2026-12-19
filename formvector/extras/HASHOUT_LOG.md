@@ -70,7 +70,7 @@ The tester asked for a Magnet that pushes the existing points and adds none, unl
 - kind: rationale
 - logged: v0.1.0 · 2026-12-19
 
-Group `warp`, order 61 (after Bloat, so the group's default slot stays Warp), shortcut Shift+G. With a selection it pulls only the selected objects, else every shown, unlocked path. One undo step per drag through beginDrag, dragTo from the press-time document, commitDrag. Radius in document points, 2 to 4000, kept in localStorage (`formvector.magnet`); the option bar field, [ and ] (a twentieth), and Alt-drag (one point per screen pixel at 100%) change it.
+Group `warp`, order 61 (after Bloat, so the group's default slot stays Warp), shortcut Shift+K (Shift+G is FormPath's Column Graph tool, and `toolForShortcut` takes the first tool by order, so it would have taken that key from FormPath). With a selection it pulls only the selected objects, else every shown, unlocked path. One undo step per drag through beginDrag, dragTo from the press-time document, commitDrag. Radius in document points, 2 to 4000, kept in localStorage (`formvector.magnet`); the option bar field, [ and ] (a twentieth), and Alt-drag (one point per screen pixel at 100%) change it.
 
 ## styles and palette
 
