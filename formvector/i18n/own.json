@@ -25,5 +25,32 @@
 "id": "panel duplikat: {0}",
 "th": "พาเนลซ้ำ: {0}",
 "vi": "bảng trùng lặp: {0}"
+},
+"Falloff": {
+"es": "Atenuación",
+"es-MX": "Atenuación",
+"pt-BR": "Atenuação",
+"fr": "Atténuation",
+"fr-CA": "Atténuation",
+"de": "Abfall",
+"it": "Attenuazione",
+"nl": "Afname",
+"da": "Aftagning",
+"fi": "Vaimeneminen",
+"nb": "Avtagning",
+"sv": "Avtagande",
+"ru": "Спад",
+"pl": "Zanikanie",
+"cs": "Útlum",
+"hu": "Lecsengés",
+"uk": "Спад",
+"tr": "Azalma",
+"zh-Hans": "衰减",
+"zh-Hant": "衰減",
+"ja": "減衰",
+"ko": "감쇠",
+"id": "Peluruhan",
+"th": "การลดหลั่น",
+"vi": "Suy giảm"
 }
 }
