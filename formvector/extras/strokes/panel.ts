@@ -1,5 +1,7 @@
 import { findNode, updateNodes, type Engine, type ExtraPanel, type OptionSpec, type StrokeNode, type VNode } from '../core';
 import { convertSelected } from '../vbrush/tool';
+import { strokePath } from '../vbrush/node';
+import { pathfinder } from '../../engine/ops/paths';
 import { isPlainPath, pathToStroke, smoothStroke, splitStroke, strokesIn, weldStrokes, widthScaled } from './ops';
 
 const S = { smooth: 50 };
@@ -30,6 +32,14 @@ export function splitSelected(e: Engine): boolean {
   return e.edit('Split', (d) => ({ doc: updateNodes(d, [id], () => parts as VNode[]), select: parts.map((s) => s.id) }));
 }
 
+export function mergeSelected(e: Engine): boolean {
+  const doc = e.doc, ids = e.targetIds();
+  const list = picked(e);
+  if (!doc || ids.length < 2 || !list.length) { e.notice('Select brush strokes first.', 'info'); return false; }
+  const outlines = new Map(list.map((s) => [s.id, strokePath(s, doc)]));
+  return e.edit('Merge', (d) => { const r = pathfinder(updateNodes(d, outlines.keys(), (n) => outlines.get(n.id) ?? n), ids, 'unite', false); return { doc: r.doc, select: r.ids.length ? r.ids : undefined }; });
+}
+
 export function convertToStrokes(e: Engine): number {
   const doc = e.doc;
   if (!doc) return 0;
@@ -49,6 +59,7 @@ function options(e: Engine): OptionSpec[] {
     { kind: 'button', label: 'Thinner', icon: 'xThinner', run: () => eachStroke(e, 'Thinner', (s) => widthScaled(s, 0.8)) },
     { kind: 'button', label: 'Weld', icon: 'xWeld', run: () => { weldSelected(e); } },
     { kind: 'button', label: 'Split', icon: 'xSplit', run: () => { splitSelected(e); } },
+    { kind: 'button', label: 'Merge', icon: 'xMerge', run: () => { mergeSelected(e); } },
     { kind: 'button', label: 'Convert to Path', icon: 'xToPath', run: () => { convertSelected(e); } },
     { kind: 'button', label: 'Convert to Stroke', icon: 'xToStroke', run: () => { convertToStrokes(e); } },
   ];

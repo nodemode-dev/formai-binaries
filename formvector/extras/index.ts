@@ -22,7 +22,7 @@ export { EXTRA_LANGUAGES, extraStrings } from './i18n';
 
 export { fillTool, closeGapTool, fillSettings } from './fill/tool';
 export { fillAt, fillAllIn, wallNodes, FILL_GAPS, type FillResult } from './fill/fill';
-export { strokeActionsPanel, weldSelected, splitSelected, convertToStrokes } from './strokes/panel';
+export { strokeActionsPanel, weldSelected, splitSelected, mergeSelected, convertToStrokes } from './strokes/panel';
 export { smoothStroke, widthScaled, weldStrokes, splitStroke, pathToStroke, gapLine, makeGap, lineEnds } from './strokes/ops';
 
 export { strokeEraserTool, eraserSettings, eraseAlong } from './erase/tool';

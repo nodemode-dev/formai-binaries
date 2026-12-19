@@ -15,5 +15,6 @@ export const EXTRA_ICONS: Record<string, string> = {
   xThinner: S('<path d="M3 16c4-6 10-8 18-7" stroke-width="1"/><path d="M16 5.5h4"/>'),
   xWeld: S('<path d="M3 17c2-4 4-6 8-6"/><path d="M13 11c4 0 6-2 8-6"/><circle cx="12" cy="11" r="1.6"/>'),
   xSplit: S('<path d="M3 17c2-4 4-6 6.5-6.5"/><path d="M14.5 10.5c3-.6 5-2.5 6.5-5.5"/><path d="M12 6v10" stroke-dasharray="1.5 2"/>'),
+  xMerge: S('<circle cx="9" cy="12" r="5.5"/><path d="M13.6 8.9A5.5 5.5 0 1 1 13.6 15.1"/>'),
   xToStroke: S(`<path d="M4 17c2-6 8-10 16-9"/>${SQO(4, 17)}${SQO(20, 8)}<path d="M4 17c2-6 8-10 16-9" stroke-width="3" stroke-opacity=".35" transform="translate(0 2.5)"/>`),
 };
