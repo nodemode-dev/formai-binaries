@@ -4,11 +4,12 @@ export type { ActKind, Tool, ToolContext, ToolPointer, ToolVariant, ViewInfo, Sn
 export { TOOL_ACTS } from './tools/acts';
 export { typing, setFontSource, families, stylesOf, aliasesOf, type TypingEditor, type TypeRequest, type FontSource } from './tools/host';
 export { registerBuiltinTools } from './tools';
+export { setDirectFalloff } from './tools/select';
 export { CURSORS, cursorFor } from './ui/cursors';
 export { VECTOR_ICONS } from './ui/icons-vector';
 export { isMac } from './ui/platform';
-export { VECTOR_LANGUAGES, isVectorLanguage, vectorStrings, type VectorLanguage } from './i18n';
+export { VECTOR_LANGUAGES, LANGUAGE_ALIASES, isVectorLanguage, vectorLanguage, vectorStrings, type VectorLanguage } from './i18n';
 export * as extras from './extras';
 export { registerExtras } from './extras';
 
-export const FORMVECTOR_VERSION = '0.1.0';
+export const FORMVECTOR_VERSION = '0.2.0';

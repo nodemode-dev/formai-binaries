@@ -1,5 +1,6 @@
 // Every import the extras make from the library core goes through this file.
-export type { Anchor, Appearance, Color, Doc, FillItem, Gradient, Mat, NodeBase, Paint, PathData, PathNode, PatternDef, Pt, Rect, RGB, StrokeItem, SubPath, Swatch, VNode } from '../engine/types';
+export type { Anchor, Appearance, Color, Doc, FillItem, Gradient, Mat, NodeBase, Paint, PathData, PathNode, PatternDef, Pt, Rect, RGB, StrokeItem, StrokeNode, SubPath, Swatch, VNode } from '../engine/types';
+export { registerNodeKind, type NodeKindModule } from '../engine/kinds';
 export type { Engine } from '../engine';
 export { allNodes, childrenOf, findNode, isLocked, isVisible, newId, updateNodes } from '../engine/doc';
 export { anchor } from '../engine/geometry';

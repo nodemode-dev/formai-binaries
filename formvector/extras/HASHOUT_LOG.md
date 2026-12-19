@@ -12,22 +12,54 @@ extras/
 ├── settings.ts         tool settings kept in localStorage
 ├── vbrush/
 │   ├── outline.ts      FormMorpheus's brush geometry: smoothing, outline, taper, finish, steadying
-│   ├── node.ts         a stroke as a path node with its centre line in ext, Convert to Path
+│   ├── node.ts         the stroke node kind, its outline, centre line, migration from 0.1.0, Convert to Path
+│   ├── snap.ts         Snap reach for a new stroke's ends
 │   └── tool.ts         the Vector Brush tool
+├── strokes/
+│   ├── ops.ts          smooth, widen, weld, split, Convert to Stroke, gap lines, pure
+│   └── panel.ts        the Brush Strokes panel module
+├── fill/
+│   ├── fill.ts         the closed area under a click, gaps bridged, pure apart from a canvas
+│   └── tool.ts         the Fill and Close Gap tools
+├── erase/
+│   ├── erase.ts        a stroke cut along the eraser's trail, pure
+│   └── tool.ts         the Stroke Eraser
 ├── magnet/
 │   ├── magnet.ts       weights, grab and pull, pure
 │   └── tool.ts         the Magnet tool
 ├── styles/
+│   ├── line.ts         a brush or stamp style on a plain path's own line, colored stamp parts, as a lowering
 │   ├── kinds.ts        custom style kinds: brush profiles, stamps, tiles
 │   ├── list.ts         the styles stored in doc.ext['formvector.styles']
 │   └── store.ts        add, edit, delete, apply; linked redraw
 ├── palette/
 │   ├── ops.ts          linked palettes on FormPath's global swatches
 │   └── panel.ts        the Linked Palette panel module
-└── i18n/               keys.json, locales/<lang>.json (25 languages), index.ts :: extraStrings
+└── i18n/               keys.json, locales/<lang>.json (29 languages), index.ts :: extraStrings
 ```
 
 ## vbrush
+
+### vbrush/node.ts · the stroke kind is opt-in
+- refers-to: vbrush/node.ts :: strokeMode, setStrokeKind, brushIn, brushOut, BrushNode, restroke, makeVStroke, legacyRestroke, REF, refOf, vstrokeToPath; index.ts :: registerExtras opts.strokeKind
+- kind: rationale
+- logged: v0.2.0 · 2026-12-19
+
+The lead's review: a host whose save, SVG export and reopen know only 0.1.0's nodes would drop a `stroke` node, or keep it only through `lowerDoc`, which turns it into a path that is no longer a brush stroke. FormPath 0.74.0 is such a host. So the kind is registered always (a document that has strokes still draws) but the Vector Brush makes strokes, and a 0.1.0 document migrates, only when the host asks: `registerExtras(icons, { strokeKind: true })` or `setStrokeKind(true)`; FormMorpheus asks. Off, `makeVStroke` and `restroke` write 0.1.0's path with `ext['formvector.vbrush']`, with 0.1.0's REF and sums (`legacyRestroke`, `refOf` restored from 0.1.0), `migrate` returns the node as it is, and `vstrokeToPath` takes 0.1.0's branch. Every stroke action reads either form through `brushIn` (a `StrokeNode` view, legacy read by `fitXf`) and writes through `brushOut(s, doc, like)` in the form of `like`, so a document holding both forms works in both modes. Measured with FormPath 0.74.0 itself in Chrome (its `registerExtras(ICONS)`, the Vector Brush, a turn, the Magnet, then its serializer, `docFromManifest`, `addProject` and `exportSvg`): the manifest, the reopened document, the SVG and the SVG after reopening are byte-identical between the 0.1.0 and 0.2.0 packs.
+
+### vbrush/node.ts · a stroke is a stroke node
+- refers-to: vbrush/node.ts :: registerNodeKind('stroke'), strokePath, strokeOutline, centreLine, withCentreLine, withSamples, restroke, makeVStroke, strokeFromLegacy, legacyStroke, vstrokeToPath
+- kind: rationale
+- logged: v0.2.0 · 2026-12-19
+
+0.2.0 has a node-kind registry, so with the stroke kind on (see above) a Vector Brush stroke is a `stroke` node and the 0.1.0 path-with-ext form below is read to migrate. The kind module is registered when this file loads (the root entry imports the extras, so every app that imports `@formai/vector` has it). Its path is the same outline as before (`vstrokeOutline` with the linked style), cached per node object and style object, so a style edit, which makes a new style object, redraws. Transforms map the samples and scale the size by the square root of the determinant, as `transformGeom` did. Direct Selection gets the centre line, one corner anchor per sample with the sample's id; writing it back keeps each sample's pressure when the count is the same, else takes the nearest old sample's. `strokeFromLegacy` reads a 0.1.0 path with `fitXf`, so a stroke moved or turned in 0.1.0 opens where it was; one edited point by point in 0.1.0 stays the plain path it had become. Measured against 0.1.0 in Chrome on the same pen samples: the same samples, the same outline, Convert to Path the same 51 anchors (within 3e-13 after a turn, where 0.1.0 read the turn back from the outline), and a 0.1.0 document migrates to samples equal to 0.1.0's reading of them.
+
+### vbrush/snap.ts · Snap reach
+- refers-to: vbrush/snap.ts :: snapEnd, snapEnds, SNAP_REACH; vbrush/tool.ts :: finish
+- kind: rationale
+- logged: v0.2.0 · 2026-12-19
+
+FormMorpheus's `snapOnFrame` with its reach of 6, 12 or 20 screen pixels: an end within reach of a path point or another stroke end joins it, else it joins the nearest line, and a point wins over a line half a reach nearer. Only the two ends of an open stroke move, after the stroke is finished. Off by default, so a FormPath user sees the new field but nothing changes until it is set.
 
 ### vbrush/node.ts · a stroke is a path with its centre line in ext
 - refers-to: vbrush/node.ts :: VBRUSH, vstrokeOf, restroke, makeVStroke, fitXf, sumsOf
@@ -56,7 +88,44 @@ Sampling, steadying (Smooth, Rope, Off), the mouse speed stand-in for pressure, 
 
 Convert to Path of a closed stroke keeps only the outside ring, and a styled stroke converts to its plain outline. Both are FormMorpheus 0.91.0 behaviour kept for parity; changing them is the owner's call.
 
+## strokes, fill and erase
+
+### index.ts · the 0.2.0 extras are opt-in
+- refers-to: index.ts :: registerExtras, EXTRA_TOOLS, EXTRA_PANELS, ALL_EXTRA_TOOLS, ALL_EXTRA_PANELS
+- kind: rationale
+- logged: v0.2.0 · 2026-12-19
+
+FormPath 0.74.0 calls `registerExtras(ICONS)` and builds its extra panel tabs from `EXTRA_PANELS`. Installed with a first 0.2.0 pack, its panel rail gained a Brush Strokes tab (the only difference in the screenshot comparison). FormPath must behave the same on 0.2.0, so `EXTRA_TOOLS` and `EXTRA_PANELS` keep the 0.1.0 set and the plain call registers only that; `ALL_EXTRA_TOOLS`, `ALL_EXTRA_PANELS` and `{ set: 'all' }` add the Stroke Eraser, Fill, Close Gap and the Brush Strokes panel. Registration is per id, so the two calls can follow each other.
+
+### strokes/ops.ts, strokes/panel.ts · the Brush Strokes panel
+- refers-to: strokes/ops.ts :: smoothStroke, widthScaled, weldStrokes, splitStroke, pathToStroke; strokes/panel.ts :: strokeActionsPanel, weldSelected, splitSelected, mergeSelected, convertToStrokes
+- kind: rationale
+- logged: v0.2.0 · 2026-12-19
+
+FormMorpheus 0.91.0's stroke actions (vector-xform.ts `smoothStrokes`, `scaleWidth`; vector-shape-ops.ts `weldStrokes`, `splitStroke`, `mergeShapes`) on stroke nodes, gathered in one panel because they act on a selection, not by dragging. Thicker is a quarter wider and Thinner a fifth narrower, as in FormMorpheus. Weld joins the two nearest ends. Split takes the sample picked with Direct Selection, the library's way to pick a point. Merge turns the selected strokes into their outlines and unites them with the selected fills in one history step. Convert to Stroke is new (M2 asked for a conversion both ways): the first subpath flattened at half a point, resampled every half stroke width so straight runs keep their corners through the outline's smoothing, with the stroke width as size and the stroke color as the fill. Alt+Mod+K is free in FormPath (Alt+Mod+B is Make Blend).
+
+### fill/fill.ts, fill/tool.ts · the Fill and Close Gap tools
+- refers-to: fill/fill.ts :: fillAt, fillAllIn, wallNodes, wallMask; fill/tool.ts :: fillTool, closeGapTool, region, addFills; strokes/ops.ts :: gapLine, makeGap
+- kind: rationale
+- logged: v0.2.0 · 2026-12-19
+
+FormMorpheus's fill (ui/vector-fill.ts) line for line: the walls are drawn into a mask grown by the gap, the click is flooded, the area is grown to tuck under the lines, traced, simplified and rounded once. The walls are every visible stroke (its outline and its centre line, so a thin gap line is a wall) and every path or compound with a visible stroke; filled shapes are not walls, as fills were not in FormMorpheus. The region is the artboard under the click (8 pt margin) or the art's bounds, at up to 4 mask pixels per point and at most 2048 a side. The new fill goes to the bottom of the active layer, under the lines, as FormMorpheus put fills under strokes. A click on a filled shape recolors it, a click on a line recolors the stroke. Close Gap draws a guide stroke between the two nearest line ends near the drag (FormMorpheus's `gapLine`, reach 24 screen pixels). Both sit in the Shape Crafter group after the Fill Regions Bucket, so FormPath's rail still shows Shape Crafter there; Shift+Y and Shift+U were free in FormPath.
+
+### erase/erase.ts, erase/tool.ts · the Stroke Eraser
+- refers-to: erase/erase.ts :: cutStroke, strokeTouched, ERASE_MODES; erase/tool.ts :: strokeEraserTool, eraseAlong
+- kind: rationale
+- logged: v0.2.0 · 2026-12-19
+
+FormMorpheus's `cutStroke`: the stroke is resampled, every sample within the eraser's reach of the trail goes, and each kept run becomes a stroke, keeping an original end's taper. Fills and paths are cut by the library's own `eraseRegion` (the Eraser tool's), so they behave as FormPath's Eraser cuts them. The modes are FormMorpheus's; Whole Lines deletes each stroke the trail touches. It is a separate tool, not modes on FormPath's Eraser, so FormPath's Eraser bar and behaviour stay the same; it sits after the Eraser in its group. Shift+Z was free.
+
 ## magnet
+
+### magnet/magnet.ts · strokes are stroke nodes
+- refers-to: magnet/magnet.ts :: magnetTargets, magnetGrab, magnetNode
+- kind: rationale
+- logged: v0.2.0 · 2026-12-19
+
+The Magnet holds a stroke node's samples, as it held the centre line kept in ext in 0.1.0, and writes them back with `restroke`; the sample count and their ids are unchanged, so no point is added and keys stay on their points. Checked in Chrome: 33 samples before and after a pull, 28 of them moved, ids the same, undo restores the samples exactly.
 
 ### magnet/magnet.ts · no added points
 - refers-to: magnet/magnet.ts :: magnetWeight, magnetGrab, magnetNode, MAGNET_HALF
@@ -73,6 +142,13 @@ The tester asked for a Magnet that pushes the existing points and adds none, unl
 Group `warp`, order 61 (after Bloat, so the group's default slot stays Warp), shortcut Shift+K (Shift+G is FormPath's Column Graph tool, and `toolForShortcut` takes the first tool by order, so it would have taken that key from FormPath). With a selection it pulls only the selected objects, else every shown, unlocked path. One undo step per drag through beginDrag, dragTo from the press-time document, commitDrag. Radius in document points, 2 to 4000, kept in localStorage (`formvector.magnet`); the option bar field, [ and ] (a twentieth), and Alt-drag (one point per screen pixel at 100%) change it.
 
 ## styles and palette
+
+### styles/line.ts, vbrush/node.ts · styles on a path's own line, stamps that keep their colors
+- refers-to: styles/line.ts :: LINE_STYLE, lineStyleOf, isLineStyle, styledLine, lineGeoms; styles/store.ts :: applyStyle, withLineStyle, styleUse, redrawLinked; styles/kinds.ts :: StampPart, BrushStyle.parts, StyleKind.parts; vbrush/node.ts :: coloredStamps, strokeLook; palette/panel.ts :: partsFromSelection
+- kind: rationale
+- logged: v0.2.0 · 2026-12-19
+
+M1's request 8: FormMorpheus applies a brush or stamp style to a path's own line and keeps each shape's color in a stamp from the selection; on the library FormMorpheus would lose both. With the stroke kind on, Apply Custom Style on a plain path or compound sets `ext['formvector.lineStyle']` (cleared with no style) and keeps the path: it stays the same editable path, with its fill, for every tool. The engine's new `registerLowering` draws and `lowerDoc` exports it as a group: the path without its stroke items, then the line, as the style's outline along the path or its stamps placed along it. The line is the path flattened at half a point and resampled every half stroke width, so the outline's smoothing does not round a rectangle's corners or push the line out (a first try on the raw anchors did both). Stamp from Selection also stores each shape as a part with its own color (`parts`); a stamp with parts draws each part in its color, on a stroke through the kind's new `render` and on a line through the lowering, and a part without a color takes the line's. Use counts, Select Styled, a style edit and deleting a style include line styles. Off, `applyStyle` and Stamp from Selection do what 0.1.0 did, and a 0.1.0 document has no parts, so FormPath sees no change. Checked in Chrome with the opt-in: hearts follow a rectangle's line, a two-color stamp draws red and blue parts, `docSvg` writes both colors and the line's, clearing the style removes the ext.
 
 ### palette/ops.ts · linked palettes extend FormPath's swatches
 - refers-to: palette/ops.ts :: paletteFromArt, linkSelection, editLinkedSwatch, deleteSwatchRelink, swatchUse, nodesUsingSwatch
@@ -96,6 +172,13 @@ FormMorpheus's palette styles beyond a plain color are kinds: brush profiles (Ta
 A `PanelModule` whose body is option descriptors, so the host draws it with the option bar renderer and no DOM lives here. Shortcut Alt+Mod+L (free in FormPath). The parameter rows of every style kind are listed once and shown with `when`, because the option bar builds a tool's rows once.
 
 ## i18n
+
+### i18n · Greek, Serbian (Latin), Arabic and Hindi
+- refers-to: i18n/locales/el.json, sr-Latn.json, ar.json, hi.json
+- kind: rationale
+- logged: v0.2.0 · 2026-12-19
+
+FormMorpheus has these four and FormPath does not. Of the 140 keys, FormMorpheus's tables had 94 in each, taken unedited; the other 46 (the tools' full names, the new hints, the Brush Strokes panel and the palette's menu items) were translated by hand with FormMorpheus's terms for brush, stroke, stamp and fill. Every file has every key.
 
 ### i18n · the extras' strings
 - refers-to: i18n/keys.json, i18n/locales/*.json, i18n/index.ts :: extraStrings

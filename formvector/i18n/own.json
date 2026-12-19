@@ -25,5 +25,59 @@
 "id": "panel duplikat: {0}",
 "th": "พาเนลซ้ำ: {0}",
 "vi": "bảng trùng lặp: {0}"
+},
+"Falloff": {
+"es": "Atenuación",
+"es-MX": "Atenuación",
+"pt-BR": "Atenuação",
+"fr": "Atténuation",
+"fr-CA": "Atténuation",
+"de": "Abfall",
+"it": "Attenuazione",
+"nl": "Afname",
+"da": "Aftagning",
+"fi": "Vaimeneminen",
+"nb": "Avtagning",
+"sv": "Avtagande",
+"ru": "Спад",
+"pl": "Zanikanie",
+"cs": "Útlum",
+"hu": "Lecsengés",
+"uk": "Спад",
+"tr": "Azalma",
+"zh-Hans": "衰减",
+"zh-Hant": "衰減",
+"ja": "減衰",
+"ko": "감쇠",
+"id": "Peluruhan",
+"th": "การลดหลั่น",
+"vi": "Suy giảm"
+},
+"Column Graph Tool": {
+"es": "Herramienta Gráfico de columnas", "es-MX": "Herramienta Gráfico de columnas", "pt-BR": "Ferramenta Gráfico de colunas", "fr": "Outil Graphique en colonnes", "fr-CA": "Outil Graphique en colonnes", "de": "Säulendiagramm-Werkzeug", "it": "Strumento Grafico a colonne", "nl": "Gereedschap Kolomgrafiek", "da": "Værktøjet Søjlediagram", "fi": "Pylväskaaviotyökalu", "nb": "Stolpediagramverktøy", "sv": "Stapeldiagramverktyget", "ru": "Инструмент «Гистограмма»", "pl": "Narzędzie Wykres kolumnowy", "cs": "Nástroj Sloupcový graf", "hu": "Oszlopdiagram eszköz", "uk": "Інструмент «Стовпчикова діаграма»", "tr": "Sütun Grafiği Aracı", "zh-Hans": "柱形图工具", "zh-Hant": "直條圖工具", "ja": "棒グラフツール", "ko": "세로 막대 그래프 도구", "id": "Alat Grafik Kolom", "th": "เครื่องมือกราฟคอลัมน์", "vi": "Công cụ Biểu đồ cột"
+},
+"Stacked Column Graph Tool": {
+"es": "Herramienta Gráfico de columnas apiladas", "es-MX": "Herramienta Gráfico de columnas apiladas", "pt-BR": "Ferramenta Gráfico de colunas empilhadas", "fr": "Outil Graphique en colonnes empilées", "fr-CA": "Outil Graphique en colonnes empilées", "de": "Gestapeltes-Säulendiagramm-Werkzeug", "it": "Strumento Grafico a colonne impilate", "nl": "Gereedschap Gestapelde kolomgrafiek", "da": "Værktøjet Stablet søjlediagram", "fi": "Pinotun pylväskaavion työkalu", "nb": "Verktøy for stablet stolpediagram", "sv": "Verktyget Staplat stapeldiagram", "ru": "Инструмент «Гистограмма с накоплением»", "pl": "Narzędzie Wykres kolumnowy skumulowany", "cs": "Nástroj Skládaný sloupcový graf", "hu": "Halmozott oszlopdiagram eszköz", "uk": "Інструмент «Стовпчикова діаграма з накопиченням»", "tr": "İstiflenmiş Sütun Grafiği Aracı", "zh-Hans": "堆积柱形图工具", "zh-Hant": "堆疊直條圖工具", "ja": "積み上げ棒グラフツール", "ko": "누적 세로 막대 그래프 도구", "id": "Alat Grafik Kolom Bertumpuk", "th": "เครื่องมือกราฟคอลัมน์ซ้อน", "vi": "Công cụ Biểu đồ cột xếp chồng"
+},
+"Bar Graph Tool": {
+"es": "Herramienta Gráfico de barras", "es-MX": "Herramienta Gráfico de barras", "pt-BR": "Ferramenta Gráfico de barras", "fr": "Outil Graphique en barres", "fr-CA": "Outil Graphique en barres", "de": "Balkendiagramm-Werkzeug", "it": "Strumento Grafico a barre", "nl": "Gereedschap Staafgrafiek", "da": "Værktøjet Bjælkediagram", "fi": "Palkkikaaviotyökalu", "nb": "Liggende stolpediagramverktøy", "sv": "Liggande stapeldiagramverktyget", "ru": "Инструмент «Линейчатая диаграмма»", "pl": "Narzędzie Wykres słupkowy", "cs": "Nástroj Pruhový graf", "hu": "Sávdiagram eszköz", "uk": "Інструмент «Смугова діаграма»", "tr": "Çubuk Grafiği Aracı", "zh-Hans": "条形图工具", "zh-Hant": "橫條圖工具", "ja": "横棒グラフツール", "ko": "가로 막대 그래프 도구", "id": "Alat Grafik Batang", "th": "เครื่องมือกราฟแท่ง", "vi": "Công cụ Biểu đồ thanh"
+},
+"Stacked Bar Graph Tool": {
+"es": "Herramienta Gráfico de barras apiladas", "es-MX": "Herramienta Gráfico de barras apiladas", "pt-BR": "Ferramenta Gráfico de barras empilhadas", "fr": "Outil Graphique en barres empilées", "fr-CA": "Outil Graphique en barres empilées", "de": "Gestapeltes-Balkendiagramm-Werkzeug", "it": "Strumento Grafico a barre impilate", "nl": "Gereedschap Gestapelde staafgrafiek", "da": "Værktøjet Stablet bjælkediagram", "fi": "Pinotun palkkikaavion työkalu", "nb": "Verktøy for stablet liggende stolpediagram", "sv": "Verktyget Staplat liggande stapeldiagram", "ru": "Инструмент «Линейчатая с накоплением»", "pl": "Narzędzie Wykres słupkowy skumulowany", "cs": "Nástroj Skládaný pruhový graf", "hu": "Halmozott sávdiagram eszköz", "uk": "Інструмент «Смугова діаграма з накопиченням»", "tr": "İstiflenmiş Çubuk Grafiği Aracı", "zh-Hans": "堆积条形图工具", "zh-Hant": "堆疊橫條圖工具", "ja": "積み上げ横棒グラフツール", "ko": "누적 가로 막대 그래프 도구", "id": "Alat Grafik Batang Bertumpuk", "th": "เครื่องมือกราฟแท่งซ้อน", "vi": "Công cụ Biểu đồ thanh xếp chồng"
+},
+"Line Graph Tool": {
+"es": "Herramienta Gráfico de líneas", "es-MX": "Herramienta Gráfico de líneas", "pt-BR": "Ferramenta Gráfico de linhas", "fr": "Outil Graphique en courbes", "fr-CA": "Outil Graphique en courbes", "de": "Liniendiagramm-Werkzeug", "it": "Strumento Grafico a linee", "nl": "Gereedschap Lijngrafiek", "da": "Værktøjet Kurvediagram", "fi": "Viivakaaviotyökalu", "nb": "Linjediagramverktøy", "sv": "Linjediagramverktyget", "ru": "Инструмент «Линейный график»", "pl": "Narzędzie Wykres liniowy", "cs": "Nástroj Spojnicový graf", "hu": "Vonaldiagram eszköz", "uk": "Інструмент «Лінійний графік»", "tr": "Çizgi Grafiği Aracı", "zh-Hans": "折线图工具", "zh-Hant": "折線圖工具", "ja": "折れ線グラフツール", "ko": "꺾은선 그래프 도구", "id": "Alat Grafik Garis", "th": "เครื่องมือกราฟเส้น", "vi": "Công cụ Biểu đồ đường"
+},
+"Area Graph Tool": {
+"es": "Herramienta Gráfico de áreas", "es-MX": "Herramienta Gráfico de áreas", "pt-BR": "Ferramenta Gráfico de áreas", "fr": "Outil Graphique en aires", "fr-CA": "Outil Graphique en aires", "de": "Flächendiagramm-Werkzeug", "it": "Strumento Grafico ad area", "nl": "Gereedschap Vlakgrafiek", "da": "Værktøjet Områdediagram", "fi": "Aluekaaviotyökalu", "nb": "Områdediagramverktøy", "sv": "Ytdiagramverktyget", "ru": "Инструмент «Диаграмма с областями»", "pl": "Narzędzie Wykres warstwowy", "cs": "Nástroj Plošný graf", "hu": "Területdiagram eszköz", "uk": "Інструмент «Діаграма з областями»", "tr": "Alan Grafiği Aracı", "zh-Hans": "面积图工具", "zh-Hant": "區域圖工具", "ja": "面グラフツール", "ko": "영역 그래프 도구", "id": "Alat Grafik Area", "th": "เครื่องมือกราฟพื้นที่", "vi": "Công cụ Biểu đồ vùng"
+},
+"Scatter Graph Tool": {
+"es": "Herramienta Gráfico de dispersión", "es-MX": "Herramienta Gráfico de dispersión", "pt-BR": "Ferramenta Gráfico de dispersão", "fr": "Outil Graphique de dispersion", "fr-CA": "Outil Graphique de dispersion", "de": "Streudiagramm-Werkzeug", "it": "Strumento Grafico a dispersione", "nl": "Gereedschap Spreidingsgrafiek", "da": "Værktøjet Punktdiagram", "fi": "Hajontakaaviotyökalu", "nb": "Punktdiagramverktøy", "sv": "Punktdiagramverktyget", "ru": "Инструмент «Точечная диаграмма»", "pl": "Narzędzie Wykres punktowy", "cs": "Nástroj Bodový graf", "hu": "Pontdiagram eszköz", "uk": "Інструмент «Точкова діаграма»", "tr": "Dağılım Grafiği Aracı", "zh-Hans": "散点图工具", "zh-Hant": "散布圖工具", "ja": "散布図ツール", "ko": "분산형 그래프 도구", "id": "Alat Grafik Sebar", "th": "เครื่องมือกราฟการกระจาย", "vi": "Công cụ Biểu đồ phân tán"
+},
+"Pie Graph Tool": {
+"es": "Herramienta Gráfico de sectores", "es-MX": "Herramienta Gráfico de sectores", "pt-BR": "Ferramenta Gráfico de pizza", "fr": "Outil Graphique en secteurs", "fr-CA": "Outil Graphique en secteurs", "de": "Kreisdiagramm-Werkzeug", "it": "Strumento Grafico a torta", "nl": "Gereedschap Taartgrafiek", "da": "Værktøjet Cirkeldiagram", "fi": "Ympyräkaaviotyökalu", "nb": "Kakediagramverktøy", "sv": "Cirkeldiagramverktyget", "ru": "Инструмент «Круговая диаграмма»", "pl": "Narzędzie Wykres kołowy", "cs": "Nástroj Výsečový graf", "hu": "Tortadiagram eszköz", "uk": "Інструмент «Кругова діаграма»", "tr": "Pasta Grafiği Aracı", "zh-Hans": "饼图工具", "zh-Hant": "圓餅圖工具", "ja": "円グラフツール", "ko": "원형 그래프 도구", "id": "Alat Grafik Pai", "th": "เครื่องมือกราฟวงกลม", "vi": "Công cụ Biểu đồ tròn"
+},
+"Radar Graph Tool": {
+"es": "Herramienta Gráfico radial", "es-MX": "Herramienta Gráfico radial", "pt-BR": "Ferramenta Gráfico de radar", "fr": "Outil Graphique en radar", "fr-CA": "Outil Graphique en radar", "de": "Netzdiagramm-Werkzeug", "it": "Strumento Grafico radar", "nl": "Gereedschap Radargrafiek", "da": "Værktøjet Radardiagram", "fi": "Tutkakaaviotyökalu", "nb": "Radardiagramverktøy", "sv": "Radardiagramverktyget", "ru": "Инструмент «Лепестковая диаграмма»", "pl": "Narzędzie Wykres radarowy", "cs": "Nástroj Paprskový graf", "hu": "Radardiagram eszköz", "uk": "Інструмент «Пелюсткова діаграма»", "tr": "Radar Grafiği Aracı", "zh-Hans": "雷达图工具", "zh-Hant": "雷達圖工具", "ja": "レーダーチャートツール", "ko": "방사형 그래프 도구", "id": "Alat Grafik Radar", "th": "เครื่องมือกราฟเรดาร์", "vi": "Công cụ Biểu đồ radar"
 }
 }

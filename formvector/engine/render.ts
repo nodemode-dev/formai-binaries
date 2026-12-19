@@ -1,7 +1,8 @@
 import { selectionBounds, strokeReach, visualBounds } from './bounds';
 import { childrenOf } from './doc';
 import { arrowGeometry, brushGeometry, effectPath, has3d, rasterEffects, rasterEffectsOf, rayTraceImage, strokeOutline, textureArt, textureTile, threeDFaces, TRACE_ID, type RasterFx } from './effects';
-import { emptyRect, inflate, isEmptyRect, pathBounds, toPath2D, tracePath, transformRect } from './geometry';
+import { emptyRect, inflate, isEmptyRect, pathBounds, toPath2D, tracePath, transformRect, unionRect } from './geometry';
+import { hasLowerings, lowerOther, nodeKind } from './kinds';
 import { liveChildren } from './live';
 import { fxNode } from './groupfx';
 import { plateValue } from './inks';
@@ -30,6 +31,7 @@ export interface RenderContext {
   knockout?: boolean;
   overprint?: boolean;
   separation?: string | null;
+  guides?: boolean;
 }
 
 function plateGray(rc: RenderContext, raw: Paint, c: Color): Color {
@@ -199,7 +201,7 @@ function wholeRect(ctx: CanvasRenderingContext2D, m: Mat, r: Rect): Rect | null 
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
 
-export function withLayer(ctx: CanvasRenderingContext2D, bounds: Rect, opts: { opacity: number; blend: BlendMode; fx?: RasterFx[]; mask?: ((c: CanvasRenderingContext2D) => void) | null; maskInvert?: boolean; cache?: { node: object; doc: object; skip?: object } }, draw: (c: CanvasRenderingContext2D) => void): void {
+export function withLayer(ctx: CanvasRenderingContext2D, bounds: Rect, opts: { opacity: number; blend: BlendMode; fx?: RasterFx[]; mask?: ((c: CanvasRenderingContext2D) => void) | null; maskInvert?: boolean; maskAlpha?: boolean; cache?: { node: object; doc: object; skip?: object } }, draw: (c: CanvasRenderingContext2D) => void): void {
   const margin = (opts.fx ?? []).reduce((m, f) => Math.max(m, f.reach), 0);
   const t = ctx.getTransform(), heavy = !!opts.cache && !!opts.fx?.some((f) => f.kind === 'filter');
   const ex = heavy ? Math.round(t.e) : t.e, ey = heavy ? Math.round(t.f) : t.f;
@@ -217,13 +219,15 @@ export function withLayer(ctx: CanvasRenderingContext2D, bounds: Rect, opts: { o
       const { canvas: mc, ctx: m } = canvas2d(dev.w, dev.h);
       m.setTransform(t.a, t.b, t.c, t.d, ex - dev.x, ey - dev.y);
       opts.mask(m);
-      const img = m.getImageData(0, 0, dev.w, dev.h), px = img.data;
-      for (let i = 0; i < px.length; i += 4) {
-        const lum = (0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]) / 255, a = (px[i + 3] / 255) * lum;
-        px[i] = px[i + 1] = px[i + 2] = 0;
-        px[i + 3] = Math.round((opts.maskInvert ? 1 - a : a) * 255);
+      if (!opts.maskAlpha || opts.maskInvert) {
+        const img = m.getImageData(0, 0, dev.w, dev.h), px = img.data;
+        for (let i = 0; i < px.length; i += 4) {
+          const lum = opts.maskAlpha ? 1 : (0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]) / 255, a = (px[i + 3] / 255) * lum;
+          px[i] = px[i + 1] = px[i + 2] = 0;
+          px[i + 3] = Math.round((opts.maskInvert ? 1 - a : a) * 255);
+        }
+        m.putImageData(img, 0, 0);
       }
-      m.putImageData(img, 0, 0);
       off.setTransform(1, 0, 0, 1, 0, 0);
       off.globalCompositeOperation = 'destination-in';
       off.drawImage(mc as CanvasImageSource, 0, 0);
@@ -598,11 +602,21 @@ function drawKnockout(ctx: CanvasRenderingContext2D, kids: VNode[], rc: RenderCo
 function drawKids(ctx: CanvasRenderingContext2D, n: VNode, kids: VNode[], rc: RenderContext): void {
   const ko = knocksOut(n, !!rc.knockout), sub = ko === !!rc.knockout ? rc : { ...rc, knockout: ko };
   if (ko && !rc.outline) { drawKnockout(ctx, kids, sub); return; }
-  for (const c of kids) renderNode(ctx, c, sub);
+  renderNodes(ctx, kids, sub);
 }
 
 export function renderNode(ctx: CanvasRenderingContext2D, n: VNode, rc: RenderContext): void {
   if (n.hidden || rc.skip?.has(n.id)) return;
+  const kind = nodeKind(n.kind);
+  if (kind) {
+    const shown = kind.drawn ? kind.drawn(n, !!rc.guides && !rc.printing) : 1;
+    if (shown <= 0) return;
+    n = kind.render ? kind.render(n, rc.doc) : kind.asPath(n, rc.doc);
+    if (shown < 1) n = { ...n, opacity: n.opacity * shown };
+  } else if (hasLowerings()) {
+    const other = lowerOther(n, rc.doc);
+    if (other) n = other;
+  }
   if (rc.printing && n.kind === 'layer' && (n.printable === false || n.template)) return;
   if (n.ap.effects.length) n = fxNode(rc.doc, n) ?? n;
   const fx = rc.outline ? [] : drawnFx(n);
@@ -753,11 +767,30 @@ export function clipGeometry(n: VNode): { d: PathData; rule: CanvasFillRule } | 
   if (n.kind === 'path') return { d: n.d, rule: n.rule };
   if (n.kind === 'compound') return { d: n.children.flatMap((c) => c.d), rule: n.rule };
   if (n.kind === 'group' || n.kind === 'layer') { const d = n.children.flatMap((c) => clipGeometry(c)?.d ?? []); return d.length ? { d, rule: 'nonzero' } : null; }
-  return null;
+  const k = nodeKind(n.kind);
+  return k ? clipGeometry(k.asPath(n, null)) : null;
+}
+
+const clipsBelow = (n: VNode): boolean => n.kind === 'layer' && !!n.clipBelow;
+
+export function renderNodes(ctx: CanvasRenderingContext2D, nodes: VNode[], rc: RenderContext): void {
+  if (rc.outline || !nodes.some(clipsBelow)) { for (const c of nodes) renderNode(ctx, c, rc); return; }
+  for (let i = 0; i < nodes.length; i++) {
+    const base = nodes[i];
+    let j = i + 1;
+    while (j < nodes.length && clipsBelow(nodes[j])) j++;
+    renderNode(ctx, base, rc);
+    const run = nodes.slice(i + 1, j).filter((k) => !k.hidden && !rc.skip?.has(k.id));
+    i = j - 1;
+    if (!run.length || base.hidden || rc.skip?.has(base.id)) continue;
+    const box = run.reduce((r, k) => unionRect(r, visualBounds(rc.doc, k)), emptyRect());
+    if (isEmptyRect(box)) continue;
+    withLayer(ctx, box, { opacity: 1, blend: 'normal', mask: (c) => renderNode(c, base, rc), maskAlpha: true }, (c) => { for (const k of run) renderNode(c, k, rc); });
+  }
 }
 
 export function renderDocument(ctx: CanvasRenderingContext2D, rc: RenderContext): void {
-  for (const l of rc.doc.layers) renderNode(ctx, l, rc);
+  renderNodes(ctx, rc.doc.layers, rc);
 }
 
 function triangleMat(s: [Pt, Pt, Pt], d: [Pt, Pt, Pt]): Mat | null {

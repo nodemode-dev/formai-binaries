@@ -199,6 +199,7 @@ export function transformAnchor(a: Anchor, m: Mat): Anchor {
   const out: Anchor = { x: p.x, y: p.y, ix: i.x, iy: i.y, ox: o.x, oy: o.y };
   if (a.smooth) out.smooth = true;
   if (a.corner) out.corner = a.corner.mode === 'relative' || !cornerScale.on ? a.corner : { ...a.corner, r: a.corner.r * matScale(m) };
+  if (a.id) out.id = a.id;
   return out;
 }
 export function translatePath(d: PathData, dx: number, dy: number): PathData { return transformPath(d, translate(dx, dy)); }

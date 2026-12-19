@@ -38,7 +38,7 @@ function apply(ctx: ToolContext, d: Extract<Drag, { kind: 'pull' }>): void {
 
 export const magnetTool: ExtraTool = {
   id: 'magnet', label: 'Magnet Tool', group: 'warp', order: 61, shortcut: 'Shift+K',
-  acts: ['path', 'compound', 'shape'],
+  acts: ['path', 'compound', 'shape', 'stroke'],
   icon: () => 'xMagnet',
   hint: () => 'Drag to pull every point inside the circle, most at the centre and none at the edge; no points are added. [ and ] or an Alt-drag change the radius.',
   cursor: () => 'none',

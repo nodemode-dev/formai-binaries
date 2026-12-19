@@ -12,10 +12,10 @@ formvector/
 ├── engine/               FormPath's document engine
 ├── tools/                FormPath's tools, registry.ts, acts.ts, host.ts
 ├── ui/                   cursors.ts, icons-vector.ts, platform.ts
-├── i18n/                 keys.json, locales/<lang>.json, index.ts
+├── i18n/                 keys.json, locales/<lang>.json (29), own.json, hand/<lang>.json, composed.json, index.ts
 ├── extras/               features ported from FormMorpheus (agent X's folder)
 ├── pack.py               the archive, the record, SHA256SUMS, release notes
-├── strings.py            the strings' rows from a FormPath checkout
+├── strings.py            the strings' rows from a FormPath checkout, and a FormMorpheus one for four languages
 ├── records/              formvector-<version>.json
 ├── LICENSE, THIRD-PARTY-NOTICES.txt, README.md, HASHOUT_LOG.md
 ```
@@ -24,10 +24,16 @@ formvector/
 
 - the library as a whole · where it comes from
 - tools/registry.ts · acts, kinds and panels
-- tools/acts.ts · the kinds of FormPath's tools
+- tools/acts.ts · the stroke kind in the tools' acts; the kinds of FormPath's tools
 - tools/host.ts · the app seams
-- engine/types.ts · ext on nodes and on the document
-- i18n · rows copied from FormPath
+- tools/select.ts · Direct Selection on a stroke's centre line; the Falloff a host turns on
+- engine/kinds.ts · render and lowerings; the node-kind registry
+- engine/types.ts · the stroke node, point ids, clip below, the commit event; ext on nodes and on the document
+- engine/index.ts · the seams for animating hosts
+- engine/point-ids.ts · ids that survive edits
+- engine/render.ts · layers clipped to the one below, guides
+- engine/svg.ts · docSvg
+- i18n · names the registry composes; Greek, Serbian (Latin), Arabic and Hindi; language aliases, the Falloff row; rows copied from FormPath
 - pack.py · a reproducible archive from a commit
 
 ## the library as a whole
@@ -50,6 +56,13 @@ A user could not tell which tool works on which kind of drawing; the library now
 
 ## tools/acts.ts
 
+### tools/acts.ts · the stroke kind in the tools' acts
+- refers-to: tools/acts.ts :: OBJECTS, TOOL_ACTS.direct, TOOL_ACTS.lasso
+- kind: rationale
+- logged: v0.2.0 · 2026-12-19
+
+`stroke` joined `OBJECTS` (selection, group selection, magic wand, the transform tools, eyedropper, puppet warp, perspective selection: they treat a stroke as a whole object through the kind module's `transform`) and the lists of Direct Selection and the Lasso, which edit its centre line. The anchor tools, pathfinder and the liquify family stay on paths: they rebuild geometry, and a stroke reaches them through Convert to Path. FormPath draws no stroke nodes until it registers the extras on 0.2.0, so its dimming is unchanged.
+
 ### tools/acts.ts · the kinds of FormPath's tools
 - refers-to: tools/acts.ts :: TOOL_ACTS
 - kind: rationale
@@ -66,7 +79,41 @@ One entry per registered FormPath tool id (86, the shape, graph and symbolism fa
 
 `typing` is the same singleton FormPath's `ui/text-editor.ts` exported; the app's editor must set `typing.editor` on this object, so the app imports it from here and re-exports it. `TypingEditor` lists only what the type tools call. The font functions start empty and the app installs its own with `setFontSource` at boot; until then the Font and Style lists are empty.
 
+## tools/select.ts
+
+### tools/select.ts · Direct Selection on a stroke's centre line; the Falloff a host turns on
+- refers-to: tools/select.ts :: pathDataOf, withPath, leafPaths, selectedLeaves, directDown, softMove, FALLOFF, setDirectFalloff
+- kind: rationale
+- logged: v0.2.0 · 2026-12-19
+
+The tester asked that Direct Selection grab the lines between points, as FormPath's does; on a brush stroke in 0.1.0 it would have grabbed the dense outline. `pathDataOf` and `withPath` now go through `editPath`/`withEditPath`, which are FormPath's own path and path-text cases plus the kind module's: for a stroke, the centre line as a polyline (one anchor per sample, pressure kept by index, or from the nearest sample when the count changes). A click on a stroke's body also tries a segment hit, since a stroke hit is a fill hit, so the line between two samples can be dragged. Paths and type on a path take exactly the old branches.
+
+The Falloff is FormMorpheus's `softMoveAnchors` (smoothstep of 1 - d/r from the nearest moved point). It is off and the tool has no option bar until a host calls `setDirectFalloff(true)`, so FormPath's Direct Selection bar and behaviour are the same.
+
+## engine/kinds.ts
+
+### engine/kinds.ts · render and lowerings
+- refers-to: engine/kinds.ts :: NodeKindModule.render, registerLowering, Lowering, lowerOther, hasLowerings, lowerNode, lowerTree, lowerDoc; render.ts :: renderNode
+- kind: rationale
+- logged: v0.2.0 · 2026-12-19
+
+A style on a path's own line and a stamp of several colors (M1's request 8) draw as more than one path. A kind's optional `render(n, doc)` gives the node drawn and exported in its place (a group, say), and `asPath` stays its geometry for hits, bounds and Convert to Path. `registerLowering` does the same for a node of a built-in kind, so a path with a line style stays a `path` for every tool and only drawing and `lowerDoc` see the group. `renderNode` asks the lowerings at its top, for a node of no registered kind, when any is registered (the extras register theirs on import). Each returns null unless the node carries `ext['formvector.lineStyle']` or a 0.1.0 brush path whose style has colored parts, which only a host with the stroke kind on can make, so every node FormPath has takes the old code.
+
+### engine/kinds.ts · the node-kind registry
+- refers-to: engine/kinds.ts :: NodeKindModule, registerNodeKind, nodeKind, lowerNode, lowerDoc, editPath, withEditPath, migrateDoc, convertToPath; bounds.ts :: nodePath, computeGeom; hit.ts :: leafHit, anchorHit; transform.ts :: transformNode; render.ts :: renderNode, clipGeometry; doc.ts :: nodeLabel; symbols.ts :: warp
+- kind: rationale
+- logged: v0.2.0 · 2026-12-19
+
+0.1.0 declined a kind registry because each app's exporter would not know a new kind and because engine switch sites would change FormPath. 0.2.0 adds it so that a switch site that knows a kind keeps its case unchanged and only the `default` branch asks the registry: no FormPath node reaches the new code. A registered node is drawn, hit, bounded, clipped and outlined as the path `asPath` gives, so the many sites that read `nodePath` (marquee, live paint, pathfinder input) work without a case of their own. `renderNode` replaces the node by its path at the top, so effects, masks, opacity and the layer cache act on it as on a path. Exporters outside the library call `lowerDoc` first; FormPath's `io/` does not, which is why the stroke kind is opt-in (extras/HASHOUT_LOG.md): FormPath on 0.2.0 makes no stroke nodes, and a host that turns the kind on must lower before its own writers. `migrate` runs when a document enters a project, which is how 0.1.0 Vector Brush paths become strokes when the kind is on.
+
 ## engine/types.ts
+
+### engine/types.ts · the stroke node, point ids, clip below, the commit event
+- refers-to: engine/types.ts :: StrokeGeom, StrokeNode, VNode, Anchor.id, LayerNode.clipBelow, EngineEvents.commit
+- kind: rationale
+- logged: v0.2.0 · 2026-12-19
+
+`StrokeNode` is in the `VNode` union so containers, history, clipboard and the type checker carry it like any node; its fields are FormMorpheus's stroke fields (M1's request) plus `ids`, one per sample. FormPath's own code still typechecks with the wider union (checked in a scratch copy). `Anchor.id` is optional and FormPath never sets it, so its saved files do not change. `clipBelow` is optional and false by default.
 
 ### engine/types.ts · ext on nodes and on the document
 - refers-to: engine/types.ts :: NodeBase.ext, Doc.ext
@@ -75,7 +122,64 @@ One entry per registered FormPath tool id (86, the shape, graph and symbolism fa
 
 Agent X asked for a place to keep the extras' data: the Vector Brush's centre line on its node and the custom styles on the document. Both are optional and typed only, so nothing in the engine reads them; nodes are spread when cloned and transformed and history keeps the whole document, so the field survives those. Keys are namespaced (`formvector.<extra>`). X's larger request, a registry for new node kinds, was declined for 0.1.0: export to SVG, PDF and AI lives in each app, outside the library, so a new kind could not be saved there, and adding cases in the engine would change FormPath's behaviour.
 
+## engine/index.ts
+
+### engine/index.ts · the seams for animating hosts
+- refers-to: engine/index.ts :: Engine.replaceDocument, Engine.commitHook, Engine.pointIds, Engine.kept, Engine.edit, Engine.commitDrag, Engine.addProject; history.ts :: History.merged
+- kind: rationale
+- logged: v0.2.0 · 2026-12-19
+
+FormMorpheus keeps one library document per drawing and frame, and its own undo. `replaceDocument` swaps the document in with no history step. `edit` and `commitDrag` are the only places that push history, so both call `kept`, which applies point ids and then `commitHook`; a hook that throws is reported as an error notice and the unhooked document is kept, so a host bug cannot lose an edit. Live drag frames (`dragTo`) are not hooked: the host sees the gesture once, at its commit. The `commit` event follows the push with `History.merged`, which `push` now records, so a host can fold a gesture's merged steps into one of its own. With no hook, ids off and no listener, both paths do what 0.1.0 did.
+
+## engine/point-ids.ts
+
+### engine/point-ids.ts · ids that survive edits
+- refers-to: engine/point-ids.ts :: keepPointIds, carry; geometry.ts :: transformAnchor
+- kind: rationale
+- logged: v0.2.0 · 2026-12-19
+
+Keys on points need ids that survive edits, but dozens of path ops build anchors anew. Rather than touch each, the ids are carried after the fact: for each changed node, same point count means ids by index (moves, the Magnet, Direct Selection), a different count means ids by equal position (an added or deleted point leaves the others where they were), then new points get fresh ids and duplicates in a node are renamed. `transformAnchor` copies `id` because it builds a fresh anchor. Compound children are handled as the paths they are.
+
+## engine/render.ts
+
+### engine/render.ts · layers clipped to the one below, guides
+- refers-to: engine/render.ts :: renderNodes, renderDocument, drawKids, withLayer maskAlpha, RenderContext.guides
+- kind: rationale
+- logged: v0.2.0 · 2026-12-19
+
+FormMorpheus 0.83.0 has object layers that draw only where the layer below draws, by alpha. `renderNodes` draws a run of `clipBelow` layers into one offscreen layer and keeps it where the base layer below the run has alpha (`withLayer` with `maskAlpha`, which skips the luminance step of opacity masks). With no `clipBelow` in a list it is the old loop. `guides` lets a host draw gap lines faint; printing never draws them.
+
+## engine/svg.ts
+
+### engine/svg.ts · docSvg
+- refers-to: engine/svg.ts :: docSvg, Writer
+- kind: rationale
+- logged: v0.2.0 · 2026-12-19
+
+M1 needs Copy as SVG and Save Drawing as SVG without FormPath's `io/svg.ts`, which depends on its fonts, project format and filters. `docSvg` is a small writer for the vector art: it lowers the document first, so strokes are their outlines and guides are left out. Inside and outside strokes use a clip path and a mask with a doubled width, width profiles use the engine's outline, gradients take the engine's own geometry. A run of `clipBelow` layers is wrapped in a group masked by the layer below (`mask-type="alpha"`, sized to the run's visual bounds), as FormMorpheus 0.91.0's Drawing as SVG did and as `renderNodes` draws it (M1's request 7). Text and raster effects are not written; text needs the host's fonts.
+
 ## i18n
+
+### i18n · names the registry composes
+- refers-to: i18n/composed.json; strings.py :: composed, fill_composed, tool_keys; tools/registry.ts :: toolList
+- kind: rationale
+- logged: v0.2.0 · 2026-12-19
+
+M2 found that FormMorpheus shows `Symbol Shifter Tool` in English: the registry composes some names (`${name} Tool` for the Symbolism family, `${type} Graph Tool` for the graphs), and the harvester sees only the literal parts. M2 preferred rows to composing from translated parts, since word order differs. `composed.json` lists each composed name. The seven Symbolism names point at their base key, whose FormPath row already names the tool (German "Symbolverschieben-Werkzeug"), so they share it; the nine graph names are null and are translated by hand in `own.json` for the 25 languages and in the hand tables for the other four. `strings.py` adds them to the keys and fails `--check` when any language has no row.
+
+### i18n · Greek, Serbian (Latin), Arabic and Hindi
+- refers-to: strings.py :: MORE_LANGS, morpheus_rows, --formmorpheus; i18n/hand/<lang>.json; i18n/index.ts :: VECTOR_LANGUAGES, LANGUAGE_ALIASES
+- kind: rationale
+- logged: v0.2.0 · 2026-12-19
+
+The lead asked for every string the tools, panels and extras use in FormMorpheus's four languages FormPath lacks. `--formmorpheus` reads FormMorpheus's own tables (`frontend/src/ui/i18n/**/<lang>.ts`, the quoted pairs) and takes a row it has for a key first, unedited; `i18n/hand/<lang>.json` holds the rest, translated by hand: 388 rows, the strings of `tools/` and `ui/` with the composed names and `duplicate panel: {0}`. Each of the four tables has 654 of the 1406 keys; the 752 strings only the engine uses (filter, brush and swatch library names, menu labels FormPath's own UI shows) have no row in those four and fall back to English; `--check` requires every `tools/` and `ui/` key and every composed name in each. Arabic rows carry no direction marks and keep Latin key names (Shift, Alt, Delete) as FormMorpheus's do, so its right-to-left layout handles them.
+
+### i18n · language aliases, the Falloff row
+- refers-to: i18n/index.ts :: LANGUAGE_ALIASES, vectorLanguage, vectorStrings; extras/i18n/index.ts :: extraStrings; i18n/own.json
+- kind: rationale
+- logged: v0.2.0 · 2026-12-19
+
+FormMorpheus names Chinese `zh-CN` and `zh-TW`; the tables use FormPath's `zh-Hans` and `zh-Hant`. `vectorLanguage` maps those and a few other common codes. `Falloff` has no FormPath row, so it is in `own.json`, with FormMorpheus's own words for it. `sr` and `sr-Latn-RS` map to `sr-Latn`.
 
 ### i18n · rows copied from FormPath
 - refers-to: i18n/keys.json, i18n/locales/*.json, i18n/index.ts :: vectorStrings; strings.py

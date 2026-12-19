@@ -9,7 +9,8 @@ export type StyleGroup = 'brush' | 'stamp' | 'tile';
 
 export interface StyleParam { id: string; label: string; type: 'num' | 'color'; def: number | string; min?: number; max?: number; step?: number }
 
-export interface BrushStyle { id: string; name: string; kind: string; p?: Record<string, number | string>; art?: string; pattern?: string }
+export interface StampPart { d: string; color?: string }
+export interface BrushStyle { id: string; name: string; kind: string; p?: Record<string, number | string>; art?: string; parts?: StampPart[]; pattern?: string }
 
 export type TilePrim = { kind: 'rect'; x: number; y: number; w: number; h: number; a?: number } | { kind: 'circle'; x: number; y: number; r: number; a?: number };
 export interface Tile { w: number; h: number; angle: number; prims: TilePrim[] }
@@ -21,6 +22,7 @@ export interface StyleKind {
   params: StyleParam[];
   outline?(st: StrokeGeom, s: BrushStyle): Ring[];
   stamps?(st: StrokeGeom, s: BrushStyle): PathData;
+  parts?(st: StrokeGeom, s: BrushStyle): Array<{ d: PathData; color?: string }> | null;
   tile?(s: BrushStyle): Tile;
 }
 
@@ -269,6 +271,11 @@ for (const [id, label, d] of STAMP_SHAPES) {
 registerStyleKind({
   id: 'stamp-art', group: 'stamp', label: 'Selection stamp', params: stampParams,
   stamps: (st, s) => placeStamps(s.art || CIRCLE, placesOf(st, s, seedOf(s.id))),
+  parts: (st, s) => {
+    if (!s.parts?.length) return null;
+    const at = placesOf(st, s, seedOf(s.id));
+    return s.parts.map((p) => ({ d: placeStamps(p.d, at), ...(p.color ? { color: p.color } : {}) }));
+  },
 });
 
 const color2: StyleParam = { id: 'color2', label: 'Second color', type: 'color', def: '#ffffff' };

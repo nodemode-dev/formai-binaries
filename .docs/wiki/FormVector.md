@@ -1,6 +1,6 @@
 # formvector
 
-`@formai/vector`, the vector library FormPath and FormMorpheus share: FormPath's document engine, its drawing and editing tools, their cursors, icons and option descriptors, and their strings in 25 languages, with a registry where each tool says which kinds of object it acts on. It is TypeScript source under Apache-2.0, published here like the binaries so every Form app with vector drawing runs the same code. `formvector/README.md` is the full reference.
+`@formai/vector`, the vector library FormPath and FormMorpheus share: FormPath's document engine, its drawing and editing tools, their cursors, icons and option descriptors, and their strings in 29 languages, with a registry where each tool says which kinds of object it acts on. It is TypeScript source under Apache-2.0, published here like the binaries so every Form app with vector drawing runs the same code. `formvector/README.md` is the full reference.
 
 ## Layout
 
@@ -10,10 +10,10 @@
 | `formvector/engine/` | FormPath's document engine: model, geometry, path operations, paint, canvas rendering, hit testing, history |
 | `formvector/tools/` | FormPath's tools, `registry.ts` (tools, kinds, panels, option descriptors), `acts.ts` (the kinds of each FormPath tool), `host.ts` (the app seams) |
 | `formvector/ui/` | Cursors, the tool icons as currentColor SVG, `isMac` |
-| `formvector/i18n/` | The library's strings, rows copied from FormPath's 25 tables |
+| `formvector/i18n/` | The library's strings: rows copied from FormPath's 25 tables, and Greek, Serbian (Latin), Arabic and Hindi from FormMorpheus's tables and by hand |
 | `formvector/extras/` | Features ported from FormMorpheus |
 | `formvector/pack.py` | Packs the archive from a commit, writes the record, `SHA256SUMS` and the release notes; `--check` compares |
-| `formvector/strings.py` | Copies the strings' rows from a FormPath checkout; `--check` compares |
+| `formvector/strings.py` | Copies the strings' rows from a FormPath checkout (and, with `--formmorpheus`, a FormMorpheus one for the four languages FormPath lacks); `--check` compares and fails on a missing row, composed tool names included |
 | `formvector/records/formvector-<version>.json` | The record of each version |
 | `.github/workflows/formvector.yml` | Typecheck and record check on pull requests; publish on the tag |
 
@@ -33,7 +33,13 @@ The archive is reproducible: `pack.py` reads the files from git at a commit, sor
 
 ## Kinds
 
-Every tool has `acts`, a list of `ActKind`: FormPath's node kinds (`layer`, `group`, `path`, `compound`, `text`, `image`, `symbol`, `blend`, `envelope`, `mesh`, `repeat`) and `shape` (a path with a live shape), `canvas` (makes new objects) and `view` (acts on the view). `canAct(id, nodes)` and `toolsActingOn(nodes)` let an app dim the tools that cannot act on the selection.
+Every tool has `acts`, a list of `ActKind`: the node kinds (`layer`, `group`, `path`, `compound`, `stroke`, `text`, `image`, `symbol`, `blend`, `envelope`, `mesh`, `repeat`) and `shape` (a path with a live shape), `canvas` (makes new objects) and `view` (acts on the view). `canAct(id, nodes)` and `toolsActingOn(nodes)` let an app dim the tools that cannot act on the selection, and `convertToPath` gives the one-click conversion.
+
+Since 0.2.0 a brush stroke can be a node kind of its own, `stroke`: a centre line of samples with a size, pressure, tapers and a brush style. A host opts in with `registerExtras(icons, { set: 'all', strokeKind: true })`, as FormMorpheus does; without it the Vector Brush draws 0.1.0's path with its centre line in `ext`, so a host whose save and export know only 0.1.0's nodes (FormPath) loses nothing. With it on, a brush or stamp style can also be drawn on a plain path's own line, and a stamp keeps each shape's color. `registerNodeKind` adds a kind that the engine renders, hit-tests, bounds and transforms as the path it gives; `lowerDoc` turns every such node into its path for an app's own exporter, and `docSvg` writes a document's vector art as SVG.
+
+## Seams for animating hosts
+
+FormMorpheus keys points per frame, so 0.2.0 adds `engine.replaceDocument` (a document in without a history step), `engine.commitHook` (sees and may change every commit before it is kept), the `commit` event, stable point ids (`engine.pointIds`, `keepPointIds`), `LayerNode.clipBelow` (a layer clipped by alpha to the one below) and `setDirectFalloff`. None of them changes what FormPath does unless it turns them on.
 
 ## Cutting a version
 

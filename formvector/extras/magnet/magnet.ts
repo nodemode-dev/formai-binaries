@@ -22,7 +22,7 @@ export function magnetTargets(doc: Doc, ids: string[] | null): VNode[] {
   const out: VNode[] = [];
   const visit = (n: VNode): void => {
     if (n.hidden || n.locked) return;
-    if ((n.kind === 'path' && !n.guide) || n.kind === 'compound') { out.push(n); return; }
+    if ((n.kind === 'path' && !n.guide) || n.kind === 'compound' || n.kind === 'stroke') { out.push(n); return; }
     if (n.kind === 'group' || n.kind === 'layer') for (const c of childrenOf(n) ?? []) visit(c);
   };
   if (ids) for (const id of ids) { const n = findNode(doc, id); if (n) visit(n); }
@@ -73,7 +73,7 @@ function movePath(d: PathData, holds: AnchorHold[], c: number, dx: number, dy: n
 
 export function magnetNode(h: NodeHold, dx: number, dy: number, doc: Doc | null): VNode {
   const n = h.base;
-  if (h.stroke && n.kind === 'path') {
+  if (h.stroke && (n.kind === 'stroke' || n.kind === 'path')) {
     const src = h.stroke.pts, pts = src.slice();
     for (const s of h.samples) { pts[s.k] = src[s.k] + dx * s.w; pts[s.k + 1] = src[s.k + 1] + dy * s.w; }
     return restroke(n, { ...h.stroke, pts }, doc);

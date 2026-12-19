@@ -7,13 +7,14 @@ import { framePort } from '../engine/flow';
 import { pathBrackets, pathParamAt } from '../engine/text';
 import { editLive, normalizeLive } from '../engine/ops/live-shapes';
 import { updateNodes } from '../engine/doc';
+import { editPath, nodeKind, withEditPath } from '../engine/kinds';
 import type { Anchor, CornerSpec, Doc, Engine, EnvelopeNode, LiveShape, Mat, PathData, Pt, Rect, VNode } from '../engine';
 import { meshHandleAt, meshHandles, meshPointAt, withMeshHandle, withMeshPoint, type MeshSpec } from '../engine/envelope';
 import { envelopeFrame } from '../engine/live';
 import { instanceArt } from '../engine/symbolism';
 import { findPart } from '../engine/symbols';
 import { transformNode } from '../engine/transform';
-import { registerTool, toolHost, type ToolContext, type ToolPointer } from './registry';
+import { getTool, registerTool, toolHost, type ToolContext, type ToolPointer } from './registry';
 import { CORNER_TYPES, cornerAlong, cornerFrame, cornerRadiusFor, tangentFromAlong, type CornerFrame } from '../engine/corners';
 import { setCornersOp, type CornerTargets } from '../engine/ops/corner-ops';
 import { CURSORS, cursorFor } from '../ui/cursors';
@@ -388,25 +389,22 @@ function leafPaths(n: VNode): Array<{ id: string; d: PathData }> {
   if (n.kind === 'compound') return n.children.map((c) => ({ id: c.id, d: c.d }));
   if (n.kind === 'text' && n.mode === 'path' && n.path) return [{ id: n.id, d: n.path }];
   if (n.kind === 'group' || n.kind === 'blend') return n.children.flatMap(leafPaths);
-  return [];
+  const own = nodeKind(n.kind) ? editPath(n) : null;
+  return own ? [{ id: n.id, d: own }] : [];
 }
 
 function selectedLeaves(e: Engine): VNode[] {
   const pr = e.current;
   if (!pr) return [];
   const out: VNode[] = [];
-  const add = (n: VNode): void => { if (n.kind === 'path' || n.kind === 'compound' || n.kind === 'text') out.push(n); else if (n.kind === 'group' || n.kind === 'blend') n.children.forEach(add); };
+  const add = (n: VNode): void => { if (n.kind === 'path' || n.kind === 'compound' || n.kind === 'text' || (nodeKind(n.kind) && editPath(n))) out.push(n); else if (n.kind === 'group' || n.kind === 'blend') n.children.forEach(add); };
   for (const id of pr.selection) { const n = findNode(pr.doc, id); if (n) add(n); }
   return out;
 }
 
-function pathDataOf(n: VNode): PathData | null { return n.kind === 'path' ? n.d : n.kind === 'text' && n.mode === 'path' && n.path ? n.path : null; }
+const pathDataOf = (n: VNode): PathData | null => editPath(n);
 
-function withPath(n: VNode, d: PathData): VNode {
-  if (n.kind === 'path') return { ...n, d, live: undefined };
-  if (n.kind === 'text' && n.mode === 'path') return { ...n, path: d };
-  return n;
-}
+const withPath = (n: VNode, d: PathData): VNode => withEditPath(n, d);
 
 function movingAnchors(anchors: Map<string, Set<number>>): Set<string> {
   const out = new Set<string>();
@@ -423,6 +421,29 @@ function mapAnchors(d: PathData, pick: (idx: number) => boolean, f: (a: Anchor) 
 }
 
 const shift = (a: Anchor, dx: number, dy: number): Anchor => ({ ...a, x: a.x + dx, y: a.y + dy, ix: a.ix + dx, iy: a.iy + dy, ox: a.ox + dx, oy: a.oy + dy });
+
+export const FALLOFF = { on: false, radius: 0 };
+
+function softMove(d: PathData, picked: Set<number>, dx: number, dy: number, radius: number): PathData {
+  const src: Anchor[] = [];
+  let k = 0;
+  for (const sp of d) for (const a of sp.pts) { if (picked.has(k)) src.push(a); k++; }
+  return mapAnchors(d, () => true, (a) => {
+    if (src.includes(a)) return shift(a, dx, dy);
+    let dist = Infinity;
+    for (const p of src) dist = Math.min(dist, Math.hypot(a.x - p.x, a.y - p.y));
+    const w = Math.max(0, 1 - dist / radius);
+    return w > 0 ? shift(a, dx * w * w * (3 - 2 * w), dy * w * w * (3 - 2 * w)) : a;
+  });
+}
+
+export function setDirectFalloff(on: boolean, radius = FALLOFF.radius): void {
+  FALLOFF.on = on;
+  FALLOFF.radius = Math.max(0, Math.min(1500, radius));
+  const t = getTool('direct');
+  if (!t) return;
+  t.options = on ? (e) => [{ kind: 'title', text: 'Direct Selection Tool' }, { kind: 'range', label: 'Falloff', min: 0, max: 1500, step: 10, unit: 'pt', get: () => FALLOFF.radius, set: (v) => { FALLOFF.radius = v; e.emit('options', null); } }] : undefined;
+}
 
 function anchorAt(d: PathData, idx: number): Anchor | null { const u = unflatIndex(d, idx); return u ? d[u[0]].pts[u[1]] : null; }
 
@@ -640,7 +661,7 @@ function directDown(ctx: ToolContext, p: ToolPointer, groupMode: boolean): void 
   if (hit && leaf) {
     const id = groupMode ? groupPick(e, hit.chain) : leafChild(doc, hit.id, p.doc), node = findNode(doc, id);
     const d = node ? pathDataOf(node) : null;
-    const sh = !groupMode && d && hit.part !== 'fill' ? segmentHit(d, p.doc, t) : null;
+    const sh = !groupMode && d && (hit.part !== 'fill' || (node && nodeKind(node.kind))) ? segmentHit(d, p.doc, t) : null;
     if (sh && d) {
       const s0 = flatIndex(d, sh.sub, sh.seg), n = d[sh.sub].pts.length, s1 = flatIndex(d, sh.sub, (sh.seg + 1) % n);
       e.select([id], p.shift ? 'add' : 'replace');
@@ -692,7 +713,8 @@ function directMove(ctx: ToolContext, p: ToolPointer): void {
       const n = findNode(doc, id);
       if (!n) continue;
       const d = pathDataOf(n);
-      if (d) doc = updateLeaf(doc, id, withPath(n, mapAnchors(d, (k) => set.has(-1) || set.has(k), (a) => shift(a, dx, dy))));
+      if (d && FALLOFF.radius > 0 && FALLOFF.on && !set.has(-1)) doc = updateLeaf(doc, id, withPath(n, softMove(d, set, dx, dy, FALLOFF.radius)));
+      else if (d) doc = updateLeaf(doc, id, withPath(n, mapAnchors(d, (k) => set.has(-1) || set.has(k), (a) => shift(a, dx, dy))));
       else doc = transformNodes(doc, [id], translate(dx, dy), false, xf(e)).doc;
     }
     e.dragTo(doc);

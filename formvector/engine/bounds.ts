@@ -7,6 +7,7 @@ import { liveChildren } from './live';
 import { liveArt } from './pathfinder';
 import { instanceArt } from './symbolism';
 import { fxNode } from './groupfx';
+import { nodeKind } from './kinds';
 import { textBounds } from './text';
 import type { Doc, Effect, PathData, Rect, StrokeItem, VNode } from './types';
 
@@ -19,6 +20,7 @@ export function invalidateBounds(): void { epoch++; }
 export function nodePath(n: VNode): PathData | null {
   if (n.kind === 'path') return cornered(n.d);
   if (n.kind === 'compound') return n.children.flatMap((c) => cornered(c.d));
+  if (nodeKind(n.kind)) return nodeKind(n.kind)!.asPath(n, null).d;
   return null;
 }
 
@@ -49,6 +51,11 @@ function computeGeom(doc: Doc, n: VNode): Rect {
     case 'layer': return n.children.reduce((r, c) => (c.hidden ? r : unionRect(r, geomBounds(doc, c))), emptyRect());
     case 'blend': case 'envelope': case 'repeat':
       return liveChildren(doc, n).reduce((r, c) => unionRect(r, geomBounds(doc, c)), emptyRect());
+    default: {
+      const k = nodeKind(n.kind);
+      if (!k) return emptyRect();
+      return k.bounds ? k.bounds(n, doc) : pathBounds(k.asPath(n, doc).d);
+    }
   }
 }
 

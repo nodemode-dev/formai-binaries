@@ -5,7 +5,7 @@ export interface RGB { r: number; g: number; b: number }
 
 export type CornerType = 'round' | 'inverted' | 'chamfer';
 export interface CornerSpec { type: CornerType; r: number; mode?: 'absolute' | 'relative' }
-export interface Anchor { x: number; y: number; ix: number; iy: number; ox: number; oy: number; smooth?: boolean; corner?: CornerSpec }
+export interface Anchor { x: number; y: number; ix: number; iy: number; ox: number; oy: number; smooth?: boolean; corner?: CornerSpec; id?: string }
 export interface SubPath { pts: Anchor[]; closed: boolean }
 export type PathData = SubPath[];
 export type FillRule = 'nonzero' | 'evenodd';
@@ -119,7 +119,7 @@ export interface PerspGrid {
 }
 export interface PerspView { show: boolean; lock: boolean; snap: boolean; plane: PerspPlane | 'none' }
 
-export interface LayerNode extends NodeBase { kind: 'layer'; children: VNode[]; color: string; template?: boolean; printable?: boolean; clip?: boolean }
+export interface LayerNode extends NodeBase { kind: 'layer'; children: VNode[]; color: string; template?: boolean; printable?: boolean; clip?: boolean; clipBelow?: boolean }
 export type TraceView = 'result' | 'result_outlines' | 'outlines' | 'outlines_source' | 'source';
 export interface TraceInfo { src: ImageNode; opts: Record<string, number | string | boolean>; view: TraceView }
 export interface LivePaint { fills: Array<{ at: Pt; paint: Paint }>; gap: number }
@@ -153,6 +153,8 @@ export interface GraphDesign { id: string; name: string; art: VNode }
 export interface GroupNode extends NodeBase { kind: 'group'; children: VNode[]; clip: boolean; trace?: TraceInfo; livePaint?: LivePaint; dim?: DimensionSpec; intertwine?: IntertwineSpec; shaper?: ShaperSpec; graph?: GraphSpec; graphKey?: string; compoundShape?: boolean }
 export interface PathNode extends NodeBase { kind: 'path'; d: PathData; rule: FillRule; live?: LiveShape; guide?: boolean }
 export interface CompoundNode extends NodeBase { kind: 'compound'; children: PathNode[]; rule: FillRule }
+export interface StrokeGeom { pts: number[]; size: number; thin?: number; taper?: [number, number]; closed?: boolean }
+export interface StrokeNode extends NodeBase, StrokeGeom { kind: 'stroke'; bstyle?: string; guide?: boolean; ids?: string[] }
 
 export interface CharTouch { x: number; y: number; sx: number; sy: number; r: number }
 export interface CharStyle {
@@ -224,7 +226,7 @@ export type RepeatSpec =
   | { kind: 'mirror'; angle: number; cx: number; cy: number };
 export interface RepeatNode extends NodeBase { kind: 'repeat'; children: VNode[]; spec: RepeatSpec }
 
-export type VNode = LayerNode | GroupNode | PathNode | CompoundNode | TextNode | ImageNode | SymbolNode | BlendNode | EnvelopeNode | MeshNode | RepeatNode;
+export type VNode = LayerNode | GroupNode | PathNode | CompoundNode | StrokeNode | TextNode | ImageNode | SymbolNode | BlendNode | EnvelopeNode | MeshNode | RepeatNode;
 export type NodeKind = VNode['kind'];
 export type ContainerNode = LayerNode | GroupNode | CompoundNode | BlendNode | EnvelopeNode | RepeatNode;
 
@@ -297,6 +299,7 @@ export interface Notice { text: string; kind: 'info' | 'error' }
 export interface EngineEvents {
   projects: null; doc: null; selection: null; active: null; viewport: null; tool: null; options: null;
   history: null; colors: null; render: null; overlay: null; busy: boolean; notice: Notice;
+  commit: { name: string; doc: Doc; merge: boolean };
 }
 
 export const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);

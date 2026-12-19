@@ -3,6 +3,7 @@ import { childrenOf, newId, withChildren } from './doc';
 import { mapPathAdaptive } from './envelope';
 import { apply, translate } from './geometry';
 import { emptyAppearance } from './paint';
+import { nodeKind } from './kinds';
 import { transformNode } from './transform';
 import type { HistoryState } from './history';
 import type { Doc, GroupNode, Mat, Pt, Rect, SymbolDef, SymbolPart, SymbolSlice, VNode } from './types';
@@ -56,6 +57,7 @@ function warp(n: VNode, f: (p: Pt) => Pt): VNode {
       return transformNode(n, translate(q.x - c.x, q.y - c.y));
     }
     case 'mesh': return { ...n, points: n.points.map((p) => ({ ...p, ...f(p) })) };
+    default: { const k = nodeKind(n.kind); return k?.mapPoints ? k.mapPoints(n, f) : n; }
   }
 }
 

@@ -1,6 +1,6 @@
 import type { ActKind } from './registry';
 
-const OBJECTS: readonly ActKind[] = ['group', 'path', 'compound', 'text', 'image', 'symbol', 'blend', 'envelope', 'mesh', 'repeat'];
+const OBJECTS: readonly ActKind[] = ['group', 'path', 'compound', 'stroke', 'text', 'image', 'symbol', 'blend', 'envelope', 'mesh', 'repeat'];
 const PATHS: readonly ActKind[] = ['path', 'compound'];
 const WARPABLE: readonly ActKind[] = ['path', 'compound', 'group'];
 const MAKES: readonly ActKind[] = ['canvas'];
@@ -12,10 +12,10 @@ const SHAPES = ['rectangle', 'roundedRectangle', 'ellipse', 'polygon', 'star', '
 
 export const TOOL_ACTS: Readonly<Record<string, readonly ActKind[]>> = {
   selection: [...OBJECTS, 'shape'],
-  direct: ['path', 'compound', 'shape', 'text', 'mesh', 'envelope'],
+  direct: ['path', 'compound', 'shape', 'stroke', 'text', 'mesh', 'envelope'],
   groupSelect: OBJECTS,
   magicWand: OBJECTS,
-  lasso: ['path', 'compound', 'shape', 'mesh'],
+  lasso: ['path', 'compound', 'shape', 'stroke', 'mesh'],
   pen: ['canvas', 'path'],
   penAdd: PATHS,
   penDelete: PATHS,

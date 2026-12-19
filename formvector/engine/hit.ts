@@ -3,6 +3,7 @@ import { fxBase, fxNode, hasGeomFx } from './groupfx';
 import { childrenOf } from './doc';
 import { apply, flatIndex, hasIn, hasOut, inflate, invert, nearestOnPath, pointInPolygon, rectContains, rectsTouch, segments, segBounds, flattenSub } from './geometry';
 import { cornered } from './corners';
+import { editPath, nodeKind } from './kinds';
 import { liveChildren } from './live';
 import { liveFaceNodes } from './livepaint';
 import { intertwineHit } from './intertwine';
@@ -57,7 +58,13 @@ function leafHit(doc: Doc, n: VNode, p: Pt, o: HitOpts): Hit['part'] | null {
     }
     case 'symbol': return symbolPartHit(doc, n, p, o) ? 'fill' : null;
     case 'mesh': return rectContains(geomBounds(doc, n), p) ? 'fill' : null;
-    default: return null;
+    default: {
+      const k = nodeKind(n.kind);
+      if (!k) return null;
+      if (k.hit) return k.hit(n, p, o.tol, doc);
+      const lp = k.asPath(n, doc);
+      return shapeHit(lp, lp.d, lp.rule, p, o);
+    }
   }
 }
 
@@ -168,7 +175,8 @@ export interface AnchorHit { id: string; index: number; part: 'anchor' | 'in' | 
 export function anchorHit(doc: Doc, nodes: VNode[], p: Pt, tol: number, handlesOf: (id: string) => Set<number> | null): AnchorHit | null {
   for (let k = nodes.length - 1; k >= 0; k--) {
     const n = nodes[k];
-    const paths: Array<{ id: string; d: PathData }> = n.kind === 'path' ? [{ id: n.id, d: n.d }] : n.kind === 'compound' ? n.children.map((c) => ({ id: c.id, d: c.d })) : n.kind === 'text' && n.mode === 'path' && n.path ? [{ id: n.id, d: n.path }] : [];
+    const own = nodeKind(n.kind) ? editPath(n) : null;
+    const paths: Array<{ id: string; d: PathData }> = n.kind === 'path' ? [{ id: n.id, d: n.d }] : n.kind === 'compound' ? n.children.map((c) => ({ id: c.id, d: c.d })) : n.kind === 'text' && n.mode === 'path' && n.path ? [{ id: n.id, d: n.path }] : own ? [{ id: n.id, d: own }] : [];
     for (const { id, d } of paths) {
       const shown = handlesOf(id);
       for (let s = 0; s < d.length; s++) for (let i = 0; i < d[s].pts.length; i++) {
