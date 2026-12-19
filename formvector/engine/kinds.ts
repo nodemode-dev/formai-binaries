@@ -6,6 +6,7 @@ export interface NodeKindModule<N extends VNode = VNode> {
   readonly kind: string;
   label?(n: N): string;
   asPath(n: N, doc: Doc | null): PathNode;
+  render?(n: N, doc: Doc | null): VNode;
   transform(n: N, m: Mat): N;
   mapPoints?(n: N, f: (p: Pt) => Pt): N;
   bounds?(n: N, doc: Doc | null): Rect;
@@ -29,16 +30,33 @@ export const nodeKind = (kind: string): NodeKindModule | undefined => kinds.get(
 export const nodeKinds = (): NodeKindModule[] => [...kinds.values()];
 export const isKindNode = (n: VNode | null | undefined): boolean => !!n && kinds.has(n.kind);
 
+export type Lowering = (n: VNode, doc: Doc | null) => VNode | null;
+const lowerings: Lowering[] = [];
+
+export function registerLowering(f: Lowering): () => void {
+  lowerings.push(f);
+  return () => { const i = lowerings.indexOf(f); if (i >= 0) lowerings.splice(i, 1); };
+}
+
+export function lowerOther(n: VNode, doc: Doc | null): VNode | null {
+  for (const f of lowerings) { const r = f(n, doc); if (r) return r; }
+  return null;
+}
+export const hasLowerings = (): boolean => lowerings.length > 0;
+
 export function lowerNode(n: VNode, doc: Doc | null): VNode {
   const k = kinds.get(n.kind);
-  return k ? k.asPath(n, doc) : n;
+  if (k) return k.render ? k.render(n, doc) : k.asPath(n, doc);
+  return lowerOther(n, doc) ?? n;
 }
 
 const kidsOf = (n: VNode): VNode[] | null => ('children' in n && Array.isArray(n.children) ? (n.children as VNode[]) : null);
 
 function lowerTree(n: VNode, doc: Doc, keep: (n: VNode) => boolean): VNode | null {
   const k = kinds.get(n.kind);
-  if (k) return keep(n) ? k.asPath(n, doc) : null;
+  if (k) return keep(n) ? (k.render ? k.render(n, doc) : k.asPath(n, doc)) : null;
+  const other = lowerOther(n, doc);
+  if (other) return other;
   let out = n;
   const ch = kidsOf(n);
   if (ch) {
@@ -50,7 +68,7 @@ function lowerTree(n: VNode, doc: Doc, keep: (n: VNode) => boolean): VNode | nul
 }
 
 export function lowerDoc(doc: Doc, opts: { guides?: boolean } = {}): Doc {
-  if (!kinds.size) return doc;
+  if (!kinds.size && !lowerings.length) return doc;
   const keep = (n: VNode): boolean => (kinds.get(n.kind)?.drawn?.(n, !!opts.guides) ?? 1) > 0;
   const layers = doc.layers.map((l) => lowerTree(l, doc, keep) as typeof l);
   const symbols = doc.symbols.map((s) => { const art = lowerTree(s.art, doc, keep); return art && art !== s.art ? { ...s, art } : s; });

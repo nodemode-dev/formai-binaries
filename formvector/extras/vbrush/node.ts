@@ -2,7 +2,9 @@
 // brush style. The outline is made from those on demand. 0.1.0 kept a stroke as a path whose `d` was the outline, with
 // the centre line in node.ext['formvector.vbrush'] and `ref` to read moves back; such a path loads as a stroke node.
 import { polyToPath } from '../../engine/geometry';
-import { anchor, newId, registerNodeKind, type Anchor, type Doc, type Mat, type PathData, type PathNode, type Pt, type StrokeNode, type VNode } from '../core';
+import { anchor, newId, registerNodeKind, type Anchor, type Doc, type FillItem, type Mat, type PathData, type PathNode, type Pt, type StrokeNode, type VNode } from '../core';
+import type { GroupNode } from '../../engine/types';
+import { parseColor } from '../../engine/paint';
 import { styleById } from '../styles/list';
 import { styleKind, type BrushStyle } from '../styles/kinds';
 import { simplify, strokeRings, type Ring, type StrokeGeom } from './outline';
@@ -178,6 +180,32 @@ export function strokePath(n: StrokeNode, doc: Doc | null): PathNode {
   return path;
 }
 
+const looks = new WeakMap<VNode, { style: unknown; out: VNode | null }>();
+
+export function coloredStamps(n: VNode, g: StrokeGeom, s: BrushStyle | undefined, base: Omit<PathNode, 'kind' | 'd' | 'rule'>): VNode | null {
+  const parts = s ? styleKind(s.kind)?.parts?.(g, s) : null;
+  if (!parts?.length) return null;
+  const own = base.ap.items.find((i): i is FillItem => i.kind === 'fill' && i.visible);
+  const children: PathNode[] = parts.map((p, i) => {
+    const c = p.color ? parseColor(p.color) : null;
+    const item: FillItem = own ? { ...own, ...(c ? { paint: { type: 'color', color: c } } : {}) } : { kind: 'fill', paint: c ? { type: 'color', color: c } : { type: 'none' }, opacity: 1, blend: 'normal', visible: true, effects: [] };
+    return { id: `${n.id}~${i}`, kind: 'path', d: p.d, rule: 'nonzero', opacity: 1, blend: 'normal', ap: { items: [item], effects: [] } };
+  });
+  const group: GroupNode = { id: n.id, kind: 'group', clip: false, children, opacity: base.opacity, blend: base.blend, ap: { items: [], effects: base.ap.effects }, ...(base.name ? { name: base.name } : {}), ...(base.mask ? { mask: base.mask } : {}) };
+  return group;
+}
+
+export function strokeLook(n: VNode, doc: Doc | null): VNode | null {
+  const g = vstrokeOf(n);
+  if (!g?.bstyle) return null;
+  const hit = looks.get(n), style = doc ? styleById(doc, g.bstyle) : (hit?.style as BrushStyle | undefined);
+  if (hit && hit.style === style) return hit.out;
+  const base = n.kind === 'stroke' ? baseOf(n) : (n as Omit<PathNode, 'kind' | 'd' | 'rule'>);
+  const out = coloredStamps(n, g, style, base);
+  looks.set(n, { style, out });
+  return out;
+}
+
 export function centreLine(n: StrokeNode): PathData {
   const pts: Anchor[] = [];
   for (let k = 0, i = 0; k + 2 < n.pts.length; k += 3, i++) { const a = anchor(n.pts[k], n.pts[k + 1]); if (n.ids?.[i]) a.id = n.ids[i]; pts.push(a); }
@@ -221,6 +249,7 @@ registerNodeKind<StrokeNode>({
   kind: 'stroke',
   label: (n) => (n.guide ? 'Gap Line' : 'Stroke'),
   asPath: strokePath,
+  render: (n, doc) => strokeLook(n, doc) ?? strokePath(n, doc),
   transform: (n, m) => transformGeom(n, m),
   mapPoints: (n, f) => withSamples(n, Array.from({ length: Math.floor(n.pts.length / 3) }, (_, i) => f({ x: n.pts[i * 3], y: n.pts[i * 3 + 1] }))),
   drawn: (n, guides) => (n.guide ? (guides ? 0.35 : 0) : 1),

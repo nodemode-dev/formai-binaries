@@ -5,9 +5,8 @@
 import { allNodes, isVisible, type Doc, type PathData, type Rect, type VNode } from '../core';
 import { cachedPath } from '../../engine/render';
 import { nodePath } from '../../engine/bounds';
-import { lowerNode } from '../../engine/kinds';
 import { simplify, type Ring } from '../vbrush/outline';
-import { brushIn } from '../vbrush/node';
+import { brushIn, strokePath } from '../vbrush/node';
 
 export type FillResult = { rings: Ring[] } | { error: 'leak' | 'line' | 'tiny' };
 export const FILL_GAPS: ReadonlyArray<readonly [number, string]> = [[0, 'No gap'], [3, 'Small gaps'], [8, 'Medium gaps'], [16, 'Large gaps']];
@@ -104,7 +103,7 @@ function wallMask(doc: Doc, r: Rect, gap: number, skip?: Set<string>): Mask | nu
   for (const node of wallNodes(doc, skip)) {
     const n = brushIn(node);
     if (n) {
-      const lp = (node.kind === 'path' ? node : lowerNode(n, doc)) as { d: PathData }, p = cachedPath(lp.d);
+      const lp: { d: PathData } = node.kind === 'path' ? node : strokePath(n, doc), p = cachedPath(lp.d);
       ctx.fill(p, 'nonzero');
       if (gap > 0) { ctx.lineWidth = gap * 2; ctx.stroke(p); }
       if (n.pts.length >= 6) {

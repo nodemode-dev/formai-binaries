@@ -14,10 +14,11 @@ export { convertSelected, vectorBrushTool, brushSettings } from './vbrush/tool';
 export { strokeRings, finishStroke, BRUSH_PRESETS } from './vbrush/outline';
 export { magnetTool, magnetSettings, setMagnetRadius } from './magnet/tool';
 export { magnetWeight, magnetGrab, magnetNode, magnetTargets, MAGNET_HALF, MAGNET_MIN, MAGNET_MAX } from './magnet/magnet';
-export { linkedPalettePanel } from './palette/panel';
+export { linkedPalettePanel, partsFromSelection } from './palette/panel';
+export { LINE_STYLE, lineStyleOf, styledLine, isLineStyle } from './styles/line';
 export * from './palette/ops';
 export { STYLES_KEY, stylesOf, styleById, addStyle, patchStyle, deleteStyle, applyStyle, styleUse, nodesUsingStyle } from './styles/store';
-export { styleKinds, styleKind, registerStyleKind, type BrushStyle, type StyleKind } from './styles/kinds';
+export { styleKinds, styleKind, registerStyleKind, type BrushStyle, type StyleKind, type StampPart } from './styles/kinds';
 export type { ExtraTool, ExtraPanel } from './core';
 export { EXTRA_LANGUAGES, extraStrings } from './i18n';
 

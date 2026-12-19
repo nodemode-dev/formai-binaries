@@ -2,7 +2,7 @@ import { selectionBounds, strokeReach, visualBounds } from './bounds';
 import { childrenOf } from './doc';
 import { arrowGeometry, brushGeometry, effectPath, has3d, rasterEffects, rasterEffectsOf, rayTraceImage, strokeOutline, textureArt, textureTile, threeDFaces, TRACE_ID, type RasterFx } from './effects';
 import { emptyRect, inflate, isEmptyRect, pathBounds, toPath2D, tracePath, transformRect, unionRect } from './geometry';
-import { nodeKind } from './kinds';
+import { hasLowerings, lowerOther, nodeKind } from './kinds';
 import { liveChildren } from './live';
 import { fxNode } from './groupfx';
 import { plateValue } from './inks';
@@ -611,8 +611,11 @@ export function renderNode(ctx: CanvasRenderingContext2D, n: VNode, rc: RenderCo
   if (kind) {
     const shown = kind.drawn ? kind.drawn(n, !!rc.guides && !rc.printing) : 1;
     if (shown <= 0) return;
-    n = kind.asPath(n, rc.doc);
+    n = kind.render ? kind.render(n, rc.doc) : kind.asPath(n, rc.doc);
     if (shown < 1) n = { ...n, opacity: n.opacity * shown };
+  } else if (hasLowerings()) {
+    const other = lowerOther(n, rc.doc);
+    if (other) n = other;
   }
   if (rc.printing && n.kind === 'layer' && (n.printable === false || n.template)) return;
   if (n.ap.effects.length) n = fxNode(rc.doc, n) ?? n;

@@ -69,7 +69,7 @@ export { documentInfo, documentInfoText, type DocumentInfo } from './document-in
 export type { SymbolismArgs, SymbolismMethod, SymbolismOp } from './symbolism';
 export const SYMBOLISM_NAMES: Record<SymbolismOp, string> = { shift: 'Symbol Shifter', scrunch: 'Symbol Scruncher', size: 'Symbol Sizer', spin: 'Symbol Spinner', stain: 'Symbol Stainer', screen: 'Symbol Screener', style: 'Symbol Styler' };
 export { Viewport } from './viewport';
-export { registerNodeKind, nodeKind, nodeKinds, isKindNode, lowerNode, lowerDoc, canConvertToPath, convertToPath, editPath, withEditPath, migrateDoc, type NodeKindModule, type KindPart } from './kinds';
+export { registerNodeKind, nodeKind, nodeKinds, isKindNode, lowerNode, lowerDoc, registerLowering, type Lowering, canConvertToPath, convertToPath, editPath, withEditPath, migrateDoc, type NodeKindModule, type KindPart } from './kinds';
 export { keepPointIds } from './point-ids';
 export { docSvg, type DocSvgOptions } from './svg';
 

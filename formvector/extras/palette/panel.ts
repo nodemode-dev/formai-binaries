@@ -1,6 +1,8 @@
 import { pathBounds, toSvgD, transformPath } from '../../engine/geometry';
 import { nodePath } from '../../engine/bounds';
-import { rgb, toRgb, type Doc, type Engine, type ExtraPanel, type OptionSpec, type PathData, type RGB, type VNode } from '../core';
+import { hex, rgb, toRgb, type Doc, type Engine, type ExtraPanel, type OptionSpec, type PathData, type RGB, type VNode } from '../core';
+import { strokeMode } from '../vbrush/node';
+import type { StampPart } from '../styles/kinds';
 import { addStyle, applyStyle, deleteStyle, nodesUsingStyle, patchStyle, setParam, styleById, stylesOf, styleUse } from '../styles/store';
 import { pcolor, pnum, styleKind, styleKinds, type StyleParam } from '../styles/kinds';
 import { deleteSwatchRelink, editLinkedSwatch, linkSelection, nodesUsingSwatch, paletteEntries, paletteFromArt, paletteGroups, swatchUse } from './ops';
@@ -28,6 +30,26 @@ function stampFromSelection(e: Engine): string | null {
   if (!d.length) return null;
   const b = pathBounds(d), k = 1 / Math.max(b.w, b.h, 1e-6);
   return toSvgD(transformPath(d, [k, 0, 0, k, -(b.x + b.w / 2) * k, -(b.y + b.h / 2) * k]), 4);
+}
+
+function colorOf(n: VNode): string | undefined {
+  const it = n.ap.items.find((i) => i.visible && i.paint.type === 'color' && (i.kind === 'fill' || n.kind !== 'stroke'));
+  return it && it.paint.type === 'color' ? hex(it.paint.color) : undefined;
+}
+
+function leavesOf(n: VNode): VNode[] {
+  if (n.kind === 'group' || n.kind === 'layer') return n.children.flatMap(leavesOf);
+  return [n];
+}
+
+export function partsFromSelection(e: Engine): StampPart[] | null {
+  const doc = e.doc;
+  if (!doc) return null;
+  const items = e.selected().flatMap(leavesOf).map((n) => ({ d: asPathOf(n), color: colorOf(n) })).filter((x) => x.d.length);
+  const all = items.flatMap((x) => x.d);
+  if (!all.length) return null;
+  const b = pathBounds(all), k = 1 / Math.max(b.w, b.h, 1e-6), m: [number, number, number, number, number, number] = [k, 0, 0, k, -(b.x + b.w / 2) * k, -(b.y + b.h / 2) * k];
+  return items.slice(0, 200).map((x) => ({ d: toSvgD(transformPath(x.d, m), 4), ...(x.color ? { color: x.color } : {}) }));
 }
 
 function paramSpecs(e: Engine): OptionSpec[] {
@@ -68,7 +90,7 @@ function options(e: Engine): OptionSpec[] {
     { kind: 'select', label: 'Style', choices: styleChoices(), live: styleChoices, get: () => (hasStyle() ? S.style : ''), set: (v) => { S.style = v; e.emit('options', null); } },
     { kind: 'select', label: 'Kind', when: hasStyle, choices: kindChoices, get: () => style(doc())?.kind ?? '', set: (v) => { const s = style(doc()); if (s) e.edit('Custom Style Options', (d) => patchStyle(d, s.id, { kind: v })); } },
     ...paramSpecs(e),
-    { kind: 'button', label: 'Stamp from Selection', when: () => style(doc())?.kind === 'stamp-art', run: () => { const s = style(doc()), art = stampFromSelection(e); if (!s) return; if (!art) { e.notice('Select shapes to use as the stamp.', 'info'); return; } e.edit('Stamp from Selection', (d) => patchStyle(d, s.id, { art })); } },
+    { kind: 'button', label: 'Stamp from Selection', when: () => style(doc())?.kind === 'stamp-art', run: () => { const s = style(doc()), art = stampFromSelection(e); if (!s) return; if (!art) { e.notice('Select shapes to use as the stamp.', 'info'); return; } const parts = strokeMode.node ? partsFromSelection(e) : null; e.edit('Stamp from Selection', (d) => patchStyle(d, s.id, parts ? { art, parts } : { art })); } },
     { kind: 'button', label: 'Apply to Selection', when: hasStyle, run: () => { if (need()) e.edit('Apply Custom Style', (d) => applyStyle(d, sel(), S.style)); } },
     { kind: 'button', label: 'Select Styled', when: hasStyle, run: () => { const d = doc(); if (d) e.select(nodesUsingStyle(d, S.style)); } },
     { kind: 'button', label: 'Delete Style', when: hasStyle, run: () => { const id = S.style; e.edit('Delete Custom Style', (d) => deleteStyle(d, id)); S.style = ''; e.emit('options', null); } },

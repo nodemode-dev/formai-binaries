@@ -3,18 +3,26 @@
 // stroke and fill linked to it in the same undo step.
 import { parseColor } from '../../engine/paint';
 import { allNodes, newId, updateNodes, type Doc, type Mat, type Paint, type PathData, type PatternDef, type VNode } from '../core';
-import { isVStroke, restroke, vstrokeOf } from '../vbrush/node';
+import { isVStroke, restroke, strokeMode, vstrokeOf } from '../vbrush/node';
+import { isLineStyle, LINE_STYLE, lineStyleOf } from './line';
 import { pcolor, pnum, styleKind, type BrushStyle } from './kinds';
 import { styleById, stylesOf, withStyles } from './list';
 
 export { STYLES_KEY, styleById, stylesOf } from './list';
 
-const usesPattern = (n: VNode, pid: string | undefined): boolean => !!pid && n.ap.items.some((i) => i.paint.type === 'pattern' && i.paint.pattern === pid);
+function withLineStyle(n: VNode, id: string | null): VNode {
+  if (!lineStyleOf(n) && !id) return n;
+  const { [LINE_STYLE]: _l, ...ext } = n.ext ?? {};
+  const next = id ? { ...ext, [LINE_STYLE]: id } : ext;
+  return { ...n, ext: Object.keys(next).length ? next : undefined } as VNode;
+}
+
+const usesPattern =(n: VNode, pid: string | undefined): boolean => !!pid && n.ap.items.some((i) => i.paint.type === 'pattern' && i.paint.pattern === pid);
 
 export function styleUse(doc: Doc): Map<string, number> {
   const out = new Map<string, number>(), list = stylesOf(doc);
   for (const n of allNodes(doc)) {
-    const b = vstrokeOf(n)?.bstyle;
+    const b = vstrokeOf(n)?.bstyle ?? lineStyleOf(n);
     if (b) out.set(b, (out.get(b) ?? 0) + 1);
     for (const s of list) if (usesPattern(n, s.pattern)) out.set(s.id, (out.get(s.id) ?? 0) + 1);
   }
@@ -23,7 +31,7 @@ export function styleUse(doc: Doc): Map<string, number> {
 
 export function nodesUsingStyle(doc: Doc, id: string): string[] {
   const s = styleById(doc, id);
-  return allNodes(doc).filter((n) => vstrokeOf(n)?.bstyle === id || usesPattern(n, s?.pattern)).map((n) => n.id);
+  return allNodes(doc).filter((n) => vstrokeOf(n)?.bstyle === id || lineStyleOf(n) === id || usesPattern(n, s?.pattern)).map((n) => n.id);
 }
 
 const hexColor = (h: string) => parseColor(h) ?? { kind: 'rgb' as const, r: 0, g: 0, b: 0 };
@@ -64,8 +72,8 @@ function syncTile(doc: Doc, s: BrushStyle): { doc: Doc; style: BrushStyle } {
 }
 
 function redrawLinked(doc: Doc, id: string): Doc {
-  const ids = allNodes(doc).filter((n) => vstrokeOf(n)?.bstyle === id).map((n) => n.id);
-  return ids.length ? updateNodes(doc, ids, (n) => { const g = vstrokeOf(n); return g && isVStroke(n) ? restroke(n, g, doc) : n; }) : doc;
+  const ids = allNodes(doc).filter((n) => vstrokeOf(n)?.bstyle === id || lineStyleOf(n) === id).map((n) => n.id);
+  return ids.length ? updateNodes(doc, ids, (n) => { const g = vstrokeOf(n); return g && isVStroke(n) ? restroke(n, g, doc) : ({ ...n } as VNode); }) : doc;
 }
 
 export function addStyle(doc: Doc, kind: string, name: string, from?: Partial<BrushStyle>): { doc: Doc; id: string } {
@@ -92,8 +100,8 @@ export function setParam(doc: Doc, id: string, key: string, v: number | string):
 export function deleteStyle(doc: Doc, id: string): Doc {
   if (!styleById(doc, id)) return doc;
   const out = withStyles(doc, stylesOf(doc).filter((s) => s.id !== id));
-  const ids = allNodes(out).filter((n) => vstrokeOf(n)?.bstyle === id).map((n) => n.id);
-  return updateNodes(out, ids, (n) => { const g = vstrokeOf(n); if (!g || !isVStroke(n)) return n; const { bstyle: _b, ...rest } = g; return restroke(n, rest, out); });
+  const ids = allNodes(out).filter((n) => vstrokeOf(n)?.bstyle === id || lineStyleOf(n) === id).map((n) => n.id);
+  return updateNodes(out, ids, (n) => { const g = vstrokeOf(n); if (!g || !isVStroke(n)) return withLineStyle(n, null); const { bstyle: _b, ...rest } = g; return restroke(n, rest, out); });
 }
 
 export function applyStyle(doc: Doc, ids: string[], id: string | null): Doc {
@@ -110,6 +118,7 @@ export function applyStyle(doc: Doc, ids: string[], id: string | null): Doc {
   }
   return updateNodes(doc, ids, (n) => {
     const g = vstrokeOf(n);
+    if (!g && (n.kind === 'path' || n.kind === 'compound') && (s ? strokeMode.node && isLineStyle(s) : !!lineStyleOf(n))) return withLineStyle(n, s?.id ?? null);
     if (!g || !isVStroke(n)) return n;
     const { bstyle: _b, ...rest } = g;
     return restroke(n, s ? { ...rest, bstyle: s.id } : rest, doc);
