@@ -12,10 +12,10 @@ formvector/
 ├── engine/               FormPath's document engine
 ├── tools/                FormPath's tools, registry.ts, acts.ts, host.ts
 ├── ui/                   cursors.ts, icons-vector.ts, platform.ts
-├── i18n/                 keys.json, locales/<lang>.json, index.ts
+├── i18n/                 keys.json, locales/<lang>.json (29), own.json, hand/<lang>.json, composed.json, index.ts
 ├── extras/               features ported from FormMorpheus (agent X's folder)
 ├── pack.py               the archive, the record, SHA256SUMS, release notes
-├── strings.py            the strings' rows from a FormPath checkout
+├── strings.py            the strings' rows from a FormPath checkout, and a FormMorpheus one for four languages
 ├── records/              formvector-<version>.json
 ├── LICENSE, THIRD-PARTY-NOTICES.txt, README.md, HASHOUT_LOG.md
 ```
@@ -27,13 +27,13 @@ formvector/
 - tools/acts.ts · the stroke kind in the tools' acts; the kinds of FormPath's tools
 - tools/host.ts · the app seams
 - tools/select.ts · Direct Selection on a stroke's centre line; the Falloff a host turns on
-- engine/kinds.ts · the node-kind registry
+- engine/kinds.ts · render and lowerings; the node-kind registry
 - engine/types.ts · the stroke node, point ids, clip below, the commit event; ext on nodes and on the document
 - engine/index.ts · the seams for animating hosts
 - engine/point-ids.ts · ids that survive edits
 - engine/render.ts · layers clipped to the one below, guides
 - engine/svg.ts · docSvg
-- i18n · language aliases, the Falloff row; rows copied from FormPath
+- i18n · names the registry composes; Greek, Serbian (Latin), Arabic and Hindi; language aliases, the Falloff row; rows copied from FormPath
 - pack.py · a reproducible archive from a commit
 
 ## the library as a whole
@@ -92,12 +92,19 @@ The Falloff is FormMorpheus's `softMoveAnchors` (smoothstep of 1 - d/r from the 
 
 ## engine/kinds.ts
 
+### engine/kinds.ts · render and lowerings
+- refers-to: engine/kinds.ts :: NodeKindModule.render, registerLowering, Lowering, lowerOther, hasLowerings, lowerNode, lowerTree, lowerDoc; render.ts :: renderNode
+- kind: rationale
+- logged: v0.2.0 · 2026-12-19
+
+A style on a path's own line and a stamp of several colors (M1's request 8) draw as more than one path. A kind's optional `render(n, doc)` gives the node drawn and exported in its place (a group, say), and `asPath` stays its geometry for hits, bounds and Convert to Path. `registerLowering` does the same for a node of a built-in kind, so a path with a line style stays a `path` for every tool and only drawing and `lowerDoc` see the group. `renderNode` asks the lowerings at its top, for a node of no registered kind, when any is registered (the extras register theirs on import). Each returns null unless the node carries `ext['formvector.lineStyle']` or a 0.1.0 brush path whose style has colored parts, which only a host with the stroke kind on can make, so every node FormPath has takes the old code.
+
 ### engine/kinds.ts · the node-kind registry
 - refers-to: engine/kinds.ts :: NodeKindModule, registerNodeKind, nodeKind, lowerNode, lowerDoc, editPath, withEditPath, migrateDoc, convertToPath; bounds.ts :: nodePath, computeGeom; hit.ts :: leafHit, anchorHit; transform.ts :: transformNode; render.ts :: renderNode, clipGeometry; doc.ts :: nodeLabel; symbols.ts :: warp
 - kind: rationale
 - logged: v0.2.0 · 2026-12-19
 
-0.1.0 declined a kind registry because each app's exporter would not know a new kind and because engine switch sites would change FormPath. 0.2.0 adds it so that a switch site that knows a kind keeps its case unchanged and only the `default` branch asks the registry: no FormPath node reaches the new code. A registered node is drawn, hit, bounded, clipped and outlined as the path `asPath` gives, so the many sites that read `nodePath` (marquee, live paint, pathfinder input) work without a case of their own. `renderNode` replaces the node by its path at the top, so effects, masks, opacity and the layer cache act on it as on a path. Exporters outside the library call `lowerDoc` first; FormPath's `io/` does not yet, so when FormPath moves to 0.2.0 its SVG, PDF and AI writers must call it or they leave strokes out. `migrate` runs when a document enters a project, which is how 0.1.0 Vector Brush paths become strokes.
+0.1.0 declined a kind registry because each app's exporter would not know a new kind and because engine switch sites would change FormPath. 0.2.0 adds it so that a switch site that knows a kind keeps its case unchanged and only the `default` branch asks the registry: no FormPath node reaches the new code. A registered node is drawn, hit, bounded, clipped and outlined as the path `asPath` gives, so the many sites that read `nodePath` (marquee, live paint, pathfinder input) work without a case of their own. `renderNode` replaces the node by its path at the top, so effects, masks, opacity and the layer cache act on it as on a path. Exporters outside the library call `lowerDoc` first; FormPath's `io/` does not, which is why the stroke kind is opt-in (extras/HASHOUT_LOG.md): FormPath on 0.2.0 makes no stroke nodes, and a host that turns the kind on must lower before its own writers. `migrate` runs when a document enters a project, which is how 0.1.0 Vector Brush paths become strokes when the kind is on.
 
 ## engine/types.ts
 
@@ -153,12 +160,26 @@ M1 needs Copy as SVG and Save Drawing as SVG without FormPath's `io/svg.ts`, whi
 
 ## i18n
 
+### i18n · names the registry composes
+- refers-to: i18n/composed.json; strings.py :: composed, fill_composed, tool_keys; tools/registry.ts :: toolList
+- kind: rationale
+- logged: v0.2.0 · 2026-12-19
+
+M2 found that FormMorpheus shows `Symbol Shifter Tool` in English: the registry composes some names (`${name} Tool` for the Symbolism family, `${type} Graph Tool` for the graphs), and the harvester sees only the literal parts. M2 preferred rows to composing from translated parts, since word order differs. `composed.json` lists each composed name. The seven Symbolism names point at their base key, whose FormPath row already names the tool (German "Symbolverschieben-Werkzeug"), so they share it; the nine graph names are null and are translated by hand in `own.json` for the 25 languages and in the hand tables for the other four. `strings.py` adds them to the keys and fails `--check` when any language has no row.
+
+### i18n · Greek, Serbian (Latin), Arabic and Hindi
+- refers-to: strings.py :: MORE_LANGS, morpheus_rows, --formmorpheus; i18n/hand/<lang>.json; i18n/index.ts :: VECTOR_LANGUAGES, LANGUAGE_ALIASES
+- kind: rationale
+- logged: v0.2.0 · 2026-12-19
+
+The lead asked for every string the tools, panels and extras use in FormMorpheus's four languages FormPath lacks. `--formmorpheus` reads FormMorpheus's own tables (`frontend/src/ui/i18n/**/<lang>.ts`, the quoted pairs) and takes a row it has for a key first, unedited; `i18n/hand/<lang>.json` holds the rest, translated by hand: 388 rows, the strings of `tools/` and `ui/` with the composed names and `duplicate panel: {0}`. Each of the four tables has 654 of the 1406 keys; the 752 strings only the engine uses (filter, brush and swatch library names, menu labels FormPath's own UI shows) have no row in those four and fall back to English; `--check` requires every `tools/` and `ui/` key and every composed name in each. Arabic rows carry no direction marks and keep Latin key names (Shift, Alt, Delete) as FormMorpheus's do, so its right-to-left layout handles them.
+
 ### i18n · language aliases, the Falloff row
 - refers-to: i18n/index.ts :: LANGUAGE_ALIASES, vectorLanguage, vectorStrings; extras/i18n/index.ts :: extraStrings; i18n/own.json
 - kind: rationale
 - logged: v0.2.0 · 2026-12-19
 
-FormMorpheus names Chinese `zh-CN` and `zh-TW`; the tables use FormPath's `zh-Hans` and `zh-Hant`. `vectorLanguage` maps those and a few other common codes. `Falloff` has no FormPath row, so it is in `own.json`, with FormMorpheus's own words for it. FormMorpheus's `el`, `sr-Latn`, `ar` and `hi` have no tables here yet and fall back to English.
+FormMorpheus names Chinese `zh-CN` and `zh-TW`; the tables use FormPath's `zh-Hans` and `zh-Hant`. `vectorLanguage` maps those and a few other common codes. `Falloff` has no FormPath row, so it is in `own.json`, with FormMorpheus's own words for it. `sr` and `sr-Latn-RS` map to `sr-Latn`.
 
 ### i18n · rows copied from FormPath
 - refers-to: i18n/keys.json, i18n/locales/*.json, i18n/index.ts :: vectorStrings; strings.py
