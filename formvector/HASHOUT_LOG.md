@@ -82,7 +82,7 @@ Agent X asked for a place to keep the extras' data: the Vector Brush's centre li
 - kind: rationale
 - logged: v0.1.0 · 2026-12-19
 
-FormPath translates by English string. `strings.py` harvests `engine/`, `tools/` and `ui/` with FormPath's own harvester (`setup/i18n.py`, imported from a FormPath checkout) and copies the matching rows of its 25 tables unedited: 1388 keys, none missing. The tables here are for apps that do not have FormPath's; FormPath keeps its own. `vectorStrings(code)` loads one language lazily, as a dynamic JSON import Vite splits out. `extras/` keeps its own strings.
+FormPath translates by English string. `strings.py` harvests `engine/`, `tools/` and `ui/` with FormPath's own harvester (`setup/i18n.py`, imported from a FormPath checkout) and copies the matching rows of its 25 tables unedited: 1389 keys, none missing. The one string the library added itself, the panel registry's `duplicate panel: {0}`, has no FormPath row, so it is translated by hand in `i18n/own.json`, worded like FormPath's `duplicate tool: {0}` and with each table's own word for panel; own rows are used only where FormPath has none. The tables here are for apps that do not have FormPath's; FormPath keeps its own. `vectorStrings(code)` loads one language lazily, as a dynamic JSON import Vite splits out. `extras/` keeps its own strings.
 
 ## pack.py
 

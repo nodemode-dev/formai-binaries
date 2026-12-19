@@ -1,0 +1,29 @@
+{
+"duplicate panel: {0}": {
+"es": "panel duplicado: {0}",
+"es-MX": "panel duplicado: {0}",
+"pt-BR": "painel duplicado: {0}",
+"fr": "panneau en double : {0}",
+"fr-CA": "panneau en double : {0}",
+"de": "Doppeltes Bedienfeld: {0}",
+"it": "pannello duplicato: {0}",
+"nl": "dubbel deelvenster: {0}",
+"da": "dubletpanel: {0}",
+"fi": "kaksoispaneeli: {0}",
+"nb": "duplisert panel: {0}",
+"sv": "duplicerad panel: {0}",
+"ru": "дублирующаяся панель: {0}",
+"pl": "zduplikowany panel: {0}",
+"cs": "duplicitní panel: {0}",
+"hu": "duplikált panel: {0}",
+"uk": "дубльована панель: {0}",
+"tr": "yinelenen panel: {0}",
+"zh-Hans": "重复面板:{0}",
+"zh-Hant": "重複面板:{0}",
+"ja": "重複パネル: {0}",
+"ko": "중복 패널: {0}",
+"id": "panel duplikat: {0}",
+"th": "พาเนลซ้ำ: {0}",
+"vi": "bảng trùng lặp: {0}"
+}
+}

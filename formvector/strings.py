@@ -7,7 +7,9 @@ The English strings are harvested from engine/, tools/ and ui/ with FormPath's
 own harvester (setup/i18n.py, the same rules FormPath's check uses), so the
 keys match the rows FormPath translates. Each language's rows are copied
 unedited from FormPath's frontend/src/i18n/locales/<lang>.json into
-i18n/locales/<lang>.json here; i18n/keys.json lists the English keys.
+i18n/locales/<lang>.json here; i18n/keys.json lists the English keys. A
+string the library added itself, with no row in FormPath, is translated by
+hand in i18n/own.json ({key: {lang: text}}), used only where FormPath has none.
 extras/ keeps its own strings and is not read. With --check nothing is
 written, and the run fails when a table here differs from what it would write
 or a key has no row in a language. Standard library only.
@@ -54,8 +56,10 @@ def main() -> int:
     ordered = sorted(keys, key=lambda s: (s.lower(), s))
     files = {I18N / "keys.json": dump(ordered)}
     holes: list[str] = []
+    own = json.loads((I18N / "own.json").read_text(encoding="utf-8")) if (I18N / "own.json").is_file() else {}
     for lang in fp.LANGS:
         table = json.loads((fp.LOCALES / f"{lang}.json").read_text(encoding="utf-8"))
+        table.update({key: rows[lang] for key, rows in own.items() if lang in rows and key not in table})
         missing = [key for key in ordered if key not in table]
         holes += [f"{lang}: {key}" for key in missing]
         files[I18N / "locales" / f"{lang}.json"] = dump({key: table[key] for key in ordered if key in table})
