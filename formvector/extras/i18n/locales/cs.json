@@ -133,5 +133,9 @@
 "Eraser": "Guma",
 "Pick lines or fills first: Cut Picked erases only those.": "Nejdřív vyberte čáry nebo výplně: Řezat vybrané maže jen je.",
 "Stroke Eraser Tool": "Nástroj Guma na tahy",
-"Whole Lines": "Celé čáry"
+"Whole Lines": "Celé čáry",
+"High": "Vysoké",
+"Low": "Nízké",
+"Medium": "Střední",
+"Snap reach": "Dosah přichytávání"
 }

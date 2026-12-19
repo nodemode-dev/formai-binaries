@@ -133,5 +133,9 @@
 "Eraser": "Gomme",
 "Pick lines or fills first: Cut Picked erases only those.": "Sélectionnez d’abord des lignes ou des remplissages : Couper la sélection n’efface que ceux-là.",
 "Stroke Eraser Tool": "Outil Gomme à coups de pinceau",
-"Whole Lines": "Lignes entières"
+"Whole Lines": "Lignes entières",
+"High": "Élevée",
+"Low": "Faible",
+"Medium": "Moyenne",
+"Snap reach": "Portée du magnétisme"
 }

@@ -133,5 +133,9 @@
 "Eraser",
 "Pick lines or fills first: Cut Picked erases only those.",
 "Stroke Eraser Tool",
-"Whole Lines"
+"Whole Lines",
+"High",
+"Low",
+"Medium",
+"Snap reach"
 ]

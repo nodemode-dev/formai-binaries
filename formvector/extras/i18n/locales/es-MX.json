@@ -133,5 +133,9 @@
 "Eraser": "Borrador",
 "Pick lines or fills first: Cut Picked erases only those.": "Elige primero líneas o rellenos: Cortar lo elegido borra solo esos.",
 "Stroke Eraser Tool": "Herramienta Borrador de trazos",
-"Whole Lines": "Líneas enteras"
+"Whole Lines": "Líneas enteras",
+"High": "Alta",
+"Low": "Baja",
+"Medium": "Media",
+"Snap reach": "Alcance del ajuste"
 }

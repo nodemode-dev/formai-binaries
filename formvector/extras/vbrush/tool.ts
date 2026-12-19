@@ -5,10 +5,11 @@ import { loadSettings, saveSettings } from '../settings';
 import { stylesOf } from '../styles/store';
 import { styleKind } from '../styles/kinds';
 import { BRUSH_PRESETS, brushShape, centreRing, finishStroke, steadyStep, type SteadyMode } from './outline';
+import { snapEnds, SNAP_LEVELS, SNAP_REACH, type SnapLevel } from './snap';
 import { isVStroke, makeVStroke, ringsToPath, strokeToAnchors, vstrokeOutline, vstrokeToPath, type VStroke } from './node';
 
 const KEY = 'formvector.vectorBrush';
-export const brushSettings = loadSettings(KEY, { preset: 'ink', size: 8, smooth: 45, steady: 'smooth', taper: 15, autoClose: true, autoFill: false, asPaths: false, style: '' });
+export const brushSettings = loadSettings(KEY, { preset: 'ink', size: 8, smooth: 45, steady: 'smooth', taper: 15, autoClose: true, autoFill: false, asPaths: false, style: '', snap: 'off' });
 const save = (): void => saveSettings(KEY, brushSettings);
 
 interface Draw { on: boolean; pts: number[]; sx: number; sy: number; straight: boolean; mouse: boolean; vp: number; vt: number }
@@ -46,7 +47,9 @@ function finish(ctx: ToolContext): void {
   const done = D.straight ? { pts: D.pts, closed: false } : finishStroke(D.pts, size, Math.max(0.35 * px, size * 0.04), brushSettings.autoClose);
   const shape = D.straight ? { thin: 0 } : brushShape(brushSettings.preset, brushSettings.taper);
   const bstyle = currentStyleId(e);
-  const g: VStroke = { pts: done.pts.map((v) => Math.round(v * 100) / 100), size, ...shape, ...(done.closed ? { closed: true } : {}), ...(bstyle ? { bstyle } : {}) };
+  const reach = SNAP_REACH[(brushSettings.snap as SnapLevel)] ?? 0;
+  const ends = reach > 0 && !done.closed && e.doc ? snapEnds(e.doc, done.pts, reach * px) : done.pts;
+  const g: VStroke = { pts: ends.map((v) => Math.round(v * 100) / 100), size, ...shape, ...(done.closed ? { closed: true } : {}), ...(bstyle ? { bstyle } : {}) };
   if (done.closed) delete g.taper;
   const base = { id: newId('p'), opacity: 1, blend: 'normal' as const, ap: { items: [fill(linePaint(e))], effects: [] } };
   const nodes: VNode[] = [];
@@ -72,6 +75,7 @@ function options(e: Engine): OptionSpec[] {
     { kind: 'toggle', label: 'Auto Close', get: () => brushSettings.autoClose, set: (v) => set('autoClose', v) },
     { kind: 'toggle', label: 'Auto Fill', get: () => brushSettings.autoFill, set: (v) => set('autoFill', v) },
     { kind: 'toggle', label: 'Draw as Paths', get: () => brushSettings.asPaths, set: (v) => set('asPaths', v) },
+    { kind: 'select', label: 'Snap reach', choices: SNAP_LEVELS.map(([id, label]) => ({ id, label })), get: () => brushSettings.snap, set: (v) => set('snap', v) },
     { kind: 'button', label: 'Convert to Path', icon: 'xToPath', run: () => { convertSelected(e); } },
   ];
 }

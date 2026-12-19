@@ -133,5 +133,9 @@
 "Eraser": "Silgi",
 "Pick lines or fills first: Cut Picked erases only those.": "Önce çizgi ya da dolgu seçin: Seçilenleri kes yalnızca onları siler.",
 "Stroke Eraser Tool": "Fırça Darbesi Silgisi Aracı",
-"Whole Lines": "Bütün çizgiler"
+"Whole Lines": "Bütün çizgiler",
+"High": "Yüksek",
+"Low": "Düşük",
+"Medium": "Orta",
+"Snap reach": "Yapışma mesafesi"
 }

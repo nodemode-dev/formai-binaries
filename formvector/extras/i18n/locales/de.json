@@ -133,5 +133,9 @@
 "Eraser": "Radiergummi",
 "Pick lines or fills first: Cut Picked erases only those.": "Wähle zuerst Linien oder Füllungen: Ausgewähltes schneiden radiert nur diese.",
 "Stroke Eraser Tool": "Pinselstrich-Radiergummi",
-"Whole Lines": "Ganze Linien"
+"Whole Lines": "Ganze Linien",
+"High": "Hoch",
+"Low": "Niedrig",
+"Medium": "Mittel",
+"Snap reach": "Einrastbereich"
 }

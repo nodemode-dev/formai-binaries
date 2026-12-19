@@ -133,5 +133,9 @@
 "Eraser": "Gumka",
 "Pick lines or fills first: Cut Picked erases only those.": "Najpierw wybierz linie lub wypełnienia: Tnij wybrane wymazuje tylko je.",
 "Stroke Eraser Tool": "Narzędzie Gumka do pociągnięć",
-"Whole Lines": "Całe linie"
+"Whole Lines": "Całe linie",
+"High": "Wysokie",
+"Low": "Niskie",
+"Medium": "Średnie",
+"Snap reach": "Zasięg przyciągania"
 }

@@ -133,5 +133,9 @@
 "Eraser": "消しゴム",
 "Pick lines or fills first: Cut Picked erases only those.": "先に線か塗りを選んでください。選択したものを切るは、それだけを消します。",
 "Stroke Eraser Tool": "ブラシストローク消しゴムツール",
-"Whole Lines": "線ごと"
+"Whole Lines": "線ごと",
+"High": "高",
+"Low": "低",
+"Medium": "中",
+"Snap reach": "スナップの範囲"
 }

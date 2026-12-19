@@ -133,5 +133,9 @@
 "Eraser": "Tẩy",
 "Pick lines or fills first: Cut Picked erases only those.": "Hãy chọn nét hoặc vùng tô trước: Cắt mục đã chọn chỉ xóa những mục đó.",
 "Stroke Eraser Tool": "Công cụ Tẩy nét cọ",
-"Whole Lines": "Cả nét"
+"Whole Lines": "Cả nét",
+"High": "Cao",
+"Low": "Thấp",
+"Medium": "Trung bình",
+"Snap reach": "Tầm bắt dính"
 }

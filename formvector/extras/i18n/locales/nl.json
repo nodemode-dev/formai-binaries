@@ -133,5 +133,9 @@
 "Eraser": "Gum",
 "Pick lines or fills first: Cut Picked erases only those.": "Kies eerst lijnen of vullingen: Gekozen knippen gumt alleen die uit.",
 "Stroke Eraser Tool": "Gereedschap Penseelstreekgum",
-"Whole Lines": "Hele lijnen"
+"Whole Lines": "Hele lijnen",
+"High": "Hoog",
+"Low": "Laag",
+"Medium": "Gemiddeld",
+"Snap reach": "Uitlijnbereik"
 }

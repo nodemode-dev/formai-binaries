@@ -133,5 +133,9 @@
 "Eraser": "ยางลบ",
 "Pick lines or fills first: Cut Picked erases only those.": "เลือกเส้นหรือพื้นที่เติมก่อน: ตัดที่เลือกจะลบเฉพาะสิ่งเหล่านั้น",
 "Stroke Eraser Tool": "เครื่องมือยางลบรอยแปรง",
-"Whole Lines": "ทั้งเส้น"
+"Whole Lines": "ทั้งเส้น",
+"High": "สูง",
+"Low": "ต่ำ",
+"Medium": "ปานกลาง",
+"Snap reach": "ระยะการสแนป"
 }

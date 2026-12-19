@@ -133,5 +133,9 @@
 "Eraser": "Suddgummi",
 "Pick lines or fills first: Cut Picked erases only those.": "Välj linjer eller fyllningar först: Klipp valda suddar bara ut dem.",
 "Stroke Eraser Tool": "Suddgummi för penseldrag",
-"Whole Lines": "Hela linjer"
+"Whole Lines": "Hela linjer",
+"High": "Hög",
+"Low": "Låg",
+"Medium": "Medel",
+"Snap reach": "Fästräckvidd"
 }

@@ -133,5 +133,9 @@
 "Eraser": "Гумка",
 "Pick lines or fills first: Cut Picked erases only those.": "Спершу виберіть лінії або заливки: «Різати вибране» стирає лише їх.",
 "Stroke Eraser Tool": "Інструмент «Гумка мазків»",
-"Whole Lines": "Цілі лінії"
+"Whole Lines": "Цілі лінії",
+"High": "Висока",
+"Low": "Низька",
+"Medium": "Середня",
+"Snap reach": "Радіус прив'язки"
 }

@@ -133,5 +133,9 @@
 "Eraser": "橡皮擦",
 "Pick lines or fills first: Cut Picked erases only those.": "請先選取線條或填色：剪下所選只會擦除這些。",
 "Stroke Eraser Tool": "筆刷筆觸橡皮擦工具",
-"Whole Lines": "整條線"
+"Whole Lines": "整條線",
+"High": "高",
+"Low": "低",
+"Medium": "中",
+"Snap reach": "吸附範圍"
 }

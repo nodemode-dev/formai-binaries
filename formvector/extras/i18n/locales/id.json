@@ -133,5 +133,9 @@
 "Eraser": "Penghapus",
 "Pick lines or fills first: Cut Picked erases only those.": "Pilih garis atau isian dulu: Potong yang dipilih hanya menghapus itu.",
 "Stroke Eraser Tool": "Alat Penghapus Goresan",
-"Whole Lines": "Garis utuh"
+"Whole Lines": "Garis utuh",
+"High": "Tinggi",
+"Low": "Rendah",
+"Medium": "Sedang",
+"Snap reach": "Jangkauan jepret"
 }

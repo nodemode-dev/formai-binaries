@@ -133,5 +133,9 @@
 "Eraser": "Borracha",
 "Pick lines or fills first: Cut Picked erases only those.": "Selecione primeiro linhas ou preenchimentos: Cortar selecionados apaga só esses.",
 "Stroke Eraser Tool": "Ferramenta Borracha de pinceladas",
-"Whole Lines": "Linhas inteiras"
+"Whole Lines": "Linhas inteiras",
+"High": "Alta",
+"Low": "Baixa",
+"Medium": "Média",
+"Snap reach": "Alcance do encaixe"
 }

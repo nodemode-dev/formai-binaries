@@ -133,5 +133,9 @@
 "Eraser": "Viskelær",
 "Pick lines or fills first: Cut Picked erases only those.": "Velg linjer eller fyll først: Klipp valgte visker bare ut dem.",
 "Stroke Eraser Tool": "Viskelær for penselstrøk",
-"Whole Lines": "Hele linjer"
+"Whole Lines": "Hele linjer",
+"High": "Høy",
+"Low": "Lav",
+"Medium": "Middels",
+"Snap reach": "Festerekkevidde"
 }

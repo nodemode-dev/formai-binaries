@@ -133,5 +133,9 @@
 "Eraser": "Ластик",
 "Pick lines or fills first: Cut Picked erases only those.": "Сначала выберите линии или заливки: «Резать выбранное» стирает только их.",
 "Stroke Eraser Tool": "Инструмент «Ластик мазков»",
-"Whole Lines": "Целые линии"
+"Whole Lines": "Целые линии",
+"High": "Высокая",
+"Low": "Низкая",
+"Medium": "Средняя",
+"Snap reach": "Радиус привязки"
 }
