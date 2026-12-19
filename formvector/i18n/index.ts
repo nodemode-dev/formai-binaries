@@ -3,8 +3,12 @@ export type VectorLanguage = (typeof VECTOR_LANGUAGES)[number];
 
 export const isVectorLanguage = (code: string): code is VectorLanguage => (VECTOR_LANGUAGES as readonly string[]).includes(code);
 
-export async function vectorStrings(code: string): Promise<Record<string, string>> {
-  if (!isVectorLanguage(code)) return {};
+export const LANGUAGE_ALIASES: Readonly<Record<string, VectorLanguage>> = { 'zh-CN': 'zh-Hans', 'zh-SG': 'zh-Hans', 'zh-TW': 'zh-Hant', 'zh-HK': 'zh-Hant', 'pt': 'pt-BR', 'no': 'nb' };
+export const vectorLanguage = (code: string): VectorLanguage | null => (isVectorLanguage(code) ? code : LANGUAGE_ALIASES[code] ?? null);
+
+export async function vectorStrings(lang: string): Promise<Record<string, string>> {
+  const code = vectorLanguage(lang);
+  if (!code) return {};
   const table = (await import(`./locales/${code}.json`)) as { default: Record<string, string> };
   return table.default;
 }
