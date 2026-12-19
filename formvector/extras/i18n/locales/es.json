@@ -123,5 +123,15 @@
 "Stroke": "Trazo",
 "Thicker": "Más gruesa",
 "Thinner": "Más fina",
-"Weld": "Soldar"
+"Weld": "Soldar",
+"Cut Everything": "Cortar todo",
+"Cut Fills": "Cortar rellenos",
+"Cut Lines": "Cortar líneas",
+"Cut Picked": "Cortar lo elegido",
+"Drag over brush strokes and fills to cut them; Erase sets what is cut. [ and ] change the size.": "Arrastra sobre trazos de pincel y rellenos para cortarlos; Borrar define qué se corta. [ y ] cambian el tamaño.",
+"Erase": "Borrar",
+"Eraser": "Borrador",
+"Pick lines or fills first: Cut Picked erases only those.": "Elige primero líneas o rellenos: Cortar lo elegido borra solo esos.",
+"Stroke Eraser Tool": "Herramienta Borrador de trazos",
+"Whole Lines": "Líneas enteras"
 }

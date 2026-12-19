@@ -123,5 +123,15 @@
 "Stroke": "Obrys",
 "Thicker": "Grubsze",
 "Thinner": "Cieńsze",
-"Weld": "Zgrzej"
+"Weld": "Zgrzej",
+"Cut Everything": "Tnij wszystko",
+"Cut Fills": "Tnij wypełnienia",
+"Cut Lines": "Tnij linie",
+"Cut Picked": "Tnij wybrane",
+"Drag over brush strokes and fills to cut them; Erase sets what is cut. [ and ] change the size.": "Przeciągnij po pociągnięciach pędzla i wypełnieniach, aby je przyciąć; Wymaż określa, co jest cięte. [ i ] zmieniają rozmiar.",
+"Erase": "Wymaż",
+"Eraser": "Gumka",
+"Pick lines or fills first: Cut Picked erases only those.": "Najpierw wybierz linie lub wypełnienia: Tnij wybrane wymazuje tylko je.",
+"Stroke Eraser Tool": "Narzędzie Gumka do pociągnięć",
+"Whole Lines": "Całe linie"
 }

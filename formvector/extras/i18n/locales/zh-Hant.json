@@ -123,5 +123,15 @@
 "Stroke": "筆畫",
 "Thicker": "加粗",
 "Thinner": "變細",
-"Weld": "焊接"
+"Weld": "焊接",
+"Cut Everything": "全部剪下",
+"Cut Fills": "剪下填色",
+"Cut Lines": "剪下線條",
+"Cut Picked": "剪下所選",
+"Drag over brush strokes and fills to cut them; Erase sets what is cut. [ and ] change the size.": "在筆刷筆觸與填色上拖曳即可剪下；「擦除」決定剪下哪些內容。[ 和 ] 變更大小。",
+"Erase": "擦除",
+"Eraser": "橡皮擦",
+"Pick lines or fills first: Cut Picked erases only those.": "請先選取線條或填色：剪下所選只會擦除這些。",
+"Stroke Eraser Tool": "筆刷筆觸橡皮擦工具",
+"Whole Lines": "整條線"
 }

@@ -123,5 +123,15 @@
 "Stroke": "Kontur",
 "Thicker": "Daha kalın",
 "Thinner": "Daha ince",
-"Weld": "Kaynakla"
+"Weld": "Kaynakla",
+"Cut Everything": "Her şeyi kes",
+"Cut Fills": "Dolguları kes",
+"Cut Lines": "Çizgileri kes",
+"Cut Picked": "Seçilenleri kes",
+"Drag over brush strokes and fills to cut them; Erase sets what is cut. [ and ] change the size.": "Kesmek için fırça darbeleri ve dolgular üzerinde sürükleyin; Sil neyin kesileceğini belirler. [ ve ] boyutu değiştirir.",
+"Erase": "Sil",
+"Eraser": "Silgi",
+"Pick lines or fills first: Cut Picked erases only those.": "Önce çizgi ya da dolgu seçin: Seçilenleri kes yalnızca onları siler.",
+"Stroke Eraser Tool": "Fırça Darbesi Silgisi Aracı",
+"Whole Lines": "Bütün çizgiler"
 }

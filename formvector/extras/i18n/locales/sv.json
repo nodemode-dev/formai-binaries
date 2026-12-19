@@ -123,5 +123,15 @@
 "Stroke": "Linje",
 "Thicker": "Tjockare",
 "Thinner": "Tunnare",
-"Weld": "Svetsa"
+"Weld": "Svetsa",
+"Cut Everything": "Klipp allt",
+"Cut Fills": "Klipp fyllningar",
+"Cut Lines": "Klipp linjer",
+"Cut Picked": "Klipp valda",
+"Drag over brush strokes and fills to cut them; Erase sets what is cut. [ and ] change the size.": "Dra över penseldrag och fyllningar för att klippa dem; Sudda anger vad som klipps. [ och ] ändrar storleken.",
+"Erase": "Sudda",
+"Eraser": "Suddgummi",
+"Pick lines or fills first: Cut Picked erases only those.": "Välj linjer eller fyllningar först: Klipp valda suddar bara ut dem.",
+"Stroke Eraser Tool": "Suddgummi för penseldrag",
+"Whole Lines": "Hela linjer"
 }

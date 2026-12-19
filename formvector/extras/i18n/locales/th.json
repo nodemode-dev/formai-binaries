@@ -123,5 +123,15 @@
 "Stroke": "เส้นขีด",
 "Thicker": "หนาขึ้น",
 "Thinner": "บางลง",
-"Weld": "เชื่อม"
+"Weld": "เชื่อม",
+"Cut Everything": "ตัดทั้งหมด",
+"Cut Fills": "ตัดพื้นที่เติม",
+"Cut Lines": "ตัดเส้น",
+"Cut Picked": "ตัดที่เลือก",
+"Drag over brush strokes and fills to cut them; Erase sets what is cut. [ and ] change the size.": "ลากผ่านรอยแปรงและพื้นที่เติมเพื่อตัด ลบกำหนดว่าจะตัดอะไร [ และ ] เปลี่ยนขนาด",
+"Erase": "ลบ",
+"Eraser": "ยางลบ",
+"Pick lines or fills first: Cut Picked erases only those.": "เลือกเส้นหรือพื้นที่เติมก่อน: ตัดที่เลือกจะลบเฉพาะสิ่งเหล่านั้น",
+"Stroke Eraser Tool": "เครื่องมือยางลบรอยแปรง",
+"Whole Lines": "ทั้งเส้น"
 }

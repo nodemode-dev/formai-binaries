@@ -123,5 +123,15 @@
 "Stroke": "Nét",
 "Thicker": "Dày hơn",
 "Thinner": "Mảnh hơn",
-"Weld": "Hàn"
+"Weld": "Hàn",
+"Cut Everything": "Cắt tất cả",
+"Cut Fills": "Cắt vùng tô",
+"Cut Lines": "Cắt nét",
+"Cut Picked": "Cắt mục đã chọn",
+"Drag over brush strokes and fills to cut them; Erase sets what is cut. [ and ] change the size.": "Kéo qua nét cọ và vùng tô để cắt chúng; Tẩy quyết định cắt gì. [ và ] đổi kích thước.",
+"Erase": "Tẩy",
+"Eraser": "Tẩy",
+"Pick lines or fills first: Cut Picked erases only those.": "Hãy chọn nét hoặc vùng tô trước: Cắt mục đã chọn chỉ xóa những mục đó.",
+"Stroke Eraser Tool": "Công cụ Tẩy nét cọ",
+"Whole Lines": "Cả nét"
 }

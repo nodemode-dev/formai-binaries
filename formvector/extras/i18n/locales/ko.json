@@ -123,5 +123,15 @@
 "Stroke": "획",
 "Thicker": "굵게",
 "Thinner": "가늘게",
-"Weld": "용접"
+"Weld": "용접",
+"Cut Everything": "모두 자르기",
+"Cut Fills": "채우기 자르기",
+"Cut Lines": "선 자르기",
+"Cut Picked": "선택한 것 자르기",
+"Drag over brush strokes and fills to cut them; Erase sets what is cut. [ and ] change the size.": "브러시 획과 채우기 위로 끌어 자릅니다. 무엇을 자를지는 지우기에서 정합니다. [ 와 ] 로 크기를 바꿉니다.",
+"Erase": "지우기",
+"Eraser": "지우개",
+"Pick lines or fills first: Cut Picked erases only those.": "먼저 선이나 채우기를 고르세요. 선택한 것 자르기는 그것만 지웁니다.",
+"Stroke Eraser Tool": "브러시 획 지우개 도구",
+"Whole Lines": "선 전체"
 }

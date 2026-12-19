@@ -123,5 +123,15 @@
 "Stroke": "Strek",
 "Thicker": "Tykkere",
 "Thinner": "Tynnere",
-"Weld": "Sveis"
+"Weld": "Sveis",
+"Cut Everything": "Klipp alt",
+"Cut Fills": "Klipp fyll",
+"Cut Lines": "Klipp linjer",
+"Cut Picked": "Klipp valgte",
+"Drag over brush strokes and fills to cut them; Erase sets what is cut. [ and ] change the size.": "Dra over penselstrøk og fyll for å klippe dem; Visk ut bestemmer hva som klippes. [ og ] endrer størrelsen.",
+"Erase": "Visk ut",
+"Eraser": "Viskelær",
+"Pick lines or fills first: Cut Picked erases only those.": "Velg linjer eller fyll først: Klipp valgte visker bare ut dem.",
+"Stroke Eraser Tool": "Viskelær for penselstrøk",
+"Whole Lines": "Hele linjer"
 }

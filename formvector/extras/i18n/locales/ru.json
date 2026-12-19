@@ -123,5 +123,15 @@
 "Stroke": "Обводка",
 "Thicker": "Толще",
 "Thinner": "Тоньше",
-"Weld": "Сварить"
+"Weld": "Сварить",
+"Cut Everything": "Резать всё",
+"Cut Fills": "Резать заливки",
+"Cut Lines": "Резать линии",
+"Cut Picked": "Резать выбранное",
+"Drag over brush strokes and fills to cut them; Erase sets what is cut. [ and ] change the size.": "Ведите по мазкам кистью и заливкам, чтобы разрезать их; «Стереть» задаёт, что режется. [ и ] меняют размер.",
+"Erase": "Стереть",
+"Eraser": "Ластик",
+"Pick lines or fills first: Cut Picked erases only those.": "Сначала выберите линии или заливки: «Резать выбранное» стирает только их.",
+"Stroke Eraser Tool": "Инструмент «Ластик мазков»",
+"Whole Lines": "Целые линии"
 }

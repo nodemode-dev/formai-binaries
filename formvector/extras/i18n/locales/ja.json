@@ -123,5 +123,15 @@
 "Stroke": "線",
 "Thicker": "太く",
 "Thinner": "細く",
-"Weld": "溶接"
+"Weld": "溶接",
+"Cut Everything": "すべて切る",
+"Cut Fills": "塗りを切る",
+"Cut Lines": "線を切る",
+"Cut Picked": "選択したものを切る",
+"Drag over brush strokes and fills to cut them; Erase sets what is cut. [ and ] change the size.": "ブラシストロークや塗りの上をドラッグして切ります。何を切るかは消去で設定します。[ と ] でサイズを変更します。",
+"Erase": "消去",
+"Eraser": "消しゴム",
+"Pick lines or fills first: Cut Picked erases only those.": "先に線か塗りを選んでください。選択したものを切るは、それだけを消します。",
+"Stroke Eraser Tool": "ブラシストローク消しゴムツール",
+"Whole Lines": "線ごと"
 }

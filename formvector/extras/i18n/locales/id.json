@@ -123,5 +123,15 @@
 "Stroke": "Goresan",
 "Thicker": "Lebih tebal",
 "Thinner": "Lebih tipis",
-"Weld": "Las"
+"Weld": "Las",
+"Cut Everything": "Potong semua",
+"Cut Fills": "Potong isian",
+"Cut Lines": "Potong garis",
+"Cut Picked": "Potong yang dipilih",
+"Drag over brush strokes and fills to cut them; Erase sets what is cut. [ and ] change the size.": "Seret di atas goresan kuas dan isian untuk memotongnya; Hapus menentukan apa yang dipotong. [ dan ] mengubah ukuran.",
+"Erase": "Hapus",
+"Eraser": "Penghapus",
+"Pick lines or fills first: Cut Picked erases only those.": "Pilih garis atau isian dulu: Potong yang dipilih hanya menghapus itu.",
+"Stroke Eraser Tool": "Alat Penghapus Goresan",
+"Whole Lines": "Garis utuh"
 }

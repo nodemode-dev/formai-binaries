@@ -123,5 +123,15 @@
 "Stroke": "Обведення",
 "Thicker": "Товща",
 "Thinner": "Тонша",
-"Weld": "Зварити"
+"Weld": "Зварити",
+"Cut Everything": "Різати все",
+"Cut Fills": "Різати заливки",
+"Cut Lines": "Різати лінії",
+"Cut Picked": "Різати вибране",
+"Drag over brush strokes and fills to cut them; Erase sets what is cut. [ and ] change the size.": "Ведіть по мазках пензлем і заливках, щоб розрізати їх; «Стерти» задає, що ріжеться. [ і ] змінюють розмір.",
+"Erase": "Стерти",
+"Eraser": "Гумка",
+"Pick lines or fills first: Cut Picked erases only those.": "Спершу виберіть лінії або заливки: «Різати вибране» стирає лише їх.",
+"Stroke Eraser Tool": "Інструмент «Гумка мазків»",
+"Whole Lines": "Цілі лінії"
 }

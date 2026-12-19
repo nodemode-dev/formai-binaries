@@ -123,5 +123,15 @@
 "Stroke": "Traccia",
 "Thicker": "Più spessa",
 "Thinner": "Più sottile",
-"Weld": "Salda"
+"Weld": "Salda",
+"Cut Everything": "Taglia tutto",
+"Cut Fills": "Taglia riempimenti",
+"Cut Lines": "Taglia linee",
+"Cut Picked": "Taglia selezionati",
+"Drag over brush strokes and fills to cut them; Erase sets what is cut. [ and ] change the size.": "Trascina su tratti di pennello e riempimenti per tagliarli; Cancella stabilisce cosa viene tagliato. [ e ] cambiano la dimensione.",
+"Erase": "Cancella",
+"Eraser": "Gomma",
+"Pick lines or fills first: Cut Picked erases only those.": "Seleziona prima linee o riempimenti: Taglia selezionati cancella solo quelli.",
+"Stroke Eraser Tool": "Strumento Gomma per tratti",
+"Whole Lines": "Linee intere"
 }

@@ -123,5 +123,15 @@
 "Stroke": "Contour",
 "Thicker": "Plus épais",
 "Thinner": "Plus fin",
-"Weld": "Souder"
+"Weld": "Souder",
+"Cut Everything": "Tout couper",
+"Cut Fills": "Couper les remplissages",
+"Cut Lines": "Couper les lignes",
+"Cut Picked": "Couper la sélection",
+"Drag over brush strokes and fills to cut them; Erase sets what is cut. [ and ] change the size.": "Faites glisser sur des coups de pinceau et des remplissages pour les couper ; Gommer définit ce qui est coupé. [ et ] changent la taille.",
+"Erase": "Gommer",
+"Eraser": "Gomme",
+"Pick lines or fills first: Cut Picked erases only those.": "Sélectionnez d’abord des lignes ou des remplissages : Couper la sélection n’efface que ceux-là.",
+"Stroke Eraser Tool": "Outil Gomme à coups de pinceau",
+"Whole Lines": "Lignes entières"
 }

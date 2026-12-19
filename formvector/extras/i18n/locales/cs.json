@@ -123,5 +123,15 @@
 "Stroke": "Tah",
 "Thicker": "Silnější",
 "Thinner": "Tenčí",
-"Weld": "Svařit"
+"Weld": "Svařit",
+"Cut Everything": "Řezat vše",
+"Cut Fills": "Řezat výplně",
+"Cut Lines": "Řezat čáry",
+"Cut Picked": "Řezat vybrané",
+"Drag over brush strokes and fills to cut them; Erase sets what is cut. [ and ] change the size.": "Táhněte přes tahy štětcem a výplně a rozřízněte je; Smazat určuje, co se řeže. [ a ] mění velikost.",
+"Erase": "Smazat",
+"Eraser": "Guma",
+"Pick lines or fills first: Cut Picked erases only those.": "Nejdřív vyberte čáry nebo výplně: Řezat vybrané maže jen je.",
+"Stroke Eraser Tool": "Nástroj Guma na tahy",
+"Whole Lines": "Celé čáry"
 }

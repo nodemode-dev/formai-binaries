@@ -123,5 +123,15 @@
 "Stroke": "Körvonal",
 "Thicker": "Vastagabb",
 "Thinner": "Vékonyabb",
-"Weld": "Hegesztés"
+"Weld": "Hegesztés",
+"Cut Everything": "Minden vágása",
+"Cut Fills": "Kitöltések vágása",
+"Cut Lines": "Vonalak vágása",
+"Cut Picked": "Kijelöltek vágása",
+"Drag over brush strokes and fills to cut them; Erase sets what is cut. [ and ] change the size.": "Húzd át az ecsetvonásokon és kitöltéseken, hogy elvágd őket; a Radír szabja meg, mi vágódik. A [ és ] a méretet változtatja.",
+"Erase": "Radír",
+"Eraser": "Radír",
+"Pick lines or fills first: Cut Picked erases only those.": "Előbb jelölj ki vonalakat vagy kitöltéseket: a Kijelöltek vágása csak azokat radírozza.",
+"Stroke Eraser Tool": "Ecsetvonás-radír eszköz",
+"Whole Lines": "Teljes vonalak"
 }

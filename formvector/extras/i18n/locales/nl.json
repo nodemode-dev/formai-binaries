@@ -123,5 +123,15 @@
 "Stroke": "Lijn",
 "Thicker": "Dikker",
 "Thinner": "Dunner",
-"Weld": "Lassen"
+"Weld": "Lassen",
+"Cut Everything": "Alles knippen",
+"Cut Fills": "Vullingen knippen",
+"Cut Lines": "Lijnen knippen",
+"Cut Picked": "Gekozen knippen",
+"Drag over brush strokes and fills to cut them; Erase sets what is cut. [ and ] change the size.": "Sleep over penseelstreken en vullingen om ze te knippen; Gummen bepaalt wat er geknipt wordt. [ en ] wijzigen de grootte.",
+"Erase": "Gummen",
+"Eraser": "Gum",
+"Pick lines or fills first: Cut Picked erases only those.": "Kies eerst lijnen of vullingen: Gekozen knippen gumt alleen die uit.",
+"Stroke Eraser Tool": "Gereedschap Penseelstreekgum",
+"Whole Lines": "Hele lijnen"
 }

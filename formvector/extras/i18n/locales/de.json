@@ -123,5 +123,15 @@
 "Stroke": "Kontur",
 "Thicker": "Dicker",
 "Thinner": "Dünner",
-"Weld": "Verschweißen"
+"Weld": "Verschweißen",
+"Cut Everything": "Alles schneiden",
+"Cut Fills": "Füllungen schneiden",
+"Cut Lines": "Linien schneiden",
+"Cut Picked": "Ausgewähltes schneiden",
+"Drag over brush strokes and fills to cut them; Erase sets what is cut. [ and ] change the size.": "Ziehe über Pinselstriche und Füllungen, um sie zu schneiden; Radieren legt fest, was geschnitten wird. [ und ] ändern die Größe.",
+"Erase": "Radieren",
+"Eraser": "Radiergummi",
+"Pick lines or fills first: Cut Picked erases only those.": "Wähle zuerst Linien oder Füllungen: Ausgewähltes schneiden radiert nur diese.",
+"Stroke Eraser Tool": "Pinselstrich-Radiergummi",
+"Whole Lines": "Ganze Linien"
 }

@@ -4,6 +4,7 @@ import { linkedPalettePanel } from './palette/panel';
 import { magnetTool } from './magnet/tool';
 import { vectorBrushTool } from './vbrush/tool';
 import { closeGapTool, fillTool } from './fill/tool';
+import { strokeEraserTool } from './erase/tool';
 import { strokeActionsPanel } from './strokes/panel';
 
 export { EXTRA_ICONS } from './icons';
@@ -24,7 +25,10 @@ export { fillAt, fillAllIn, wallNodes, FILL_GAPS, type FillResult } from './fill
 export { strokeActionsPanel, weldSelected, splitSelected, convertToStrokes } from './strokes/panel';
 export { smoothStroke, widthScaled, weldStrokes, splitStroke, pathToStroke, gapLine, makeGap, lineEnds } from './strokes/ops';
 
-export const EXTRA_TOOLS: readonly ExtraTool[] = [vectorBrushTool, magnetTool, fillTool, closeGapTool];
+export { strokeEraserTool, eraserSettings, eraseAlong } from './erase/tool';
+export { cutStroke, strokeTouched, ERASE_MODES, type EraseMode } from './erase/erase';
+
+export const EXTRA_TOOLS: readonly ExtraTool[] = [vectorBrushTool, strokeEraserTool, magnetTool, fillTool, closeGapTool];
 export const EXTRA_PANELS: readonly ExtraPanel[] = [linkedPalettePanel, strokeActionsPanel];
 
 let registered = false;

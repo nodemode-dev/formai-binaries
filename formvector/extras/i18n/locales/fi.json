@@ -123,5 +123,15 @@
 "Stroke": "Viiva",
 "Thicker": "Paksumpi",
 "Thinner": "Ohuempi",
-"Weld": "Hitsaa"
+"Weld": "Hitsaa",
+"Cut Everything": "Leikkaa kaikki",
+"Cut Fills": "Leikkaa täytöt",
+"Cut Lines": "Leikkaa viivat",
+"Cut Picked": "Leikkaa valitut",
+"Drag over brush strokes and fills to cut them; Erase sets what is cut. [ and ] change the size.": "Vedä siveltimenvetojen ja täyttöjen yli leikataksesi ne; Pyyhi määrää, mitä leikataan. [ ja ] muuttavat kokoa.",
+"Erase": "Pyyhi",
+"Eraser": "Pyyhekumi",
+"Pick lines or fills first: Cut Picked erases only those.": "Valitse ensin viivoja tai täyttöjä: Leikkaa valitut pyyhkii vain ne.",
+"Stroke Eraser Tool": "Siveltimenvetojen pyyhekumi",
+"Whole Lines": "Kokonaiset viivat"
 }

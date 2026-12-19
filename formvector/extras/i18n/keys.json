@@ -123,5 +123,15 @@
 "Stroke",
 "Thicker",
 "Thinner",
-"Weld"
+"Weld",
+"Cut Everything",
+"Cut Fills",
+"Cut Lines",
+"Cut Picked",
+"Drag over brush strokes and fills to cut them; Erase sets what is cut. [ and ] change the size.",
+"Erase",
+"Eraser",
+"Pick lines or fills first: Cut Picked erases only those.",
+"Stroke Eraser Tool",
+"Whole Lines"
 ]
