@@ -82,6 +82,13 @@ Convert to Path of a closed stroke keeps only the outside ring, and a styled str
 
 ## strokes, fill and erase
 
+### index.ts · the 0.2.0 extras are opt-in
+- refers-to: index.ts :: registerExtras, EXTRAS_0_1
+- kind: rationale
+- logged: v0.2.0 · 2026-12-19
+
+FormPath 0.74.0 calls `registerExtras(ICONS)`. Installed with a 0.2.0 pack, that call registered the Brush Strokes panel too, and FormPath's panel rail gained a tab (the only difference in the screenshot comparison). FormPath must behave the same on 0.2.0, so the plain call registers the 0.1.0 set only and `{ set: 'all' }` adds the Stroke Eraser, Fill, Close Gap and the Brush Strokes panel; registration is per id, so the two calls can follow each other.
+
 ### strokes/ops.ts, strokes/panel.ts · the Brush Strokes panel
 - refers-to: strokes/ops.ts :: smoothStroke, widthScaled, weldStrokes, splitStroke, pathToStroke; strokes/panel.ts :: strokeActionsPanel, weldSelected, splitSelected, mergeSelected, convertToStrokes
 - kind: rationale

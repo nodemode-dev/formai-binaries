@@ -31,12 +31,13 @@ export { cutStroke, strokeTouched, ERASE_MODES, type EraseMode } from './erase/e
 export const EXTRA_TOOLS: readonly ExtraTool[] = [vectorBrushTool, strokeEraserTool, magnetTool, fillTool, closeGapTool];
 export const EXTRA_PANELS: readonly ExtraPanel[] = [linkedPalettePanel, strokeActionsPanel];
 
-let registered = false;
+export const EXTRAS_0_1: ReadonlySet<string> = new Set(['vectorBrush', 'magnet', 'linked-palette']);
 
-export function registerExtras(icons?: Record<string, string>): void {
+const registered = new Set<string>();
+
+export function registerExtras(icons?: Record<string, string>, opts: { set?: '0.1' | 'all' } = {}): void {
   if (icons) Object.assign(icons, EXTRA_ICONS);
-  if (registered) return;
-  registered = true;
-  for (const t of EXTRA_TOOLS) registerTool(t);
-  for (const p of EXTRA_PANELS) registerPanel(p);
+  const want = (id: string): boolean => (opts.set === 'all' || EXTRAS_0_1.has(id)) && !registered.has(id);
+  for (const t of EXTRA_TOOLS) if (want(t.id)) { registered.add(t.id); registerTool(t); }
+  for (const p of EXTRA_PANELS) if (want(p.id)) { registered.add(p.id); registerPanel(p); }
 }
