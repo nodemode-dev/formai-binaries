@@ -5,8 +5,10 @@
 
 The files come from git, from REF (HEAD by default), never from the working
 tree, so the same commit always gives the same archive: entries sorted, every
-time 0, owner and group 0 with no names, files 0644 and folders 0755, and
-gzip with no name and no timestamp. The archive is formvector-<version>.tar.gz
+time 0, owner and group 0 with no names, files 0644 and folders 0755. The
+archive is an uncompressed tar, because gzip's bytes depend on the zlib that
+writes them (zlib-ng and stock zlib give different archives from the same
+files) and the record must match the archive CI publishes. It is formvector-<version>.tar
 with one top folder formvector-<version>/ holding index.ts, package.json,
 tsconfig.json, README.md, LICENSE, THIRD-PARTY-NOTICES.txt and the folders
 engine, tools, ui, i18n and extras. The version is package.json's.
@@ -18,16 +20,15 @@ carry the same version as package.json; otherwise nothing is packed.
 It writes the archive, SHA256SUMS, RELEASE_NOTES.md and a copy of the record
 to DIR (formvector/dist by default, which git ignores), and writes the record
 records/formvector-<version>.json here: the version, the asset, its SHA-256,
-the SHA-256 of the tar inside it, the file count, the source commit and the
-licence. With --check it writes nothing here and fails when the record's
-version, asset, SHA-256, tar SHA-256 or file count differ from a fresh pack.
+the file count, the source commit and the licence. With --check it writes
+nothing here and fails when the record's version, asset, SHA-256 or file
+count differ from a fresh pack.
 Standard library only.
 """
 
 from __future__ import annotations
 
 import argparse
-import gzip
 import hashlib
 import io
 import json
@@ -47,7 +48,7 @@ REQUIRED = ("index.ts", "package.json", "LICENSE", "THIRD-PARTY-NOTICES.txt")
 DEPENDENCIES = ("paper",)
 RELEASES = "https://github.com/nodemode-dev/formai-binaries/releases/download"
 IMPORT = re.compile(r"""(?:\bfrom\s+|\bimport\s*\(\s*|^\s*import\s+)(['"`])([^'"`$]+)\1""", re.M)
-CHECKED = ("version", "asset", "sha256", "tar_sha256", "files")
+CHECKED = ("version", "asset", "sha256", "files")
 
 
 def git(*args: str) -> bytes:
@@ -109,7 +110,7 @@ def member(name: str, size: int = 0, folder: bool = False) -> tarfile.TarInfo:
     return info
 
 
-def build(files: dict[str, bytes], top: str) -> tuple[bytes, bytes]:
+def build(files: dict[str, bytes], top: str) -> bytes:
     every: set[str] = set()
     for name in files:
         parts = name.split("/")[:-1]
@@ -121,15 +122,11 @@ def build(files: dict[str, bytes], top: str) -> tuple[bytes, bytes]:
             bundle.addfile(member(f"{top}/{folder}", folder=True))
         for name in sorted(files):
             bundle.addfile(member(f"{top}/{name}", len(files[name])), io.BytesIO(files[name]))
-    tar = raw.getvalue()
-    zipped = io.BytesIO()
-    with gzip.GzipFile(filename="", mode="wb", fileobj=zipped, mtime=0, compresslevel=9) as out:
-        out.write(tar)
-    return tar, zipped.getvalue()
+    return raw.getvalue()
 
 
 def recheck(archive: bytes, files: dict[str, bytes], top: str) -> list[str]:
-    with tarfile.open(fileobj=io.BytesIO(archive), mode="r:gz") as bundle:
+    with tarfile.open(fileobj=io.BytesIO(archive), mode="r:") as bundle:
         found = {}
         for info in bundle.getmembers():
             if not (info.name == top or info.name.startswith(top + "/")):
@@ -176,8 +173,8 @@ def main() -> int:
     if found:
         raise SystemExit("imports that leave the library:\n  " + "\n  ".join(found))
     top = f"formvector-{version}"
-    asset = f"{top}.tar.gz"
-    tar, archive = build(files, top)
+    asset = f"{top}.tar"
+    archive = build(files, top)
     found = recheck(archive, files, top)
     if found:
         raise SystemExit("; ".join(found))
@@ -191,7 +188,6 @@ def main() -> int:
         "asset": asset,
         "url": f"{RELEASES}/{top}/{asset}",
         "sha256": sha,
-        "tar_sha256": hashlib.sha256(tar).hexdigest(),
         "bytes": len(archive),
         "files": len(files),
         "source": {
