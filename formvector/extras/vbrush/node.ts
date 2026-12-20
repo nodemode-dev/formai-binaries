@@ -258,7 +258,7 @@ registerNodeKind<StrokeNode>({
   points: (n) => Array.from({ length: Math.floor(n.pts.length / 3) }, (_, i) => ({ x: n.pts[i * 3], y: n.pts[i * 3 + 1] })),
   withPoints: withSamples,
   migrate: (n) => (strokeMode.node ? strokeFromLegacy(n) : null),
-  toPath: (n) => vstrokeToPath(n, 0.75, false),
+  toPath: (n, doc) => vstrokeToPath(n, 0.75, false, doc),
 });
 
 export function plainPath(n: PathNode): PathNode {
@@ -274,24 +274,44 @@ function autoSmooth(pts: PathNode['d'][number]['pts'], i: number, k = 1 / 6): Pa
   if (!prev && !next) return { ...a, ix: a.x, iy: a.y, ox: a.x, oy: a.y };
   const from = prev ?? a, to = next ?? a;
   const tx = (to.x - from.x) * k * (prev && next ? 1 : 2), ty = (to.y - from.y) * k * (prev && next ? 1 : 2);
-  return { ...a, ix: a.x - tx, iy: a.y - ty, ox: a.x + tx, oy: a.y + ty, smooth: true };
+  const tl = Math.hypot(tx, ty);
+  if (!prev || !next || tl === 0) return { ...a, ix: a.x - tx, iy: a.y - ty, ox: a.x + tx, oy: a.y + ty, smooth: true };
+  const li = Math.hypot(a.x - prev.x, a.y - prev.y) * k * 2, lo = Math.hypot(next.x - a.x, next.y - a.y) * k * 2;
+  return { ...a, ix: a.x - (tx / tl) * li, iy: a.y - (ty / tl) * li, ox: a.x + (tx / tl) * lo, oy: a.y + (ty / tl) * lo, smooth: true };
 }
 
-export function strokeToAnchors(g: StrokeGeom, tol: number): PathData | null {
-  const ring = strokeRings(g)[0] ?? [];
-  if (ring.length < 3) return null;
-  const pts = simplify(ring, tol, true).map(([x, y]) => anchor(x, y));
-  if (pts.length < 3) return null;
-  return [{ closed: true, pts: pts.map((_, i) => autoSmooth(pts, i)) }];
-}
-
-export function vstrokeToPath(n: VNode, tol: number, fresh = true): PathNode | null {
-  const g = vstrokeOf(n);
-  if (n.kind === 'path') {
-    const ld = g ? strokeToAnchors(g, tol) : null;
-    return ld ? { ...plainPath(n), ...(fresh ? { id: newId('p') } : {}), d: ld, rule: 'nonzero', live: undefined } : null;
+export function ringsToAnchors(rings: Ring[], tol: number): PathData | null {
+  const out: PathData = [];
+  for (const raw of rings) {
+    let end = raw.length;
+    while (end > 1 && Math.hypot(raw[end - 1][0] - raw[0][0], raw[end - 1][1] - raw[0][1]) < 1e-6) end--;
+    const ring = end === raw.length ? raw : raw.slice(0, end);
+    if (ring.length < 3) continue;
+    const kept = simplify(ring, tol, true);
+    while (kept.length > 3 && Math.hypot(kept[kept.length - 1][0] - kept[0][0], kept[kept.length - 1][1] - kept[0][1]) < 4 * tol) kept.pop();
+    const pts = kept.map(([x, y]) => anchor(x, y));
+    if (pts.length >= 3) out.push({ closed: true, pts: pts.map((_, i) => autoSmooth(pts, i)) });
   }
-  const d = g && n.kind === 'stroke' ? strokeToAnchors(g, tol) : null;
-  if (!d || n.kind !== 'stroke') return null;
-  return { ...baseOf(n), kind: 'path', ...(fresh ? { id: newId('p') } : {}), d, rule: 'nonzero' };
+  return out.length ? out : null;
+}
+
+export const strokeToAnchors = (g: StrokeGeom, tol: number): PathData | null => ringsToAnchors(strokeRings(g), tol);
+
+function styledOutline(g: StrokeGeom, s: BrushStyle, tol: number): PathData | null {
+  const k = styleKind(s.kind);
+  if (k?.stamps) { const d = k.stamps(g, s); return d.length ? d : null; }
+  if (k?.outline) return ringsToAnchors(k.outline(g, s), tol);
+  return null;
+}
+
+export function vstrokeToPath(n: VNode, tol: number, fresh = true, doc: Doc | null = null): VNode | null {
+  const g = vstrokeOf(n);
+  if (!g || (n.kind !== 'path' && n.kind !== 'stroke')) return null;
+  const style = doc && g.bstyle ? styleById(doc, g.bstyle) : undefined;
+  const base = n.kind === 'stroke' ? baseOf(n) : (({ d: _d, rule: _r, live: _l, kind: _k, ...rest }) => rest)(plainPath(n));
+  const id = fresh ? newId('p') : n.id;
+  const look = style ? coloredStamps(n, g, style, base) : null;
+  if (look?.kind === 'group') return { ...look, id, children: look.children.map((c) => ({ ...c, id: newId('p') })) };
+  const d = (style ? styledOutline(g, style, tol) : null) ?? strokeToAnchors(g, tol);
+  return d ? { ...base, kind: 'path', id, d, rule: 'nonzero' } : null;
 }

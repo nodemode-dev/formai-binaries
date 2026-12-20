@@ -17,7 +17,7 @@ export interface NodeKindModule<N extends VNode = VNode> {
   points?(n: N): Pt[];
   withPoints?(n: N, pts: Pt[]): N;
   migrate?(n: VNode, doc: Doc): N | null;
-  toPath?(n: N, doc: Doc | null): PathNode | null;
+  toPath?(n: N, doc: Doc | null): VNode | null;
 }
 
 const kinds = new Map<string, NodeKindModule>();
@@ -77,7 +77,7 @@ export function lowerDoc(doc: Doc, opts: { guides?: boolean } = {}): Doc {
 }
 
 export const canConvertToPath = (n: VNode | null | undefined): boolean => !!n && !!kinds.get(n.kind)?.toPath;
-export function convertToPath(n: VNode, doc: Doc | null): PathNode | null {
+export function convertToPath(n: VNode, doc: Doc | null): VNode | null {
   return kinds.get(n.kind)?.toPath?.(n, doc) ?? null;
 }
 
