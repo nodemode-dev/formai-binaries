@@ -1,6 +1,7 @@
 import { cmyk, gray, rgb, solid, toRgb } from '../../engine/paint';
 import type { Color } from '../../engine';
 import type { LibGroup, SwatchLibrary } from '../../engine/swatch-libraries';
+import { vf, vt } from '../../i18n/text';
 
 const GROUP_START = 0xc001, GROUP_END = 0xc002, ENTRY = 0x0001;
 const TYPES = ['global', 'spot', 'process'] as const;
@@ -15,7 +16,7 @@ function labToColor(l: number, a: number, b: number): Color {
   return rgb(g[0], g[1], g[2]);
 }
 
-export function readAse(data: ArrayBuffer, name = 'Library'): SwatchLibrary {
+export function readAse(data: ArrayBuffer, name = vt('Library')): SwatchLibrary {
   const v = new DataView(data);
   if (data.byteLength < 12 || String.fromCharCode(v.getUint8(0), v.getUint8(1), v.getUint8(2), v.getUint8(3)) !== 'ASEF') throw new Error(`${name} is not an Adobe Swatch Exchange file.`);
   const count = v.getUint32(8);
@@ -29,7 +30,7 @@ export function readAse(data: ArrayBuffer, name = 'Library'): SwatchLibrary {
   };
   for (let i = 0; i < count && at + 6 <= data.byteLength; i++) {
     const type = v.getUint16(at), len = v.getUint32(at + 2), body = at + 6;
-    if (type === GROUP_START) { const [g] = str(body); cur = { name: g || `Group ${groups.length}`, swatches: [] }; groups.push(cur); }
+    if (type === GROUP_START) { const [g] = str(body); cur = { name: g || vf('Group {n}', { n: groups.length }), swatches: [] }; groups.push(cur); }
     else if (type === GROUP_END) cur = groups[0];
     else if (type === ENTRY) {
       const [label, p] = str(body);
@@ -42,7 +43,7 @@ export function readAse(data: ArrayBuffer, name = 'Library'): SwatchLibrary {
         : rgb(Math.round(fl(0) * 255), Math.round(fl(1) * 255), Math.round(fl(2) * 255));
       const kind = TYPES[v.getUint16(p + 4 + n * 4)] ?? 'process';
       const c2 = col.kind === 'cmyk' ? cmyk(Math.round(col.c * 10) / 10, Math.round(col.m * 10) / 10, Math.round(col.y * 10) / 10, Math.round(col.k * 10) / 10) : col;
-      cur.swatches.push({ name: label || `Swatch ${cur.swatches.length + 1}`, paint: solid(c2), ...(kind === 'spot' ? { spot: true, global: true } : kind === 'global' ? { global: true } : {}) });
+      cur.swatches.push({ name: label || vf('Swatch {n}', { n: cur.swatches.length + 1 }), paint: solid(c2), ...(kind === 'spot' ? { spot: true, global: true } : kind === 'global' ? { global: true } : {}) });
     }
     at = body + len;
   }

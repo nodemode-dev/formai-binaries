@@ -85,7 +85,10 @@ function targetSeries(e: Engine): { id: string; series: number[]; spec: GraphSpe
   return { id: sel.graph, series: sel.series.length ? sel.series : all, spec: n.graph };
 }
 
-const seriesNote = (count: number): string => (count === 1 ? t('the selected series') : tn(count, '{n} series', '{n} series'));
+const seriesNote = (count: number): string => tn(count, '{n} series', '{n} series');
+/** One selected series is a whole sentence, so no language has to fit "the selected series" into another sentence's case. */
+const appliesNote = (count: number): string => (count === 1 ? t('Applies to the selected series.') : tf('Applies to {series}.', { series: seriesNote(count) }));
+const markersNote = (count: number): string => (count === 1 ? t('Markers of the selected series in line, scatter and radar graphs.') : tf('Markers of {series} in line, scatter and radar graphs.', { series: seriesNote(count) }));
 
 export async function graphColumnDialog(e: Engine): Promise<void> {
   const g = targetSeries(e), designs = e.doc?.graphDesigns ?? [];
@@ -93,7 +96,7 @@ export async function graphColumnDialog(e: Engine): Promise<void> {
   if (!designs.length) { e.notice('Make a design first: select some art and choose Object > Graph > Design, then New Design.'); return; }
   const cur = g.spec.columns?.[g.series[0]];
   const v = await askForm('Graph Column', [
-    { kind: 'note', text: tf('Applies to {series}.', { series: seriesNote(g.series.length) }) },
+    { kind: 'note', text: appliesNote(g.series.length) },
     { kind: 'select', key: 'design', label: 'Column Design', value: cur?.design ?? '', choices: [['', 'None'], ...designs.map((d) => [d.id, d.name] as const)] },
     { kind: 'select', key: 'mode', label: 'Column Type', value: cur?.mode ?? 'vertical', choices: [['vertical', 'Vertically Scaled'], ['uniform', 'Uniformly Scaled'], ['repeat', 'Repeating']] },
     { kind: 'number', key: 'per', label: 'Each Design Represents', value: cur?.per ?? 10, min: 1e-6, unit: t('units') },
@@ -109,7 +112,7 @@ export async function graphMarkerDialog(e: Engine): Promise<void> {
   if (!g) { e.notice('Select a graph, or one of its series with the Group Selection tool.'); return; }
   if (!designs.length) { e.notice('Make a design first: select some art and choose Object > Graph > Design, then New Design.'); return; }
   const v = await askForm('Graph Marker', [
-    { kind: 'note', text: tf('Markers of {series} in line, scatter and radar graphs.', { series: seriesNote(g.series.length) }) },
+    { kind: 'note', text: markersNote(g.series.length) },
     { kind: 'select', key: 'design', label: 'Marker Design', value: g.spec.markers?.[g.series[0]] ?? '', choices: [['', 'None (squares)'], ...designs.map((d) => [d.id, d.name] as const)] },
   ]);
   if (!v) return;

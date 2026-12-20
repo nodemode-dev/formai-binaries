@@ -1,10 +1,11 @@
 import { cssColor, resolvePaint } from '../../engine/paint';
 import type { Engine, Paint } from '../../engine';
 import type { Tool } from '../../tools/registry';
-import { el, escapeHtml, q, setAttr, setClass, setHidden, setHtml, setStyleVar, setText, setTitle } from './dom';
+import { besideRail, el, escapeHtml, isRtl, q, setAttr, setClass, setHidden, setHtml, setStyleVar, setText, setTitle } from './dom';
 import { Dialog } from './dialog';
 import { icon, onLanguage, overlayRoot, readStore, t, tf, writeStore } from './host';
 import { fitOf } from './coherence';
+import { keyLabel } from './keys';
 import { patternThumb } from './pattern-thumb';
 import { rememberTool, slotTool, toolGroups, type ToolGroup } from './tool-groups';
 
@@ -93,7 +94,7 @@ export class Rail {
     colors.insertAdjacentHTML('beforeend',
       `<button class="cv-fs-slot cv-fs-fill" type="button" title="${say('Fill (double-click to choose a color)')}" aria-label="${say('Fill')}"><span class="cv-fs-paint"></span></button>` +
       `<button class="cv-fs-slot cv-fs-stroke" type="button" title="${say('Stroke (double-click to choose a color)')}" aria-label="${say('Stroke')}"><span class="cv-fs-paint"></span><span class="cv-fs-hole"></span></button>` +
-      `<button class="cv-fs-swap" type="button" title="${escapeHtml(tf('Swap Fill and Stroke ({key})', { key: 'Shift+X' }))}" aria-label="${say('Swap Fill and Stroke')}">${icon('fillStrokeSwap', 12)}</button>` +
+      `<button class="cv-fs-swap" type="button" title="${escapeHtml(tf('Swap Fill and Stroke ({key})', { key: keyLabel('Shift+X') }))}" aria-label="${say('Swap Fill and Stroke')}">${icon('fillStrokeSwap', 12)}</button>` +
       `<button class="cv-fs-default" type="button" title="${escapeHtml(tf('Default Fill and Stroke ({key})', { key: 'D' }))}" aria-label="${say('Default Fill and Stroke')}">${icon('fillStrokeDefault', 12)}</button>`);
     const kinds = el(`<div class="cv-fs-kinds" role="group" aria-label="${say('Paint')}">
       <button type="button" data-kind="color" title="${escapeHtml(tf('Color ({key})', { key: ',' }))}" aria-label="${say('Color')}">${icon('paintColor', 14)}</button>
@@ -169,7 +170,7 @@ export class Rail {
   private row(iconName: string, label: string, key: string, active: boolean, pick: () => void, tool?: Tool): void {
     const r = el<HTMLButtonElement>(`<button class="cv-flyout-item" role="menuitem" type="button">${icon(iconName, 18)}<span class="cv-flyout-label"></span><span class="cv-flyout-key"></span></button>`);
     setText(q(r, '.cv-flyout-label'), t(label));
-    setText(q(r, '.cv-flyout-key'), key);
+    setText(q(r, '.cv-flyout-key'), keyLabel(key));
     setClass(r, 'is-active', active);
     const fit = tool ? fitOf(this.engine, tool) : null;
     setClass(r, 'is-dim', !!fit && !fit.ok);
@@ -182,8 +183,8 @@ export class Rail {
     const r = anchor.getBoundingClientRect(), rail = this.box.getBoundingClientRect();
     this.flyout.style.visibility = 'hidden';
     this.flyout.hidden = false;
-    const h = this.flyout.offsetHeight;
-    this.flyout.style.left = `${Math.round(Math.max(r.right, rail.right) + 4)}px`;
+    const h = this.flyout.offsetHeight, w = this.flyout.offsetWidth;
+    this.flyout.style.left = `${Math.round(besideRail(r, rail, w, isRtl(this.box)))}px`;
     this.flyout.style.top = `${Math.round(Math.max(4, Math.min(r.top, window.innerHeight - h - 4)))}px`;
     this.flyout.style.visibility = '';
   }
@@ -213,7 +214,7 @@ export class Rail {
       const x: Tool = slotTool(group, this.engine.tool), key = x.icon(this.engine), fit = fitOf(this.engine, x);
       setHtml(node, icon(key, 20), `${x.id}:${key}`);
       if (node.getAttribute('aria-label') !== t(x.label)) node.setAttribute('aria-label', t(x.label));
-      const named = x.shortcut ? tf('{tool} ({key})', { tool: t(x.label), key: x.shortcut }) : t(x.label);
+      const named = x.shortcut ? tf('{tool} ({key})', { tool: t(x.label), key: keyLabel(x.shortcut) }) : t(x.label);
       const base = group.tools.length > 1 ? tf('{tool} · hold or right-click for more tools', { tool: named }) : named;
       setTitle(node, fit.ok ? base : `${base}\n${fit.hint}`);
       const on = group.tools.some((y) => y.id === this.engine.tool);
@@ -226,7 +227,7 @@ export class Rail {
     const mode = this.engine.options.shapeMode;
     if (this.modeBtn) {
       setHtml(this.modeBtn, icon(mode === 'behind' ? 'pTransparency' : mode === 'inside' ? 'clipMask' : 'pAppearance', 18), mode);
-      setTitle(this.modeBtn, tf('Drawing mode: {mode} (Shift+D cycles)', { mode: t(mode === 'normal' ? 'Draw Normal' : mode === 'behind' ? 'Draw Behind' : 'Draw Inside') }));
+      setTitle(this.modeBtn, tf('Drawing mode: {mode} ({key} cycles)', { key: keyLabel('Shift+D'), mode: t(mode === 'normal' ? 'Draw Normal' : mode === 'behind' ? 'Draw Behind' : 'Draw Inside') }));
       setAttr(this.modeBtn, 'aria-label', t('Drawing mode'));
       setClass(this.modeBtn, 'is-on', mode !== 'normal');
     }
@@ -263,7 +264,7 @@ class EditToolbar extends Dialog {
       const box = r.querySelector('input') as HTMLInputElement;
       box.checked = !now.has(g.key);
       setText(r.querySelector('.cv-edit-tool-name') as HTMLElement, g.tools.map((x) => { const s = t(x.label); return s === x.label ? s.replace(/ Tool$/, '') : s; }).join(', '));
-      setText(r.querySelector('.cv-flyout-key') as HTMLElement, g.tools[0].shortcut ?? '');
+      setText(r.querySelector('.cv-flyout-key') as HTMLElement, keyLabel(g.tools[0].shortcut ?? ''));
       box.addEventListener('change', () => { if (box.checked) now.delete(g.key); else now.add(g.key); this.onChange?.(new Set(now)); });
       this.list.appendChild(r);
     }

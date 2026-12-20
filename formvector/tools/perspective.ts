@@ -6,7 +6,7 @@ import { attachPlace, dragGrid, fromPlane, gridHandles, gridOf, HANDLE_LABELS, l
 import type { Doc, Engine, PerspGrid, PerspPlane, Pt, Rect, VNode } from '../engine';
 import { registerTool, toolHost, type OptionSpec, type ToolContext, type ToolPointer } from './registry';
 import { CURSORS, cursorFor } from '../ui/cursors';
-import { fmt, hud, marquee } from './util';
+import { axisLine, fmt, hud, marquee, sizeLines } from './util';
 import { vf, vt } from '../i18n/text';
 
 const PLANE_NAMES: Record<PerspPlane, string> = { left: 'Left plane', right: 'Right plane', floor: 'Horizontal plane' };
@@ -90,7 +90,7 @@ registerTool({
       const gr = gridOf(d), u = (n: number): string => `${fmt(n)} pt`;
       const info: Record<GridHandleId, string[]> = {
         vpl: [vf('Angle: {v}°', { v: fmt(gr.angle) }), vf('Distance: {v}', { v: u(gr.distance) })], vpr: [vf('Angle: {v}°', { v: fmt(gr.angle) }), vf('Distance: {v}', { v: u(gr.distance) })], vp1: [vf('Horizon: {v}', { v: u(gr.height) })],
-        vp3: [vf('Third point: {v}', { v: u(gr.vp3) })], horizonL: [vf('Horizon: {v}', { v: u(gr.height) })], horizonR: [vf('Horizon: {v}', { v: u(gr.height) })], ground: [`X: ${fmt(gr.ground.x)}`, `Y: ${fmt(gr.ground.y)}`],
+        vp3: [vf('Third point: {v}', { v: u(gr.vp3) })], horizonL: [vf('Horizon: {v}', { v: u(gr.height) })], horizonR: [vf('Horizon: {v}', { v: u(gr.height) })], ground: [axisLine('x', fmt(gr.ground.x)), axisLine('y', fmt(gr.ground.y))],
         extL: [vf('Left extent: {v}', { v: u(gr.ext.left) })], extR: [vf('Right extent: {v}', { v: u(gr.ext.right) })], extH: [vf('Height: {v}', { v: u(gr.ext.height) })], cell: [vf('Cell: {v}', { v: u(gr.cell) })],
         offL: [vf('Left plane: {v}', { v: u(gr.off.left) })], offR: [vf('Right plane: {v}', { v: u(gr.off.right) })], offF: [vf('Horizontal plane: {v}', { v: u(gr.off.floor) })],
       };
@@ -184,7 +184,7 @@ function dragDoc(e: Engine, s: SelDrag, base: Doc, p: ToolPointer): Doc | null {
     const c = p.alt ? { x: r.x + r.w / 2, y: r.y + r.h / 2 } : o;
     if (p.alt) { sx = sx * 2 - 1; sy = sy * 2 - 1; }
     s.select = s.ids;
-    s.info = [`W: ${fmt(Math.abs(r.w * sx))} pt`, `H: ${fmt(Math.abs(r.h * sy))} pt`];
+    s.info = sizeLines(`${fmt(Math.abs(r.w * sx))} pt`, `${fmt(Math.abs(r.h * sy))} pt`);
     return e.perspScaleDoc(base, s.ids, s.plane, scaleAbout(sx, sy, c.x, c.y));
   }
   return null;

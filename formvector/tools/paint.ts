@@ -14,7 +14,7 @@ import type { Doc, Engine, FreeformPoint, Gradient, GradientGeom, GradientStop, 
 import { registerTool, type ToolContext, type ToolPointer } from './registry';
 import { CURSORS } from '../ui/cursors';
 import { EP, envelopeDown, envelopeMove, envelopeOverlay, envelopePointHit, envelopeUp, replaceNode } from './select';
-import { fmt, hud, inView, layerColor, tolDoc, unitLabel } from './util';
+import { distLine, fmt, hud, inView, layerColor, sizeLines, tolDoc, unitLabel } from './util';
 
 registerTool({
   id: 'eyedropper', label: 'Eyedropper Tool', group: 'eyedropper', order: 70, shortcut: 'I',
@@ -781,7 +781,7 @@ registerTool({
       ctx.redraw();
       return;
     }
-    e.setOverlay({ label: `D ${unitLabel(e, Math.hypot(ME.b.x - ME.a.x, ME.b.y - ME.a.y))}`, at: ME.b, lines: [] });
+    e.setOverlay({ label: distLine(unitLabel(e, Math.hypot(ME.b.x - ME.a.x, ME.b.y - ME.a.y))), at: ME.b, lines: [] });
   },
   overlay: (ctx, g) => {
     if (ME.shape) { hud(ctx, g, ctx.view().toScreen(ME.shape.at), ME.shape.lines); return; }
@@ -789,7 +789,7 @@ registerTool({
     const v = ctx.view(), s = v.toScreen(ME.a), t = v.toScreen(ME.b), e = ctx.engine;
     g.save(); g.strokeStyle = ctx.paint().accent; g.beginPath(); g.moveTo(s.x, s.y); g.lineTo(t.x, t.y); g.stroke(); g.restore();
     const dx = ME.b.x - ME.a.x, dy = ME.b.y - ME.a.y;
-    hud(ctx, g, t, [`D: ${unitLabel(e, Math.hypot(dx, dy))}`, `W: ${unitLabel(e, Math.abs(dx))}  H: ${unitLabel(e, Math.abs(dy))}`, `${fmt((-Math.atan2(dy, dx) * 180) / Math.PI)}°`, ...areaLines(e, e.selected())]);
+    hud(ctx, g, t, [distLine(unitLabel(e, Math.hypot(dx, dy))), sizeLines(unitLabel(e, Math.abs(dx)), unitLabel(e, Math.abs(dy))).join('  '), `${fmt((-Math.atan2(dy, dx) * 180) / Math.PI)}°`, ...areaLines(e, e.selected())]);
   },
 });
 

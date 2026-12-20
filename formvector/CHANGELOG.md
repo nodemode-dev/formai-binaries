@@ -1,5 +1,15 @@
 # formvector changes
 
+## v0.3.1 · 2026-12-19
+
+- The canvas readouts (W, H, D, X and Y while drawing, resizing, measuring and in Perspective Selection) in all 29 languages, W and H with the letters FormPath uses in each (German B and H, Russian Ш and В, French L and H), and laid out by each line's direction, so they read right in Arabic.
+- The kit's tool flyouts, its hidden-tools menu and the floating rail's dock target follow the rail's side in right-to-left languages and stay inside the window.
+- One shortcut formatter, `keyLabel` (exported from the kit): modifier names in the app's language (German Strg and Umschalt) and the symbols on macOS, in every kit tooltip and flyout.
+- Segment tabs keep their labels on one line in every language: they tighten, then shorten with an ellipsis, only when the labels do not fit.
+- The Layers panel's kind names (Rectangle, Compound Path, Type), the swatch kinds in tooltips, `[None]` and `[Registration]`, ASE files' unnamed groups and swatches and the graph dialogs' notes in the app's language; `strings.py` also harvests the kit's `t` literals.
+- The point map no longer interpolates across a whole stroke when a resample keeps only the end points' ids (Smooth Lines on an erased, split or welded stroke): each new point comes from its nearest old segment.
+- `iconButton` and `fmtNum` exported from `@formai/vector/ui/kit`.
+
 ## v0.3.0 · 2026-12-19
 
 - The UI kit (`ui/kit/`, `@formai/vector/ui/kit`, `kit` on the root): the one DOM layer FormPath and FormMorpheus build their vector UI from. The tool rail with FormPath's one-or-two-columns chevron, families in rows, the menus' more-below fade and pill, and floating as a panel that docks back to its spot; the option bar with the reason and a Convert button when the tool in use cannot act on the drawing; the Stage on its own view (FormPath) or as an overlay on any host matrix (FormMorpheus); the text editor; Color, Swatches, Gradient, Swatch Libraries with ASE in and out, Brush Libraries, Pattern Options, Linked Palette and Brush Strokes with their hints; the form dialog, Color Picker, Width Point Edit, Graph Data, Graph Type, Column, Marker and Design, and the Perspective Grid dialogs; pattern swatches drawn by the library's renderer; and the Layers panel with FormPath's right-click layer menu, so FormMorpheus's Objects panel has it too.

@@ -1,4 +1,4 @@
-import { el, q, setClass, setHidden, setStyleVar, setText, setTitle } from './dom';
+import { el, isRtl, q, setClass, setHidden, setStyleVar, setText, setTitle } from './dom';
 import { kit, onLanguage, overlayRoot, readStore, t, writeStore } from './host';
 
 const COLS_KEY = 'toolColumns';
@@ -142,7 +142,7 @@ export class RailDock {
   private dockZone(): DOMRect {
     const box = this.home.getBoundingClientRect(), below = this.opts.dockTop?.() ?? null;
     const top = below ?? box.top, w = this.cols === 2 ? TWO : ONE;
-    return new DOMRect(box.left, top, w, Math.max(80, box.bottom - top));
+    return new DOMRect(isRtl(this.home) ? box.right - w : box.left, top, w, Math.max(80, box.bottom - top));
   }
 
   private showHint(on: boolean): void {
@@ -176,15 +176,16 @@ export class RailDock {
       if (id !== e.pointerId) return;
       if (!moved && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 6) return;
       if (!this.float.on) {
-        const edge = this.home.getBoundingClientRect().left + (this.cols === 2 ? TWO : ONE);
-        if (e.clientX < edge + 8 && Math.abs(e.clientY - start.y) < 24) return;
+        const z = this.dockZone(), inside = isRtl(this.home) ? e.clientX > z.left - 8 : e.clientX < z.right + 8;
+        if (inside && Math.abs(e.clientY - start.y) < 24) return;
         this.setFloating(true, { x: e.clientX - off.x, y: e.clientY - off.y });
       }
       moved = true;
       this.float.x = e.clientX - off.x; this.float.y = e.clientY - off.y;
       this.place();
       const z = this.dockZone();
-      over = e.clientX >= z.left - 12 && e.clientX <= z.right + 24 && e.clientY >= z.top && e.clientY <= z.bottom;
+      const [lo, hi] = isRtl(this.home) ? [24, 12] : [12, 24];
+      over = e.clientX >= z.left - lo && e.clientX <= z.right + hi && e.clientY >= z.top && e.clientY <= z.bottom;
       this.showHint(over);
     };
     const up = (e: PointerEvent): void => {

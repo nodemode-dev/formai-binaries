@@ -9,6 +9,10 @@ import { FF } from '../../../tools/paint';
 import { toolHost } from '../../../tools/registry';
 import { collectColors } from '../../../engine/ops/recolor';
 
+/** The document's two built-in swatches keep their English names in the file (inks and exports look for them) and are
+ *  shown in the app's language. */
+export const swatchName = (name: string): string => (name === '[None]' ? t('[None]') : name === '[Registration]' ? t('[Registration]') : name);
+
 type Model = 'gray' | 'rgb' | 'hsb' | 'cmyk' | 'web';
 const CH: Record<Model, Array<[string, number, number]>> = {
   gray: [['K', 0, 100]], rgb: [['R', 0, 255], ['G', 0, 255], ['B', 0, 255]], hsb: [['H', 0, 360], ['S', 0, 100], ['B', 0, 100]], cmyk: [['C', 0, 100], ['M', 0, 100], ['Y', 0, 100], ['K', 0, 100]], web: [['R', 0, 255], ['G', 0, 255], ['B', 0, 255]],
@@ -353,10 +357,11 @@ export class SwatchesPanel {
   private fill(b: HTMLElement, s: Swatch): void {
     const tint = s.paint.type === 'color' && !!s.paint.swatch;
     setStyleVar(b, '--paint', s.name === '[Registration]' ? 'repeating-linear-gradient(45deg, #000 0 2px, #fff 2px 4px)' : paintCss(s.paint, this.engine));
-    const kind = s.spot ? 'spot' : s.global ? 'global process' : s.paint.type === 'color' && !s.name.startsWith('[') ? 'process' : '';
-    setTitle(b, kind ? tf(tint ? '{name} · {kind} · tint' : '{name} · {kind}', { name: s.name, kind: t(kind) }) : tint ? tf('{name} · tint', { name: s.name }) : s.name);
+    const kind = s.spot ? t('spot') : s.global ? t('global process') : s.paint.type === 'color' && !s.name.startsWith('[') ? t('process') : '';
+    const name = swatchName(s.name);
+    setTitle(b, kind ? tf(tint ? '{name} · {kind} · tint' : '{name} · {kind}', { name, kind }) : tint ? tf('{name} · tint', { name }) : name);
     const nm = b.querySelector<HTMLElement>('.cv-sw-name');
-    if (nm) setText(nm, s.name);
+    if (nm) setText(nm, name);
     setClass(b, 'is-global', s.global && !s.spot);
     setClass(b, 'is-spot', s.spot);
     setClass(b, 'is-tint', tint);

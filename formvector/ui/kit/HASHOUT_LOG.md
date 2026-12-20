@@ -34,6 +34,33 @@ ui/kit/
 - rail.ts, rail-dock.ts · markup, data-kit, columns and floating
 - panels/layer-menu.ts · FormPath's right-click menu for both apps
 - kit.css · scope, tokens, load order
+- index.ts · every helper the apps use, from the entry
+- rail.ts, rail-dock.ts, dom.ts · flyouts and the floating rail in right-to-left languages
+- keys.ts · one shortcut formatter
+- panels/kit.ts, kit.css · segment labels on one line in every language
+- panels/layers.ts, panels/color.ts, stage.ts · row names, swatch names, canvas labels
+
+## 0.3.1
+
+### rail.ts, rail-dock.ts, dom.ts
+
+- 2026-12-19 · M3 found that in Arabic the tool flyouts opened off screen: `Rail.place()` put them at the rail's right edge, and in a right-to-left page the rail sits at the window's right edge. `besideRail` (dom.ts) places a popup on the rail's inline-end side (right in LTR, left in RTL), on the other side when that one has no room, and always inside the window; the flyout and the hidden-tools menu use it. The floating rail's drop target and the drag that floats it read the rail's side too (`dockZone` at the home's right edge in RTL, the float threshold and the hint's slack mirrored). Checked in Chrome on FormPath 0.75.0 with this tree at 1366x768, the page set right to left: the rail docks at the right edge, the flyouts of the top and bottom slots open to its left inside the window, floating and dropping back shows the hint at the right edge and docks there; left to right is unchanged.
+
+### keys.ts
+
+- 2026-12-19 · `keyLabel(combo)` is the one formatter for shortcuts the kit shows: the canonical `Mod+Z`, `Shift+Mod+G`, `Alt+Shift+P` become the modifier names in the app's language through `t` (FormPath's rows: German Strg and Umschalt, Italian Maiusc, French Ctrl and Shift), joined by `+`, and on macOS the symbols in Apple's order with no separator (⌥⇧⌘D). The rail's tooltips and flyout keys, Edit Toolbar, Swap Fill and Stroke and the drawing-mode button use it; the drawing-mode tooltip's template takes the key as a placeholder now. The kit's menu rows still hand the canonical `keys` to the app, which draws its own menus; `keyLabel` is exported for them. The "(Ctrl+Z)" undo tooltip M3 mentions is not the kit's: no kit file writes it (FormMorpheus's paint view has "Undo (Ctrl or Cmd+Z, two-finger tap)").
+
+### panels/kit.ts, kit.css
+
+- 2026-12-19 · "グラデーション" wrapped onto two lines in the Swatches panel's kind tabs, since the segments shared the width equally whatever their labels. Segment labels no longer wrap: a segment is at least as wide as its label, and when a row of text segments does not fit, `fitSeg` tightens it (less padding, 10 px type) and then, only if that is not enough, lets each segment give up width with an ellipsis, its full label in its tooltip. It is checked when the row is laid out, resized or relabelled, in the same frame, so nothing flickers. Checked in Chrome with the kit's control in a `.cv-kit` box 266 and 230 px wide in German, Japanese, Russian and Arabic at 1366x768: one line everywhere, Japanese and Russian at 230 px tightened, no ellipsis needed. FormPath's Swatches panel sits outside `.cv-kit` and FormPath's own `.cv-seg` rules style it, so its Japanese tab still wraps there; that is FormPath's stylesheet to change.
+
+### panels/layers.ts, panels/color.ts, stage.ts
+
+- 2026-12-19 · The Layers panel's row names, its search and its rename field use `rowLabel`: a name the person gave or a text object's own words as they are, a kind label ("Rectangle", "Compound Path", "Clip Group") through `t`; pressing Enter on an unchanged label no longer stores it as a name. The rows relabel on a language change. The Swatches panel shows `[None]` and `[Registration]` and the kinds in its tooltips in the app's language. The Stage's artboard names and smart-guide labels are anchored at their left edge in either direction, as they are measured.
+
+### index.ts
+
+- 2026-12-19 · FormPath 0.75.0 imports `iconButton` from `@formai/vector/ui/kit/panels/kit` in three files (the Attributes panel, Properties and the library kits), a path that is not part of the kit's entry and may move. `iconButton` and `fmtNum`, the number format the kit's fields use, are now exported from `ui/kit/index.ts`, so `@formai/vector/ui/kit` carries every kit helper the two apps import. FormMorpheus has no deep kit imports; its `fmtNum` in the brush studio is its own.
 
 ## 0.3.0
 

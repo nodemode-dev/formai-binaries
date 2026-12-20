@@ -710,6 +710,7 @@ export class Stage {
     g.save();
     g.font = '11px Inter, system-ui, sans-serif';
     g.textBaseline = 'bottom';
+    g.textAlign = 'left';
     p.doc.artboards.forEach((a, i) => {
       const s = v.toScreen(a.x, a.y);
       g.fillStyle = i === p.activeArtboard ? pal.rulerText : pal.rulerLine;
@@ -756,11 +757,13 @@ export class Stage {
       g.fill();
       g.fillStyle = '#ffffff';
       g.textBaseline = 'middle';
+      g.textAlign = 'left';
       g.fillText(label, x + 5, y + 8);
     }
     if (o.tags.length) {
       g.font = '600 10px Inter, system-ui, sans-serif';
       g.textBaseline = 'middle';
+      g.textAlign = 'left';
       for (const tg of o.tags) {
         const s = v.toScreen(tg.x, tg.y), text = unitLabel(this.engine, tg.v), w = Math.ceil(g.measureText(text).width) + 8;
         g.fillStyle = pal.smart;

@@ -68,7 +68,17 @@ function exact(p: Pt, rings: Ring[]): PointRef[] | null {
 
 const len = (a: Pt, b: Pt): number => Math.hypot(b.x - a.x, b.y - a.y);
 
-function between(r: Ring, i: number, known: (id: string) => Pt | undefined): PointRef[] | null {
+interface Slot { ring: Ring; at: number }
+
+/** Whether two old points are next to each other on an old ring, so the new points between them lie on that one old segment. */
+function adjacent(a: string, b: string, slot: (id: string) => Slot | undefined): boolean {
+  const p = slot(a), q = slot(b);
+  if (!p || !q || p.ring !== q.ring) return false;
+  const n = p.ring.pts.length, d = Math.abs(p.at - q.at);
+  return d === 1 || (p.ring.closed && d === n - 1);
+}
+
+function between(r: Ring, i: number, known: (id: string) => Pt | undefined, slot: (id: string) => Slot | undefined): PointRef[] | null {
   const n = r.pts.length;
   let j = -1, k = -1, before = 0, after = 0;
   for (let s = 1; s < n; s++) {
@@ -85,7 +95,7 @@ function between(r: Ring, i: number, known: (id: string) => Pt | undefined): Poi
     after += len(r.pts[(q - 1 + n) % n], r.pts[q]);
     if (known(r.pts[q].id)) { k = q; break; }
   }
-  if (j < 0 || k < 0) return null;
+  if (j < 0 || k < 0 || !adjacent(r.pts[j].id, r.pts[k].id, slot)) return null;
   const a = known(r.pts[j].id) as Pt, b = known(r.pts[k].id) as Pt, total = before + after;
   return pair(a, b, total > 0 ? before / total : 0.5);
 }
@@ -111,7 +121,8 @@ export function pointCorrespondence(before: Doc | null, after: Doc): PointMap {
     changedNew.push(id);
   }
   if (!changedOld.length && !changedNew.length) return out;
-  for (const n of oldNodes.values()) for (const r of ringsOf(n) ?? []) for (const p of r.pts) oldPts.set(p.id, p);
+  const oldSlots = new Map<string, Slot>();
+  for (const n of oldNodes.values()) for (const r of oldRings.get(n.id) ?? ringsOf(n) ?? []) r.pts.forEach((p, at) => { oldPts.set(p.id, p); oldSlots.set(p.id, { ring: r, at }); });
   for (const n of newNodes.values()) for (const r of ringsOf(n) ?? []) for (const p of r.pts) newPts.set(p.id, p);
   const oldBox = new Map(changedOld.map((id) => [id, boxOf(oldRings.get(id) as Ring[])] as const));
   const newBox = new Map(changedNew.map((id) => [id, boxOf(newRings.get(id) as Ring[])] as const));
@@ -131,7 +142,7 @@ export function pointCorrespondence(before: Doc | null, after: Doc): PointMap {
         if (oldPts.has(p.id)) return;
         sources ??= sourcesOf(id);
         const same = exact(p, sources);
-        const from = same ?? between(r, i, known) ?? (sources.length ? project(p, sources) : []);
+        const from = same ?? between(r, i, known, (pid) => oldSlots.get(pid)) ??(sources.length ? project(p, sources) : []);
         out.added.push({ node: id, id: p.id, from });
       });
     }

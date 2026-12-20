@@ -4,7 +4,7 @@ import type { Engine, Mat, PathData, Pt, VNode } from '../engine';
 import { attachPlace, planeAt, snapPlane } from '../engine/perspective';
 import { registerTool, toolHost, type OptionSpec } from './registry';
 import { CURSORS } from '../ui/cursors';
-import { dragRect, fmt, inView, measureHud, layerColor, unitLabel } from './util';
+import { distLine, dragRect, fmt, inView, measureHud, layerColor, sizeLines, unitLabel } from './util';
 import { cachedPath } from '../engine/render';
 
 export const pendingShape: { kind: string; at: Pt } = { kind: 'rectangle', at: { x: 0, y: 0 } };
@@ -121,8 +121,8 @@ function shapeTool(id: string, label: string, iconName: string, group: string, o
       inView(ctx, g, () => { g.strokeStyle = color; for (const d of geometry(n)) g.stroke(cachedPath(d)); });
       const e = ctx.engine, b = e.boundsOf(n);
       const lines = linear.has(kind)
-        ? [`D: ${unitLabel(e, Math.hypot(S.cur.x - S.start.x, S.cur.y - S.start.y))}`, `${fmt((-Math.atan2(S.cur.y - S.start.y, S.cur.x - S.start.x) * 180) / Math.PI)}°`]
-        : [`W: ${unitLabel(e, b.w)}`, `H: ${unitLabel(e, b.h)}`];
+        ? [distLine(unitLabel(e, Math.hypot(S.cur.x - S.start.x, S.cur.y - S.start.y))), `${fmt((-Math.atan2(S.cur.y - S.start.y, S.cur.x - S.start.x) * 180) / Math.PI)}°`]
+        : sizeLines(unitLabel(e, b.w), unitLabel(e, b.h));
       measureHud(ctx, g, ctx.view().toScreen(S.cur), lines);
     },
   });
