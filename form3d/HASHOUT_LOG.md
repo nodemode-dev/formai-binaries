@@ -77,6 +77,13 @@ On `wasm32-unknown-unknown` `std::time::Instant::now()` panics and `std::thread:
 
 ## crates/frg-body
 
+### the solver hooks
+- refers-to: crates/frg-body/src/pack.rs :: crown, influences_of, add_component, descends_from; src/shape.rs :: coefficient_gradient, tent_slope; src/eval.rs :: rest_standing, evaluate_with
+- kind: decision
+- logged: v0.4.0 · 2026-12-20
+
+frg-measure and frg-facesolve need the shape basis column by column (exact Jacobians, the face basis), the skin influences (regions, the head mask), the joint tree, the crown, and the standing rest body the height pin measures; they get them through these additions rather than by opening the crate's fields, so the F3BODY layout stays private. `coefficient_gradient` is the analytic derivative of MPFB's multilinear corner weights by one macro: the product rule over the corner tents, each tent's slope taken on the segment the value lies in (the right-hand one at a breakpoint, matching `tent`'s value there). `evaluate_with` takes rest-space offsets per mesh vertex, added after the shape and before the correctives and skinning (the same place the correctives go), so a face layer poses with the body; it does not move the skeleton or the height pin, which are measured on the unsculpted body, so a sculpt never changes the pinned height. `evaluate` is now `evaluate_with` with no offsets, so its results are unchanged. The crate moves to 0.4.0, the pack version it last changed in. The tape measures and the staged solver of the 0.3.0 todo are frg-measure's (0.4.0).
+
 ### why a new crate, and its name and version
 - refers-to: crates/frg-body/Cargo.toml; Cargo.toml :: workspace.dependencies.frg-body
 - kind: decision

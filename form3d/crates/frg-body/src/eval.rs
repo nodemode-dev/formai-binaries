@@ -196,9 +196,28 @@ impl BodyModel {
     /// Evaluates a body: shape blend, skeleton from shape, pose (parameters, preset, rotations), pose correctives,
     /// linear blend skinning through frg-drive, normals, the height pin, grounding and planting.
     pub fn evaluate(&self, shape: &Shape, pose: &Pose, opts: &Options) -> Result<Evaluated, String> {
+        self.evaluate_with(shape, pose, opts, &[])
+    }
+
+    /// The mesh vertices of the shaped body standing at rest, in the model's own units, before the height pin:
+    /// the rest shape, with MHR's bone proportion channels applied by skinning when the shape sets any. The
+    /// height pin and frg-measure's tapes measure this body.
+    pub fn rest_standing(&self, shape: &Shape) -> Result<Vec<Vec3>, String> {
+        self.check(shape)?;
+        let rest = self.rest(shape);
+        Ok(self.standing(shape, &rest).positions)
+    }
+
+    /// `evaluate` with extra rest-space offsets per mesh vertex (the model's own units, before the height pin),
+    /// added after the shape and before the correctives and skinning, the way a face layer from frg-facesolve
+    /// is posed with the body. Offsets do not move the skeleton or the height pin; missing entries add nothing.
+    pub fn evaluate_with(&self, shape: &Shape, pose: &Pose, opts: &Options, offsets: &[Vec3]) -> Result<Evaluated, String> {
         self.check(shape)?;
         let rest = self.rest(shape);
         let Standing { base, mut doc, positions: standing, .. } = self.standing(shape, &rest);
+        for (p, x) in doc.meshes[0].positions.iter_mut().zip(offsets) {
+            *p = (Vec3::from(*p) + *x).to_array();
+        }
         let posed = self.posed_locals(&rest, &base, shape, pose)?;
         let (floor, extent, scale) = self.scale_for(&standing, opts)?;
         if opts.correctives {

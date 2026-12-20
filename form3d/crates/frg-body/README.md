@@ -29,3 +29,7 @@ let rig = model.rigged(&shape, &Default::default())?;          // a skinned frg-
 ```
 
 `Evaluated` holds the welded positions, normals and triangle indices in metres (Y up, Z forward, X to the body's left), the joints' world matrices, the local matrices that pose `rigged`'s document to the same place, the scale, the pinned height and the planting roll.
+
+## For the solvers (0.4.0)
+
+`frg-measure` and `frg-facesolve` read the model through a few additions, none of which changes an evaluation: `rest_standing(shape)` (the standing rest body the height pin and the tapes measure), `crown()`, `influences_of(vertex)`, `descends_from(joint, ancestor)`, `add_component(component, out, weight)` (one shape column, the blend `rest` uses) and `coefficient_gradient(shape, axis)` (the derivative of every coefficient by an MPFB macro, for exact Jacobians). `evaluate_with(shape, pose, options, offsets)` adds rest-space offsets per mesh vertex before the correctives and skinning, so a sculpted face layer poses with the body; `evaluate` is `evaluate_with` with none.

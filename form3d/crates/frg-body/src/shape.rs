@@ -51,7 +51,46 @@ fn tent(points: &[(String, f32)], value: f32, label: &str) -> f32 {
     }
 }
 
+fn tent_slope(points: &[(String, f32)], value: f32, label: &str) -> f32 {
+    let Some(k) = points.iter().position(|p| p.0 == label) else { return 0.0 };
+    if points.len() < 2 {
+        return 0.0;
+    }
+    let x = value.clamp(points[0].1, points[points.len() - 1].1);
+    let s = (0..points.len() - 1).rfind(|s| points[*s].1 <= x).unwrap_or(0).min(points.len() - 2);
+    let span = points[s + 1].1 - points[s].1;
+    if span <= 0.0 {
+        return 0.0;
+    }
+    if k == s {
+        -1.0 / span
+    } else if k == s + 1 {
+        1.0 / span
+    } else {
+        0.0
+    }
+}
+
 impl BodyModel {
+    /// The derivative of every shape coefficient by the MPFB macro `axis` at `shape`: the product rule over the
+    /// corner tents, each taken on the segment its value lies in (the right-hand one at a breakpoint).
+    pub fn coefficient_gradient(&self, shape: &Shape, axis: &str) -> Vec<f32> {
+        let mut out = vec![0.0f32; self.components.len()];
+        for (c, comp) in self.components.iter().enumerate() {
+            if comp.group != "macro" || !comp.corner.contains_key(axis) {
+                continue;
+            }
+            let mut g = 1.0;
+            for (name, label) in &comp.corner {
+                let points = self.axes.iter().find(|a| &a.name == name).map_or(&[][..], |a| a.points.as_slice());
+                let v = self.macro_value(shape, name);
+                g *= if name == axis { tent_slope(points, v, label) } else { tent(points, v, label) };
+            }
+            out[c] = g;
+        }
+        out
+    }
+
     pub fn check(&self, shape: &Shape) -> Result<(), String> {
         for name in shape.components.keys() {
             if !self.components.iter().any(|c| &c.name == name) {

@@ -491,4 +491,40 @@ impl BodyModel {
     pub fn role(&self, role: &str) -> Option<&[usize]> {
         self.roles.get(role).map(|v| v.as_slice())
     }
+
+    /// The crown vertices the height pin measures to.
+    pub fn crown(&self) -> &[u32] {
+        &self.crown
+    }
+
+    /// A mesh vertex's skin influences as (joint, weight), strongest first, zero weights left out.
+    pub fn influences_of(&self, vertex: usize) -> Vec<(usize, f32)> {
+        let k = self.influences;
+        let mut out: Vec<(usize, f32)> = (0..k)
+            .map(|s| (self.skin_joints[vertex * k + s] as usize, self.skin_weights[vertex * k + s]))
+            .filter(|(_, w)| *w > 0.0)
+            .collect();
+        out.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+        out
+    }
+
+    /// Adds `weight` times shape component `component`'s vertex deltas to `out` (the model's own units, every
+    /// vertex helpers included), the same blend `rest` uses; out-of-range components add nothing.
+    pub fn add_component(&self, component: usize, out: &mut [Vec3], weight: f32) {
+        if let Some(block) = self.blocks.get(component) {
+            block.add_to(out, weight);
+        }
+    }
+
+    /// Whether `joint` is `ancestor` or below it.
+    pub fn descends_from(&self, joint: usize, ancestor: usize) -> bool {
+        let mut at = Some(joint);
+        while let Some(j) = at {
+            if j == ancestor {
+                return true;
+            }
+            at = self.parents.get(j).copied().flatten();
+        }
+        false
+    }
 }
