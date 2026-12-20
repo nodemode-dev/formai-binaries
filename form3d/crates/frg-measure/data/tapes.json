@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "anchors": {
+    "acromion_l": {"near": "upperarm_l", "within": 0.055, "toward": [0.8, 1.0, 0.0]},
+    "acromion_r": {"near": "upperarm_r", "within": 0.055, "toward": [-0.8, 1.0, 0.0]},
+    "elbow_l": {"near": "lowerarm_l", "within": 0.035, "toward": [0.0, 0.0, -1.0]},
+    "wrist_l": {"near": "hand_l", "within": 0.03, "toward": [0.3, 0.0, -1.0]},
+    "crotch": {"near": "pelvis", "within": 0.14, "toward": [0.0, -1.0, 0.0], "midline": 0.008}
+  },
+  "tapes": [
+    {"name": "height", "label": "Height", "group": "frame", "kind": "stature"},
+    {"name": "shoulder_width", "label": "Shoulder width", "group": "frame", "kind": "path", "through": ["acromion_l", "acromion_r"]},
+    {"name": "inseam", "label": "Inseam", "group": "frame", "kind": "drop", "from": "crotch"},
+    {"name": "neck", "label": "Neck girth", "group": "torso", "kind": "girth", "axis": ["neck", "head"], "at": [0.15, 0.55], "pick": "min"},
+    {"name": "chest", "label": "Chest girth", "group": "torso", "kind": "girth", "level": ["pelvis", "neck"], "at": [0.5, 0.7], "pick": "max", "skip": ["upperarm_l", "upperarm_r"]},
+    {"name": "waist", "label": "Waist girth", "group": "torso", "kind": "girth", "level": ["pelvis", "neck"], "at": [0.2, 0.5], "pick": "min", "skip": ["upperarm_l", "upperarm_r"]},
+    {"name": "hip", "label": "Hip girth", "group": "torso", "kind": "girth", "level": ["pelvis", "neck"], "at": [-0.22, 0.06], "pick": "max", "skip": ["upperarm_l", "upperarm_r"]},
+    {"name": "arm_length", "label": "Arm length", "group": "limbs", "kind": "path", "through": ["acromion_l", "elbow_l", "wrist_l"]},
+    {"name": "upper_arm", "label": "Upper arm girth", "group": "limbs", "kind": "girth", "axis": ["upperarm_l", "lowerarm_l"], "at": [0.3, 0.6], "pick": "max", "only": "upperarm_l"},
+    {"name": "thigh", "label": "Thigh girth", "group": "limbs", "kind": "girth", "axis": ["thigh_l", "shin_l"], "at": [0.08, 0.4], "pick": "max", "only": "thigh_l"},
+    {"name": "calf", "label": "Calf girth", "group": "limbs", "kind": "girth", "axis": ["shin_l", "foot_l"], "at": [0.15, 0.5], "pick": "max", "only": "shin_l"},
+    {"name": "wrist", "label": "Wrist girth", "group": "extremities", "kind": "girth", "axis": ["lowerarm_l", "hand_l"], "at": [0.82, 0.95], "pick": "min", "only": "lowerarm_l"},
+    {"name": "head", "label": "Head girth", "group": "extremities", "kind": "girth", "level": ["head", "top"], "at": [0.3, 0.65], "pick": "max"}
+  ],
+  "bases": {
+    "mhr": {},
+    "mpfb": {}
+  }
+}

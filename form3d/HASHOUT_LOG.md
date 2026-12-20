@@ -147,6 +147,36 @@ MHR's scale channels change the posed skeleton, not the bind, so in `evaluate` t
 
 The anatomical bells and medial-axis sculpt, the four-influence weight reduction for single-skin-set renderers, the tape measures and the staged solver (`frg-measure`), the semantic slider table, MPFB's height, proportion, breast and face targets, expressions wired to a face rig, and the pose parameter limits. LOD 0 is readable when the data pack ships it.
 
+## crates/frg-measure
+
+### why a new crate, and what it builds on
+- refers-to: crates/frg-measure/Cargo.toml; Cargo.toml :: workspace.dependencies.frg-measure
+- kind: decision
+- logged: v0.4.0 · 2026-12-20
+
+The FormRig addendum (option B, unit 2) names the tape solver `frg-measure`. It is form3d's own and starts at 0.4.0. Its dependencies are the workspace's (frg-body, glam, serde, serde_json): no new crate, no licence row. Behaviour is from the clean-room spec section 1.3 (tapes, the pinning solve) built on our own bases, MHR and MPFB2, never on Creator or MetaHuman data, and the FormFabric and FormSculpt plans; the definitions, the constants and the code are ours.
+
+### tapes by anatomy, resolved into fixed samples
+- refers-to: crates/frg-measure/data/tapes.json; src/tape.rs :: resolve_from, Ctx::anchor, Ctx::section, Ctx::triangles
+- kind: decision
+- logged: v0.4.0 · 2026-12-20
+
+Tapes are defined by joint roles, fractions and body-frame directions instead of vertex indices, so one table serves both bases (the base overrides map is empty today) and an app can add its own. They are resolved once on a shape (the solve's prior) into fixed samples: anchors become vertices, girths become edge crossings found by walking the plane section across shared edges, the loop kept being the closed one round the bone or body axis (winding number in the plane), smallest if several. Fixed samples make every tape a smooth function of the coefficients with an exact Jacobian, as the spec's barycentric samples do; the price is that a section does not re-slice as the shape changes, which for girths on bodies of one base moves the tape by a few millimetres at most. Girths are measured round the convex hull of the section in its own plane (how a tape lies across the navel or under the bust); the hull is recomputed from the current points each time, so the Jacobian is exact for the hull's active vertices. Searching the plane position for the fullest or narrowest section on the resolving body replaces authored heights. `only` and `skip` (strongest-influence subtrees) keep a thigh section from joining the other leg at the crotch and a chest section from running into the arm at the armpit; such a section comes out open and is passed over. Our constants, tuned on the default bodies of both bases: anchor radii 5.5 % (acromion), 3.5 % (elbow), 3 % (wrist) and 14 % (crotch, within 0.8 % of the midline) of the stature; girth ranges as `tapes.json` gives them, 24 plane positions each. Shoulder width is biacromial (straight); arm length runs acromion, elbow, wrist.
+
+### the solve
+- refers-to: crates/frg-measure/src/solve.rs :: Measurer::solve, variables, region_of, read, column
+- kind: decision
+- logged: v0.4.0 · 2026-12-20
+
+The inversion-lemma update of the plans with per-variable prior weights D = 1/sigma^2 and pins with standard deviation `noise_cm` (0.1 cm by default, so a reachable target is met within a millimetre or two; the spec's 1 cm noise left the fit soft). Values are in centimetres at the pinned height: m = 100 s L with s = H / E, E the stature, so dm = 100 (s dL - L s dE / E) and the height pin stays exact while every other tape scales with it. Exact Jacobians: sample points are weighted sums of rest vertices, rest vertices are linear in the MHR identity components and the MPFB controls and target components, and MPFB's macros go through `coefficient_gradient`. An MPFB control at exactly zero switches target, so its column there is the mean of the two sides; the next step is on one side. The staged unlock (spec 1.3, plan 6.3): stages frame, torso, limbs, extremities, `iterations` (2) steps each, `polish` (2) with everything. A variable's stage is its region's: MPFB macros are the frame, its controls go by their group (torso and head groups to the torso, arms and legs to the limbs), its head scale targets to the extremities; an MHR identity component goes to the region (by strongest skin influence, under the deepest joint role) holding at least 55 % of its delta energy, else to the frame. A full Gauss-Newton step can overshoot where the model is not linear (MPFB's corner breakpoints, a range clamp), so a step that does not lower the staged objective is retried with Levenberg damping towards the current shape at 0.5, 3, 20, 150 and 1000 times the prior weight, which folds into the same update as a moved prior. Ranges: MPFB's own; MHR identity plus or minus 3 (unit-variance components). The spec's separate clamp of the groin and pelvis components to two standard deviations is covered by those ranges for now.
+
+### what is not there yet
+- refers-to: crates/frg-measure
+- kind: todo
+- logged: v0.4.0 · 2026-12-20
+
+MHR's lengths: its identity does not change stature or limb lengths (the bone proportion channels do), so MHR inseam and arm length fit only as far as identity reaches; solving the `scale_*` channels needs the derivative of skinning through the parameter transform and FK, which belongs in frg-body. With proportion channels set in the prior, the Jacobian is the rest-space one (a close approximation). The semantic tape kind, the fat adjustment, CSV export and the overlay colours are the apps'. No wrist variable exists on MPFB, so a wrist pin is met only through the macros.
+
 ## crates/form3d-view
 
 ### the example's bodies

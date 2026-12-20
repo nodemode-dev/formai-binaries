@@ -253,6 +253,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "frg-measure"
+version = "0.4.0"
+dependencies = [
+ "frg-body",
+ "glam",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "frg-morph"
 version = "0.17.1"
 dependencies = [
