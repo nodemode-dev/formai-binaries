@@ -3,6 +3,7 @@ import { splitSegmentAt } from '../engine/geometry';
 import type { Anchor, PathData, Pt, SubPath, VNode } from '../engine';
 import { registerTool } from './registry';
 import { replaceNode } from './select';
+import { vt } from '../i18n/text';
 
 type Kind = 'scallop' | 'crystallize' | 'wrinkle';
 const D = { intensity: 5, detail: 5 };
@@ -77,11 +78,11 @@ function mapPaths(n: VNode, f: (d: PathData) => PathData): VNode {
   return n;
 }
 
-function detailTool(id: string, label: string, iconName: string, order: number, kind: Kind, verb: string): void {
+function detailTool(id: string, label: string, iconName: string, order: number, kind: Kind, hint: string): void {
   registerTool({
     id, label, group: 'warp', order,
     icon: () => iconName,
-    hint: () => `Drag over paths to ${verb}. [ and ] change the brush size.`,
+    hint: () => vt(hint),
     cursor: () => 'none',
     options: (e) => [
       { kind: 'title', text: label },
@@ -134,6 +135,6 @@ function detailTool(id: string, label: string, iconName: string, order: number, 
   });
 }
 
-detailTool('scallop', 'Scallop Tool', 'vScallop', 61, 'scallop', 'add curved details');
-detailTool('crystallize', 'Crystallize Tool', 'vCrystallize', 62, 'crystallize', 'add spiky details');
-detailTool('wrinkle', 'Wrinkle Tool', 'vWrinkle', 63, 'wrinkle', 'add wrinkles');
+detailTool('scallop', 'Scallop Tool', 'vScallop', 61, 'scallop', 'Drag over paths to add curved details. [ and ] change the brush size.');
+detailTool('crystallize', 'Crystallize Tool', 'vCrystallize', 62, 'crystallize', 'Drag over paths to add spiky details. [ and ] change the brush size.');
+detailTool('wrinkle', 'Wrinkle Tool', 'vWrinkle', 63, 'wrinkle', 'Drag over paths to add wrinkles. [ and ] change the brush size.');

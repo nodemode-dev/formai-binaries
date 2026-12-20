@@ -51,6 +51,32 @@ export async function useVectorLanguage(lang: string, more: Readonly<Record<stri
 
 export const vt = (en: string): string => table[en] ?? en;
 
+let patterns: { of: Readonly<Record<string, string>>; list: Array<{ re: RegExp; at: number[]; row: string }> } | null = null;
+const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+export function vtx(en: string): string {
+  const hit = table[en];
+  if (hit !== undefined || code === 'en') return hit ?? en;
+  if (patterns?.of !== table) {
+    const list: Array<{ re: RegExp; at: number[]; row: string }> = [];
+    for (const [key, row] of Object.entries(table)) {
+      if (!/\{\d+\}/.test(key) || key.includes('#')) continue;
+      const at: number[] = [];
+      const src = escape(key).replace(/\\\{(\d+)\\\}/g, (_, i: string) => { at.push(Number(i)); return '([\\s\\S]+?)'; });
+      list.push({ re: new RegExp(`^${src}$`), at, row });
+    }
+    list.sort((a, b) => b.re.source.length - a.re.source.length);
+    patterns = { of: table, list };
+  }
+  for (const p of patterns.list) {
+    const m = p.re.exec(en);
+    if (!m) continue;
+    const vals = new Map(p.at.map((i, k) => [i, m[k + 1]]));
+    return p.row.replace(/\{(\d+)\}/g, (s, i: string) => { const v = vals.get(Number(i)); return v === undefined ? s : vt(v); });
+  }
+  return en;
+}
+
 function fill(row: string, names: readonly string[], vars: TextVars): string {
   return row.replace(/\{(\d+)\}/g, (m, i: string) => {
     const name = names[Number(i)];

@@ -9,6 +9,7 @@ import { registerTool } from './registry';
 import { CURSORS, cursorFor } from '../ui/cursors';
 import { boxHandles } from './select';
 import { dragRect, hud, marquee, unitLabel } from './util';
+import { vf } from '../i18n/text';
 
 const H = { last: null as Pt | null };
 registerTool({
@@ -139,7 +140,7 @@ registerTool({
       const moved: Artboard = { ...a, x: AB.base.x + dx, y: AB.base.y + dy };
       let doc: Doc;
       if (AB.copy) {
-        const copy: Artboard = { ...moved, id: newId('a'), name: `${a.name} copy` };
+        const copy: Artboard = { ...moved, id: newId('a'), name: vf('{name} copy', { name: a.name }) };
         doc = { ...base, artboards: [...base.artboards, copy] };
         if (moveArt) { const ids = contentsOf(base, a); if (ids.length) doc = duplicateNodes(doc, ids, dx, dy).doc; }
       } else {

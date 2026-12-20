@@ -1,6 +1,7 @@
 // Linked palettes on FormPath's own swatches: a linked palette is a color group of global swatches, and an item links
 // to an entry through Paint.swatch (colors and gradients). Editing an entry repaints every item linked to it.
 import { paintKey } from '../../engine/paint';
+import { vf } from '../../i18n/text';
 import { allNodes, childrenOf, findNode, newId, tinted, updateNodes, type Doc, type Paint, type Swatch, type VNode } from '../core';
 
 export type Role = 'fill' | 'stroke' | 'both';
@@ -46,7 +47,7 @@ export function paletteFromArt(doc: Doc, ids: string[], group: string): { doc: D
     const key = paintKey(p);
     if (byKey.has(key)) continue;
     const id = newId('s'), base: Paint = p.type === 'color' ? { type: 'color', color: p.color } : { type: 'gradient', gradient: p.gradient };
-    const name = p.type === 'color' ? key.slice(2) : `Gradient ${made.length + 1}`;
+    const name = p.type === 'color' ? key.slice(2) : vf('Gradient {n}', { n: made.length + 1 });
     swatches = [...swatches, { id, name, paint: base, global: true, spot: false, group }];
     byKey.set(key, id);
     made.push(id);

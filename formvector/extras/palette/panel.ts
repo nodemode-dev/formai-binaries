@@ -2,6 +2,7 @@ import { pathBounds, toSvgD, transformPath } from '../../engine/geometry';
 import { nodePath } from '../../engine/bounds';
 import { hex, rgb, toRgb, type Doc, type Engine, type ExtraPanel, type OptionSpec, type PathData, type RGB, type VNode } from '../core';
 import { strokeMode } from '../vbrush/node';
+import { vf, vt } from '../../i18n/text';
 import type { StampPart } from '../styles/kinds';
 import { addStyle, applyStyle, deleteStyle, nodesUsingStyle, patchStyle, setParam, styleById, stylesOf, styleUse } from '../styles/store';
 import { pcolor, pnum, styleKind, styleKinds, type StyleParam } from '../styles/kinds';
@@ -80,7 +81,7 @@ function options(e: Engine): OptionSpec[] {
     { kind: 'select', label: 'Palette', choices: groups(), live: groups, get: () => S.group, set: (v) => { S.group = v; e.emit('options', null); } },
     { kind: 'select', label: 'Entry', choices: entryChoices(), live: entryChoices, get: () => (hasEntry() ? S.entry : ''), set: (v) => { S.entry = v; e.emit('options', null); } },
     { kind: 'color', label: 'Color', when: () => entry(doc())?.paint.type === 'color', get: () => { const p = entry(doc())?.paint; return p?.type === 'color' ? toRgb(p.color) : { r: 0, g: 0, b: 0 }; }, set: (c) => { const id = S.entry; e.edit('Edit Linked Color', (d) => editLinkedSwatch(d, id, { type: 'color', color: rgb(c.r, c.g, c.b) }), { merge: true }); } },
-    { kind: 'button', label: 'Palette from Selection', icon: 'xPalette', run: () => { if (!need()) return; const name = `Palette ${(doc() ? paletteGroups(doc() as Doc).length : 0) + 1}`; e.edit('Palette from Selection', (d) => paletteFromArt(d, sel(), name).doc); S.group = name; e.emit('options', null); } },
+    { kind: 'button', label: 'Palette from Selection', icon: 'xPalette', run: () => { if (!need()) return; const name = vf('Palette {n}', { n: (doc() ? paletteGroups(doc() as Doc).length : 0) + 1 }); e.edit('Palette from Selection', (d) => paletteFromArt(d, sel(), name).doc); S.group = name; e.emit('options', null); } },
     { kind: 'button', label: 'Link Fill', when: hasEntry, run: () => { if (need()) e.edit('Link Fill', (d) => linkSelection(d, sel(), S.entry, 'fill')); } },
     { kind: 'button', label: 'Link Stroke', when: hasEntry, run: () => { if (need()) e.edit('Link Stroke', (d) => linkSelection(d, sel(), S.entry, 'stroke')); } },
     { kind: 'button', label: 'Select Linked', when: hasEntry, run: () => { const d = doc(); if (d) e.select(nodesUsingSwatch(d, S.entry)); } },
@@ -95,7 +96,7 @@ function options(e: Engine): OptionSpec[] {
     { kind: 'button', label: 'Select Styled', when: hasStyle, run: () => { const d = doc(); if (d) e.select(nodesUsingStyle(d, S.style)); } },
     { kind: 'button', label: 'Delete Style', when: hasStyle, run: () => { const id = S.style; e.edit('Delete Custom Style', (d) => deleteStyle(d, id)); S.style = ''; e.emit('options', null); } },
     { kind: 'select', label: 'New style', choices: kindChoices, get: () => S.newKind, set: (v) => { S.newKind = v; } },
-    { kind: 'button', label: 'New Style', icon: 'xStyle', run: () => { const k = styleKind(S.newKind), n = stylesOf(doc()).length + 1; let id = ''; e.edit('New Custom Style', (d) => { const r = addStyle(d, S.newKind, `${k?.label ?? 'Style'} ${n}`); id = r.id; return r.doc; }); S.style = id; e.emit('options', null); } },
+    { kind: 'button', label: 'New Style', icon: 'xStyle', run: () => { const k = styleKind(S.newKind), n = stylesOf(doc()).length + 1; let id = ''; e.edit('New Custom Style', (d) => { const r = addStyle(d, S.newKind, `${vt(k?.label ?? 'Style')} ${n}`); id = r.id; return r.doc; }); S.style = id; e.emit('options', null); } },
   ];
 }
 

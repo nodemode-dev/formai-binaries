@@ -1,6 +1,7 @@
 import { findNode, newId } from '../engine/doc';
 import { cachedPath } from '../engine/render';
 import { context2d } from '../engine/canvas';
+import { vf } from '../i18n/text';
 import { addMeshLine, meshPointAt, removeMeshLines } from '../engine/mesh';
 import { computeFaces, faceAt, faceContains, liveFaces, type LiveFace } from '../engine/livepaint';
 import { insideFill, nearestOnPath, pathLength } from '../engine/geometry';
@@ -760,7 +761,7 @@ function areaLines(e: Engine, nodes: VNode[]): string[] {
   if (!shapes.length) return [];
   const u = e.doc?.units ?? 'pt', k = { pt: 1, px: 1, mm: 72 / 25.4, cm: 72 / 2.54, in: 72, pc: 12 }[u];
   const a = shapes.reduce((s, d) => s + area(d), 0), per = shapes.reduce((s, d) => s + d.reduce((t, sp) => t + pathLength(sp), 0), 0);
-  return [`Area: ${fmt(a / (k * k))} ${u}²`, `Perimeter: ${unitLabel(e, per)}`];
+  return [vf('Area: {area} {unit}²', { area: fmt(a / (k * k)), unit: u }), vf('Perimeter: {v}', { v: unitLabel(e, per) })];
 }
 registerTool({
   id: 'measure', label: 'Measure Tool', group: 'eyedropper', order: 77,

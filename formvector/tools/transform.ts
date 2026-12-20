@@ -10,6 +10,7 @@ import { beginTransform, dragTransform, endTransform, handleAt, newDrag, replace
 import { refine } from './liquify-detail';
 import { pivotOf, setPivot } from './pivot';
 import { fmt, hud, marquee } from './util';
+import { vf, vt } from '../i18n/text';
 
 const xf = (e: Engine) => ({ strokes: e.view.scaleStrokes, patterns: e.view.transformPatterns, gradients: true });
 
@@ -29,7 +30,7 @@ type Kind = 'rotate' | 'reflect' | 'scale' | 'shear';
 function matrixFor(kind: Kind, o: Pt, s: Pt, p: Pt, shift: boolean): { m: Mat; info: string } {
   const a0 = Math.atan2(s.y - o.y, s.x - o.x), a1 = Math.atan2(p.y - o.y, p.x - o.x);
   if (kind === 'rotate') { let deg = ((a1 - a0) * 180) / Math.PI; if (shift) deg = Math.round(deg / 45) * 45; return { m: rotateAbout(deg, o.x, o.y), info: `${fmt(-deg)}°` }; }
-  if (kind === 'reflect') { let deg = (a1 * 180) / Math.PI; if (shift) deg = Math.round(deg / 45) * 45; return { m: reflectAcross(o, deg), info: `Axis ${fmt(-deg)}°` }; }
+  if (kind === 'reflect') { let deg = (a1 * 180) / Math.PI; if (shift) deg = Math.round(deg / 45) * 45; return { m: reflectAcross(o, deg), info: vf('Axis {deg}°', { deg: fmt(-deg) }) }; }
   if (kind === 'scale') {
     let sx = Math.abs(s.x - o.x) > 1e-9 ? (p.x - o.x) / (s.x - o.x) : 1, sy = Math.abs(s.y - o.y) > 1e-9 ? (p.y - o.y) / (s.y - o.y) : 1;
     if (shift) { const k = Math.max(Math.abs(sx), Math.abs(sy)); sx = Math.sign(sx || 1) * k; sy = Math.sign(sy || 1) * k; }
@@ -39,14 +40,22 @@ function matrixFor(kind: Kind, o: Pt, s: Pt, p: Pt, shift: boolean): { m: Mat; i
   const h = Math.max(1e-6, Math.abs(s.y - o.y)), w = Math.max(1e-6, Math.abs(s.x - o.x));
   const k = horiz ? dx / h * Math.sign(s.y - o.y || 1) : dy / w * Math.sign(s.x - o.x || 1);
   const m: Mat = horiz ? [1, 0, k, 1, -k * o.y, 0] : [1, k, 0, 1, 0, -k * o.x];
-  return { m, info: `${fmt((Math.atan(k) * 180) / Math.PI)}° ${horiz ? 'horizontal' : 'vertical'}` };
+  const deg = fmt((Math.atan(k) * 180) / Math.PI);
+  return { m, info: horiz ? vf('{deg}° horizontal', { deg }) : vf('{deg}° vertical', { deg }) };
 }
+
+const XFORM_HINTS: Record<Kind, string> = {
+  rotate: 'Click to set the reference point, then drag to rotate. Alt-drag copies; Shift constrains. Double-click the tool or press Enter for exact values.',
+  reflect: 'Click to set the reference point, then drag to reflect. Alt-drag copies; Shift constrains. Double-click the tool or press Enter for exact values.',
+  scale: 'Click to set the reference point, then drag to scale. Alt-drag copies; Shift constrains. Double-click the tool or press Enter for exact values.',
+  shear: 'Click to set the reference point, then drag to shear. Alt-drag copies; Shift constrains. Double-click the tool or press Enter for exact values.',
+};
 
 function xformTool(id: string, label: string, iconName: string, group: string, order: number, shortcut: string | undefined, kind: Kind, dialog: string): void {
   registerTool({
     id, label, group, order, shortcut,
     icon: () => iconName,
-    hint: () => `Click to set the reference point, then drag to ${kind}. Alt-drag copies; Shift constrains. Double-click the tool or press Enter for exact values.`,
+    hint: () => vt(XFORM_HINTS[kind]),
     cursor: () => (kind === 'rotate' ? CURSORS.rotate : CURSORS.cross),
     keydown: (_ctx, e) => { if (e.key !== 'Enter') return false; toolHost.run(dialog); return true; },
     down: (ctx, p) => {
@@ -457,11 +466,17 @@ registerTool({
 type Liquify = 'warp' | 'twirl' | 'pucker' | 'bloat';
 const L = { on: false, last: { x: 0, y: 0 }, hover: null as Pt | null, ids: [] as string[] };
 const LQ = { detail: 5 };
+const LIQUIFY_HINTS: Record<Liquify, string> = {
+  warp: 'Drag over objects to warp them. [ and ] change the brush size.',
+  twirl: 'Drag over objects to twirl them. [ and ] change the brush size.',
+  pucker: 'Drag over objects to pucker them. [ and ] change the brush size.',
+  bloat: 'Drag over objects to bloat them. [ and ] change the brush size.',
+};
 function liquifyTool(id: string, label: string, iconName: string, order: number, kind: Liquify, shortcut?: string): void {
   registerTool({
     id, label, group: 'warp', order, shortcut,
     icon: () => iconName,
-    hint: () => `Drag over objects to ${kind} them. [ and ] change the brush size.`,
+    hint: () => vt(LIQUIFY_HINTS[kind]),
     cursor: () => 'none',
     options: (e) => [{ kind: 'title', text: label }, { kind: 'range', label: 'Size', min: 4, max: 800, unit: 'pt', get: () => e.options.liquifySize, set: (v) => e.update({ liquifySize: v }) }, { kind: 'range', label: 'Detail', min: 1, max: 10, get: () => LQ.detail, set: (v) => { LQ.detail = v; } }],
     hover: (ctx, p) => { L.hover = p?.doc ?? null; ctx.redraw(); },

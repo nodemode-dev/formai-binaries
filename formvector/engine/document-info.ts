@@ -1,5 +1,6 @@
 import { allNodes } from './doc';
 import type { Doc, ImageNode, NodeKind, Paint, VNode } from './types';
+import { vf, vn } from '../i18n/text';
 
 export interface DocInfoImage { id: string; name: string; embedded: boolean; path: string | null; pxW: number; pxH: number; placedW: number; placedH: number; ppi: number }
 export interface DocInfoFont { font: string; style: string; chars: number; embedded: boolean }
@@ -88,24 +89,34 @@ function imageInfo(n: ImageNode): DocInfoImage {
 export function documentInfoText(info: DocumentInfo): string {
   const L: string[] = [];
   const n = (v: number): string => String(Math.round(v * 100) / 100);
-  L.push(`Document: ${info.title}`, `Units: ${info.units}   Colour mode: ${info.colorMode}`);
-  if (info.bleed) L.push(`Bleed (pt): top ${n(info.bleed.t)}, bottom ${n(info.bleed.b)}, left ${n(info.bleed.l)}, right ${n(info.bleed.r)}`);
-  L.push('', `Artboards (${info.artboards.length})`);
-  for (const a of info.artboards) L.push(`  ${a.name}: ${n(a.w)} x ${n(a.h)} pt at ${n(a.x)}, ${n(a.y)}`);
-  L.push('', `Objects: ${info.objects.total}`);
+  const names = (list: string[]): string => (list.length ? ` (${list.join(', ')})` : '');
+  L.push(vf('Document: {title}', { title: info.title }), vf('Units: {units}   Colour mode: {mode}', { units: info.units, mode: info.colorMode }));
+  if (info.bleed) L.push(vf('Bleed (pt): top {t}, bottom {b}, left {l}, right {r}', { t: n(info.bleed.t), b: n(info.bleed.b), l: n(info.bleed.l), r: n(info.bleed.r) }));
+  L.push('', vf('Artboards ({n})', { n: info.artboards.length }));
+  for (const a of info.artboards) L.push(`  ${vf('{name}: {w} x {h} pt at {x}, {y}', { name: a.name, w: n(a.w), h: n(a.h), x: n(a.x), y: n(a.y) })}`);
+  L.push('', vf('Objects: {n}', { n: info.objects.total }));
   for (const [k, v] of Object.entries(info.objects.byKind)) if (k !== 'layer') L.push(`  ${k}: ${v}`);
-  L.push(`Paths: ${info.paths.count}   Anchor points: ${info.paths.anchors}`);
-  L.push('', `Fonts (${info.fonts.length})`);
-  for (const f of info.fonts) L.push(`  ${f.font} ${f.style}: ${f.chars} characters${f.embedded ? ' (embedded)' : ' (not embedded)'}`);
-  L.push('', `Images (${info.images.length})`);
-  for (const i of info.images) L.push(`  ${i.name}: ${i.pxW} x ${i.pxH} px, ${n(i.placedW)} x ${n(i.placedH)} pt placed, ${i.ppi} ppi, ${i.embedded ? 'embedded' : `linked ${i.path ?? ''}`}`);
-  L.push('', `Swatches used (${info.swatches.length})`);
-  for (const s of info.swatches) L.push(`  ${s.name}${s.spot ? ' (spot)' : ''}${s.global ? ' (global)' : ''}: ${s.uses}`);
-  L.push('', `Gradients: ${info.gradients.defined} defined, ${info.gradients.used} used`);
-  L.push(`Patterns: ${info.patterns.defined} defined, ${info.patterns.used} used${info.patterns.names.length ? ` (${info.patterns.names.join(', ')})` : ''}`);
-  L.push(`Symbols: ${info.symbols.defined} defined, ${info.symbols.used} used${info.symbols.names.length ? ` (${info.symbols.names.join(', ')})` : ''}`);
-  L.push(`Brushes: ${info.brushes.defined} defined, ${info.brushes.used} used${info.brushes.names.length ? ` (${info.brushes.names.join(', ')})` : ''}`);
-  L.push(`Graphic styles: ${info.graphicStyles.defined} defined, ${info.graphicStyles.used} used${info.graphicStyles.names.length ? ` (${info.graphicStyles.names.join(', ')})` : ''}`);
-  L.push(`Overprint items: ${info.overprint}`);
+  L.push(vf('Paths: {paths}   Anchor points: {anchors}', { paths: info.paths.count, anchors: info.paths.anchors }));
+  L.push('', vf('Fonts ({n})', { n: info.fonts.length }));
+  for (const f of info.fonts) {
+    const vars = { font: f.font, style: f.style };
+    L.push(`  ${f.embedded ? vn(f.chars, '{font} {style}: {n} character (embedded)', '{font} {style}: {n} characters (embedded)', vars) : vn(f.chars, '{font} {style}: {n} character (not embedded)', '{font} {style}: {n} characters (not embedded)', vars)}`);
+  }
+  L.push('', vf('Images ({n})', { n: info.images.length }));
+  for (const i of info.images) {
+    const vars = { name: i.name, pw: i.pxW, ph: i.pxH, w: n(i.placedW), h: n(i.placedH), ppi: i.ppi, path: i.path ?? '' };
+    L.push(`  ${i.embedded ? vf('{name}: {pw} x {ph} px, {w} x {h} pt placed, {ppi} ppi, embedded', vars) : vf('{name}: {pw} x {ph} px, {w} x {h} pt placed, {ppi} ppi, linked {path}', vars)}`);
+  }
+  L.push('', vf('Swatches used ({n})', { n: info.swatches.length }));
+  for (const s of info.swatches) {
+    const vars = { name: s.name, n: s.uses };
+    L.push(`  ${s.spot && s.global ? vf('{name} (spot) (global): {n}', vars) : s.spot ? vf('{name} (spot): {n}', vars) : s.global ? vf('{name} (global): {n}', vars) : `${s.name}: ${s.uses}`}`);
+  }
+  L.push('', vf('Gradients: {defined} defined, {used} used', { defined: info.gradients.defined, used: info.gradients.used }));
+  L.push(vf('Patterns: {defined} defined, {used} used', { defined: info.patterns.defined, used: info.patterns.used }) + names(info.patterns.names));
+  L.push(vf('Symbols: {defined} defined, {used} used', { defined: info.symbols.defined, used: info.symbols.used }) + names(info.symbols.names));
+  L.push(vf('Brushes: {defined} defined, {used} used', { defined: info.brushes.defined, used: info.brushes.used }) + names(info.brushes.names));
+  L.push(vf('Graphic styles: {defined} defined, {used} used', { defined: info.graphicStyles.defined, used: info.graphicStyles.used }) + names(info.graphicStyles.names));
+  L.push(vf('Overprint items: {n}', { n: info.overprint }));
   return L.join('\n') + '\n';
 }
