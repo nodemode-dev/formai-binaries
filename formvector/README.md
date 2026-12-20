@@ -23,6 +23,7 @@ The paths below are relative to `formvector/`.
 | `tools/acts.ts` | the kinds each of FormPath's tools acts on, by tool id |
 | `tools/host.ts` | the two seams an app fills: `typing` (its text editor) and `setFontSource` (its font list) |
 | `ui/` | `cursors.ts`, `icons-vector.ts` (the tool icons as currentColor SVG), `platform.ts` |
+| `ui/kit/` | the DOM UI both apps build their vector UI from: the tool rail, the option bar, the Stage, the text editor, the panels, the dialogs and the Layers panel, with `kit.css` (see UI kit) |
 | `i18n/` | `keys.json` and `locales/<lang>.json`: the strings of `engine/`, `tools/` and `ui/` in FormPath's 25 languages and in Greek (`el`), Serbian Latin (`sr-Latn`), Arabic (`ar`) and Hindi (`hi`), English being the key; `own.json` and `hand/<lang>.json` hold the rows translated here, `composed.json` the tool names the registry composes, `ignore.json` the literals that are not interface text; `text.ts` is the run-time formatter |
 | `extras/` | features ported from FormMorpheus, registered like the other tools |
 | `pack.py` | packs the archive from a commit and writes the record, `SHA256SUMS` and the release notes |
@@ -132,6 +133,38 @@ onVectorText((code) => relabel());          // after a table change
 
 A template's key is the template with its named placeholders numbered in order of first appearance, FormPath's own harvester rule, so FormPath's rows apply. `vn` reads the row of the `one` template for the category `one` and of the `other` template otherwise; a language with more categories (Russian, Ukrainian, Polish: few and many; Czech and Serbian: few; Arabic: zero, two, few and many) has rows under `<other key>#few` and so on. With no table set, every call gives the English, as 0.2.0 did. Default names (`Layer 2`, `Artboard 3`, `Brush 4`, `<name> copy`) are made in the current language; history step names stay English, since hosts compare them.
 
+## UI kit
+
+`ui/kit/` (`@formai/vector/ui/kit`, also `kit` on the root) is the one DOM layer FormPath and FormMorpheus build their vector UI from, so the rail, the bars, the panels and the dialogs are written once. It started from FormMorpheus 0.92.0's copies of FormPath's UI, with everything either app had that the other lacked:
+
+| Part | What it is |
+| --- | --- |
+| `Rail`, `RailDock` | the tool rail: groups with fly-outs, families separated, one column or two (the chevron, kept under the app's `toolColumns` key), the menus' more-below fade and pill while slots remain below, Fill and Stroke, Color, Gradient and None, the drawing mode, Edit Toolbar; floating as a panel and docked back by a drop on its spot, a double-click or its pin |
+| `OptionsBar` | the option bar of the tool in use, with its scroll edges and, when the tool cannot act on the drawing, the reason and a Convert button |
+| `Stage` | without a host view, FormPath's canvas (its own viewport, turn, pasteboard and artboards, wheel and pinch); with a `KitStageHost`, an overlay on the host's view under any affine matrix (FormMorpheus's blocks) |
+| `TextEditor` | the type tools' editor |
+| panels | Color, Swatches, Gradient, Swatch Libraries (with ASE in and out and User Defined), Brush Libraries, Pattern Options, the registered panels (Linked Palette, Brush Strokes, each with its hint), Layers (FormMorpheus's Objects) with FormPath's right-click menu |
+| dialogs | the form dialog and live preview, Color Picker, Width Point Edit, Graph Data, Graph Type, Column, Marker and Design, Define Grid and its presets, the transform and corner dialogs behind `toolHost.run` (`hostToolCommands`) |
+
+The app gives the kit what is its own through one `KitHost`, once at boot:
+
+```ts
+import { installKit } from '@formai/vector/ui/kit';
+installKit({
+  prefix: 'formpath.',                          // every localStorage key the kit keeps
+  icon: (name, size) => markup,                 // '' for a name the app has not; the kit draws its own grip and pin
+  t, tf, onLanguage,                            // optional: the library's vt, vf and onVectorText otherwise
+  overlayRoot: () => document.getElementById('overlay-root')!,
+  dialog: (title, width) => new Dialog(title, width),   // the app's dialog shell
+  menu: (items, x, y) => showMenu(items, x, y), // items: '-', { id, label, keys?, enabled?, checked?, run }, { label, items }
+  enhanceSelect, notify, save,                  // the app's dropdown, toasts and file saving
+  commands: { cut, copy, paste, 'move-dialog': moveDialog },  // run ahead of the kit's own by id
+  fonts, canvas, tokens, hooks,                 // optional
+});
+```
+
+No file of the kit imports anything outside the library. `kit.css` is in the archive: load it before the app's own stylesheets and put `cv-kit` on the element that holds the kit's UI. Its rules are scoped with `:where(.cv-kit)`, so they add no specificity, and read `--kit-*` tokens with the design tokens both apps share as the fallback; z-index comes only from the app's scale (`--kit-z-raised`, `--kit-z-menu`, `--kit-z-window` and the rest). The rail's own buttons carry `data-kit`, not `data-cmd`, so an app that runs every `data-cmd` click as a command does not run them twice.
+
 ## How an app uses it
 
 1. Carry a copy of the record (`frontend/formvector.json` in FormPath). The app reads `version`, `asset` and `sha256`.
@@ -142,7 +175,8 @@ A template's key is the template with its named placeholders numbered in order o
 4. The app's npm `preinstall` or `prebuild` and its CI run the script.
 5. TypeScript and Vite resolve `@formai/vector` to `frontend/vendor/formvector/index.ts` and `@formai/vector/*` to the files under it, through a path alias.
 6. The app installs `paper` 0.12.18 itself; the engine imports `paper/dist/paper-core`.
-7. At boot the app calls `setFontSource({ families, stylesOf, aliasesOf })` with its own font functions, and its text editor sets `typing.editor` on the `typing` object it imports from the library.
+7. At boot the app calls `setFontSource({ families, stylesOf, aliasesOf })` with its own font functions (or passes `fonts` to `installKit`), and its text editor sets `typing.editor` on the `typing` object it imports from the library.
+8. An app that uses the kit calls `installKit(host)` before building any kit part and loads `vendor/formvector/ui/kit/kit.css` before its own styles.
 
 ```ts
 import { Engine, toolList, setFontSource, typing, VECTOR_ICONS, vectorStrings } from '@formai/vector';

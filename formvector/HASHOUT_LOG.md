@@ -12,6 +12,7 @@ formvector/
 ├── engine/               FormPath's document engine
 ├── tools/                FormPath's tools, registry.ts, acts.ts, host.ts
 ├── ui/                   cursors.ts, icons-vector.ts, platform.ts
+├── ui/kit/               the UI kit both apps use; its own HASHOUT_LOG.md
 ├── i18n/                 keys.json, locales/<lang>.json (29), own.json, hand/<lang>.json, composed.json, ignore.json, index.ts, text.ts
 ├── extras/               features ported from FormMorpheus (agent X's folder)
 ├── pack.py               the archive, the record, SHA256SUMS, release notes
@@ -38,8 +39,16 @@ formvector/
 - engine/svg.ts · text in docSvg; docSvg
 - i18n · strings at run time, templates and plural forms; every language complete, checked; names the registry composes; Greek, Serbian (Latin), Arabic and Hindi; language aliases, the Falloff row; rows copied from FormPath
 - pack.py · a reproducible archive from a commit
+- ui/kit · one UI layer for both apps (details in ui/kit/HASHOUT_LOG.md)
 
 ## the library as a whole
+
+### ui/kit · one UI layer for both apps
+- refers-to: ui/kit/**, index.ts :: kit
+- kind: rationale
+- logged: v0.3.0 · 2026-12-19
+
+FormMorpheus 0.92.0 carried copies of FormPath's rail, bars, panels and dialogs in its own tree, and two copies drift. 0.3.0 moves them into the library once, from FormMorpheus's versions with what FormPath had and FormMorpheus had dropped, behind one `KitHost`. The kit is DOM code, so it lives under `ui/` beside the cursors and icons, not in the engine, which stays free of the DOM. The reasons file by file are in `ui/kit/HASHOUT_LOG.md`; pack.py leaves every HASHOUT_LOG.md out of the archive and packs `kit.css` with the rest of `ui/`.
 
 ### formvector · where it comes from
 - refers-to: engine/**, tools/*.ts, ui/cursors.ts, ui/icons-vector.ts, ui/platform.ts
