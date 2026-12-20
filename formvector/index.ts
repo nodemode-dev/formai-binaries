@@ -12,5 +12,6 @@ export { VECTOR_LANGUAGES, LANGUAGE_ALIASES, isVectorLanguage, vectorLanguage, v
 export { vt, vf, vn, templateKey, setVectorText, useVectorLanguage, vectorTextLanguage, onVectorText, type TextVars } from './i18n/text';
 export * as extras from './extras';
 export { registerExtras } from './extras';
+export * as kit from './ui/kit';
 
 export const FORMVECTOR_VERSION = '0.2.0';
