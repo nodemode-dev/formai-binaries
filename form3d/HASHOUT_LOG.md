@@ -26,7 +26,7 @@ form3d/
 - Cargo.toml · wgpu in the table; the pack's version in workspace metadata
 - Cargo.lock · wgpu's packages added, FormRig's pins kept; versions pinned to FormRig's
 - pack.py · widened for wgpu; what it refuses; a reproducible archive from a commit
-- NOTICE.md, THIRD-PARTY-NOTICES.txt · the viewport's crates; what travels
+- NOTICE.md, THIRD-PARTY-NOTICES.txt · the body data's notices live with the data; the viewport's crates; what travels
 - .github/workflows/form3d.yml · the toolchain from rust-toolchain.toml, no secrets
 
 ## the pack as a whole
@@ -254,6 +254,13 @@ formvector's pack refuses an import that leaves the folder. The Rust equivalents
 The same as formvector's: files from git at a ref, entries sorted, times, owners and groups 0, files 0644 and folders 0755, an uncompressed PAX tar. Packed: the workspace files, `README.md`, `CLAUDE.md` (so the patent guardrails travel with the code into each app's vendor folder), the notices and `crates/`. Not packed: `pack.py`, `records/`, `CHANGELOG.md` and every `HASHOUT_LOG.md`.
 
 ## NOTICE.md, THIRD-PARTY-NOTICES.txt
+
+### the body data's notices live with the data
+- refers-to: NOTICE.md; THIRD-PARTY-NOTICES.txt; ../form3d-bodies/NOTICE.md
+- kind: decision
+- logged: v0.3.0 · 2026-12-20
+
+`frg-body` is the owner's code and holds no third-party data, so form3d's notices gain only a pointer: the MHR Apache-2.0 notice with its change list and the MPFB2 CC0 credit travel inside the form3d-bodies archive, where the data is, and an app that offers bodies carries those rows. `pack.py` needed no change for 0.3.0: frg-body's dependencies all come from the workspace table, `form3d-view`'s new dev-dependency does too, and there is no bundled data to record. CLAUDE.md law 4 now says that time and threads go through `frg_core::host` and that the body data is the one kind of crate data that lives outside the crate.
 
 ### the viewport's crates
 - refers-to: NOTICE.md, THIRD-PARTY-NOTICES.txt :: crates from crates.io for form3d-view

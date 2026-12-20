@@ -17,6 +17,12 @@ crate form3d-view (form3d's own, since 0.2.0) adds wgpu and the crates it
 needs; they are listed last. An app's own notices generator reads them from
 its Cargo.lock as it does for its other crates.
 
+The body crate frg-body (form3d's own, since 0.3.0) adds no crates.io
+dependency and holds no third-party data. The bodies it reads (Momentum Human
+Rig v1.2.2, Apache-2.0, Copyright (c) Meta Platforms, Inc. and affiliates; the
+MPFB2 base mesh and targets, CC0 1.0) are in the separate form3d-bodies pack,
+whose NOTICE.md carries their licences and the list of changes.
+
 ==============================================================================
 data: ICT-FaceKit Light, inside the archive
 Licence: MIT
