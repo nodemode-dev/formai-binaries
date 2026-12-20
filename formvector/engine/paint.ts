@@ -1,5 +1,6 @@
 import type { Appearance, BlendMode, Color, Doc, Effect, FillItem, Gradient, GradientStop, Paint, RGB, StrokeItem } from './types';
 import { cmToCmyk, cmToRgb } from './color-management';
+import { vf, vt } from '../i18n/text';
 
 export const rgb = (r: number, g: number, b: number): Color => ({ kind: 'rgb', r, g, b });
 export const cmyk = (c: number, m: number, y: number, k: number): Color => ({ kind: 'cmyk', c, m, y, k });
@@ -267,10 +268,18 @@ export function paintFromInput(raw: unknown, doc?: Doc): Paint | null {
 }
 
 export function describePaint(p: Paint, doc?: Doc): string {
-  if (p.type === 'none') return 'none';
+  if (p.type === 'none') return vt('None');
   if (p.type === 'color') { const sw = p.swatch && doc ? doc.swatches.find((s) => s.id === p.swatch) : null; return sw ? `${sw.name} (${hex(p.color)})` : p.color.kind === 'cmyk' ? `cmyk(${p.color.c},${p.color.m},${p.color.y},${p.color.k})` : hex(p.color); }
-  if (p.type === 'gradient') return `${p.gradient.kind} gradient${p.gradient.blend === 'perceptual' ? ' (perceptual method)' : ''} ${p.gradient.stops.map((s) => hex(s.color)).join(' to ')}${p.gradient.strokeMode === 'along' || p.gradient.strokeMode === 'across' ? ` (${p.gradient.strokeMode} the stroke)` : ''}`;
-  return `pattern ${p.pattern}`;
+  if (p.type === 'gradient') {
+    // the stops in order with an arrow, which reads the same in every language; each qualifier a whole template
+    const g = p.gradient, stops = g.stops.map((s) => hex(s.color)).join(' → ');
+    let out = g.kind === 'radial' ? vf('Radial gradient: {stops}', { stops }) : g.kind === 'freeform' ? vf('Freeform gradient: {stops}', { stops }) : vf('Linear gradient: {stops}', { stops });
+    if (g.blend === 'perceptual') out = vf('{paint}, perceptual method', { paint: out });
+    if (g.strokeMode === 'along') out = vf('{paint}, along the stroke', { paint: out });
+    else if (g.strokeMode === 'across') out = vf('{paint}, across the stroke', { paint: out });
+    return out;
+  }
+  return vf('Pattern: {name}', { name: p.pattern });
 }
 
 export function defaultSwatches(): Array<{ name: string; color: Color }> {

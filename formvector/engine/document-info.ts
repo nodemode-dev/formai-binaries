@@ -1,6 +1,6 @@
 import { allNodes } from './doc';
 import type { Doc, ImageNode, NodeKind, Paint, VNode } from './types';
-import { vf, vn } from '../i18n/text';
+import { vf, vlist, vn } from '../i18n/text';
 
 export interface DocInfoImage { id: string; name: string; embedded: boolean; path: string | null; pxW: number; pxH: number; placedW: number; placedH: number; ppi: number }
 export interface DocInfoFont { font: string; style: string; chars: number; embedded: boolean }
@@ -89,7 +89,7 @@ function imageInfo(n: ImageNode): DocInfoImage {
 export function documentInfoText(info: DocumentInfo): string {
   const L: string[] = [];
   const n = (v: number): string => String(Math.round(v * 100) / 100);
-  const names = (list: string[]): string => (list.length ? ` (${list.join(', ')})` : '');
+  const names = (list: string[]): string => (list.length ? ` (${vlist(list, 'unit')})` : '');
   L.push(vf('Document: {title}', { title: info.title }), vf('Units: {units}   Colour mode: {mode}', { units: info.units, mode: info.colorMode }));
   if (info.bleed) L.push(vf('Bleed (pt): top {t}, bottom {b}, left {l}, right {r}', { t: n(info.bleed.t), b: n(info.bleed.b), l: n(info.bleed.l), r: n(info.bleed.r) }));
   L.push('', vf('Artboards ({n})', { n: info.artboards.length }));
