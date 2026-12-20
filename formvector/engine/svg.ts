@@ -1,13 +1,14 @@
-import { geomBounds, visualBounds } from './bounds';
+import { geomBounds, selectionBounds, visualBounds } from './bounds';
 import { childrenOf } from './doc';
 import { effectPath, strokeOutline } from './effects';
-import { emptyRect, inflate, toSvgD, unionRect } from './geometry';
+import { emptyRect, inflate, mul, toSvgD, transformPath, unionRect } from './geometry';
+import { glyphBox, glyphMat, glyphOutline, glyphShape, layoutText, weightOf, type Glyph } from './text';
 import { lowerDoc } from './kinds';
 import { liveChildren } from './live';
 import { cssColor, resolvePaint } from './paint';
 import { gradientGeom } from './render';
 import { instanceArt } from './symbolism';
-import { BLEND_MODES, type AppearanceItem, type Doc, type Mat, type Paint, type PathData, type Rect, type StrokeItem, type VNode } from './types';
+import { BLEND_MODES, type AppearanceItem, type CharStyle, type Doc, type Mat, type Paint, type PathData, type Rect, type StrokeItem, type TextNode, type VNode } from './types';
 
 export interface DocSvgOptions { width: number; height: number; viewBox?: Rect; precision?: number; guides?: boolean; background?: string | null }
 
@@ -122,6 +123,67 @@ class Writer {
     return out;
   }
 
+  fillOf(raw: Paint, b: Rect): string { return this.paint(raw, b)?.value ?? 'none'; }
+
+  text(n: TextNode): string {
+    const lay = layoutText(n), b = selectionBounds(this.doc, [n]), p = this.p, tp = p + 2;
+    const plain = n.xf[0] === 1 && n.xf[1] === 0 && n.xf[2] === 0 && n.xf[3] === 1 && !n.xf[4] && !n.xf[5];
+    const xfAttr = plain ? '' : ` transform="${mat(n.xf, tp)}"`;
+    const css = (st: CharStyle, feats: boolean): string => {
+      const ft = feats ? st.features.filter((t) => /^[a-z0-9]{4}$/.test(t)) : [], ax = Object.entries(st.axes ?? {}).filter(([k, v]) => /^[A-Za-z0-9 ]{4}$/.test(k) && Number.isFinite(v));
+      const rules = [ft.length ? `font-feature-settings:${ft.map((t) => `'${t}'`).join(',')}` : '', ax.length ? `font-variation-settings:${ax.map(([k, v]) => `'${k}' ${num(v, 3)}`).join(',')}` : ''].filter(Boolean);
+      return rules.length ? ` style="${rules.join(';')}"` : '';
+    };
+    const face = (st: CharStyle): string => {
+      const { weight, italic } = weightOf(st.style), ax = st.axes ?? {}, w = Number.isFinite(ax.wght) ? Math.round(ax.wght) : weight;
+      const slant = Number.isFinite(ax.slnt) && ax.slnt ? ` font-style="oblique ${num(-ax.slnt, 3)}deg"` : italic || ax.ital ? ' font-style="italic"' : '';
+      return `${w !== 400 ? ` font-weight="${w}"` : ''}${slant}${Number.isFinite(ax.wdth) && ax.wdth !== 100 ? ` font-stretch="${num(ax.wdth, 3)}%"` : ''}`;
+    };
+    const ink = (st: CharStyle): string => {
+      const stroked = st.stroke.type !== 'none' && st.strokeWidth > 0;
+      return ` fill="${this.fillOf(st.fill, b)}"${stroked ? ` stroke="${this.fillOf(st.stroke, b)}" stroke-width="${num(st.strokeWidth, 3)}" stroke-linejoin="round"` : ''}`;
+    };
+    const deco = (st: CharStyle): string => { const v = [st.underline ? 'underline' : '', st.strike ? 'line-through' : ''].filter(Boolean).join(' '); return v ? ` text-decoration="${v}"` : ''; };
+    const outlineOnly = (g: Glyph): boolean => g.gid !== undefined && Object.keys(g.style.axes ?? {}).some((k) => !['wght', 'wdth', 'slnt', 'ital'].includes(k));
+    const one = (g: Glyph): string => {
+      const st = g.style, m = mul(glyphMat(g), [st.hscale / 100, 0, 0, st.vscale / 100, 0, 0]), parts: string[] = [];
+      const shape = g.gid !== undefined ? glyphOutline(st, g.gid) : g.t || g.parts ? glyphShape(g) : null;
+      if (shape && shape.length) parts.push(`<path d="${toSvgD(transformPath(shape, mul(m, [g.size, 0, 0, g.size, 0, 0])), p)}"${ink(st)}/>`);
+      else parts.push(`<text transform="${mat(m, tp)}" font-family="${esc(st.font)}" font-size="${num(g.size, 3)}"${face(st)}${ink(st)}${g.up ? '' : deco(st)}${css(st, false)}>${esc(g.mir ?? g.ch)}</text>`);
+      if (g.up && (st.underline || st.strike)) {
+        const bx = glyphBox(g), t = Math.max(0.5, g.size * 0.06), gm = mat(glyphMat(g), tp), f = this.fillOf(st.fill, b);
+        if (st.underline) parts.push(`<rect transform="${gm}" x="${num(bx.x + bx.w - t, p)}" y="${num(bx.y, p)}" width="${num(t, p)}" height="${num(bx.h, p)}" fill="${f}"/>`);
+        if (st.strike) parts.push(`<rect transform="${gm}" x="${num(bx.x + bx.w / 2 - t / 2, p)}" y="${num(bx.y, p)}" width="${num(t, p)}" height="${num(bx.h, p)}" fill="${f}"/>`);
+      }
+      return parts.join('');
+    };
+    const glyphRuns = (gs: Glyph[], bidi: boolean): string => {
+      const parts: string[] = [], loose: string[] = [];
+      let cur: Glyph[] = [];
+      const flush = (): void => {
+        if (!cur.length) return;
+        const st = cur[0].style;
+        parts.push(`<tspan x="${cur.map((g) => num(g.x, p)).join(' ')}" y="${num(cur[0].y, p)}" font-family="${esc(st.font)}" font-size="${num(cur[0].size, 3)}"${face(st)}${ink(st)}${deco(st)}${css(st, true)}>${esc(cur.map((g) => g.mir ?? g.ch).join(''))}</tspan>`);
+        cur = [];
+      };
+      for (const g of gs) {
+        if (g.t || bidi || outlineOnly(g)) { if (g.ch !== ' ' && g.ch !== '\t') loose.push(one(g)); continue; }
+        if (cur.length && (cur[0].style !== g.style || g.style.features.length || cur[cur.length - 1].y !== g.y)) flush();
+        cur.push(g);
+      }
+      flush();
+      return parts.join('') + (loose.length ? `</text><g${xfAttr} style="font-kerning:none">${loose.join('')}</g><text xml:space="preserve"${xfAttr}>` : '');
+    };
+    if (n.mode === 'path' || lay.vertical) {
+      const glyphs = lay.glyphs.filter((g) => g.ch !== ' ' && g.ch !== '\t').map(one).join('');
+      const runs = n.spans.map((s) => { const fv = this.fillOf(s.style.fill, b); return { t: s.text, ft: s.style.font, fs: s.style.style, z: s.style.size, c: fv.startsWith('#') ? fv : '#000000', k: s.style.tracking, b: s.style.baseline }; });
+      const hint = n.mode === 'path' && n.path ? ` data-formpath-textpath="${esc(JSON.stringify({ d: toSvgD(n.path, p), s: n.pathStart ?? 0, e: n.pathEnd ?? 1, f: n.pathFlip ? 1 : 0, fx: n.pathEffect ?? 'rainbow', al: n.pathAlign ?? 'baseline', sp: n.pathSpacing ?? 0, pa: n.para.align, r: runs }))}"` : '';
+      return `<g${n.mode === 'path' ? '' : xfAttr}${hint} style="font-kerning:none">${glyphs}</g>`;
+    }
+    const lines = lay.lines.filter((l) => l.glyphs.length).map((l) => glyphRuns(l.glyphs, !!l.bidi)).join('');
+    return lines ? `<text xml:space="preserve"${xfAttr}>${lines}</text>` : '';
+  }
+
   node(n: VNode): string {
     if (n.hidden) return '';
     switch (n.kind) {
@@ -134,6 +196,7 @@ class Writer {
       }
       case 'blend': case 'envelope': case 'repeat': return this.wrap(n, this.kids(liveChildren(this.doc, n)));
       case 'symbol': { const art = instanceArt(this.doc, n); return art ? this.wrap(n, `<g transform="${mat(n.xf, this.p)}">${this.node(art)}</g>`) : ''; }
+      case 'text': return this.wrap(n, this.text(n));
       case 'image': return this.wrap(n, /^data:|^https?:/.test(n.src) ? `<image href="${esc(n.src)}" width="${num(n.w, this.p)}" height="${num(n.h, this.p)}" transform="${mat(n.xf, this.p)}"/>` : '');
       default: return '';
     }
