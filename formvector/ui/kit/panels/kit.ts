@@ -76,6 +76,25 @@ export function slider(engine: Engine, label: string, min: number, max: number, 
   return { el: n, set: (v) => { const s = fmtNum(v); setValue(r, s); setValue(t, s); }, enable: (on) => { setDisabled(r, !on); setDisabled(t, !on); } };
 }
 
+/** Keeps a row of text segments on one line in every language: labels never wrap; when they do not fit, the segments
+ *  first tighten (`is-tight`: less padding, 10 px type), then each gives up width with an ellipsis (`is-squeezed`),
+ *  its full label still in its tooltip. Checked when the row is laid out, resized, or relabelled. */
+function fitSeg(n: HTMLElement): void {
+  let frame = 0;
+  const over = (): boolean => n.scrollWidth > n.clientWidth + 1 || [...n.children].some((b) => b.scrollWidth > b.clientWidth + 1);
+  const fit = (): void => {
+    frame = 0;
+    if (!n.isConnected || !n.clientWidth) return;
+    setClass(n, 'is-squeezed', false); setClass(n, 'is-tight', false);
+    if (!over()) return;
+    setClass(n, 'is-tight', true);
+    if (over()) setClass(n, 'is-squeezed', true);
+  };
+  const queue = (): void => { if (!frame) frame = requestAnimationFrame(fit); };
+  new ResizeObserver(queue).observe(n);
+  new MutationObserver(queue).observe(n, { childList: true, characterData: true, subtree: true });
+}
+
 export function seg(choices: ReadonlyArray<{ id: string; label: string; icon?: string }>, change: (id: string) => void, cls = ''): Ctl<string> {
   const n = el(`<div class="cv-seg ${cls}" role="group"></div>`);
   const bs = choices.map((c) => {
@@ -87,6 +106,7 @@ export function seg(choices: ReadonlyArray<{ id: string; label: string; icon?: s
     n.appendChild(b);
     return { id: c.id, b };
   });
+  if (choices.some((c) => !c.icon)) fitSeg(n);
   return { el: n, set: (v) => { for (const x of bs) { setClass(x.b, 'is-on', x.id === v); x.b.setAttribute('aria-pressed', String(x.id === v)); } }, enable: (on) => { for (const x of bs) setDisabled(x.b, !on); } };
 }
 

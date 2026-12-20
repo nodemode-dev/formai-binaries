@@ -215,8 +215,13 @@
 :where(.cv-kit) .cv-props-field.is-wide > .cv-pf-label { min-width: 58px; }
 :where(.cv-kit) .cv-props-field .cv-select, :where(.cv-kit) .cv-props-field .cv-dd-btn { flex: 1; min-width: 0; height: 28px; border-radius: 6px; font-size: 12px; }
 :where(.cv-kit) .cv-props-none { margin: var(--k-s2) 0; color: var(--k-muted); font-size: 12px; line-height: 1.4; }
-:where(.cv-kit) .cv-seg { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--k-line-2); border-radius: 9px; background: var(--k-surface-1); }
-:where(.cv-kit) .cv-seg button { flex: 1; display: inline-grid; place-items: center; height: 26px; border: 0; border-radius: 6px; background: transparent; color: var(--k-text-2); font: inherit; font-size: 11px; cursor: pointer; }
+:where(.cv-kit) .cv-seg { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--k-line-2); border-radius: 9px; background: var(--k-surface-1); overflow-x: auto; scrollbar-width: none; }
+:where(.cv-kit) .cv-seg::-webkit-scrollbar { display: none; }
+:where(.cv-kit) .cv-seg button { flex: 1 1 0; min-width: max-content; padding-inline: 6px; white-space: nowrap; display: inline-grid; place-items: center; height: 26px; border: 0; border-radius: 6px; background: transparent; color: var(--k-text-2); font: inherit; font-size: 11px; cursor: pointer; }
+:where(.cv-kit) .cv-seg.is-tight { gap: 1px; padding: 2px; }
+:where(.cv-kit) .cv-seg.is-tight button { padding-inline: 3px; font-size: 10px; }
+:where(.cv-kit) .cv-seg.is-squeezed button { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: 26px; text-align: center; }
+:where(.cv-kit) .cv-opt .cv-seg.is-squeezed button, :where(.cv-kit) .cv-seg-small.is-squeezed button { line-height: 22px; }
 :where(.cv-kit) .cv-seg button.is-on, :where(.cv-kit) .cv-seg button.is-active { background: var(--k-accent-soft); color: var(--k-accent); }
 :where(.cv-kit) .cv-seg-small button { height: 22px; padding: 0 6px; }
 :where(.cv-kit) .cv-slider { -webkit-appearance: none; appearance: none; width: 100%; height: 16px; background: transparent; cursor: pointer; }
