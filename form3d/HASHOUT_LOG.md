@@ -137,7 +137,7 @@ Textures (the material is scalar), shadows and contact shadow, an orientation gi
 - kind: decision
 - logged: v0.2.0 · 2026-12-20
 
-`cargo check -p form3d-view` (without `--locked`) added 111 packages (113 entries: hashbrown and jni-sys each appear in two versions) for every platform wgpu supports; the twelve FormRig pins did not move, checked by comparing each name and version with the 0.1.0 lock. wgpu resolves to 30.0.1 and its own crates (wgpu-core, wgpu-hal, wgpu-types, naga) to 30.0.2, which is what FormShot's lock holds as well. Every package is MIT, Apache-2.0, Zlib, ISC or BSD-2-Clause, or a choice among them; the licence of each was read from its published `Cargo.toml`.
+`cargo check -p form3d-view` (without `--locked`) added 114 locked packages for every platform wgpu supports: 111 new crates, a second version of hashbrown and of jni-sys, and syn 2.0.119 (thiserror's and wasm-bindgen's derives) beside FormRig's syn 3.0.9; the twelve FormRig pins did not move, checked by comparing each name and version with the 0.1.0 lock. wgpu resolves to 30.0.1 and its own crates (wgpu-core, wgpu-hal, wgpu-types, naga) to 30.0.2, which is what FormShot's lock holds as well. Every package is MIT, Apache-2.0, Zlib, ISC or BSD-2-Clause, or a choice among them; the licence of each was read from its published `Cargo.toml`.
 
 ### versions pinned to FormRig's
 - refers-to: Cargo.lock
@@ -153,7 +153,7 @@ Textures (the material is scalar), shadows and contact shadow, an orientation gi
 - kind: decision
 - logged: v0.2.0 · 2026-12-20
 
-Three narrow changes and nothing else. `REGISTRY` gains `wgpu`, the one new registry dependency the workspace table names. `LOCKED` gains a row for each of the 111 new packages with the licence its `Cargo.toml` declares (`/` written as `OR`), so the refusal of an unknown package still holds for everything else. `locked` keys a second version of a package as `"<name> <version>"` in the record's `dependencies`, because hashbrown and jni-sys are locked twice and a plain name key dropped the first silently. Nothing else needed widening: the WGSL files sit inside the crate (`src/shaders/`) and are read with `include_str!`, which the existing check already accepts as long as the target is inside the archive; the example sits under `examples/` inside the crate and is packed with it; wgpu's registry crates carry build scripts, but the build-script refusal applies to the tree's own crates only, as it always did for serde.
+Three narrow changes and nothing else. `REGISTRY` gains `wgpu`, the one new registry dependency the workspace table names. `LOCKED` gains a row for each of the 111 new packages with the licence its `Cargo.toml` declares (`/` written as `OR`), so the refusal of an unknown package still holds for everything else. `locked` keys a second version of a package as `"<name> <version>"` in the record's `dependencies`, because hashbrown, jni-sys and syn are locked twice and a plain name key dropped the first silently. Nothing else needed widening: the WGSL files sit inside the crate (`src/shaders/`) and are read with `include_str!`, which the existing check already accepts as long as the target is inside the archive; the example sits under `examples/` inside the crate and is packed with it; wgpu's registry crates carry build scripts, but the build-script refusal applies to the tree's own crates only, as it always did for serde.
 
 ### what it refuses
 - refers-to: pack.py :: problems, locked
