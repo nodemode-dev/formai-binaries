@@ -1,5 +1,12 @@
 # formvector changes
 
+## v0.3.2 · 2026-12-19
+
+- A dimmed tool's hint (its tooltip and the option bar's note) is whole in every language: the kinds it acts on are plural nouns translated in all 29 languages and listed the language's way (`Intl.ListFormat`), after a colon in a whole sentence, so Japanese, Korean and Arabic read naturally.
+- `vlist` joins words the way the current language lists them; the Edit Toolbar's tool names and Document Info's name lists use it.
+- `describePaint` describes gradients and patterns in the app's language, the stops joined by an arrow.
+- The kit fills a template from the library's own row when it has one, so an app's partial pattern match no longer translates a sentence piece by piece.
+
 ## v0.3.1 · 2026-12-19
 
 - The canvas readouts (W, H, D, X and Y while drawing, resizing, measuring and in Perspective Selection) in all 29 languages, W and H with the letters FormPath uses in each (German B and H, Russian Ш and В, French L and H), and laid out by each line's direction, so they read right in Arabic.
