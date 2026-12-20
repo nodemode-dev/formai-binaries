@@ -6,6 +6,7 @@ import { vectorBrushTool } from './vbrush/tool';
 import { closeGapTool, fillTool } from './fill/tool';
 import { strokeEraserTool } from './erase/tool';
 import { strokeActionsPanel } from './strokes/panel';
+import { stylesPanel } from './styles/panel';
 import './styles/clipboard';
 
 export { EXTRA_ICONS } from './icons';
@@ -15,11 +16,13 @@ export { convertSelected, vectorBrushTool, brushSettings } from './vbrush/tool';
 export { strokeRings, finishStroke, BRUSH_PRESETS } from './vbrush/outline';
 export { magnetTool, magnetSettings, setMagnetRadius } from './magnet/tool';
 export { magnetWeight, magnetGrab, magnetNode, magnetTargets, MAGNET_HALF, MAGNET_MIN, MAGNET_MAX } from './magnet/magnet';
-export { linkedPalettePanel, partsFromSelection } from './palette/panel';
-export { LINE_STYLE, lineStyleOf, styledLine, isLineStyle } from './styles/line';
+export { linkedPalettePanel, partsFromSelection, stampFromSelection } from './palette/panel';
+export { stylesPanel } from './styles/panel';
+export { styleThumb, kindThumb } from './styles/thumb';
+export { LINE_STYLE, lineStyleOf, styledLine, isLineStyle, FILL_STYLE, fillStyleOf, isFillStyle } from './styles/line';
 export * from './palette/ops';
-export { STYLES_KEY, stylesOf, styleById, addStyle, patchStyle, deleteStyle, applyStyle, styleUse, nodesUsingStyle } from './styles/store';
-export { styleKinds, styleKind, registerStyleKind, type BrushStyle, type StyleKind, type StampPart } from './styles/kinds';
+export { STYLES_KEY, stylesOf, styleById, addStyle, patchStyle, deleteStyle, applyStyle, applyFillStyle, fillsWith, styleUse, nodesUsingStyle } from './styles/store';
+export { styleKinds, styleKind, registerStyleKind, setBoilFrame, enableLineBoil, lineBoilEnabled, boilKey, type BrushStyle, type StyleKind, type StampPart, type StampLook } from './styles/kinds';
 export type { ExtraTool, ExtraPanel } from './core';
 export { EXTRA_LANGUAGES, extraStrings } from './i18n';
 
@@ -32,9 +35,9 @@ export { strokeEraserTool, eraserSettings, eraseAlong } from './erase/tool';
 export { cutStroke, strokeTouched, ERASE_MODES, type EraseMode } from './erase/erase';
 
 export const EXTRA_TOOLS: readonly ExtraTool[] = [vectorBrushTool, magnetTool];
-export const EXTRA_PANELS: readonly ExtraPanel[] = [linkedPalettePanel];
+export const EXTRA_PANELS: readonly ExtraPanel[] = [linkedPalettePanel, stylesPanel];
 export const ALL_EXTRA_TOOLS: readonly ExtraTool[] = [vectorBrushTool, strokeEraserTool, magnetTool, fillTool, closeGapTool];
-export const ALL_EXTRA_PANELS: readonly ExtraPanel[] = [linkedPalettePanel, strokeActionsPanel];
+export const ALL_EXTRA_PANELS: readonly ExtraPanel[] = [linkedPalettePanel, stylesPanel, strokeActionsPanel];
 
 const registered = new Set<string>();
 

@@ -4,9 +4,9 @@
 import { polyToPath } from '../../engine/geometry';
 import { anchor, newId, registerNodeKind, type Anchor, type Doc, type FillItem, type Mat, type PathData, type PathNode, type Pt, type StrokeNode, type VNode } from '../core';
 import type { GroupNode } from '../../engine/types';
-import { parseColor } from '../../engine/paint';
+import { hsbToRgb, parseColor, rgbToHsb, toRgb } from '../../engine/paint';
 import { styleById } from '../styles/list';
-import { styleKind, type BrushStyle } from '../styles/kinds';
+import { boilKey, styleKind, type BrushStyle, type StampLook } from '../styles/kinds';
 import { simplify, strokeRings, type Ring, type StrokeGeom } from './outline';
 
 export const VBRUSH = 'formvector.vbrush';
@@ -167,30 +167,37 @@ function baseOf(n: StrokeNode): Omit<PathNode, 'kind' | 'd' | 'rule'> {
   return out as unknown as Omit<PathNode, 'kind' | 'd' | 'rule'>;
 }
 
-const outlines = new WeakMap<StrokeNode, { style: unknown; path: PathNode }>();
+const outlines = new WeakMap<StrokeNode, { style: unknown; boil: number; path: PathNode }>();
 
 export const strokeOutline = (n: VNode, doc: Doc | null): PathData => (n.kind === 'stroke' ? strokePath(n, doc).d : n.kind === 'path' && vstrokeOf(n) ? n.d : []);
 export const makeStroke = (g: VStroke, base: Omit<StrokeNode, 'kind' | 'pts' | 'size'>): StrokeNode => restroke<StrokeNode>({ ...base, kind: 'stroke', pts: [], size: g.size }, g);
 
 export function strokePath(n: StrokeNode, doc: Doc | null): PathNode {
-  const hit = outlines.get(n), style = doc ? styleById(doc, n.bstyle) : hit?.style;
-  if (hit && hit.style === style) return hit.path;
+  const hit = outlines.get(n), style = doc ? styleById(doc, n.bstyle) : hit?.style, boil = boilKey(style as BrushStyle | undefined);
+  if (hit && hit.style === style && hit.boil === boil) return hit.path;
   const path: PathNode = { ...baseOf(n), kind: 'path', d: vstrokeOutline(n, style as Parameters<typeof vstrokeOutline>[1]), rule: 'nonzero' };
-  outlines.set(n, { style, path });
+  outlines.set(n, { style, boil, path });
   return path;
 }
 
-const looks = new WeakMap<VNode, { style: unknown; out: VNode | null }>();
+const looks = new WeakMap<VNode, { style: unknown; boil: number; out: VNode | null }>();
+
+/** The fill of one look of a stamp style: its own color or the item's, moved in hue and brightness, its opacity scaled. */
+export function lookItem(p: StampLook, own: FillItem | undefined): FillItem {
+  let c = p.color ? parseColor(p.color) : null;
+  if (p.shift) {
+    const from = c ?? (own?.paint.type === 'color' ? own.paint.color : null);
+    if (from) { const v = toRgb(from), [h, s, b] = rgbToHsb(v.r, v.g, v.b), o = hsbToRgb((((h + p.shift[0]) % 360) + 360) % 360, s, Math.max(0, Math.min(100, b + p.shift[1]))); c = { kind: 'rgb', r: o.r, g: o.g, b: o.b }; }
+  }
+  const item: FillItem = own ? { ...own, ...(c ? { paint: { type: 'color', color: c } } : {}) } : { kind: 'fill', paint: c ? { type: 'color', color: c } : { type: 'none' }, opacity: 1, blend: 'normal', visible: true, effects: [] };
+  return p.alpha !== undefined ? { ...item, opacity: item.opacity * p.alpha } : item;
+}
 
 export function coloredStamps(n: VNode, g: StrokeGeom, s: BrushStyle | undefined, base: Omit<PathNode, 'kind' | 'd' | 'rule'>): VNode | null {
   const parts = s ? styleKind(s.kind)?.parts?.(g, s) : null;
   if (!parts?.length) return null;
   const own = base.ap.items.find((i): i is FillItem => i.kind === 'fill' && i.visible);
-  const children: PathNode[] = parts.map((p, i) => {
-    const c = p.color ? parseColor(p.color) : null;
-    const item: FillItem = own ? { ...own, ...(c ? { paint: { type: 'color', color: c } } : {}) } : { kind: 'fill', paint: c ? { type: 'color', color: c } : { type: 'none' }, opacity: 1, blend: 'normal', visible: true, effects: [] };
-    return { id: `${n.id}~${i}`, kind: 'path', d: p.d, rule: 'nonzero', opacity: 1, blend: 'normal', ap: { items: [item], effects: [] } };
-  });
+  const children: PathNode[] = parts.map((p, i) => ({ id: `${n.id}~${i}`, kind: 'path', d: p.d, rule: 'nonzero', opacity: 1, blend: 'normal', ap: { items: [lookItem(p, own)], effects: [] } }));
   const group: GroupNode = { id: n.id, kind: 'group', clip: false, children, opacity: base.opacity, blend: base.blend, ap: { items: [], effects: base.ap.effects }, ...(base.name ? { name: base.name } : {}), ...(base.mask ? { mask: base.mask } : {}) };
   return group;
 }
@@ -198,11 +205,11 @@ export function coloredStamps(n: VNode, g: StrokeGeom, s: BrushStyle | undefined
 export function strokeLook(n: VNode, doc: Doc | null): VNode | null {
   const g = vstrokeOf(n);
   if (!g?.bstyle) return null;
-  const hit = looks.get(n), style = doc ? styleById(doc, g.bstyle) : (hit?.style as BrushStyle | undefined);
-  if (hit && hit.style === style) return hit.out;
+  const hit = looks.get(n), style = doc ? styleById(doc, g.bstyle) : (hit?.style as BrushStyle | undefined), boil = boilKey(style);
+  if (hit && hit.style === style && hit.boil === boil) return hit.out;
   const base = n.kind === 'stroke' ? baseOf(n) : (n as Omit<PathNode, 'kind' | 'd' | 'rule'>);
   const out = coloredStamps(n, g, style, base);
-  looks.set(n, { style, out });
+  looks.set(n, { style, boil, out });
   return out;
 }
 
