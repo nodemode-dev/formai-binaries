@@ -43,7 +43,8 @@ export interface KitStageHost {
 export interface KitHost {
   /** Prefix of every key the kit keeps in localStorage, such as `formpath.` or `formmorpheus.vecStudio.`. */
   prefix: string;
-  /** Inline currentColor SVG markup for an icon name (the library's VECTOR_ICONS names and the app's own). */
+  /** Inline currentColor SVG markup for an icon name (the library's VECTOR_ICONS names and the app's own), or an
+   *  empty string for a name the app does not have (the kit then draws its own, as for `grip` and `pin`). */
   icon(name: string, size: number): string;
   /** The app's string table: English in, the current language out. A string the app's table does not have (the same
    *  English back) is looked up in the library's own (`vt`). Left out, the library's alone. */
@@ -113,7 +114,19 @@ export function tf(english: string, vars: Record<string, string | number> = {}):
   return own.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
 }
 
-export const icon = (name: string, size = 16): string => kit().icon(name, size);
+/** The kit's own chrome icons, used when the host has no icon of that name. */
+const KIT_ICONS: Record<string, string> = {
+  grip: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>',
+  pin: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 9V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7H19v-2c-1.66 0-3-1.34-3-3z"/></svg>',
+};
+
+/** The host's icon markup for `name`; when the host gives none (an empty string), the kit's own. */
+export function icon(name: string, size = 16): string {
+  const own = kit().icon(name, size);
+  if (own) return own;
+  const svg = KIT_ICONS[name];
+  return svg ? `<span class="icon" style="width:${size}px;height:${size}px" aria-hidden="true">${svg}</span>` : '';
+}
 
 export const storeKey = (name: string): string => `${kit().prefix}${name}`;
 
