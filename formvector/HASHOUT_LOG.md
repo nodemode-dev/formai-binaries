@@ -109,6 +109,15 @@ The tester asked that Direct Selection grab the lines between points, as FormPat
 
 The Falloff is FormMorpheus's `softMoveAnchors` (smoothstep of 1 - d/r from the nearest moved point). It is off and the tool has no option bar until a host calls `setDirectFalloff(true)`, so FormPath's Direct Selection bar and behaviour are the same.
 
+## engine/swatch-libraries.ts
+
+### engine/swatch-libraries.ts · Form Patterns
+- refers-to: engine/swatch-libraries.ts :: SWATCH_LIBRARIES (id form), formPatterns, hash01
+- kind: rationale
+- logged: v0.3.3 · 2026-12-20
+
+FormMorpheus 0.90.0 had four generated fills of its own, Checker, Stripes, Dots and Noise (`engine/vector-style-fills.ts`), which left with the old vector engine in 0.92.0. A tester asked for them back under Patterns, beside Dots and Grids and Basic Lines, as Form Patterns. They are pattern swatches now, at 0.90.0's defaults: the style's color (black) as the ground and the second color (white) as the marks. Checker is 16-unit squares (a 32 tile); Stripes are 45° bands half the period wide, drawn as the two diagonal pieces of a 34 tile, 24 across the stripes as before; Dots are 0.90.0's 45° grid (spacing 14, dot 45%) as a brick-by-row tile of 20 by 10 with one dot of radius 3.15; Noise is the same 8 by 8 cells of 4 with 0.90.0's hash and seed 1, each cell white at one of three strengths of 70%. A 0.90.0 fill's own parameters (scale, angle, thickness, seed) are not swatch settings; the pattern's own transform does that now.
+
 ## engine/kinds.ts
 
 ### engine/kinds.ts · Convert to Path may give a group
