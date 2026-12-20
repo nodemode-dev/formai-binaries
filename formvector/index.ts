@@ -9,6 +9,7 @@ export { CURSORS, cursorFor } from './ui/cursors';
 export { VECTOR_ICONS } from './ui/icons-vector';
 export { isMac } from './ui/platform';
 export { VECTOR_LANGUAGES, LANGUAGE_ALIASES, isVectorLanguage, vectorLanguage, vectorStrings, type VectorLanguage } from './i18n';
+export { vt, vf, vn, templateKey, setVectorText, useVectorLanguage, vectorTextLanguage, onVectorText, type TextVars } from './i18n/text';
 export * as extras from './extras';
 export { registerExtras } from './extras';
 
