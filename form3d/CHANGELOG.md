@@ -1,5 +1,14 @@
 # form3d changes
 
+## v0.3.0 · 2026-12-20
+
+- Browser builds: `frg_skin::bind` (auto weights) and `frg-facefit`'s fits no longer panic on `wasm32-unknown-unknown`. Time and worker threads go through a new seam, `frg_core::host` (`Clock`, `workers`, `run`); on native targets these are the same calls as before, so results, thread counts and reports are unchanged; in a browser build the clock reads 0.0 seconds and the work runs on the calling thread. No deformer code changed.
+- New crate `frg-body` (0.3.0), the parametric body: reads the MHR and MPFB2 bodies from the bytes of a form3d-bodies F3BODY file (format 1) and evaluates a body from shape parameters and a pose: shape blend, skeleton from shape, MHR's parameter transform and pose corrective network, seven named presets (a, t, relaxed, contrapposto, stride, squat, reach) with width-driven arm and leg abduction, linear blend skinning through `frg-drive`, normals, the exact height pin, grounding and two-sole planting. It also gives a seam-split render mesh and a rigged frg-core document. No new dependency, and no data inside the crate.
+- The body data is the new form3d-bodies pack (`formai-binaries/form3d-bodies`, tag `form3d-bodies-0.1.0`), outside this archive.
+- `form3d-view`'s `studio` example stands an MPFB2 and an MHR body at two shapes each in the contrapposto preset when given the form3d-bodies folder (`frg-body` is a dev-dependency only).
+- CLAUDE.md law 4 names the time and thread seam and the body data exception; NOTICE.md and THIRD-PARTY-NOTICES.txt point to the body data's own notices. `pack.py` is unchanged.
+- The FormRig `frg-*` crates keep crate version 0.17.1; `form3d-view` stays 0.2.0.
+
 ## v0.2.0 · 2026-12-20
 
 - New crate `form3d-view` (0.2.0), the family's real-time 3D viewport on wgpu 30.0.1 (Vulkan, Metal, Direct3D 12, GL): a device and a window surface from raw-window-handle or offscreen RGBA frames for a shell that hands frames to its web view; meshes with positions, normals, UVs and indices; skinned meshes posed by `frg-drive`'s own evaluation; a physically based material under a key, fill and rim studio rig with a sky and ground environment term; a ground grid with its axes; selection and hover outlines; orbit, pan, zoom, frame, turntable and fly cameras; hair-guide strands; depth picking that returns the object and the triangle. Colours come from the app's tokens; the defaults are dark. The example `studio` renders a built-in scene to a PNG.
