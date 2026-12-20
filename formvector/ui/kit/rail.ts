@@ -7,6 +7,7 @@ import { icon, onLanguage, overlayRoot, readStore, t, tf, writeStore } from './h
 import { fitOf } from './coherence';
 import { keyLabel } from './keys';
 import { patternThumb } from './pattern-thumb';
+import { vlist } from '../../i18n/text';
 import { rememberTool, slotTool, toolGroups, type ToolGroup } from './tool-groups';
 
 const say = (english: string): string => escapeHtml(t(english));
@@ -263,7 +264,7 @@ class EditToolbar extends Dialog {
       const r = el('<label class="cv-edit-tool"><input type="checkbox"><span class="cv-edit-tool-name"></span><span class="cv-flyout-key"></span></label>');
       const box = r.querySelector('input') as HTMLInputElement;
       box.checked = !now.has(g.key);
-      setText(r.querySelector('.cv-edit-tool-name') as HTMLElement, g.tools.map((x) => { const s = t(x.label); return s === x.label ? s.replace(/ Tool$/, '') : s; }).join(', '));
+      setText(r.querySelector('.cv-edit-tool-name') as HTMLElement, vlist(g.tools.map((x) => { const s = t(x.label); return s === x.label ? s.replace(/ Tool$/, '') : s; }), 'unit'));
       setText(r.querySelector('.cv-flyout-key') as HTMLElement, keyLabel(g.tools[0].shortcut ?? ''));
       box.addEventListener('change', () => { if (box.checked) now.delete(g.key); else now.add(g.key); this.onChange?.(new Set(now)); });
       this.list.appendChild(r);

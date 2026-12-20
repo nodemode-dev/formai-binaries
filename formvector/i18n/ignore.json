@@ -6,6 +6,7 @@
 "formvector kit: installKit(host) was not called",
 "formvector needs a canvas: call setCanvasFactory at boot",
 "HEX {0}",
+"Intl.ListFormat",
 "Intl.PluralRules",
 "KitHost.commands",
 "KitHost.dialog",

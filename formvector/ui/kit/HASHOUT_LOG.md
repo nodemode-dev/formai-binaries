@@ -39,6 +39,13 @@ ui/kit/
 - keys.ts · one shortcut formatter
 - panels/kit.ts, kit.css · segment labels on one line in every language
 - panels/layers.ts, panels/color.ts, stage.ts · row names, swatch names, canvas labels
+- coherence.ts, host.ts · the dimmed tool's hint in every language
+
+## 0.3.2
+
+### coherence.ts, host.ts
+
+- 2026-12-19 · The hint on a dimmed tool (its tooltip and the option bar's note) listed the kinds it acts on in English in every language ("選択ツールはgroups, paths, compound paths, …に作用します"): the kind words had no rows, `named()` joined them with an English ", " and ", …", and the sentence put the list where each language needs a different case. Each kind is now a plural noun with a row in all 29 languages ("images" and "text objects" replace "pictures" and "text", whose existing rows were count forms such as 张图片 and kuvaa), read when the hint is made; the list is joined by `vlist`, the library's `Intl.ListFormat` in the current language, and past three kinds ends in "others" (German "Gruppen, Pfade, zusammengesetzte Pfade und weitere", Japanese "グループ、パス、複合パス、その他", Arabic with و). The hint is three whole sentences with the list after a colon, so neither the tool's name nor the list has to change form: "{tool} works on: {kinds}. The selection has none of them.", the same with "This drawing", and "Nothing to work on yet. ...". FormPath passes the kit only `t`, whose lookup matched these sentences against its shorter patterns and translated them piece by piece ("The selection has none von them"), so the kit's `tf` now fills a template from the library's row when the library has one and asks the app only for templates the library lacks. Checked in Chrome on FormPath 0.75.0 with this tree in English, German, Japanese, Russian, Korean and Arabic (the library's table, the page right to left): the tooltip and the option bar read as whole sentences in each, and FormPath's start screen and Swatches panel are pixel-identical to 0.3.1 in English, German and Japanese. The Edit Toolbar's tool names are listed with `vlist` too.
 
 ## 0.3.1
 

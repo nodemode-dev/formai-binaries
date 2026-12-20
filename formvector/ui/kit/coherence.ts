@@ -2,6 +2,7 @@ import { canConvertToPath, type Engine, type VNode } from '../../engine';
 import { actsOf, kindsOf, type ActKind, type Tool } from '../../tools/registry';
 import { convertSelected, convertToStrokes, isVStroke } from '../../extras';
 import { t, tf } from './host';
+import { vlist } from '../../i18n/text';
 
 export interface Fit {
   ok: boolean;
@@ -9,9 +10,11 @@ export interface Fit {
   convert: { label: string; icon: string; run: () => void } | null;
 }
 
-const WORDS: Partial<Record<ActKind | 'stroke', string>> = {
-  path: 'paths', compound: 'compound paths', shape: 'live shapes', text: 'text', image: 'pictures', symbol: 'symbols',
-  group: 'groups', blend: 'blends', envelope: 'envelopes', mesh: 'gradient meshes', repeat: 'repeats', stroke: 'brush strokes',
+/** Each kind as a plural noun in the app's language, read when the hint is made. */
+const WORDS: Partial<Record<ActKind | 'stroke', () => string>> = {
+  path: () => t('paths'), compound: () => t('compound paths'), shape: () => t('live shapes'), text: () => t('text objects'),
+  image: () => t('images'), symbol: () => t('symbols'), group: () => t('groups'), blend: () => t('blends'),
+  envelope: () => t('envelopes'), mesh: () => t('gradient meshes'), repeat: () => t('repeats'), stroke: () => t('brush strokes'),
 };
 
 function leaves(nodes: readonly VNode[]): VNode[] {
@@ -25,9 +28,11 @@ function leaves(nodes: readonly VNode[]): VNode[] {
   return out;
 }
 
+/** The kinds a tool acts on as the language lists them: each word a plural noun with its own row, standing after a colon
+ *  in the hint so no language has to inflect it, joined by `Intl.ListFormat`; past three, the first three and "others". */
 function named(acts: readonly ActKind[]): string {
-  const words = [...new Set(acts.map((k) => WORDS[k]).filter((w): w is string => !!w))].map((w) => t(w));
-  return words.length > 3 ? `${words.slice(0, 3).join(', ')}, …` : words.join(', ');
+  const words = [...new Set(acts.map((k) => WORDS[k]?.()).filter((w): w is string => !!w))];
+  return vlist(words.length > 3 ? [...words.slice(0, 3), t('others')] : words);
 }
 
 /** Whether `tool` can act on the open drawing now: the selection when there is one, else what can be edited on its layers. */
@@ -43,11 +48,13 @@ export function fitOf(engine: Engine, tool: Tool): Fit {
   }
   const picked = engine.selected();
   const pool = picked.length ? leaves(picked) : leaves(doc.layers);
-  if (!pool.length) return { ok: false, hint: tf('Nothing to work on yet: {tool} acts on {kinds}. Draw something first.', { tool: t(tool.label), kinds: named(acts) }), convert: null };
+  // whole sentences with the list after a colon: the tool's name and the list stand alone, so word order and case work
+  // in every language (Japanese, Korean and Arabic included)
+  const vars = { tool: t(tool.label), kinds: named(acts) };
+  if (!pool.length) return { ok: false, hint: tf('Nothing to work on yet. {tool} works on: {kinds}. Draw something first.', vars), convert: null };
   const fits = (n: VNode): boolean => kindsOf(n).some((k) => acts.includes(k));
   if (pool.some(fits)) return ok;
-  const where = picked.length ? t('the selection') : t('this drawing');
-  const hint = tf('{tool} acts on {kinds}; {where} has none.', { tool: t(tool.label), kinds: named(acts), where });
+  const hint = picked.length ? tf('{tool} works on: {kinds}. The selection has none of them.', vars) : tf('{tool} works on: {kinds}. This drawing has none of them.', vars);
   const toPath = pool.filter((n) => canConvertToPath(n) || isVStroke(n));
   if (toPath.length && acts.includes('path')) {
     return {
