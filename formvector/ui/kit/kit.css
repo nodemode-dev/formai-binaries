@@ -233,6 +233,8 @@
 :where(.cv-kit) .cv-xpanel-hint { margin: 0; color: var(--k-text-2); font-size: var(--k-fs-12); line-height: 1.4; white-space: normal; }
 :where(.cv-kit) .cv-xpanel-body.cv-opt-group { flex-direction: column; align-items: stretch; gap: var(--k-s2); padding: var(--k-s1) 0 var(--k-s2); white-space: normal; }
 :where(.cv-kit) .cv-xpanel-body .cv-opt { display: flex; justify-content: space-between; min-height: 26px; }
+:where(.cv-kit) .cv-xpanel-body .cv-opt > span:first-child { flex: none; white-space: nowrap; }
+:where(.cv-kit) .cv-xpanel-body .cv-opt > input[type="range"] { flex: 1 1 auto; width: auto; min-width: 48px; }
 :where(.cv-kit) .cv-xpanel-body .cv-btn { justify-content: flex-start; }
 :where(.cv-kit) .cv-xpanel-body .cv-opt-heading { align-self: flex-start; margin-top: var(--k-s2); }
 
