@@ -152,6 +152,29 @@ export class OptionsBar {
         const out = q(n, '.cv-readout');
         sync.push(() => setText(out, spec.get()));
         node.appendChild(n);
+      } else if (spec.kind === 'tiles') {
+        const n = el('<div class="cv-opt cv-opt-tiles"><span class="cv-opt-label"></span><div class="cv-tiles" role="listbox"></div><p class="cv-note cv-tiles-empty" hidden></p></div>');
+        setText(q(n, '.cv-opt-label'), spec.label);
+        const box = q(n, '.cv-tiles'), empty = q(n, '.cv-tiles-empty');
+        box.setAttribute('aria-label', spec.label);
+        setText(empty, spec.empty ?? '');
+        box.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-id]'); if (b?.dataset.id) spec.set(b.dataset.id); });
+        const shown = new Map<string, { b: HTMLButtonElement; svg: string; label: string }>();
+        sync.push(() => {
+          const list = spec.items(), cur = spec.get(), keep = new Set(list.map((x) => x.id));
+          for (const [id, x] of shown) if (!keep.has(id)) { x.b.remove(); shown.delete(id); }
+          list.forEach((x, i) => {
+            let s = shown.get(x.id);
+            if (!s) { const b = el<HTMLButtonElement>('<button class="cv-tile" type="button" role="option"></button>'); b.dataset.id = x.id; s = { b, svg: '', label: '' }; shown.set(x.id, s); }
+            if (s.svg !== x.svg) { s.b.innerHTML = x.svg; s.svg = x.svg; }
+            if (s.label !== x.label) { s.b.title = x.label; s.b.setAttribute('aria-label', x.label); s.label = x.label; }
+            if (box.children[i] !== s.b) box.insertBefore(s.b, box.children[i] ?? null);
+            setClass(s.b, 'is-on', x.id === cur);
+            s.b.setAttribute('aria-selected', String(x.id === cur));
+          });
+          setHidden(empty, !!list.length || !spec.empty);
+        });
+        node.appendChild(n);
       } else if (spec.compact && spec.icon) {
         const prev = node.lastElementChild;
         if (!prev?.classList.contains('cv-opt-icon')) node.appendChild(el('<span class="cv-opt-sep" aria-hidden="true"></span>'));

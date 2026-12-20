@@ -31,6 +31,7 @@ export type OptionSpec = (
   | { kind: 'color'; label: string; get: () => RGB; set: (c: RGB) => void }
   | { kind: 'number'; label: string; min?: number; max?: number; step?: number; unit?: string; get: () => number | null; set: (v: number) => void }
   | { kind: 'button'; label: string; icon?: string; run: () => void; compact?: boolean }
+  | { kind: 'tiles'; label: string; items: () => ReadonlyArray<{ id: string; label: string; svg: string }>; get: () => string; set: (id: string) => void; empty?: string }
 ) & { when?: () => boolean };
 
 export interface ToolVariant { id: string; label: string; icon: string; active(): boolean; pick(): void }
