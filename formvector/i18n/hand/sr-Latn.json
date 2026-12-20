@@ -1301,5 +1301,15 @@
 "Bottom": "Dole",
 "Left": "Levo",
 "Center": "Centar",
-"Right": "Desno"
+"Right": "Desno",
+"Arc Lower": "Luk dole",
+"Arc Upper": "Luk gore",
+"Arch": "Svod",
+"Bulge": "Ispupčenje",
+"Fish": "Riba",
+"Fisheye": "Riblje oko",
+"Flag": "Zastava",
+"Shell Lower": "Školjka dole",
+"Shell Upper": "Školjka gore",
+"Squeeze": "Stiskanje"
 }

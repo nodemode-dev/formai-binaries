@@ -23,6 +23,11 @@ const sel = (key: string, label: string, def: string, choices: string[]): Effect
 const col = (key: string, label: string, def: string): EffectParam => ({ key, label, kind: 'color', def });
 
 export const WARP_STYLES = ['arc', 'arc_lower', 'arc_upper', 'arch', 'bulge', 'shell_lower', 'shell_upper', 'flag', 'wave', 'fish', 'rise', 'fisheye', 'inflate', 'squeeze', 'twist'];
+/** The warp styles' names as menus and lists show them, written out so the apps' string tables can hold them. */
+export const WARP_LABELS: Readonly<Record<string, string>> = {
+  arc: 'Arc', arc_lower: 'Arc Lower', arc_upper: 'Arc Upper', arch: 'Arch', bulge: 'Bulge', shell_lower: 'Shell Lower', shell_upper: 'Shell Upper',
+  flag: 'Flag', wave: 'Wave', fish: 'Fish', rise: 'Rise', fisheye: 'Fisheye', inflate: 'Inflate', squeeze: 'Squeeze', twist: 'Twist',
+};
 const BLENDS = ['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color_dodge', 'color_burn', 'hard_light', 'soft_light', 'difference', 'exclusion', 'hue', 'saturation', 'color', 'luminosity'];
 const title = (s: string): string => s.split('_').map((w) => w[0].toUpperCase() + w.slice(1)).join(' ');
 
@@ -117,7 +122,7 @@ const GALLERY: EffectDef[] = [
 ];
 
 export const EFFECTS: EffectDef[] = [
-  ...WARP_STYLES.map((s) => ({ id: `warp.${s}`, label: title(s), menu: 'Warp', params: [num('bend', 'Bend', 50, -100, 100, '%'), num('horizontal', 'Horizontal Distortion', 0, -100, 100, '%'), num('vertical', 'Vertical Distortion', 0, -100, 100, '%'), bool('vertical_orientation', 'Vertical', false)] })),
+  ...WARP_STYLES.map((s) => ({ id: `warp.${s}`, label: WARP_LABELS[s] ?? title(s), menu: 'Warp', params: [num('bend', 'Bend', 50, -100, 100, '%'), num('horizontal', 'Horizontal Distortion', 0, -100, 100, '%'), num('vertical', 'Vertical Distortion', 0, -100, 100, '%'), bool('vertical_orientation', 'Vertical', false)] })),
   { id: 'distort.free_distort', label: 'Free Distort', menu: 'Distort & Transform', params: [num('tlx', 'Top left x', 0, -500, 500, '%'), num('tly', 'Top left y', 0, -500, 500, '%'), num('trx', 'Top right x', 0, -500, 500, '%'), num('try', 'Top right y', 0, -500, 500, '%'), num('brx', 'Bottom right x', 0, -500, 500, '%'), num('bry', 'Bottom right y', 0, -500, 500, '%'), num('blx', 'Bottom left x', 0, -500, 500, '%'), num('bly', 'Bottom left y', 0, -500, 500, '%')] },
   { id: 'distort.pucker_bloat', label: 'Pucker & Bloat', menu: 'Distort & Transform', params: [num('amount', 'Amount', 30, -200, 200, '%')] },
   { id: 'distort.roughen', label: 'Roughen', menu: 'Distort & Transform', params: [num('size', 'Size', 5, 0, 100, '%'), bool('relative', 'Relative', true), num('detail', 'Detail', 10, 0, 100, '/in'), bool('smooth', 'Smooth', false), num('seed', 'Seed', 1, 0, 9999)] },
