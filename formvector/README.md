@@ -23,10 +23,10 @@ The paths below are relative to `formvector/`.
 | `tools/acts.ts` | the kinds each of FormPath's tools acts on, by tool id |
 | `tools/host.ts` | the two seams an app fills: `typing` (its text editor) and `setFontSource` (its font list) |
 | `ui/` | `cursors.ts`, `icons-vector.ts` (the tool icons as currentColor SVG), `platform.ts` |
-| `i18n/` | `keys.json` and `locales/<lang>.json`: the strings of `engine/`, `tools/` and `ui/` in FormPath's 25 languages and in Greek (`el`), Serbian Latin (`sr-Latn`), Arabic (`ar`) and Hindi (`hi`), English being the key; `own.json` and `hand/<lang>.json` hold the rows translated here, `composed.json` the tool names the registry composes |
+| `i18n/` | `keys.json` and `locales/<lang>.json`: the strings of `engine/`, `tools/` and `ui/` in FormPath's 25 languages and in Greek (`el`), Serbian Latin (`sr-Latn`), Arabic (`ar`) and Hindi (`hi`), English being the key; `own.json` and `hand/<lang>.json` hold the rows translated here, `composed.json` the tool names the registry composes, `ignore.json` the literals that are not interface text; `text.ts` is the run-time formatter |
 | `extras/` | features ported from FormMorpheus, registered like the other tools |
 | `pack.py` | packs the archive from a commit and writes the record, `SHA256SUMS` and the release notes |
-| `strings.py` | copies the strings' rows from a FormPath checkout, and for the four languages FormPath lacks from a FormMorpheus checkout and the hand tables (`--check` compares) |
+| `strings.py` | copies the strings' rows from a FormPath and a FormMorpheus checkout and the hand tables, and checks the extras' tables (`--check` compares and fails on any gap) |
 | `records/formvector-<version>.json` | the record of each version |
 | `HASHOUT_LOG.md` | why things are the way they are |
 | `CHANGELOG.md` | what each version changed |
@@ -51,19 +51,45 @@ The library registers one kind, `stroke` (in `extras/vbrush/node.ts`): `StrokeNo
 
 A module may also give `render(n, doc)`, a node (a group, say) drawn and exported in place of `asPath`. `registerLowering((n, doc) => node | null)` does the same for a node of a built-in kind (it returns null for a node it leaves alone, and gives back a function that removes it): a path with a line style, or a 0.1.0 brush path with a stamp of several colors, is drawn and exported as the group it lowers to, and stays the same editable path.
 
-Exporters that do not know a kind call `lowerDoc(doc, { guides? })` first: every node of a registered kind, and every node a lowering takes, becomes what it draws as, and guides are left out. `docSvg(doc, { width, height, viewBox?, precision?, guides?, background? })` writes the vector art of a document as SVG (layers, groups, clip groups, paths, compounds, strokes, live blends, envelopes and repeats, symbols and data-URL images; solid, gradient and pattern paints; caps, joins, dashes, alignment and width profiles; opacity and blend). Text and raster effects are the host's.
+Exporters that do not know a kind call `lowerDoc(doc, { guides? })` first: every node of a registered kind, and every node a lowering takes, becomes what it draws as, and guides are left out. `docSvg(doc, { width, height, viewBox?, precision?, guides?, background? })` writes the vector art of a document as SVG (layers, groups, clip groups, paths, compounds, strokes, live blends, envelopes and repeats, symbols and data-URL images; solid, gradient and pattern paints; caps, joins, dashes, alignment and width profiles; opacity and blend) and its text as FormPath's SVG export writes it (point and area text as `<text>` with a `<tspan>` per run and line, vertical text and text on a path glyph by glyph, with FormPath's text-on-path hint), so FormPath's SVG import reads it back as text. Raster effects are the host's.
+
+`convertToPath(n, doc)` gives what the node draws as: a brush stroke's whole outline with its holes, a styled stroke's brush outline or stamps, or a group of paths for a stamp of several colors.
 
 ## Seams for hosts
 
 | Seam | What it does |
 | --- | --- |
 | `engine.replaceDocument(doc, { selection?, keepAnchors? })` | Puts a document in the current project without a history step, for a host that keeps its own undo or shows another frame |
-| `engine.commitHook(name, before, after)` | Called on every commit (`edit` and `commitDrag`) before the document is kept; the document it returns is kept and pushed |
-| event `commit: { name, doc, merge }` | After each push; `merge` is true when the push merged into the step before |
+| `engine.commitHook(name, before, after, points?)` | Called on every commit (`edit` and `commitDrag`) before the document is kept; the document it returns is kept and pushed; `points` is the commit's point map when `pointIds` is on |
+| event `commit: { name, doc, merge, points? }` | After each push; `merge` is true when the push merged into the step before; `points` as above |
+| `pointCorrespondence(before, after)` | The point map of any two documents, for a host that edits outside `edit` (see Point correspondence) |
+| `engine.asTool(fn)`, `lockedChange(before, after)` | `fn` runs as a tool: an edit or drag in it that changes a hidden or locked layer or object is refused, with one notice. Every registered tool's handlers and option callbacks run this way; `editsAsTool(options)` (in `tools/registry`) wraps a panel's |
+| `setCanvasFactory((w, h) => canvas)` | Where the engine, tools and extras get every canvas; the default makes an `OffscreenCanvas` and throws where there is none. No `document` call is left in them |
 | `engine.pointIds`, `keepPointIds(before, after)` | Stable ids on path anchors (`Anchor.id`) and stroke samples (`StrokeNode.ids`): carried by index when the count is the same, by position otherwise, fresh and unique per node for new points |
 | `LayerNode.clipBelow` | A layer that draws only where the sibling below its run of `clipBelow` layers draws, by alpha; `renderNodes` draws a node list with it |
 | `setDirectFalloff(on, radius)` | Shows Direct Selection's Falloff field and turns it on; off by default |
 | `vectorLanguage(code)` | Maps `zh-CN`, `zh-SG`, `zh-TW`, `zh-HK`, `pt`, `no`, `sr` and `sr-Latn-RS` to the tables' codes; `vectorStrings` and `extraStrings` accept them |
+| `useVectorLanguage(code, more?)`, `setVectorText(code, table)` | The language of the strings the library makes at run time (see Strings) |
+
+### Point correspondence
+
+With `engine.pointIds = true`, every path anchor and stroke sample has an id, and every commit carries a `PointMap` that says where points came from and went:
+
+```ts
+interface PointRef { node: string; id: string; w: number }        // an old or new point and its weight
+interface PointMap {
+  added: Array<{ node: string; id: string; from: PointRef[] }>;   // new points, from old points (weights sum to 1)
+  dropped: Array<{ node: string; id: string; to: PointRef[] }>;   // old points gone, to the new points that replaced them
+}
+engine.commitHook = (name, before, after, points) => keyed(after, points);
+engine.on('commit', ({ points }) => { /* the same map, after the push */ });
+```
+
+- An id kept in the same node is not listed; its keys stay on it.
+- An added point's key is the weighted sum of its `from` points' keys: Add Anchor at a midpoint gives two refs at 0.5; a piece of a split or a weld gives one ref at 1 (the same position under a new id); Smooth, Simplify and Convert give the nearest old segment. `from` is empty only for new art.
+- A dropped point's `to` says where its key can go: Delete Anchor gives its two new neighbours; a resample gives the nearest new segment. `to` is empty only when its whole node was deleted with nothing near.
+- `node` is the node the point is in after (added) or was in before (dropped); a split piece or a converted stroke can be a new node.
+- Magnet moves points and adds none, so its map is empty. Covered: Scissors, Knife, Join, Path Eraser, Smooth, Simplify, Add and Delete Anchor Point, Add Anchor Points, the Eraser and Stroke Eraser, Smooth Lines, Weld, Split, Merge, Convert to Path and Convert to Stroke, and any other edit, since the map is computed from the two documents at commit.
 
 ## Extras
 
@@ -90,7 +116,20 @@ Without `strokeKind: true` (or `setStrokeKind(true)`), the Vector Brush draws wh
 
 ## Strings
 
-The tables hold FormPath's 25 languages, copied from FormPath, and Greek, Serbian (Latin), Arabic and Hindi, taken from FormMorpheus's tables where it has the row and translated by hand (`i18n/hand/<lang>.json`) for the rest of the tools' and panels' strings. In those four, an engine-only string with no row falls back to English. Tool names the registry composes (`Symbol Shifter Tool`, `Bar Graph Tool`) have rows in all 29 (`i18n/composed.json`), and `strings.py --check` fails when one is missing. Arabic text carries no direction marks; the host sets the direction.
+The tables hold every string of the engine, tools, extras and kit in all 29 languages, with no English fallback: FormPath's rows first for its 25 languages, the hand tables (`i18n/hand/<lang>.json`) for Greek, Serbian (Latin), Arabic and Hindi, then FormMorpheus's rows, then the rows translated here (`i18n/own.json`). Tool names the registry composes (`Symbol Shifter Tool`, `Bar Graph Tool`) have rows too (`i18n/composed.json`). `strings.py --check` fails on any key with no row in any language, on a row whose placeholders differ from its key's, and on a missing plural row, for the core and the extras' tables alike. Arabic text carries no direction marks; the host sets the direction.
+
+Strings the library makes at run time go through `i18n/text.ts`, exported from the root:
+
+```ts
+await useVectorLanguage('de', hostTable);   // core and extras tables for de, the host's own rows over them
+vt('Pencil Tool');                          // a plain string
+vf('Add Symbol {name}', { name });          // a template; its key is 'Add Symbol {0}', and a row may move the placeholders
+vn(count, '{n} swatch', '{n} swatches');    // a count, in the form Intl.PluralRules picks
+vtx('Add Symbol Star');                     // a composed English string (a history step name), translated by its template
+onVectorText((code) => relabel());          // after a table change
+```
+
+A template's key is the template with its named placeholders numbered in order of first appearance, FormPath's own harvester rule, so FormPath's rows apply. `vn` reads the row of the `one` template for the category `one` and of the `other` template otherwise; a language with more categories (Russian, Ukrainian, Polish: few and many; Czech and Serbian: few; Arabic: zero, two, few and many) has rows under `<other key>#few` and so on. With no table set, every call gives the English, as 0.2.0 did. Default names (`Layer 2`, `Artboard 3`, `Brush 4`, `<name> copy`) are made in the current language; history step names stay English, since hosts compare them.
 
 ## How an app uses it
 
@@ -117,8 +156,6 @@ cd formvector && npm ci && npx tsc --noEmit -p tsconfig.json
 python3 formvector/pack.py --check
 python3 formvector/strings.py --formpath path/to/formpath --formmorpheus path/to/formmorpheus --check
 ```
-
-Without `--formmorpheus`, the four languages' tables are checked as they stand.
 
 The typecheck covers the library and its extras on their own, with no app around them. `pack.py` refuses any import of a packed file that leaves the folder, other than `paper`.
 
