@@ -9,7 +9,7 @@ import type { BrushLibrary } from '../../../engine/brush-libraries';
 import type { SymbolLibrary } from '../../../engine/symbol-libraries';
 import { libraryFromDoc, SWATCH_LIBRARIES, type LibSwatch, type SwatchLibrary } from '../../../engine/swatch-libraries';
 import { el, patchList, q, setClass, setDisabled, setStyleVar, setText, setTitle } from '../dom';
-import { icon, kit, localized, overlayRoot, readStore, t, tf, writeStore, type KitMenuItem } from '../host';
+import { icon, kit, localized, overlayRoot, readStore, t, tf, tn, writeStore, type KitMenuItem } from '../host';
 import { readAse, writeAse } from '../ase';
 import { askForm } from '../form-dialog';
 import { tileThumb } from '../pattern-thumb';
@@ -51,13 +51,13 @@ export class SwatchLibraryPanel {
     const foot = el('<div class="cv-panel-foot"></div>');
     const mk = (name: string, label: string, run: (b: HTMLButtonElement) => void): HTMLButtonElement => { const b = iconButton(name, label); b.addEventListener('click', () => run(b)); foot.appendChild(b); return b; };
     mk('library', 'Swatch Libraries menu', (b) => this.menu(b));
-    this.addAll = mk('add', 'Add every swatch of this library to the Swatches panel', () => { if (this.cur) { const ids = this.engine.addLibrarySwatches(this.cur); this.engine.notice(tf('Added {count} swatches from {library}.', { count: ids.length, library: t(this.cur.name) })); } });
+    this.addAll = mk('add', 'Add every swatch of this library to the Swatches panel', () => { if (this.cur) { const ids = this.engine.addLibrarySwatches(this.cur); this.engine.notice(tn(ids.length, 'Added {n} swatch from {library}.', 'Added {n} swatches from {library}.', { library: t(this.cur.name) })); } });
     this.closeBtn = mk('close', 'Close this library', () => this.closeCurrent());
     this.grid.addEventListener('click', (ev) => {
       const lib = this.cur;
       if (!lib) return;
       const h = (ev.target as HTMLElement).closest<HTMLElement>('.cv-sw-group');
-      if (h) { const g = lib.groups[Number(h.dataset.g)]; if (g) { const ids = engine.addLibrarySwatches({ ...lib, groups: [g] }); engine.notice(tf('Added {group} ({count} swatches) to the Swatches panel.', { group: t(g.name || lib.name), count: ids.length })); } return; }
+      if (h) { const g = lib.groups[Number(h.dataset.g)]; if (g) { const ids = engine.addLibrarySwatches({ ...lib, groups: [g] }); engine.notice(tn(ids.length, 'Added {group} ({n} swatch) to the Swatches panel.', 'Added {group} ({n} swatches) to the Swatches panel.', { group: t(g.name || lib.name) })); } return; }
       const tile = (ev.target as HTMLElement).closest<HTMLElement>('.cv-sw-tile');
       if (!tile) return;
       const [gi, si] = (tile.dataset.at ?? '').split(':').map(Number), g = lib.groups[gi], s = g?.swatches[si];
@@ -95,7 +95,7 @@ export class SwatchLibraryPanel {
     setDisabled(this.addAll, !lib || !this.engine.doc);
     setDisabled(this.closeBtn, !lib);
     const count = lib ? lib.groups.reduce((n, g) => n + g.swatches.length, 0) : 0;
-    setText(this.note, lib ? tf('{count} swatches. Click one to add it to the document’s swatches and paint with it; click a group to add the whole group.', { count }) : t('Open a library from the Swatch Libraries menu below. Libraries are read-only; their swatches join the document when you use them.'));
+    setText(this.note, lib ? tn(count, '{n} swatch. Click one to add it to the document’s swatches and paint with it; click a group to add the whole group.', '{n} swatches. Click one to add it to the document’s swatches and paint with it; click a group to add the whole group.') : t('Open a library from the Swatch Libraries menu below. Libraries are read-only; their swatches join the document when you use them.'));
     const rows: Array<{ k: string; gi: number; si: number; s?: LibSwatch; name?: string }> = [];
     if (lib) lib.groups.forEach((g, gi) => { if (g.name) rows.push({ k: `${lib.id}|g${gi}`, gi, si: -1, name: g.name }); g.swatches.forEach((s, si) => rows.push({ k: `${lib.id}|${gi}:${si}`, gi, si, s })); });
     patchList(this.grid, rows, {
@@ -116,7 +116,7 @@ export class SwatchLibraryPanel {
   }
 }
 
-/** FormPath's Create Swatch Info: a card for each swatch (the picked ones, or all), beside the artboard, as one group. */
+/** FormPath’s Create Swatch Info: a card for each swatch (the picked ones, or all), beside the artboard, as one group. */
 export function swatchInfo(engine: Engine, pickedIds: string[]): void {
   const p = engine.current, a = p?.doc.artboards[p.activeArtboard];
   if (!p || !a) return;
@@ -142,8 +142,8 @@ export function swatchInfo(engine: Engine, pickedIds: string[]): void {
   engine.addNodes('Swatch Info', [group], { select: true });
 }
 
-/** FormPath's Swatch Libraries menu: the built-in libraries by folder, the ones saved under User Defined, opening an
- *  ASE file and saving the document's swatches as one. Each library opens in the Swatch Libraries panel. */
+/** FormPath’s Swatch Libraries menu: the built-in libraries by folder, the ones saved under User Defined, opening an
+ *  ASE file and saving the document’s swatches as one. Each library opens in the Swatch Libraries panel. */
 export class SwatchLibraryMenu {
   private readonly input = el<HTMLInputElement>('<input type="file" accept=".ase" hidden>');
 
@@ -152,7 +152,7 @@ export class SwatchLibraryMenu {
     this.input.addEventListener('change', () => { const f = this.input.files?.[0]; this.input.value = ''; if (f) void this.load(f); });
   }
 
-  /** The menu's rows, built at each opening, for a host that shows them in its own menu bar (Window > Swatch Libraries). */
+  /** The menu’s rows, built at each opening, for a host that shows them in its own menu bar (Window > Swatch Libraries). */
   items(): KitMenuItem[] {
     const lib = (l: SwatchLibrary): KitMenuItem => ({ id: `sw-lib-${l.id}`, label: t(l.name), run: () => this.open(l) });
     const folders = [...new Set(SWATCH_LIBRARIES.map((l) => l.folder ?? 'Other'))], users = userSwatchLibraries().slice(0, 12);
@@ -187,11 +187,11 @@ export class SwatchLibraryMenu {
     keepUserSwatchLibrary(lib);
     const { blob, skipped } = writeAse(lib);
     await kit().save(blob, `${name}.ase`);
-    if (skipped) kit().notify(skipped === 1 ? t('1 gradient or pattern swatch left out of the ASE file.') : tf('{count} gradient or pattern swatches left out of the ASE file.', { count: skipped }));
+    if (skipped) kit().notify(tn(skipped, '{n} gradient or pattern swatch left out of the ASE file.', '{n} gradient or pattern swatches left out of the ASE file.'));
   }
 }
 
-/** FormPath's Brush Libraries panel: the open libraries in a list, each brush drawn as a stroke, a click adding it to
+/** FormPath’s Brush Libraries panel: the open libraries in a list, each brush drawn as a stroke, a click adding it to
  *  the Brushes panel and applying it to the selection. */
 export class BrushLibraryPanel {
   readonly body = el('<div class="cv-kit-page cv-libp cv-brushlibp"></div>');
@@ -211,7 +211,7 @@ export class BrushLibraryPanel {
     const foot = el('<div class="cv-panel-foot"></div>');
     const mk = (name: string, label: string, run: (b: HTMLButtonElement) => void): HTMLButtonElement => { const b = iconButton(name, label); b.addEventListener('click', () => run(b)); foot.appendChild(b); return b; };
     mk('library', 'Brush Libraries menu', (b) => this.menu(b));
-    this.addAll = mk('add', 'Add every brush of this library to the Brushes panel', () => { if (this.cur) { const ids = this.engine.addLibraryBrushes(this.cur.brushes.map((b, i) => ({ ...b, id: `l${i}` }))); this.engine.notice(tf('Added {count} brushes from {library}.', { count: ids.length, library: t(this.cur.name) })); } });
+    this.addAll = mk('add', 'Add every brush of this library to the Brushes panel', () => { if (this.cur) { const ids = this.engine.addLibraryBrushes(this.cur.brushes.map((b, i) => ({ ...b, id: `l${i}` }))); this.engine.notice(tn(ids.length, 'Added {n} brush from {library}.', 'Added {n} brushes from {library}.', { library: t(this.cur.name) })); } });
     this.closeBtn = mk('close', 'Close this library', () => { const i = this.opened.findIndex((l) => l.id === this.cur?.id); this.opened = this.opened.filter((l) => l.id !== this.cur?.id); this.cur = this.opened[Math.max(0, i - 1)] ?? null; this.sync(); });
     this.list.addEventListener('click', (ev) => {
       const r = (ev.target as HTMLElement).closest<HTMLElement>('.cv-brushp-row'), lib = this.cur;
@@ -237,7 +237,7 @@ export class BrushLibraryPanel {
     this.pick.set(lib?.id ?? '');
     setDisabled(this.addAll, !lib || !this.engine.doc);
     setDisabled(this.closeBtn, !lib);
-    setText(this.note, lib ? tf('{count} brushes. Click one to add it to the Brushes panel and apply it to the selection.', { count: lib.brushes.length }) : t('Open a library from the Brush Libraries menu below.'));
+    setText(this.note, lib ? tn(lib.brushes.length, '{n} brush. Click one to add it to the Brushes panel and apply it to the selection.', '{n} brushes. Click one to add it to the Brushes panel and apply it to the selection.') : t('Open a library from the Brush Libraries menu below.'));
     const rows = lib ? lib.brushes.map((b, i) => ({ k: `${lib.id}|${i}`, i, b })) : [];
     patchList(this.list, rows, {
       key: (r) => r.k,

@@ -212,7 +212,7 @@ export class OptionsBar {
     this.fitRun = fit?.convert?.run ?? null;
   }
 
-  /** The option bar's hint for the tool in use, shown again (a press with a tool that cannot act here). */
+  /** The option bar’s hint for the tool in use, shown again (a press with a tool that cannot act here). */
   flashHint(): void {
     if (this.fit.hidden) return;
     setClass(this.fit, 'is-flash', false);

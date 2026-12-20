@@ -5,7 +5,7 @@ import { onLanguage, t } from '../host';
 import type { OptionsBar } from '../options';
 
 /**
- * A panel the library registers (Linked Palette, Brush Strokes), built from its option specs by the kit's options bar
+ * A panel the library registers (Linked Palette, Brush Strokes), built from its option specs by the kit’s options bar
  * builder: its hint first, as other panels show theirs, then its controls, kept in step with the engine on the next
  * frame after a change.
  */

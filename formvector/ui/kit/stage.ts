@@ -29,7 +29,7 @@ export interface ScreenView { zoom: number; m: Mat; toScreen(x: number | Pt, y?:
 export interface TypeRequest { id?: string; x?: number; y?: number; box?: { w: number; h: number }; path?: string; caret?: number; vertical?: boolean }
 interface GuideDraft { vertical: boolean; pos: number; id: string | null }
 
-/** What a host view lends the Stage (FormMorpheus's Stage); see `KitStageHost`. */
+/** What a host view lends the Stage (FormMorpheus’s Stage); see `KitStageHost`. */
 export type StageHost = KitStageHost;
 
 export class Stage {
@@ -71,12 +71,12 @@ export class Stage {
 
   private setVp: { zoom: number; panX: number; panY: number; rotation: number } | null = null;
   private readonly fm: KitStageHost;
-  /** True when the Stage is the app's own canvas (no host view): it keeps its own viewport, turn, pasteboard and wheel. */
+  /** True when the Stage is the app’s own canvas (no host view): it keeps its own viewport, turn, pasteboard and wheel. */
   readonly standalone: boolean;
 
   /** The Stage in `host`, which holds the canvases `.cv-scene`, `.cv-overlay-canvas`, `.cv-ruler-h`, `.cv-ruler-v` and
-   *  a `.cv-welcome` (`stageMarkup()` gives them). With `view`, it is an overlay on the host's view (any affine matrix);
-   *  without, it is the app's own canvas, as FormPath's. */
+   *  a `.cv-welcome` (`stageMarkup()` gives them). With `view`, it is an overlay on the host’s view (any affine matrix);
+   *  without, it is the app’s own canvas, as FormPath’s. */
   constructor(private readonly host: HTMLElement, private readonly engine: Engine, view?: KitStageHost | null) {
     this.standalone = !view;
     this.fm = view ?? this.ownView();
@@ -149,8 +149,8 @@ export class Stage {
     this.resize();
   }
 
-  /** The Stage's own view, when no host lends one: pointer points unturned by the view's rotation, no block matrix,
-   *  view gestures on the engine's own viewport, undo on the engine. */
+  /** The Stage’s own view, when no host lends one: pointer points unturned by the view’s rotation, no block matrix,
+   *  view gestures on the engine’s own viewport, undo on the engine. */
   private ownView(): KitStageHost {
     return {
       local: (e) => {
@@ -166,8 +166,8 @@ export class Stage {
     };
   }
 
-  /** FormPath's wheel and trackpad: scroll pans, Ctrl, Cmd or Alt with the wheel zooms (or the other way round with the
-   *  zoom-wheel preference), Safari's pinch zooms. Only on a Stage with its own view. */
+  /** FormPath’s wheel and trackpad: scroll pans, Ctrl, Cmd or Alt with the wheel zooms (or the other way round with the
+   *  zoom-wheel preference), Safari’s pinch zooms. Only on a Stage with its own view. */
   private bindWheel(): void {
     const o = this.overlay;
     o.addEventListener('wheel', (e) => {
@@ -211,8 +211,8 @@ export class Stage {
   }
 
   /**
-   * The library's view follows the open block on the FormMorpheus Stage, every frame, with its whole affine matrix M:
-   * the library viewport takes M's scale and place (zoom = sqrt|det|), and the two canvases carry the rest (turn,
+   * The library’s view follows the open block on the FormMorpheus Stage, every frame, with its whole affine matrix M:
+   * the library viewport takes M’s scale and place (zoom = sqrt|det|), and the two canvases carry the rest (turn,
    * stretch, skew) as one CSS matrix R, sized to cover the Stage in the space before R. So the document, the selection,
    * the handles and every tool overlay land exactly where the Stage draws the block.
    */
@@ -255,7 +255,7 @@ export class Stage {
   private cssXf = '';
   private vpOf: object | null = null;
 
-  /** The canvases' size in the space before the block's CSS matrix; true when it changed. */
+  /** The canvases’ size in the space before the block’s CSS matrix; true when it changed. */
   private sizeCanvases(w: number, h: number): boolean {
     const dpr = this.dpr;
     if (w === this.cssW && h === this.cssH && this.scene.width === Math.round(w * dpr)) return false;
@@ -286,7 +286,7 @@ export class Stage {
     return { zoom: s.zoom, dpr: this.dpr, width: this.hostW, height: this.hostH, toScreen: (p) => s.toScreen(p), toDoc: (p) => s.toDoc(p) };
   }
 
-  /** Document to Stage pixels: the library viewport's zoom and pan, then the block's matrix A (identity with no block). */
+  /** Document to Stage pixels: the library viewport’s zoom and pan, then the block’s matrix A (identity with no block). */
   get sv(): ScreenView {
     const v = this.engine.current?.viewport, A = this.A, z = v?.zoom ?? 1, px = v?.panX ?? 0, py = v?.panY ?? 0;
     const m: Mat = [A[0] * z, A[1] * z, A[2] * z, A[3] * z, A[0] * px + A[2] * py + A[4], A[1] * px + A[3] * py + A[5]];
@@ -305,7 +305,7 @@ export class Stage {
     return { x0: Math.min(...c.map((q) => q.x)), y0: Math.min(...c.map((q) => q.y)), x1: Math.max(...c.map((q) => q.x)), y1: Math.max(...c.map((q) => q.y)) };
   }
 
-  /** Window pixels to and from Stage pixels (the Stage space can be turned), the Stage's visible box, and the turn that keeps a widget upright. */
+  /** Window pixels to and from Stage pixels (the Stage space can be turned), the Stage’s visible box, and the turn that keeps a widget upright. */
   private clientMap(): { toLocal(x: number, y: number): Pt; toClient(x: number, y: number): Pt; view: DOMRect; angle: number } {
     const L = (x: number, y: number): Pt => { const [a, b] = this.fm.local({ clientX: x, clientY: y }); return { x: a, y: b }; };
     const o = L(0, 0), ex = L(100, 0), ey = L(0, 100);
@@ -318,7 +318,7 @@ export class Stage {
     };
   }
 
-  /** Puts a widget's centre on Stage point `at`, turned back by the Stage's turn so it reads upright. */
+  /** Puts a widget’s centre on Stage point `at`, turned back by the Stage’s turn so it reads upright. */
   private placeUpright(w: HTMLElement, kx: string, ky: string, at: Pt, W: number, H: number, angle: number): void {
     setStyleVar(w, kx, `${Math.round(at.x - W / 2)}px`);
     setStyleVar(w, ky, `${Math.round(at.y - H / 2)}px`);

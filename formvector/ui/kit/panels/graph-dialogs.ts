@@ -4,7 +4,7 @@ import { families } from '../../../tools/host';
 import { Dialog, promptName } from '../dialog';
 import { el, patchList, q, setClass, setDisabled, setText } from '../dom';
 import { askForm, type Field } from '../form-dialog';
-import { t, tf } from '../host';
+import { t, tf, tn } from '../host';
 
 const current = (e: Engine): { id: string | null; spec: Partial<GraphSpec> } => {
   const id = e.graphTargets()[0] ?? null, n = id ? e.nodeById(id) : null;
@@ -85,7 +85,7 @@ function targetSeries(e: Engine): { id: string; series: number[]; spec: GraphSpe
   return { id: sel.graph, series: sel.series.length ? sel.series : all, spec: n.graph };
 }
 
-const seriesNote = (count: number): string => (count === 1 ? t('the selected series') : tf('{count} series', { count }));
+const seriesNote = (count: number): string => (count === 1 ? t('the selected series') : tn(count, '{n} series', '{n} series'));
 
 export async function graphColumnDialog(e: Engine): Promise<void> {
   const g = targetSeries(e), designs = e.doc?.graphDesigns ?? [];
@@ -116,7 +116,7 @@ export async function graphMarkerDialog(e: Engine): Promise<void> {
   e.setGraphSeries(g.series, { marker: v.design ? String(v.design) : null }, [g.id]);
 }
 
-/** Object > Graph > Design: the document's column and marker designs, made from the selected art, renamed, pasted
+/** Object > Graph > Design: the document’s column and marker designs, made from the selected art, renamed, pasted
  *  back as art, or deleted. */
 export class GraphDesignDialog extends Dialog {
   private readonly list = el('<div class="cv-gdd-list" role="listbox"></div>');

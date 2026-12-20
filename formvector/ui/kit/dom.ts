@@ -6,7 +6,7 @@ export interface PatchListOptions<T> {
   update: (node: HTMLElement, item: T) => void;
 }
 
-/** Reconciles `container`'s children with `items` by key: nodes are updated in place, made when new, removed when
+/** Reconciles `container`’s children with `items` by key: nodes are updated in place, made when new, removed when
  *  gone, and moved only where the order differs, so scroll, focus and input survive. */
 export function patchList<T>(container: HTMLElement, items: T[], opts: PatchListOptions<T>): void {
   const byKey = new Map<string, HTMLElement>();

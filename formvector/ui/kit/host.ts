@@ -1,7 +1,7 @@
 import { setFontSource, type FontSource } from '../../tools/host';
 import type { Mat } from '../../engine';
 import { setCanvasFactory } from '../../engine/canvas';
-import { onVectorText, vf, vt } from '../../i18n/text';
+import { onVectorText, vf, vn, vt } from '../../i18n/text';
 import type { Tool, ToolPointer } from '../../tools/registry';
 
 /** A row of a menu the kit asks the host to show: a command, a separator or a submenu. Built fresh at each opening. */
@@ -9,7 +9,7 @@ export type KitMenuItem = '-' | KitMenuCommand | KitSubMenu;
 export interface KitMenuCommand { id: string; label: string; keys?: string; enabled?: boolean; checked?: boolean; run: () => void }
 export interface KitSubMenu { label: string; items: KitMenuItem[] }
 
-/** The app's own modal dialog shell, as both apps' `Dialog` class has it: the kit fills `body` and `foot`. */
+/** The app’s own modal dialog shell, as both apps’ `Dialog` class has it: the kit fills `body` and `foot`. */
 export interface KitDialog {
   readonly scrim: HTMLElement;
   readonly body: HTMLElement;
@@ -23,9 +23,9 @@ export interface KitDialog {
   field(label: string, control: HTMLElement): HTMLElement;
 }
 
-/** What a Stage borrows from the view it draws over. Left out, the Stage is the app's own canvas (FormPath): it keeps
+/** What a Stage borrows from the view it draws over. Left out, the Stage is the app’s own canvas (FormPath): it keeps
  *  its own viewport, draws the pasteboard and artboards, and zooms and pans on the wheel and pinch. Given, the Stage is
- *  an overlay on the host's view (FormMorpheus): `matrix` is the document-to-Stage affine matrix of the open drawing,
+ *  an overlay on the host’s view (FormMorpheus): `matrix` is the document-to-Stage affine matrix of the open drawing,
  *  any turn, stretch or slant, and view gestures are handed back. */
 export interface KitStageHost {
   local(e: { clientX: number; clientY: number }): [number, number];
@@ -43,40 +43,40 @@ export interface KitStageHost {
 export interface KitHost {
   /** Prefix of every key the kit keeps in localStorage, such as `formpath.` or `formmorpheus.vecStudio.`. */
   prefix: string;
-  /** Inline currentColor SVG markup for an icon name (the library's VECTOR_ICONS names and the app's own), or an
+  /** Inline currentColor SVG markup for an icon name (the library’s VECTOR_ICONS names and the app’s own), or an
    *  empty string for a name the app does not have (the kit then draws its own, as for `grip` and `pin`). */
   icon(name: string, size: number): string;
-  /** The app's string table: English in, the current language out. A string the app's table does not have (the same
-   *  English back) is looked up in the library's own (`vt`). Left out, the library's alone. */
+  /** The app’s string table: English in, the current language out. A string the app’s table does not have (the same
+   *  English back) is looked up in the library’s own (`vt`). Left out, the library’s alone. */
   t?(english: string): string;
   /** A template with `{name}` placeholders, translated whole, then filled. Left out, `t(english)` filled when the
-   *  app's table has the template, else the library's `vf`. */
+   *  app’s table has the template, else the library’s `vf`. */
   tf?(english: string, vars: Record<string, string | number>): string;
-  /** Called after the language changes. Left out, the library's `onVectorText`. */
+  /** Called after the language changes. Left out, the library’s `onVectorText`. */
   onLanguage?(fn: () => void): void;
-  /** Where flyouts, the floating rail, the dock hint and the kit's windows go. */
+  /** Where flyouts, the floating rail, the dock hint and the kit’s windows go. */
   overlayRoot(): HTMLElement;
-  /** A new dialog of the app's own kind, with `title` in English. */
+  /** A new dialog of the app’s own kind, with `title` in English. */
   dialog(title: string, width?: number): KitDialog;
-  /** True while one of the app's dialogs is open (the kit's keys stand aside). */
+  /** True while one of the app’s dialogs is open (the kit’s keys stand aside). */
   anyDialogOpen?(): boolean;
   /** Shows a popup menu at a window point. */
   menu(items: KitMenuItem[], x: number, y: number): void;
-  /** The app's searchable dropdown over a native select; may return its disposer. */
+  /** The app’s searchable dropdown over a native select; may return its disposer. */
   enhanceSelect?(select: HTMLSelectElement, opts: { search?: string; terms?: (value: string) => string }): (() => void) | void;
   /** A short message for the person. */
   notify(text: string, kind?: 'info' | 'error'): void;
   /** Hands a file to the person (download or the system save sheet). */
   save(blob: Blob, name: string): void | Promise<void>;
-  /** CSS custom properties the kit's stylesheet reads, mapped to the app's own tokens: `{ '--kit-accent': 'var(--accent-color)' }`.
-   *  Written once on the document element; the z-index ones (`--kit-z-*`) come only from the app's scale. */
+  /** CSS custom properties the kit’s stylesheet reads, mapped to the app’s own tokens: `{ '--kit-accent': 'var(--accent-color)' }`.
+   *  Written once on the document element; the z-index ones (`--kit-z-*`) come only from the app’s scale. */
   tokens?: Record<string, string>;
-  /** The app's font list and faces, for the type tools, the Graph dialogs and the text editor. */
+  /** The app’s font list and faces, for the type tools, the Graph dialogs and the text editor. */
   fonts?: FontSource;
-  /** The canvas seam: a new 2D canvas of the given size, for the kit's own canvases and, through
-   *  `setCanvasFactory`, the engine's. Left out, the kit makes DOM canvases and the engine keeps its own default. */
+  /** The canvas seam: a new 2D canvas of the given size, for the kit’s own canvases and, through
+   *  `setCanvasFactory`, the engine’s. Left out, the kit makes DOM canvases and the engine keeps its own default. */
   canvas?(w: number, h: number): HTMLCanvasElement;
-  /** App commands the kit's menus and tool dialogs can run by id, ahead of the kit's own (Object > Transform > Move...,
+  /** App commands the kit’s menus and tool dialogs can run by id, ahead of the kit’s own (Object > Transform > Move...,
    *  Cut with the system clipboard, and the like). A menu row with no command here and none in the kit is left out. */
   commands?: Record<string, () => void>;
   /** Optional app hooks: a key the app takes first (true when it did), and a call after every edit the kit makes. */
@@ -108,19 +108,22 @@ export function t(english: string): string {
 
 export function tf(english: string, vars: Record<string, string | number> = {}): string {
   const h = kit();
-  if (h.tf) return h.tf(english, vars);
+  if (h.tf) {
+    const own = h.tf(english, vars), plain = english.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
+    return own !== plain ? own : vf(english, vars);
+  }
   const own = h.t?.(english) ?? english;
   if (own === english) return vf(english, vars);
   return own.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
 }
 
-/** The kit's own chrome icons, used when the host has no icon of that name. */
+/** The kit’s own chrome icons, used when the host has no icon of that name. */
 const KIT_ICONS: Record<string, string> = {
   grip: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>',
   pin: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 9V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7H19v-2c-1.66 0-3-1.34-3-3z"/></svg>',
 };
 
-/** The host's icon markup for `name`; when the host gives none (an empty string), the kit's own. */
+/** The host’s icon markup for `name`; when the host gives none (an empty string), the kit’s own. */
 export function icon(name: string, size = 16): string {
   const own = kit().icon(name, size);
   if (own) return own;
@@ -137,6 +140,9 @@ export function readStore(name: string): string | null {
 export function writeStore(name: string, value: string): boolean {
   try { localStorage.setItem(storeKey(name), value); return true; } catch { return false; }
 }
+
+/** A count in the form the language needs (`Intl.PluralRules`), from the library’s table: `tn(n, '{n} Layer', '{n} Layers')`. */
+export const tn = (n: number, one: string, other: string, vars: Record<string, string | number> = {}): string => vn(n, one, other, vars);
 
 export function onLanguage(fn: () => void): void {
   const h = kit();
@@ -193,7 +199,7 @@ export function localized<T extends Element>(root: T): T {
   return root;
 }
 
-/** Runs the host's command `id` when it has one; false when it does not. */
+/** Runs the host’s command `id` when it has one; false when it does not. */
 export function hostCommand(id: string): boolean {
   const run = kit().commands?.[id];
   if (!run) return false;

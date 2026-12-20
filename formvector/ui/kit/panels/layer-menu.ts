@@ -5,10 +5,10 @@ import { kit, t, tf, type KitMenuCommand, type KitMenuItem } from '../host';
 type Row = { id: string; label: string | (() => string); keys?: string; enabled?: () => boolean; run?: () => void };
 
 /**
- * FormPath's right-click menu of the Layers panel, in the kit so every app has it. Each row runs the host's command of
- * the same id when the host has one (`KitHost.commands`: FormPath's Cut with the system clipboard, its Move and New
- * Symbol dialogs, Collect for Export), else the kit's own on the library engine; a row neither has is left out.
- * `keys` are canonical combos (`Mod+Z`, `Shift+Mod+G`) for the host's menu to show in its own way.
+ * FormPath’s right-click menu of the Layers panel, in the kit so every app has it. Each row runs the host’s command of
+ * the same id when the host has one (`KitHost.commands`: FormPath’s Cut with the system clipboard, its Move and New
+ * Symbol dialogs, Collect for Export), else the kit’s own on the library engine; a row neither has is left out.
+ * `keys` are canonical combos (`Mod+Z`, `Shift+Mod+G`) for the host’s menu to show in its own way.
  */
 export function layerMenuItems(engine: Engine): KitMenuItem[] {
   const e = engine, has = (): boolean => !!e.current, sel = (): boolean => !!e.current?.selection.size;

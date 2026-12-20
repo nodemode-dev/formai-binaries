@@ -18,9 +18,9 @@ import { typing } from './text-editor';
 import { editWidthPoint } from './width-point-dialog';
 
 /**
- * What the library's tools ask of the app through `toolHost.run`: FormPath's exact-value dialogs (Rotate, Reflect,
+ * What the library’s tools ask of the app through `toolHost.run`: FormPath’s exact-value dialogs (Rotate, Reflect,
  * Scale, Shear, Corners, a shape or graph of a typed size, a width point), the Graph Data window and Graph Type, and
- * the Perspective Grid's Define Grid, Attach, Release, Match Plane and Edit Text, so no tool button or gesture does nothing.
+ * the Perspective Grid’s Define Grid, Attach, Release, Match Plane and Edit Text, so no tool button or gesture does nothing.
  */
 export function hostToolCommands(engine: Engine, more: Record<string, () => void> = {}): Record<string, () => void> {
   const sel = (): boolean => !!engine.current?.selection.size;

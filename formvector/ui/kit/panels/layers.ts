@@ -1,7 +1,7 @@
 import { ancestors, childrenOf, findNode, isContainer, LAYER_COLORS, nodeLabel } from '../../../engine/doc';
 import type { Engine, LayerNode, VNode } from '../../../engine';
 import { el, patchList, q, setAttr, setClass, setHtml, setStyleVar, setText, setTitle } from '../dom';
-import { icon, localized, t, tf } from '../host';
+import { icon, localized, t, tf, tn } from '../host';
 import { askForm } from '../form-dialog';
 import { LayerMenu } from './layer-menu';
 
@@ -32,7 +32,7 @@ export class LayersPanel {
 
   private readonly menu: PopupMenu | null;
 
-  /** The Layers panel (FormMorpheus's Objects panel). Right-click opens the kit's layer menu (`layerMenuItems`), or
+  /** The Layers panel (FormMorpheus’s Objects panel). Right-click opens the kit’s layer menu (`layerMenuItems`), or
    *  `menu` when given, or none with `null`. */
   constructor(private readonly engine: Engine, menu?: PopupMenu | null) {
     this.menu = menu === undefined ? new LayerMenu(engine) : menu;
@@ -96,7 +96,7 @@ export class LayersPanel {
     this.flatRows = rows; this.tops = tops; this.sel = sel; this.anc = anc; this.span = [-1, -1];
     this.paint();
     const layers = p?.doc.layers.length ?? 0;
-    setText(this.count, p ? (layers === 1 ? t('1 Layer') : tf('{count} Layers', { count: layers })) : '');
+    setText(this.count, p ? tn(layers, '{n} Layer', '{n} Layers') : '');
   }
 
   private paint(): void {

@@ -6,7 +6,7 @@ export interface DocMap { zoom: number; m: Mat }
  * The overlay canvas is in Stage pixels, untransformed, so handles, anchor squares, rings and line widths keep their
  * screen size and shape on a turned, stretched or slanted block. Library tools that draw document geometry ask for
  * the axis-aligned view matrix (zoom, then the screen point of the document origin); that request is recognised and
- * replaced by the block's whole matrix, and while it holds, strokes are drawn with the requested width in screen
+ * replaced by the block’s whole matrix, and while it holds, strokes are drawn with the requested width in screen
  * pixels, so a highlighted segment is as wide as FormPath draws it.
  */
 export function docAwareOverlay(g: CanvasRenderingContext2D, map: () => DocMap, dpr: () => number): void {

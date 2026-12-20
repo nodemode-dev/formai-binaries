@@ -1,6 +1,6 @@
 import { kit, type KitDialog } from './host';
 
-/** A kit window on the app's own dialog shell (`KitHost.dialog`): the app keeps its frame, moving, remembered values
+/** A kit window on the app’s own dialog shell (`KitHost.dialog`): the app keeps its frame, moving, remembered values
  *  and focus rules, and the kit fills the body and the buttons. */
 export class Dialog {
   protected readonly shell: KitDialog;

@@ -9,18 +9,18 @@ const ONE = 52, TWO = 84;
 interface FloatState { on: boolean; x: number; y: number }
 
 export interface RailDockOptions {
-  /** Classes for the floating panel's host, for an app whose styles are scoped (`fm-vs`). */
+  /** Classes for the floating panel’s host, for an app whose styles are scoped (`fm-vs`). */
   floatClass?: string;
   /** Whether the rail is on screen now; a host that shows it only at times calls `setShown`. Default true. */
   shown?: boolean;
-  /** The window y where the docked rail's spot starts (below a top bar); default the top of its home. */
+  /** The window y where the docked rail’s spot starts (below a top bar); default the top of its home. */
   dockTop?: () => number | null;
 }
 
 /**
- * The tool rail's columns and place: one column by default or two (the chevron at its top, kept under the app's
- * `toolColumns` key, FormPath's), and detachable into a floating panel and docked back to its own spot (the grip,
- * the rail's menu, `setFloating`). The rail element itself moves between its home and a floating host, so its slots
+ * The tool rail’s columns and place: one column by default or two (the chevron at its top, kept under the app’s
+ * `toolColumns` key, FormPath’s), and detachable into a floating panel and docked back to its own spot (the grip,
+ * the rail’s menu, `setFloating`). The rail element itself moves between its home and a floating host, so its slots
  * and their state stay as they are. The wrap gets `cv-rail-two` or `cv-rail-float` and `--kit-rail-w`.
  */
 export class RailDock {
@@ -110,8 +110,8 @@ export class RailDock {
     this.dockBtn.setAttribute('aria-label', t('Dock Tools'));
   }
 
-  /** Everything in place: the rail's column attribute (`data-cols`, read by kit.css), where the rail lives, and the
-   *  Stage's room (`--kit-rail-w` on the wrap: 52 px, 84 px, or 0 while floating). */
+  /** Everything in place: the rail’s column attribute (`data-cols`, read by kit.css), where the rail lives, and the
+   *  Stage’s room (`--kit-rail-w` on the wrap: 52 px, 84 px, or 0 while floating). */
   private apply(): void {
     const r = this.rail, two = this.cols === 2, on = this.float.on;
     if (r.dataset.cols !== String(this.cols)) r.dataset.cols = String(this.cols);
@@ -154,8 +154,8 @@ export class RailDock {
     setHidden(this.hint, !on);
   }
 
-  /** The grip (and, floating, the whole title row) drags: off the docked rail's edge it floats; a floating panel moves,
-   *  and dropped on the Stage's left edge it docks. */
+  /** The grip (and, floating, the whole title row) drags: off the docked rail’s edge it floats; a floating panel moves,
+   *  and dropped on the Stage’s left edge it docks. */
   private bindDrag(): void {
     let id: number | null = null, start = { x: 0, y: 0 }, off = { x: 0, y: 0 }, moved = false, over = false;
     const down = (e: PointerEvent): void => {

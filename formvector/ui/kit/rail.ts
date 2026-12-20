@@ -10,9 +10,9 @@ import { rememberTool, slotTool, toolGroups, type ToolGroup } from './tool-group
 
 const say = (english: string): string => escapeHtml(t(english));
 
-/** The rail's markup: the head (grip, the one-or-two-columns chevron, the title, the dock pin), the tool slots in a
- *  scroller with the menus' more-below hint, Fill and Stroke, and the mode buttons. `extraModes` is markup for more
- *  buttons in the mode row (FormPath's Change Screen Mode). */
+/** The rail’s markup: the head (grip, the one-or-two-columns chevron, the title, the dock pin), the tool slots in a
+ *  scroller with the menus’ more-below hint, Fill and Stroke, and the mode buttons. `extraModes` is markup for more
+ *  buttons in the mode row (FormPath’s Change Screen Mode). */
 export function railMarkup(extraModes = ''): string {
   return `<div class="cv-rail-head"><span class="cv-rail-grip" aria-hidden="true">${icon('grip', 14)}</span><button class="cv-rail-toggle" type="button" data-kit="tool-columns">${icon('chevronRight', 14)}</button><span class="cv-rail-title"></span><button class="cv-float-dock cv-rail-dock" type="button" hidden>${icon('pin', 14)}</button></div>`
     + '<div class="cv-rail-scroll"><div class="cv-rail-tools cv-menu-list"></div><div class="cv-menu-more" aria-hidden="true"><svg viewBox="0 0 12 8"><path d="M1.5 1.5 6 6l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>'
@@ -136,12 +136,12 @@ export class Rail {
   }
 
   /** The tools box changed size or its shown slots (a resize, Edit Toolbar, a column change, floating or docking): the
-   *  more-below hint follows. The column count is the person's choice (rail-dock.ts), never this. */
+   *  more-below hint follows. The column count is the person’s choice (rail-dock.ts), never this. */
   private reflow(): void {
     if (this.box.clientHeight > 0) this.showMore(true);
   }
 
-  /** The menus' "more below" fade and pill (styles/panels.css): shown while slots remain below, gone at the end. */
+  /** The menus’ "more below" fade and pill (styles/panels.css): shown while slots remain below, gone at the end. */
   private showMore(instant = false): void {
     const l = this.box, wrap = this.scroll;
     const more = l.scrollHeight - l.clientHeight - l.scrollTop > 1;
@@ -151,7 +151,7 @@ export class Rail {
     if (instant) { void getComputedStyle(wrap.lastElementChild ?? wrap).opacity; setClass(wrap, 'no-fade', false); }
   }
 
-  /** Scrolls the active tool's slot into the rail's view (a tool picked by its key), within the rail only. */
+  /** Scrolls the active tool’s slot into the rail’s view (a tool picked by its key), within the rail only. */
   private reveal(node: HTMLElement): void {
     const l = this.box;
     if (l.scrollHeight <= l.clientHeight || node.hidden) return;

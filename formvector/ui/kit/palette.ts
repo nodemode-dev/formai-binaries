@@ -4,7 +4,7 @@ export interface StagePaint extends Paint { checkerA: string; checkerB: string; 
 
 let cache: StagePaint | null = null;
 
-/** The Stage's colors, read once from the page: each from its kit token (`--kit-accent` for `--accent-color`,
+/** The Stage’s colors, read once from the page: each from its kit token (`--kit-accent` for `--accent-color`,
  *  `--kit-cv-handle-fill` for `--cv-handle-fill`, and so on) when the host maps one, else from the shared name. */
 export function paint(): StagePaint {
   if (cache) return cache;

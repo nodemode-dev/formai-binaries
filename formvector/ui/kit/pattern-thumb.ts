@@ -5,14 +5,14 @@ import { newCanvas } from './host';
 const done = new WeakMap<VNode, string>();
 const SIZE = 64;
 
-/** A pattern swatch's look: its tile drawn by the library's own renderer, tiled twice each way into a small canvas,
+/** A pattern swatch’s look: its tile drawn by the library’s own renderer, tiled twice each way into a small canvas,
  *  once per pattern definition (a changed pattern is a new definition object, so it is drawn again). */
 export function patternThumb(doc: Doc, id: string): string | null {
   const def = doc.patterns.find((d) => d.id === id);
   return def ? tileThumb(doc, def.tile, def.art) : null;
 }
 
-/** The same picture for a tile and its art that are not in a document yet (a swatch library's pattern). */
+/** The same picture for a tile and its art that are not in a document yet (a swatch library’s pattern). */
 export function tileThumb(doc: Doc, t: Rect, art: VNode): string | null {
   const ready = done.get(art);
   if (ready !== undefined) return ready || null;
