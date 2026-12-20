@@ -43,6 +43,23 @@ ui/kit/
 - panels/layers.ts, panels/color.ts, stage.ts · row names, swatch names, canvas labels
 - coherence.ts, host.ts · the dimmed tool's hint in every language
 - panels/properties.ts, panels/stroke.ts, width-profiles.ts · FormPath's Properties, Transform and Stroke panels for both apps
+- options.ts, kit.css · a grid of thumbnails, and rows that stay hidden
+- kit.css · a registered panel's labels on one line
+- panels/layers.ts · the layer clipping mask on a sublayer
+
+## 0.3.4
+
+### options.ts, kit.css · a grid of thumbnails, and rows that stay hidden
+
+- 2026-12-20 · The Style Palette shows styles as thumbnails, so the option bar has a `tiles` kind: a label and a grid of buttons, each an SVG thumbnail with its name as the tooltip, one picked (`is-on`, `aria-selected`). The grid is kept by id: a sync adds, moves or drops only the buttons that changed and sets a button's markup only when its SVG changed, so editing a style repaints one thumbnail and nothing jumps. kit.css gives it `auto-fill` columns of at least 60 px. Two more rules for registered panels: a checkbox row starts with its box, label beside it (it was spread to both ends), and a row `when` hides is `display: none`. Before, `.cv-xpanel-body .cv-opt { display: flex }` beat the `hidden` attribute, so in FormMorpheus's Studio the Linked Palette showed the settings of every style kind at once; FormPath hides them with its own rule.
+
+### kit.css · a registered panel's labels on one line
+
+- 2026-12-20 · In FormMorpheus's Vector Studio the registered panels (Brush Strokes, Linked Palette) sit in a 284 px column. Their option rows are flex rows of a label, a slider, a number box and a unit, all `flex: 0 1 auto`, so the label gave way first: Russian "Размер штампа" and German "Dünnste Stelle" wrapped to two lines at 62 px while the slider kept 104. The label now keeps its width on one line (`flex: none; white-space: nowrap`) and the slider takes what is left (`flex: 1 1 auto; min-width: 48px`). Checked in en, de, ru, fi, hu and el: no label of an option row wraps; only full-sentence notes do, as they should.
+
+### panels/layers.ts · the layer clipping mask on a sublayer
+
+- 2026-12-20 · The foot's Make or Release Clipping Mask for the active layer mapped `doc.layers` only, so on a sublayer it changed nothing. It goes through `updateNode` now, which finds the layer at any depth. A tester's report that masking in the Objects panel did not work came down to this and to FormMorpheus's Studio not running the object menu's keys (that part is the app's).
 
 ## 0.3.3
 

@@ -1301,5 +1301,15 @@
 "Bottom": "नीचे",
 "Left": "बाएँ",
 "Center": "केंद्र",
-"Right": "दाएँ"
+"Right": "दाएँ",
+"Arc Lower": "निचला चाप",
+"Arc Upper": "ऊपरी चाप",
+"Arch": "मेहराब",
+"Bulge": "उभार",
+"Fish": "मछली",
+"Fisheye": "फ़िशआई",
+"Flag": "झंडा",
+"Shell Lower": "निचला सीप",
+"Shell Upper": "ऊपरी सीप",
+"Squeeze": "दबाव"
 }

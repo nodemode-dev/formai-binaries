@@ -1,10 +1,10 @@
 // Custom styles stored with the document (doc.ext['formvector.styles']). A Vector Brush stroke links to one by id; a
-// tile style owns a pattern and its swatch, and fills link to it through that pattern. Editing a style redraws every
-// stroke and fill linked to it in the same undo step.
+// tile style owns a pattern and its swatch, and fills link to it through that pattern; a fill links to a stamp style
+// by id (ext['formvector.fillStyle']). Editing a style redraws every stroke and fill linked to it in the same undo step.
 import { parseColor } from '../../engine/paint';
 import { allNodes, newId, updateNodes, type Doc, type Mat, type Paint, type PathData, type PatternDef, type VNode } from '../core';
 import { isVStroke, restroke, strokeMode, vstrokeOf } from '../vbrush/node';
-import { isLineStyle, LINE_STYLE, lineStyleOf } from './line';
+import { FILL_STYLE, fillStyleOf, isFillStyle, isLineStyle, LINE_STYLE, lineStyleOf } from './line';
 import { pcolor, pnum, styleKind, type BrushStyle } from './kinds';
 import { styleById, stylesOf, withStyles } from './list';
 
@@ -22,8 +22,9 @@ const usesPattern =(n: VNode, pid: string | undefined): boolean => !!pid && n.ap
 export function styleUse(doc: Doc): Map<string, number> {
   const out = new Map<string, number>(), list = stylesOf(doc);
   for (const n of allNodes(doc)) {
-    const b = vstrokeOf(n)?.bstyle ?? lineStyleOf(n);
+    const b = vstrokeOf(n)?.bstyle ?? lineStyleOf(n), f = fillStyleOf(n);
     if (b) out.set(b, (out.get(b) ?? 0) + 1);
+    if (f && f !== b) out.set(f, (out.get(f) ?? 0) + 1);
     for (const s of list) if (usesPattern(n, s.pattern)) out.set(s.id, (out.get(s.id) ?? 0) + 1);
   }
   return out;
@@ -31,7 +32,14 @@ export function styleUse(doc: Doc): Map<string, number> {
 
 export function nodesUsingStyle(doc: Doc, id: string): string[] {
   const s = styleById(doc, id);
-  return allNodes(doc).filter((n) => vstrokeOf(n)?.bstyle === id || lineStyleOf(n) === id || usesPattern(n, s?.pattern)).map((n) => n.id);
+  return allNodes(doc).filter((n) => vstrokeOf(n)?.bstyle === id || lineStyleOf(n) === id || fillStyleOf(n) === id || usesPattern(n, s?.pattern)).map((n) => n.id);
+}
+
+function withFillStyle(n: VNode, id: string | null): VNode {
+  if (!fillStyleOf(n) && !id) return n;
+  const { [FILL_STYLE]: _f, ...ext } = n.ext ?? {};
+  const next = id ? { ...ext, [FILL_STYLE]: id } : ext;
+  return { ...n, ext: Object.keys(next).length ? next : undefined } as VNode;
 }
 
 const hexColor = (h: string) => parseColor(h) ?? { kind: 'rgb' as const, r: 0, g: 0, b: 0 };
@@ -72,7 +80,7 @@ function syncTile(doc: Doc, s: BrushStyle): { doc: Doc; style: BrushStyle } {
 }
 
 function redrawLinked(doc: Doc, id: string): Doc {
-  const ids = allNodes(doc).filter((n) => vstrokeOf(n)?.bstyle === id || lineStyleOf(n) === id).map((n) => n.id);
+  const ids = allNodes(doc).filter((n) => vstrokeOf(n)?.bstyle === id || lineStyleOf(n) === id || fillStyleOf(n) === id).map((n) => n.id);
   return ids.length ? updateNodes(doc, ids, (n) => { const g = vstrokeOf(n); return g && isVStroke(n) ? restroke(n, g, doc) : ({ ...n } as VNode); }) : doc;
 }
 
@@ -100,13 +108,30 @@ export function setParam(doc: Doc, id: string, key: string, v: number | string):
 export function deleteStyle(doc: Doc, id: string): Doc {
   if (!styleById(doc, id)) return doc;
   const out = withStyles(doc, stylesOf(doc).filter((s) => s.id !== id));
-  const ids = allNodes(out).filter((n) => vstrokeOf(n)?.bstyle === id || lineStyleOf(n) === id).map((n) => n.id);
-  return updateNodes(out, ids, (n) => { const g = vstrokeOf(n); if (!g || !isVStroke(n)) return withLineStyle(n, null); const { bstyle: _b, ...rest } = g; return restroke(n, rest, out); });
+  const ids = allNodes(out).filter((n) => vstrokeOf(n)?.bstyle === id || lineStyleOf(n) === id || fillStyleOf(n) === id).map((n) => n.id);
+  return updateNodes(out, ids, (n) => {
+    if (fillStyleOf(n) === id) n = withFillStyle(n, null);
+    const g = vstrokeOf(n);
+    if (!g || !isVStroke(n)) return lineStyleOf(n) === id ? withLineStyle(n, null) : n;
+    const { bstyle: _b, ...rest } = g;
+    return restroke(n, rest, out);
+  });
 }
 
-export function applyStyle(doc: Doc, ids: string[], id: string | null): Doc {
+/** Whether a style can go on a fill: a tile style always, a stamp style on a path or a compound path. */
+export const fillsWith = (s: BrushStyle | undefined): boolean => !!s && (!!styleKind(s.kind)?.tile || isFillStyle(s));
+
+/** Links a stamp style to the fills of `ids` (null: unlinks), so the shapes are covered with its stamps. */
+export function applyFillStyle(doc: Doc, ids: string[], id: string | null): Doc {
+  const s = styleById(doc, id ?? undefined);
+  if (id && (!s || !isFillStyle(s))) return doc;
+  return updateNodes(doc, ids, (n) => (n.kind === 'path' || n.kind === 'compound') && (!id || n.ap.items.some((i) => i.kind === 'fill' && i.paint.type !== 'none')) ? withFillStyle(n, s?.id ?? null) : n);
+}
+
+export function applyStyle(doc: Doc, ids: string[], id: string | null, as: 'line' | 'fill' = 'line'): Doc {
   const s = styleById(doc, id ?? undefined);
   if (id && !s) return doc;
+  if (as === 'fill' && (!s || isFillStyle(s))) return applyFillStyle(doc, ids, s?.id ?? null);
   if (s && styleKind(s.kind)?.tile && s.pattern) {
     const paint: Paint = { type: 'pattern', pattern: s.pattern, xf: rot(pnum(s, 'angle', 0)) };
     return updateNodes(doc, ids, (n) => {

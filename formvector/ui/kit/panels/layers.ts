@@ -1,4 +1,4 @@
-import { ancestors, childrenOf, findNode, isContainer, LAYER_COLORS, nodeLabel, ownLabel } from '../../../engine/doc';
+import { ancestors, childrenOf, findNode, isContainer, LAYER_COLORS, nodeLabel, ownLabel, updateNode } from '../../../engine/doc';
 import type { Engine, LayerNode, VNode } from '../../../engine';
 import { el, patchList, q, setAttr, setClass, setHtml, setStyleVar, setText, setTitle } from '../dom';
 import { icon, localized, onLanguage, t, tf, tn } from '../host';
@@ -313,7 +313,7 @@ export class LayersPanel {
   private toggleLayerClip(): void {
     const e = this.engine, l = e.doc ? findNode(e.doc, e.activeLayer) : null;
     if (!l || l.kind !== 'layer') return;
-    e.edit(l.clip ? 'Release Layer Clipping Mask' : 'Make Layer Clipping Mask', (d) => ({ ...d, layers: d.layers.map((x) => (x.id === l.id ? { ...x, clip: !x.clip } : x)) }));
+    e.edit(l.clip ? 'Release Layer Clipping Mask' : 'Make Layer Clipping Mask', (d) => updateNode(d, l.id, (x) => ({ ...x, clip: !(x as LayerNode).clip } as VNode)));
   }
 
   private deleteSelected(): void {

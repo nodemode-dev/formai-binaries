@@ -1301,5 +1301,15 @@
 "Bottom": "أسفل",
 "Left": "يسار",
 "Center": "وسط",
-"Right": "يمين"
+"Right": "يمين",
+"Arc Lower": "قوس سفلي",
+"Arc Upper": "قوس علوي",
+"Arch": "قنطرة",
+"Bulge": "انتفاخ",
+"Fish": "سمكة",
+"Fisheye": "عين السمكة",
+"Flag": "علم",
+"Shell Lower": "صدفة سفلية",
+"Shell Upper": "صدفة علوية",
+"Squeeze": "ضغط"
 }
