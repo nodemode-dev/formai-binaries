@@ -200,7 +200,7 @@ fn max_error_at_one(s: &Setup, fit: &Fitted, d: &[Vec3], res: &[Vec3], pivot: Ve
 }
 
 pub fn fit_jaw(s: &Setup, fit: &Fitted, d: &[Vec3], opts: &JawOptions) -> JawResult {
-    let started = std::time::Instant::now();
+    let started = frg_core::host::Clock::start();
     let n = fit.pos.len();
     let mask: Vec<f32> = (0..n).map(|i| if s.weight[i] > 0.0 || d[i].length_squared() > 1e-12 { 1.0 } else { 0.0 }).collect();
     let total: f32 = (0..n).map(|i| mask[i] * d[i].length_squared()).sum();
@@ -223,7 +223,7 @@ pub fn fit_jaw(s: &Setup, fit: &Fitted, d: &[Vec3], opts: &JawOptions) -> JawRes
         arc_percent: 0.0,
         max_error: 0.0,
         residual: Vec::new(),
-        seconds: started.elapsed().as_secs_f32(),
+        seconds: started.seconds() as f32,
     };
     if total < 1e-12 {
         return none("the jawOpen shape has no motion");
@@ -317,7 +317,7 @@ pub fn fit_jaw(s: &Setup, fit: &Fitted, d: &[Vec3], opts: &JawOptions) -> JawRes
         arc_percent: arc / mouth_w * 100.0,
         max_error: max_err,
         residual: res,
-        seconds: started.elapsed().as_secs_f32(),
+        seconds: started.seconds() as f32,
     };
     if flipped {
         out.angle = -out.angle;

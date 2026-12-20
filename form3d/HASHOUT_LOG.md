@@ -19,6 +19,7 @@ form3d/
 ## Table of contents
 
 - the pack as a whole · where it comes from; which crates; why the crates keep version 0.17.1; why the tests stay in FormRig
+- crates/frg-core/src/host.rs · the browser seam for time and threads
 - crates/form3d-view · which presentation path and why; wgpu 30 and its features; skinning only through frg-drive; the shading; picking; uniforms and uploads; what is not there yet
 - Cargo.toml · wgpu in the table; the pack's version in workspace metadata
 - Cargo.lock · wgpu's packages added, FormRig's pins kept; versions pinned to FormRig's
@@ -62,6 +63,15 @@ The eight named crates need three more FormRig crates: `frg-drive` and `frg-cont
 - logged: v0.1.0 · 2026-12-20
 
 Each FormRig crate has a `tests/` folder, and seven of them reach `frg-core/tests/support/humanoid.rs` through `#[path]`. They are FormRig's tests and keep running there (the FormRig addendum: units FormRig already has keep FormRig's own tests); the family rule is that no test is added to a repository unless the owner asks. `cargo check --workspace` does not need them, and no crate has dev-dependencies. If the owner wants them here, they copy over unchanged with the support folder and still resolve.
+
+## crates/frg-core/src/host.rs
+
+### the browser seam for time and threads
+- refers-to: crates/frg-core/src/host.rs :: Clock, workers, run; crates/frg-skin/src/lib.rs :: bind; crates/frg-facefit/src/hybrid.rs :: fit_jaw; crates/frg-facefit/src/transfer.rs :: fit
+- kind: decision
+- logged: v0.3.0 · 2026-12-20
+
+On `wasm32-unknown-unknown` `std::time::Instant::now()` panics and `std::thread::scope` cannot spawn, so `frg_skin::bind` (its timing and its worker threads) and the two `frg-facefit` timers panicked in a browser build; FormSculpt had to refuse auto weights there. The crates compiled for wasm32 all along, which is why law 4's check did not catch it: the panic is at run time. The fix is one seam in `frg-core` (every crate depends on it): `host::Clock` (start, seconds), `host::workers(jobs)` and `host::run(workers, work)`. On every target other than `wasm32-unknown-unknown` they are exactly the old calls: `Instant`, `available_parallelism().map_or(2, ..).min(jobs.max(1))`, and a scoped spawn of that many threads, each running the same work loop, so native results, thread counts and reports are unchanged (the `f32` timers now take `seconds() as f32` in place of `as_secs_f32()`, a difference in the last bit of a timing value). On `wasm32-unknown-unknown` the clock reads 0.0 seconds and the work runs once on the calling thread, which drains the same atomic queue, so the weights are the same as one native worker gives. `wasm32-wasip1` and Emscripten keep the native path, since they have a clock. No new dependency (no js-sys for `performance.now()`), so a browser report says 0.0 seconds; an app that wants a time measures around the call. Law 4 says no threads; frg-skin's worker threads came with FormRig and stay on native, now behind this seam. This touches no deformer code: `frg-drive`'s skinning, dual quaternion and delta mush are unchanged, and law 9 (FormRig's law 13) is not engaged.
 
 ## crates/form3d-view
 

@@ -1,5 +1,6 @@
 mod anim;
 mod doc;
+pub mod host;
 mod mesh;
 mod rig;
 

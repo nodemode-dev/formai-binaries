@@ -216,7 +216,7 @@ fn neck_extension(doc: &Document, s: &FaceState, frame: &Frame, meshes: &[usize]
 }
 
 pub fn fit(doc: &Document) -> Result<Arc<Fitted>, String> {
-    let started = std::time::Instant::now();
+    let started = frg_core::host::Clock::start();
     let s = state(doc);
     let hr = head_region(doc).ok_or("no face skin part: run face.parts and give a part the role skin")?;
     let frame = Frame::from_landmarks(&s).ok_or("face landmarks are missing: run face.landmarks first")?;
@@ -366,7 +366,7 @@ pub fn fit(doc: &Document) -> Result<Arc<Fitted>, String> {
         coverage: result.coverage,
         landmarks_used: lms.len(),
         warnings,
-        seconds: started.elapsed().as_secs_f32(),
+        seconds: started.seconds() as f32,
         state: s,
     });
     if let Ok(mut c) = CACHE.lock() {
