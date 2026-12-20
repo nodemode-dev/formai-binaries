@@ -64,6 +64,7 @@ Exporters that do not know a kind call `lowerDoc(doc, { guides? })` first: every
 | event `commit: { name, doc, merge, points? }` | After each push; `merge` is true when the push merged into the step before; `points` as above |
 | `pointCorrespondence(before, after)` | The point map of any two documents, for a host that edits outside `edit` (see Point correspondence) |
 | `engine.asTool(fn)`, `lockedChange(before, after)` | `fn` runs as a tool: an edit or drag in it that changes a hidden or locked layer or object is refused, with one notice. Every registered tool's handlers and option callbacks run this way; `editsAsTool(options)` (in `tools/registry`) wraps a panel's |
+| `registerClipboardExt({ key, collect, merge })` | Copy and paste carry a part of `doc.ext` the copied nodes use: `collect(doc, nodes)` when copying, `merge(doc, data)` into the target when pasting. The extras register the custom styles this way |
 | `setCanvasFactory((w, h) => canvas)` | Where the engine, tools and extras get every canvas; the default makes an `OffscreenCanvas` and throws where there is none. No `document` call is left in them |
 | `engine.pointIds`, `keepPointIds(before, after)` | Stable ids on path anchors (`Anchor.id`) and stroke samples (`StrokeNode.ids`): carried by index when the count is the same, by position otherwise, fresh and unique per node for new points |
 | `LayerNode.clipBelow` | A layer that draws only where the sibling below its run of `clipBelow` layers draws, by alpha; `renderNodes` draws a node list with it |

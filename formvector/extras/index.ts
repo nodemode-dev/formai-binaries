@@ -6,6 +6,7 @@ import { vectorBrushTool } from './vbrush/tool';
 import { closeGapTool, fillTool } from './fill/tool';
 import { strokeEraserTool } from './erase/tool';
 import { strokeActionsPanel } from './strokes/panel';
+import './styles/clipboard';
 
 export { EXTRA_ICONS } from './icons';
 export { VBRUSH, isVStroke, vstrokeOf, makeVStroke, makeStroke, restroke, plainPath, strokeToAnchors, vstrokeToPath, strokeOutline, strokePath, centreLine, withCentreLine, withSamples, legacyStroke, strokeFromLegacy, setStrokeKind, strokeMode, brushIn, brushOut, type BrushNode, type VStroke } from './vbrush/node';

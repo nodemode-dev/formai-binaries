@@ -54,6 +54,7 @@ import { migrateDoc } from './kinds';
 import { keepPointIds } from './point-ids';
 import { pointCorrespondence, type PointMap } from './point-map';
 import { lockedChange } from './guard';
+import { collectClipboardExt, mergeClipboardExt } from './clipboard';
 import { vf, vt } from '../i18n/text';
 import { withDefaults } from './color-management';
 import type { ColorSettings } from './types';
@@ -77,6 +78,7 @@ export { keepPointIds } from './point-ids';
 export { pointCorrespondence, type PointMap, type PointRef, type AddedPoint, type DroppedPoint } from './point-map';
 export { setCanvasFactory, type CanvasFactory, type AnyCanvas } from './canvas';
 export { lockedChange } from './guard';
+export { registerClipboardExt, type ClipboardExt } from './clipboard';
 export { docSvg, type DocSvgOptions } from './svg';
 
 export interface ViewFlags {
@@ -95,7 +97,7 @@ export interface ToolOptions {
   puppetExpand?: number; puppetMesh?: boolean; dim?: Partial<DimensionSpec>; dimPick?: 'center' | 'three';
   graph?: Partial<GraphSpec>;
 }
-export interface ClipboardData { stamp: string; nodes: VNode[]; symbols: Doc['symbols']; swatches: Doc['swatches']; patterns: Doc['patterns']; brushes: Doc['brushes']; images: Doc['images']; assets: Map<string, Blob>; bounds: Rect }
+export interface ClipboardData { stamp: string; nodes: VNode[]; symbols: Doc['symbols']; swatches: Doc['swatches']; patterns: Doc['patterns']; brushes: Doc['brushes']; images: Doc['images']; assets: Map<string, Blob>; bounds: Rect; ext?: Record<string, unknown> }
 
 export type RecordedOp =
   | { op: 'transform'; m: Mat; c: Pt; copy: boolean; name: string }
@@ -2493,6 +2495,8 @@ export class Engine extends Emitter<EngineEvents> {
       patterns: p.doc.patterns.filter((x) => pats.has(x.id)), brushes: p.doc.brushes.filter((b) => brs.has(b.id)),
       images: Object.fromEntries([...imgs].map((k) => [k, p.doc.images[k]]).filter(([, v]) => v)), assets, bounds: selectionBounds(p.doc, nodes),
     };
+    const ext = collectClipboardExt(p.doc, nodes);
+    if (ext) this.clipboard.ext = ext;
     this.emit('options', null);
   }
   paste(mode: 'center' | 'in_place' | 'front' | 'back' = 'center'): void {
@@ -2505,7 +2509,7 @@ export class Engine extends Emitter<EngineEvents> {
     }
     for (const [k, b] of c.assets) if (!p.assets.has(k)) p.assets.set(k, b);
     this.edit('Paste', (d) => {
-      const merged: Doc = { ...d, symbols: [...d.symbols, ...c.symbols.filter((s) => !d.symbols.some((x) => x.id === s.id))], swatches: [...d.swatches, ...c.swatches.filter((s) => !d.swatches.some((x) => x.id === s.id))], patterns: [...d.patterns, ...c.patterns.filter((s) => !d.patterns.some((x) => x.id === s.id))], brushes: [...d.brushes, ...c.brushes.filter((s) => !d.brushes.some((x) => x.id === s.id))], images: { ...c.images, ...d.images } };
+      const merged: Doc = mergeClipboardExt({ ...d, symbols: [...d.symbols, ...c.symbols.filter((s) => !d.symbols.some((x) => x.id === s.id))], swatches: [...d.swatches, ...c.swatches.filter((s) => !d.swatches.some((x) => x.id === s.id))], patterns: [...d.patterns, ...c.patterns.filter((s) => !d.patterns.some((x) => x.id === s.id))], brushes: [...d.brushes, ...c.brushes.filter((s) => !d.brushes.some((x) => x.id === s.id))], images: { ...c.images, ...d.images } }, c.ext);
       const sel = topObjects(d, p.selection);
       if ((mode === 'front' || mode === 'back') && sel.length) {
         const ref = mode === 'front' ? sel[sel.length - 1] : sel[0];

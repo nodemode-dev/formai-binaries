@@ -141,6 +141,13 @@ Agent X asked for a place to keep the extras' data: the Vector Brush's centre li
 
 ## engine/index.ts
 
+### engine/index.ts · the clipboard carries what extras keep in the document
+- refers-to: engine/index.ts :: Engine.copy, Engine.paste, ClipboardData.ext; engine/clipboard.ts :: registerClipboardExt, collectClipboardExt, mergeClipboardExt; extras/styles/clipboard.ts
+- kind: rationale
+- logged: v0.3.0 · 2026-12-19
+
+P2 found that a stroke with a custom style, or a path with a line style, pasted into another document kept its style id but drew unstyled: `copy` carried the symbols, swatches, patterns and brushes the nodes use, but not `doc.ext['formvector.styles']`, which the engine does not know. The engine now asks every registered `ClipboardExt` for its part when copying (kept in `ClipboardData.ext` under its key) and lets each merge its part into the target when pasting, in the same edit, so undo takes it back with the paste. The extras register one for the style store: the styles the copied nodes use, by brush style, line style or tile pattern, added to the target by id when it lacks them, as swatches are. Checked in Chrome: a calligraphic stroke copied from one document and pasted into a new one keeps its style.
+
 ### engine/index.ts · the point map on every commit, and the hidden or locked check
 - refers-to: engine/index.ts :: Engine.kept, Engine.committed, Engine.commitHook, Engine.asTool, Engine.inTool, Engine.refused, Engine.edit, Engine.dragTo; point-map.ts :: pointCorrespondence; guard.ts :: lockedChange; types.ts :: EngineEvents.commit.points
 - kind: rationale
