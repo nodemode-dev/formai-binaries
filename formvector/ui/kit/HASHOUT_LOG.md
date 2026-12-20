@@ -34,6 +34,13 @@ ui/kit/
 - rail.ts, rail-dock.ts · markup, data-kit, columns and floating
 - panels/layer-menu.ts · FormPath's right-click menu for both apps
 - kit.css · scope, tokens, load order
+- index.ts · every helper the apps use, from the entry
+
+## 0.3.1
+
+### index.ts
+
+- 2026-12-19 · FormPath 0.75.0 imports `iconButton` from `@formai/vector/ui/kit/panels/kit` in three files (the Attributes panel, Properties and the library kits), a path that is not part of the kit's entry and may move. `iconButton` and `fmtNum`, the number format the kit's fields use, are now exported from `ui/kit/index.ts`, so `@formai/vector/ui/kit` carries every kit helper the two apps import. FormMorpheus has no deep kit imports; its `fmtNum` in the brush studio is its own.
 
 ## 0.3.0
 

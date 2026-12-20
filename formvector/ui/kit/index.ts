@@ -29,4 +29,4 @@ export { previewEdit } from './panels/preview-edit';
 export { LayersPanel, type PopupMenu } from './panels/layers';
 export { layerMenuItems, LayerMenu } from './panels/layer-menu';
 export { registeredPanel, registeredPanels } from './panels/registered';
-export { numField, selectCtl, seg, slider, check, row, section, page, empty, type Ctl } from './panels/kit';
+export { numField, selectCtl, seg, slider, check, iconButton, fmtNum, row, section, page, empty, type Ctl } from './panels/kit';
