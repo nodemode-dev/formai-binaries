@@ -48,8 +48,9 @@ FM_CODE = {"zh-Hans": "zh-CN", "zh-Hant": "zh-TW"}
 FM_PARENT = {"es-MX": "es", "fr-CA": "fr"}
 PLURALS = {"ru": ("few", "many"), "uk": ("few", "many"), "pl": ("few", "many"), "cs": ("few",), "sr-Latn": ("few",), "ar": ("zero", "two", "few", "many")}
 PAIR = re.compile(r"""(['"])((?:\\.|(?!\1).)*)\1\s*:\s*(['"])((?:\\.|(?!\3).)*)\3""")
-CALL = re.compile(r"""\bv([tfn])\(\s*(?:[\w.]+,\s*)?(['"])((?:\\.|(?!\2).)*)\2(?:\s*,\s*(['"])((?:\\.|(?!\4).)*)\4)?""")
+CALL = re.compile(r"""\b(vt|vf|vn|tf|tn)\(\s*(?:[\w.]+,\s*)?(['"])((?:\\.|(?!\2).)*)\2(?:\s*,\s*(['"])((?:\\.|(?!\4).)*)\4)?""")
 NAMED = re.compile(r"\{([A-Za-z_]\w*)\}")
+WORDS = re.compile(r"[A-Za-z]{2}")
 CAT = re.compile(r"#(zero|one|two|few|many|other)$")
 
 
@@ -112,8 +113,10 @@ def harvest(fp, folders, extra: set[str], plurals: set[tuple[str, str]]) -> set[
             fp.harvest_file(text, keys)
             for m in CALL.finditer(text):
                 first = keyed(fp, m.group(3))
+                if not WORDS.search(first):
+                    continue
                 extra.add(first)
-                if m.group(1) == "n" and m.group(5) is not None:
+                if m.group(1) in ("vn", "tn") and m.group(5) is not None:
                     other = keyed(fp, m.group(5))
                     extra.add(other)
                     plurals.add((first, other))

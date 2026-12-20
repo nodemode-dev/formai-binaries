@@ -6,6 +6,7 @@
 "formvector kit: installKit(host) was not called",
 "formvector needs a canvas: call setCanvasFactory at boot",
 "HEX {0}",
+"Intl.PluralRules",
 "KitHost.commands",
 "KitHost.dialog",
 "KitStageHost",
@@ -15,5 +16,7 @@
 "radial-gradient(circle at {0}% {1}%, {2}, transparent 70%)",
 "radial-gradient(circle, {0})",
 "RGB {0} {1} {2}",
+"Shift+",
+"Tab",
 "url(\"{0}\") 0 0 / 100% 100%"
 ]
