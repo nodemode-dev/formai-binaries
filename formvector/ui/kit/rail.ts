@@ -14,9 +14,9 @@ const say = (english: string): string => escapeHtml(t(english));
  *  scroller with the menus' more-below hint, Fill and Stroke, and the mode buttons. `extraModes` is markup for more
  *  buttons in the mode row (FormPath's Change Screen Mode). */
 export function railMarkup(extraModes = ''): string {
-  return `<div class="cv-rail-head"><span class="cv-rail-grip" aria-hidden="true">${icon('grip', 14)}</span><button class="cv-rail-toggle" type="button" data-cmd="tool-columns">${icon('chevronRight', 14)}</button><span class="cv-rail-title"></span><button class="cv-float-dock cv-rail-dock" type="button" hidden>${icon('pin', 14)}</button></div>`
+  return `<div class="cv-rail-head"><span class="cv-rail-grip" aria-hidden="true">${icon('grip', 14)}</span><button class="cv-rail-toggle" type="button" data-kit="tool-columns">${icon('chevronRight', 14)}</button><span class="cv-rail-title"></span><button class="cv-float-dock cv-rail-dock" type="button" hidden>${icon('pin', 14)}</button></div>`
     + '<div class="cv-rail-scroll"><div class="cv-rail-tools cv-menu-list"></div><div class="cv-menu-more" aria-hidden="true"><svg viewBox="0 0 12 8"><path d="M1.5 1.5 6 6l4.5-4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>'
-    + `<div class="cv-colors"></div><div class="cv-rail-modes"><button class="cv-tool cv-mode-btn" type="button" data-cmd="draw-mode" aria-label="${say('Drawing mode')}"></button>${extraModes}</div>`;
+    + `<div class="cv-colors"></div><div class="cv-rail-modes"><button class="cv-tool cv-mode-btn" type="button" data-kit="draw-mode" aria-label="${say('Drawing mode')}"></button>${extraModes}</div>`;
 }
 
 export function paintCss(p: Paint, engine?: Engine): string {
@@ -111,7 +111,7 @@ export class Rail {
       const k = (e.target as HTMLElement).closest<HTMLButtonElement>('button')?.dataset.kind;
       if (k) kinds.dispatchEvent(new CustomEvent('cv-paint-kind', { bubbles: true, detail: k }));
     });
-    this.modeBtn = q<HTMLButtonElement>(root, '[data-cmd="draw-mode"]');
+    this.modeBtn = q<HTMLButtonElement>(root, '[data-kit="draw-mode"]');
     this.modeBtn.addEventListener('click', () => engine.update({ shapeMode: engine.options.shapeMode === 'normal' ? 'behind' : engine.options.shapeMode === 'behind' ? 'inside' : 'normal' }));
     engine.on('tool', () => this.sync());
     engine.on('options', () => { this.sync(); this.syncColors(); });
