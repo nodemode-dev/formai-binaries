@@ -10,6 +10,7 @@ form3d/
 ├── Cargo.lock            crates.io versions pinned to FormRig's native/Cargo.lock
 ├── rust-toolchain.toml   Rust 1.99.1, FormRig's
 ├── crates/               FormRig's crates, unchanged, without their tests
+│   ├── frg-body/         form3d's own parametric body over the form3d-bodies data pack: src/, README.md
 │   └── form3d-view/      form3d's own wgpu viewport: src/, src/shaders/*.wgsl, examples/studio.rs, README.md
 ├── pack.py               the archive, the record, SHA256SUMS, release notes
 ├── records/              form3d-<version>.json
@@ -20,6 +21,7 @@ form3d/
 
 - the pack as a whole · where it comes from; which crates; why the crates keep version 0.17.1; why the tests stay in FormRig
 - crates/frg-core/src/host.rs · the browser seam for time and threads
+- crates/frg-body · why a new crate, and its name and version; the data stays outside; the evaluation order; skeleton from shape; skinning only through frg-drive; the presets and their constants; the height pin and grounding; MHR bone proportions and the rigged document; what is not there yet
 - crates/form3d-view · which presentation path and why; wgpu 30 and its features; skinning only through frg-drive; the shading; picking; uniforms and uploads; what is not there yet
 - Cargo.toml · wgpu in the table; the pack's version in workspace metadata
 - Cargo.lock · wgpu's packages added, FormRig's pins kept; versions pinned to FormRig's
@@ -72,6 +74,71 @@ Each FormRig crate has a `tests/` folder, and seven of them reach `frg-core/test
 - logged: v0.3.0 · 2026-12-20
 
 On `wasm32-unknown-unknown` `std::time::Instant::now()` panics and `std::thread::scope` cannot spawn, so `frg_skin::bind` (its timing and its worker threads) and the two `frg-facefit` timers panicked in a browser build; FormSculpt had to refuse auto weights there. The crates compiled for wasm32 all along, which is why law 4's check did not catch it: the panic is at run time. The fix is one seam in `frg-core` (every crate depends on it): `host::Clock` (start, seconds), `host::workers(jobs)` and `host::run(workers, work)`. On every target other than `wasm32-unknown-unknown` they are exactly the old calls: `Instant`, `available_parallelism().map_or(2, ..).min(jobs.max(1))`, and a scoped spawn of that many threads, each running the same work loop, so native results, thread counts and reports are unchanged (the `f32` timers now take `seconds() as f32` in place of `as_secs_f32()`, a difference in the last bit of a timing value). On `wasm32-unknown-unknown` the clock reads 0.0 seconds and the work runs once on the calling thread, which drains the same atomic queue, so the weights are the same as one native worker gives. `wasm32-wasip1` and Emscripten keep the native path, since they have a clock. No new dependency (no js-sys for `performance.now()`), so a browser report says 0.0 seconds; an app that wants a time measures around the call. Law 4 says no threads; frg-skin's worker threads came with FormRig and stay on native, now behind this seam. This touches no deformer code: `frg-drive`'s skinning, dual quaternion and delta mush are unchanged, and law 9 (FormRig's law 13) is not engaged.
+
+## crates/frg-body
+
+### why a new crate, and its name and version
+- refers-to: crates/frg-body/Cargo.toml; Cargo.toml :: workspace.dependencies.frg-body
+- kind: decision
+- logged: v0.3.0 · 2026-12-20
+
+The clean-room FormRig addendum (option B, unit list items 1 to 7) puts the body shape model in a new crate named `frg-body` beside FormRig's; form3d is now where those crates live, so it is made here under that name. Like `form3d-view` it is form3d's own and starts at the pack version it first shipped in (0.3.0); the `frg-*` crates FormRig wrote keep 0.17.1, which `frg-core` reports as `ENGINE_VERSION`. Its dependencies are the workspace's own (frg-core, frg-drive, glam, serde, serde_json): no new crate, no new licence row. Behaviour comes from the clean-room spec section 1.2 and the FormSculpt and FormFabric plans; the code, the presets, the constants and the data layout are ours. Section 1.3 (the Creator body) is behaviour only and is not built; no Creator or MetaHuman data is used.
+
+### the data stays outside
+- refers-to: crates/frg-body/src/pack.rs :: BodyModel::from_bytes; ../form3d-bodies
+- kind: decision
+- logged: v0.3.0 · 2026-12-20
+
+Law 4 keeps data a crate needs inside the crate, but the bodies are 23 MB and optional, so they ship as their own pack (`formai-binaries/form3d-bodies`, tag `form3d-bodies-<version>`) and `frg-body` takes the bytes of a file. That keeps the crate free of I/O (law 4 still holds) and the form3d archive small; an app downloads the bodies only when the user wants one. `from_bytes` checks every count, index and section bound and refuses an F3BODY format it does not know, so a bad file is an error, not a panic.
+
+### the evaluation order
+- refers-to: crates/frg-body/src/eval.rs :: BodyModel::evaluate
+- kind: rationale
+- logged: v0.3.0 · 2026-12-20
+
+Spec 1.2's order: shape blend, parameter transform, FK, correctives before skinning, linear skinning, normals, height pin, grounding with a two-sole roll. The pose features are each joint's rotation relative to its rest rotation (for MHR that is exactly the Euler part after the prerotation), so a preset or a hand rotation drives the correctives the same way model parameters do. The height pin is measured on the rest body without correctives (with MHR's shape proportion channels applied), so it does not change with the pose; it scales the whole posed result uniformly about the origin, which equals skinning a scaled rig. Native units stay in the pack (MHR centimetres, MPFB decimetres) and become metres at the end.
+
+### skeleton from shape
+- refers-to: crates/frg-body/src/shape.rs :: BodyModel::rest
+- kind: decision
+- logged: v0.3.0 · 2026-12-20
+
+MHR's own skeleton ignores the identity shape, so a strongly shaped body bends about pivots that no longer sit inside its limbs. Each joint therefore moves by its regressor (the converter's: nearest-vertex weights for MHR, the joint cube mean for MPFB). Rest rotations stay the published ones; only positions move. At the default shape the skeleton is exactly the published one, so default bodies match MHR's own evaluation.
+
+### skinning only through frg-drive
+- refers-to: crates/frg-body/src/eval.rs :: document, evaluate
+- kind: rationale
+- logged: v0.3.0 · 2026-12-20
+
+Law 9 (FormRig's law 13) binds: the crate builds a frg-core document (one mesh with up to two four-wide skin sets, a node per joint, inverse binds from the shaped rest frames) and calls `frg_drive::lbs`. It adds no skinning, dual quaternion or delta mush code and changes none in frg-drive. MHR has no dual quaternion skinning, and linear blend is what both sources were weighted for.
+
+### the presets and their constants
+- refers-to: crates/frg-body/src/pose.rs :: spec, apply_preset, widths
+- kind: decision
+- logged: v0.3.0 · 2026-12-20
+
+The seven spec presets are written as limb directions in the body frame (abduction from hanging, forward flexion, elbow or knee bend about the limb's own front), not as joint angles, so the same preset reads the same on MHR (an A pose rest with prerotated joints) and MPFB (world-aligned joints). A limb swings by the shortest arc from its current direction, top-down, and the feet are set back to their rest orientation so the soles stay flat. Our constants (degrees), tuned by eye on our own renders of both bases: A 45, T 90, relaxed 8 with 14 elbow, contrapposto with the free left leg forward 8 and bent 14, pelvis roll 5 and spine counter-bend 8, stride legs 24 and -16, squat thighs 85 with 120 knee bend and 28 spine flex, reach right arm 160. Width-driven abduction: arms gain 90 degrees per unit of (torso half-width over shoulder spacing) above the default body's ratio, up to 20; legs gain 40 per unit of (thigh radius over hip spacing), up to 10. The 30-control semantic slider table the spec mentions is the owner team's to author; the crate takes coefficients, controls and parameters by name.
+
+### the height pin and grounding
+- refers-to: crates/frg-body/src/eval.rs :: extent, scale_for, evaluate
+- kind: rationale
+- logged: v0.3.0 · 2026-12-20
+
+Height is exact by construction: scale = target over (highest crown vertex minus lowest vertex) of the rest body. Planting for contrapposto and reach rolls the whole posed body about the pelvis (the root's roll, applied after skinning, which is the same rigid motion) until the lowest vertex of each foot is level: four secant steps on the two lowest points, capped at 15 degrees. Then the lowest vertex goes to y = 0. Foot vertices are those whose strongest influence is a foot joint the pack names.
+
+### MHR bone proportions and the rigged document
+- refers-to: crates/frg-body/src/eval.rs :: standing, rigged
+- kind: rationale
+- logged: v0.3.0 · 2026-12-20
+
+MHR's scale channels change the posed skeleton, not the bind, so in `evaluate` they act like a pose on the zero-parameter bind and the rest body is the skinned result. `rigged` gives apps a document whose bind is that proportioned rest (so FormRig, FormSculpt and form3d-view can pose it with plain frg-drive). Skinning a re-bound mixed-weight vertex is not exactly the same as skinning the original bind, so `rigged` plus `Evaluated::locals` matches `evaluate` closely but not bit for bit when proportion channels are set; with none set it matches apart from the correctives, which `rigged` leaves out.
+
+### what is not there yet
+- refers-to: crates/frg-body
+- kind: todo
+- logged: v0.3.0 · 2026-12-20
+
+The anatomical bells and medial-axis sculpt, the four-influence weight reduction for single-skin-set renderers, the tape measures and the staged solver (`frg-measure`), the semantic slider table, MPFB's height, proportion, breast and face targets, expressions wired to a face rig, and the pose parameter limits. LOD 0 is readable when the data pack ships it.
 
 ## crates/form3d-view
 

@@ -188,6 +188,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "frg-body"
+version = "0.3.0"
+dependencies = [
+ "frg-core",
+ "frg-drive",
+ "glam",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "frg-control"
 version = "0.17.1"
 dependencies = [
