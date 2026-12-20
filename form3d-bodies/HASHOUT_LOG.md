@@ -39,6 +39,13 @@ From the workspace provenance record (20 December 2026): MHR v1.2.2, whose relea
 
 ## convert.py
 
+### MPFB2's face targets
+- refers-to: convert.py :: MPFB_FACE, convert_mpfb2, mpfb2_files; bodies.json :: mpfb2.files
+- kind: decision
+- logged: v0.2.0 · 2026-12-20
+
+form3d 0.4.0's face solver needs a face shape basis on each base. MHR's own identity components (Apache-2.0, already here) serve MHR's head. MPFB2 had only whole-body corners and regional body pairs, which give a marker sculpt almost nothing to work with on the face, so 0.2.0 adds MPFB2's own CC0 face targets: every target in the cheek, chin, ears, eyebrows, eyes, forehead, head, mouth and nose folders, 264 in all, except the four `head-trans-*` targets, which move the whole head off the neck rather than shape it. The list is explicit in `convert.py` (as the controls are), so `pack.py` can check `bodies.json` against it; each target is one component in the group `face`, with its folder as `region`, quantized like every other target. Both sides of a pair are kept as separate components, since the solver takes a signed coefficient per column and the decrease and increase targets are not mirror images. The data grows by about 1 MB. Chosen over mapping the ICT-FaceKit Light identity modes onto each head: the ICT modes would need a new derived data file and a fitted correspondence per base, while these are the base's own data on its own topology, localized by design, and CC0.
+
 ### reading NumPy without pickle
 - refers-to: convert.py :: Npy, Npz
 - kind: decision

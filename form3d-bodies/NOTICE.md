@@ -27,13 +27,13 @@ The units stay MHR's centimetres; frg-body converts to metres.
 
 ## MPFB2 (MakeHuman) assets
 
-`bodies/mpfb2.f3body` is derived from the MPFB2 assets at commit 2323214 of https://github.com/makehumancommunity/mpfb2 (`src/mpfb/data`): the hm08 base mesh `3dobjs/base.obj`, the game engine rig `rigs/standard/rig.game_engine.json` and its weights, `targets/macrodetails/macro.json`, the macro targets and 17 pairs of regional targets.
+`bodies/mpfb2.f3body` is derived from the MPFB2 assets at commit 2323214 of https://github.com/makehumancommunity/mpfb2 (`src/mpfb/data`): the hm08 base mesh `3dobjs/base.obj`, the game engine rig `rigs/standard/rig.game_engine.json` and its weights, `targets/macrodetails/macro.json`, the macro targets, 17 pairs of regional targets and, since 0.2.0, 264 face targets from `targets/cheek`, `chin`, `ears`, `eyebrows`, `eyes`, `forehead`, `head` (all but the four `head-trans-*` moves), `mouth` and `nose`.
 
     MakeHuman and MPFB2 assets
     Released under CC0 1.0 Universal (licences/MPFB2-LICENSE.ASSETS.md) in September 2020 by the copyright holders
     at that point: Data Collection AB, Joel Palmius and Jonas Hauquier. http://www.makehumancommunity.org
 
-CC0 asks for nothing; the credit is given anyway. What the conversion did: kept the body vertices and the joint cube vertices that place the rig's joints, averaged the three ancestry targets of each gender and age corner with equal weights, kept the 72 universal gender, age, muscle and weight corners and the 17 regional pairs, stored every target sparse with 16-bit quantization, and stored the skin weights as 16-bit fractions. MPFB2's add-on code is GPL-3.0 and was never read, run or taken; only its CC0 data files were read, as data.
+CC0 asks for nothing; the credit is given anyway. What the conversion did: kept the body vertices and the joint cube vertices that place the rig's joints, averaged the three ancestry targets of each gender and age corner with equal weights, kept the 72 universal gender, age, muscle and weight corners, the 17 regional pairs and the 264 face targets (each its own shape in the group `face`, which form3d's `frg-facesolve` uses as the face basis), stored every target sparse with 16-bit quantization, and stored the skin weights as 16-bit fractions. MPFB2's add-on code is GPL-3.0 and was never read, run or taken; only its CC0 data files were read, as data.
 
 ## Not used
 

@@ -13,7 +13,7 @@ Git holds only text: the converter, the pack script, the list of upstream files 
 ```
 form3d-bodies-<version>/
   bodies/mhr-lod1.f3body    MHR at LOD 1: 18,439 vertices, 36,874 triangles, 127 joints, 45 identity and 72 expression shapes, 204 model parameters, the pose corrective network
-  bodies/mpfb2.f3body       MPFB2 hm08: 13,380 vertices, 13,378 quads, the 53-joint game engine rig, 80 macro corners, 17 regional controls
+  bodies/mpfb2.f3body       MPFB2 hm08: 13,380 vertices, 13,378 quads, the 53-joint game engine rig, 80 macro corners, 17 regional controls, 264 face targets
   NOTICE.md                 the licences, the attributions and every change made to the upstream data
   LICENSE                   Apache-2.0, for the pack's own text
   licences/MHR-LICENSE.txt, licences/MPFB2-LICENSE.ASSETS.md   the upstream licence files, byte for byte
