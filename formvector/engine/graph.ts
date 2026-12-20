@@ -4,9 +4,11 @@ import { anchor, ellipsePath, isEmptyRect, mul, piePath, rectPath } from './geom
 import { BLACK, emptyAppearance, fill, gray, NONE, solid, stroke, WHITE } from './paint';
 import { layoutText, textNode } from './text';
 import { transformNode } from './transform';
+import { vt } from '../i18n/text';
 import type { Appearance, Doc, GraphData, GraphDesign, GraphSeriesType, GraphSpec, GraphType, GroupNode, Mat, PathData, PathNode, Pt, Rect, TextAlign, TextNode, VNode } from './types';
 
 export const GRAPH_TYPES: ReadonlyArray<readonly [GraphType, string]> = [['column', 'Column'], ['stacked', 'Stacked Column'], ['bar', 'Bar'], ['stackedBar', 'Stacked Bar'], ['line', 'Line'], ['area', 'Area'], ['scatter', 'Scatter'], ['pie', 'Pie'], ['radar', 'Radar']];
+export const GRAPH_NAMES: Readonly<Record<GraphType, string>> = { column: 'Column Graph', stacked: 'Stacked Column Graph', bar: 'Bar Graph', stackedBar: 'Stacked Bar Graph', line: 'Line Graph', area: 'Area Graph', scatter: 'Scatter Graph', pie: 'Pie Graph', radar: 'Radar Graph' };
 export const COMBINABLE: ReadonlySet<GraphType> = new Set(['column', 'stacked', 'line', 'area']);
 
 export const GRAPH_DEFAULTS: Omit<GraphSpec, 'type' | 'w' | 'h' | 'xf' | 'data'> = {
@@ -457,7 +459,7 @@ export function graphChildren(doc: Doc, g: Pick<GroupNode, 'children'> & { graph
 }
 
 export function graphNode(doc: Doc, s: GraphSpec, id = newId('g')): GroupNode {
-  return { id, kind: 'group', name: `${GRAPH_TYPES.find((t) => t[0] === s.type)?.[1] ?? 'Column'} Graph`, clip: false, graph: s, graphKey: graphKey(doc, s), children: graphChildren(doc, { children: [], graph: s }), opacity: 1, blend: 'normal', ap: emptyAppearance() };
+  return { id, kind: 'group', name: vt(GRAPH_NAMES[s.type] ?? 'Column Graph'), clip: false, graph: s, graphKey: graphKey(doc, s), children: graphChildren(doc, { children: [], graph: s }), opacity: 1, blend: 'normal', ap: emptyAppearance() };
 }
 
 export function refreshGraphs(doc: Doc): Doc {
