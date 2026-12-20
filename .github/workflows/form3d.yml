@@ -12,7 +12,7 @@ on:
       - form3d/**
       - .github/workflows/form3d.yml
   push:
-    tags: ['form3d-*']
+    tags: ['form3d-[0-9]*']
 
 concurrency:
   group: form3d-${{ github.ref }}
