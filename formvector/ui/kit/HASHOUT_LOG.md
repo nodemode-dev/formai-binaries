@@ -43,10 +43,15 @@ ui/kit/
 - panels/layers.ts, panels/color.ts, stage.ts · row names, swatch names, canvas labels
 - coherence.ts, host.ts · the dimmed tool's hint in every language
 - panels/properties.ts, panels/stroke.ts, width-profiles.ts · FormPath's Properties, Transform and Stroke panels for both apps
+- options.ts, kit.css · a grid of thumbnails, and rows that stay hidden
 - kit.css · a registered panel's labels on one line
 - panels/layers.ts · the layer clipping mask on a sublayer
 
 ## 0.3.4
+
+### options.ts, kit.css · a grid of thumbnails, and rows that stay hidden
+
+- 2026-12-20 · The Style Palette shows styles as thumbnails, so the option bar has a `tiles` kind: a label and a grid of buttons, each an SVG thumbnail with its name as the tooltip, one picked (`is-on`, `aria-selected`). The grid is kept by id: a sync adds, moves or drops only the buttons that changed and sets a button's markup only when its SVG changed, so editing a style repaints one thumbnail and nothing jumps. kit.css gives it `auto-fill` columns of at least 60 px. Two more rules for registered panels: a checkbox row starts with its box, label beside it (it was spread to both ends), and a row `when` hides is `display: none`. Before, `.cv-xpanel-body .cv-opt { display: flex }` beat the `hidden` attribute, so in FormMorpheus's Studio the Linked Palette showed the settings of every style kind at once; FormPath hides them with its own rule.
 
 ### kit.css · a registered panel's labels on one line
 

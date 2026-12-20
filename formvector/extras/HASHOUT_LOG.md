@@ -28,10 +28,12 @@ extras/
 │   ├── magnet.ts       weights, grab and pull, pure
 │   └── tool.ts         the Magnet tool
 ├── styles/
-│   ├── line.ts         a brush or stamp style on a plain path's own line, colored stamp parts, as a lowering
-│   ├── kinds.ts        custom style kinds: brush profiles, stamps, tiles
+│   ├── line.ts         a brush or stamp style on a plain path's own line or fill, colored stamp parts, as a lowering
+│   ├── kinds.ts        custom style kinds: brush profiles, stamps (with Moho's Stroke Brush settings and Line boil), tiles
 │   ├── list.ts         the styles stored in doc.ext['formvector.styles']
-│   └── store.ts        add, edit, delete, apply; linked redraw
+│   ├── store.ts        add, edit, delete, apply to a line or a fill; linked redraw
+│   ├── thumb.ts        a style's thumbnail as SVG
+│   └── panel.ts        the Style Palette panel module
 ├── palette/
 │   ├── ops.ts          linked palettes on FormPath's global swatches
 │   └── panel.ts        the Linked Palette panel module
@@ -150,6 +152,20 @@ Group `warp`, order 61 (after Bloat, so the group's default slot stays Warp), sh
 
 ## styles and palette
 
+### styles/panel.ts, styles/thumb.ts · the Style Palette panel
+- refers-to: styles/panel.ts :: stylesPanel, stroked, paramSpecs; styles/thumb.ts :: styleThumb, kindThumb; palette/panel.ts :: linkedPalettePanel, stampFromSelection; ../tools/registry.ts :: OptionSpec 'tiles'; ../ui/kit/options.ts :: OptionsBar.build; ../ui/kit/kit.css :: .cv-tiles
+- kind: rationale
+- logged: v0.3.4 · 2026-12-20
+
+A FormMorpheus tester could not find 0.90.0's Dynamic Palettes on 0.93.0: every kind was there, but behind two selects in the Linked Palette panel. The styles now have their own panel, Style Palette (Alt+Mod+Y), with thumbnails as 0.90.0's Palette showed them: the document's styles on top (a click picks one and shows its settings; a second click lets go), and every kind under New Style, where a click makes a style of that kind and gives it to the selection at once. A new stamp style goes on the line of objects that draw one (a Vector Brush stroke, or an object with a visible stroke) and on the fill of the others. Apply to Stroke, Apply to Fill and Remove from Fill stay for a choice. The Linked Palette keeps the swatches only. The option bar gained a `tiles` kind (a grid of thumbnail buttons, kept in place by id, so a repaint does not rebuild the grid). Thumbnails are plain SVG strings in currentColor, made once per style object: a sample wave run through the kind, or a patch of a tile's pattern. A registered panel's rows that `when` hides now stay hidden in a kit host: the kit's `.cv-opt { display: flex }` had beaten `[hidden]`, so FormMorpheus's Studio showed the rows of every kind at once.
+
+### styles/kinds.ts, styles/line.ts, vbrush/node.ts · stamps as Moho's Stroke Brushes, stamps on fills, Line boil
+- refers-to: styles/kinds.ts :: stampParams, vary, placesOf, areaPlaces, looksOf, stampKind, StampLook, setBoilFrame, enableLineBoil, boilKey, BOIL_PARAMS, MIXED; styles/line.ts :: FILL_STYLE, fillStyleOf, isFillStyle, stampedFill, styledLine; styles/store.ts :: applyFillStyle, fillsWith, withFillStyle, applyStyle; vbrush/node.ts :: lookItem, coloredStamps, strokeLook, strokePath
+- kind: rationale
+- logged: v0.3.4 · 2026-12-20
+
+The tester's request: the stamp styles of 0.90.0 made close to Moho's Stroke (Outline) Brushes. A stamp style now has Size variation and Variation scale (smooth noise along the line), Angle jitter (per stamp) and Angle drift (smooth noise), Hue drift and Brightness drift, Pressure sets opacity, Merge overlaps, One shape per stamp and Random order (for a stamp of several shapes; Mixed shapes is every built-in shape, one per stamp at random), and Line boil with Boil every (frames). With every new setting at its default a stroke draws exactly as before; a check on all 18 old kinds compared the shapes with the previous code. Stamps that differ in color or opacity are drawn as separate looks (`StampLook`, quantized to a few steps each, so a stroke stays a handful of shapes); Merge overlaps off keeps each stamp its own shape, so semi-transparent stamps darken where they cross, up to 1500 stamps. A fill linked to a stamp style (`ext['formvector.fillStyle']`, on a path or compound path) is covered with the stamps on a staggered grid as far apart as Spacing, nudged by Scatter, in the fill's color, clipped to the shape: a clip group, whose clipper is its last child (a first try put it first and drew nothing). Line boil needs a frame the library does not have: a host with a timeline calls `enableLineBoil()` once and `setBoilFrame(frame)` before it draws, and the step of the boil is part of the key the drawn shapes are kept under. FormPath never enables it, so it shows no boil settings. Every stamp is seeded by the style's id, so a stamp stays put from frame to frame unless it boils.
+
 ### styles/line.ts, vbrush/node.ts · styles on a path's own line, stamps that keep their colors
 - refers-to: styles/line.ts :: LINE_STYLE, lineStyleOf, isLineStyle, styledLine, lineGeoms; styles/store.ts :: applyStyle, withLineStyle, styleUse, redrawLinked; styles/kinds.ts :: StampPart, BrushStyle.parts, StyleKind.parts; vbrush/node.ts :: coloredStamps, strokeLook; palette/panel.ts :: partsFromSelection
 - kind: rationale
@@ -176,7 +192,7 @@ FormMorpheus's palette styles beyond a plain color are kinds: brush profiles (Ta
 - kind: rationale
 - logged: v0.1.0 · 2026-12-19
 
-A `PanelModule` whose body is option descriptors, so the host draws it with the option bar renderer and no DOM lives here. Shortcut Alt+Mod+L (free in FormPath). The parameter rows of every style kind are listed once and shown with `when`, because the option bar builds a tool's rows once.
+A `PanelModule` whose body is option descriptors, so the host draws it with the option bar renderer and no DOM lives here. Shortcut Alt+Mod+L (free in FormPath). The parameter rows of every style kind are listed once and shown with `when`, because the option bar builds a tool's rows once. Since 0.3.4 the custom styles are in the Style Palette panel (styles/panel.ts); this panel keeps the swatches.
 
 ## i18n
 
