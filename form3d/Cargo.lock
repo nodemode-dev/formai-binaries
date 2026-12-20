@@ -168,6 +168,8 @@ dependencies = [
  "frg-body",
  "frg-core",
  "frg-drive",
+ "frg-facesolve",
+ "frg-measure",
  "glam",
  "wgpu",
 ]

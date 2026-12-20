@@ -15,3 +15,5 @@ wgpu.workspace = true
 
 [dev-dependencies]
 frg-body.workspace = true
+frg-facesolve.workspace = true
+frg-measure.workspace = true

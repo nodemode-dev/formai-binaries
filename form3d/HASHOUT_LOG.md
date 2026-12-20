@@ -223,6 +223,13 @@ Symmetric editing (mirror the drag to the paired marker), lid closure in the pre
 
 ## crates/form3d-view
 
+### the example's measured body and sculpted face
+- refers-to: crates/form3d-view/examples/studio.rs :: measure_and_face, sculpt, table, head_mesh, FACE_BASE; crates/form3d-view/Cargo.toml :: dev-dependencies
+- kind: decision
+- logged: v0.4.0 · 2026-12-20
+
+The brief for 0.4.0: one body solved to two target tape sets side by side, and a marker-sculpted face. Given the form3d-bodies folder, the example still renders the 0.3.0 scene to its first PNG and now writes a second, `<out>-measure-face.png`, so the earlier image stays comparable. The MPFB2 body is fitted from the default shape to two full tape sets (a short slight body and a tall broad one), rendered at rest with its tapes drawn as strands, and each fit prints target, achieved and residual per tape and the largest residual after each stage. Both bases' faces are sculpted (nose tip forward and down, chin forward by a depth-only drag, cheeks out, seven markers pinned; then three precision handles on the upper lip and brows, faired twice) and print their marker tables; the image shows MPFB2's head before and after (`FACE_BASE`), since its local targets show a sculpt, beside the bodies at three times size, with the markers as short normal ticks. The camera is orthographic so the two heads compare at the same size. `frg-measure` and `frg-facesolve` are dev-dependencies only; the viewport library's dependencies are unchanged. The tape sets and the sculpt are example constants.
+
 ### the example's bodies
 - refers-to: crates/form3d-view/examples/studio.rs :: bodies; crates/form3d-view/Cargo.toml :: dev-dependencies
 - kind: decision
