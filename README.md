@@ -2,8 +2,8 @@
 
 The programs the Form apps depend on and do not carry in their installers,
 published as release archives for every app of the family to download and
-verify when it needs them. Today it holds three sets of programs and two
-libraries:
+verify when it needs them. Today it holds three sets of programs, two
+libraries and one data pack:
 
 - **ffmpeg**, the LGPL builds the media apps use, one archive per platform.
   The rest of this page describes them.
@@ -22,6 +22,10 @@ libraries:
 - **form3d**, the 3D Rust engine the 3D apps share: FormRig's document,
   skinning, weights, controls, face and morph crates, and the family's wgpu
   viewport `form3d-view`, as Rust source under Apache-2.0. See [form3d](#form3d) below and its page, [`form3d/`](form3d/README.md).
+- **form3d-bodies**, the body data form3d's `frg-body` reads: the Momentum
+  Human Rig (Apache-2.0) and the MPFB2 base mesh and targets (CC0), converted
+  into F3BODY files at pack time from pinned upstream files. See
+  [form3d-bodies](#form3d-bodies) below and its page, [`form3d-bodies/`](form3d-bodies/README.md).
 
 A dependency another Form app needs later gets its own folder and its own
 release tags here in the same way.
@@ -228,6 +232,33 @@ request that touches it, and on the tag `form3d-<version>` it publishes the
 release, refusing a release that exists. How to cut a version is in
 [`form3d/README.md`](form3d/README.md#cutting-a-new-version).
 
+## form3d-bodies
+
+`form3d-bodies/` makes the body data form3d's `frg-body` (form3d 0.3.0 and
+later) reads: `bodies/mhr-lod1.f3body` from the Momentum Human Rig v1.2.2 and
+`bodies/mpfb2.f3body` from the MPFB2 base mesh, rig, weights and shape targets.
+Git holds the converter (`convert.py`, standard-library Python that never
+unpickles), the pack script, `bodies.json` (every upstream file with its
+address and SHA-256), the upstream licences and the notice; the data itself is
+made at pack time and lives only on the releases page. The tag
+`form3d-bodies-<version>` carries `form3d-bodies-<version>.tar`, uncompressed
+(one top folder with `bodies/`, `NOTICE.md`, `LICENSE`, `licences/`,
+`bodies.json` and `README.md`), the record `form3d-bodies-<version>.json`
+(with the SHA-256 of every file inside) and `SHA256SUMS`; the record is also
+committed as `form3d-bodies/records/form3d-bodies-<version>.json`.
+
+An app downloads it only when the user wants a body, checks it against the
+record it carries, unpacks it to its data folder and hands the bytes of a
+body file to `frg_body::BodyModel::from_bytes`; if the hash differs, nothing is
+installed. The apps do not bundle this data in their builds: by installing
+the pack the user receives the files under their own licences.
+
+`python3 form3d-bodies/pack.py` fetches the upstream files (or takes local
+copies), checks each SHA-256, converts and packs them and writes the record;
+`--check` compares a fresh pack with the committed record. The
+`form3d-bodies` workflow runs that check on every pull request that touches
+it, and on the tag it publishes the release, refusing a release that exists.
+
 ## Licences
 
 ffmpeg is built with `--disable-gpl --disable-nonfree`, so it is
@@ -249,6 +280,9 @@ derived from ICT-FaceKit Light (MIT), whose notice and change list
 [`form3d/THIRD-PARTY-NOTICES.txt`](form3d/THIRD-PARTY-NOTICES.txt) carries and
 every app that links `frg-facefit` carries in its own notices. Its crates.io
 dependencies (MIT or Apache-2.0) are downloaded by cargo and are not inside its archive.
+form3d-bodies' text and converter are Apache-2.0 ([`form3d-bodies/LICENSE`](form3d-bodies/LICENSE));
+its MHR body is Apache-2.0 (Meta Platforms, Inc. and affiliates), modified as
+[`form3d-bodies/NOTICE.md`](form3d-bodies/NOTICE.md) lists, and its MPFB2 body is CC0 1.0.
 
 ## Publishing a build
 
