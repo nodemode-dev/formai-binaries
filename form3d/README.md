@@ -1,6 +1,6 @@
 # form3d
 
-The shared 3D Rust engine of the Form family: FormRig's document model, skinning, auto weights, weight editing, controls and IK, face rig, face template fitting and morph tools, as one Cargo workspace that the 3D apps build against, so a rig, a skin or a face made in one app means the same in every other. It is FormRig's own code, moved here unchanged so every Form app with characters uses the same crates and the same behaviour. Like formvector it is source, not a program; it is published the same way, as a release archive each app downloads and checks against a SHA-256 record it carries.
+The shared 3D Rust engine of the Form family: FormRig's document model, skinning, auto weights, weight editing, controls and IK, face rig, face template fitting and morph tools, as one Cargo workspace that the 3D apps build against, so a rig, a skin or a face made in one app means the same in every other. It began as FormRig's own code, moved here unchanged so every Form app with characters uses the same crates and the same behaviour, and it is now where those crates live: FormRig builds from the pack like the other apps. Since 0.2.0 it also carries `form3d-view`, the family's real-time 3D viewport. Like formvector it is source, not a program; it is published the same way, as a release archive each app downloads and checks against a SHA-256 record it carries.
 
 Git holds the source. The release archive lives on the [releases](https://github.com/nodemode-dev/formai-binaries/releases) page under the tag `form3d-<version>`.
 
@@ -96,12 +96,12 @@ The example needs an adapter; a machine with no GPU uses Mesa's llvmpipe through
 
 ## Cutting a new version
 
-1. Change the source on a branch. While FormRig is where the crates are developed, copy the changed files from a FormRig commit unchanged and name that commit in `HASHOUT_LOG.md`.
+1. Change the source on a branch of formai-binaries. form3d is the single source of truth for its crates (FormRig removed its copies in 0.18.0), so every change to a pack crate is made here, in `form3d/`, through its own pull request; no app edits a copy.
 2. Bump `[workspace.metadata.form3d] version` in `Cargo.toml` (minor for features or a breaking change, patch for fixes); bump `[workspace.package] version` only when the crates take a new FormRig engine version. Add the `CHANGELOG.md` section and a `HASHOUT_LOG.md` entry. A new crates.io dependency also needs its rows in `NOTICE.md`, `THIRD-PARTY-NOTICES.txt` and `pack.py`'s licence table.
 3. Run `cargo check --workspace --locked` (after `cargo update -p <crate>` for a new dependency), commit, then run `python3 form3d/pack.py`. It packs the committed tree (never uncommitted files), writes `records/form3d-<version>.json` and puts the archive in `form3d/dist/`. Commit the record last, as `chore(release): form3d <version>`. The record is outside the archive, so committing it does not change the archive.
 4. Open a pull request. The `form3d` workflow checks the workspace and checks the record against a fresh pack.
 5. After the merge, push the tag `form3d-<version>` on the merge commit. The workflow checks the tag against `Cargo.toml`, refuses if that release exists, checks the record again, and publishes the archive, the record and `SHA256SUMS`.
-6. Copy the record into each app through a pull request, so the app pins the new hash.
+6. Each app (FormRig, FormSculpt, FormFabric, FormShot, FormCharacter) takes the new version in its own release: it updates the record it carries and the version its workspace pins (`vendor/form3d-<version>/` paths), so it builds against the new hash.
 
 The archive is reproducible: the same commit gives the same bytes and the same SHA-256 (entries sorted, times, owners and groups 0, files 0644, folders 0755). It is an uncompressed tar for the same reason as formvector's: gzip's bytes depend on the zlib that writes them.
 

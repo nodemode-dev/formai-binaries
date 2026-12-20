@@ -28,7 +28,7 @@ The shared 3D Rust engine of the Form family, by NodeMode: FormRig's document, s
 
 ## Where the code comes from
 
-The crates are FormRig's, extracted at FormRig ed87c64. Until an app takes over a crate, a change is made in FormRig first and copied here unchanged, file by file, in a new version; the HASHOUT_LOG names the FormRig commit. A change made here first goes back to FormRig the same way.
+The `frg-*` crates were extracted from FormRig at ed87c64; `form3d-view` was written here. form3d is the single source of truth for every crate in it: FormRig (since 0.18.0) has removed its copies and builds from the pack like every other app. A change to any pack crate is made here, in `formai-binaries/form3d`, through its own pull request, and goes out as a new pack version. Each app (FormRig, FormSculpt, FormFabric, FormShot, FormCharacter) takes it in its own release by updating the record it carries and the version it pins. No app keeps or edits a copy of a pack crate.
 
 ## Versions
 

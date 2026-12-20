@@ -28,6 +28,13 @@ form3d/
 
 ## the pack as a whole
 
+### the single source of truth
+- refers-to: CLAUDE.md :: Where the code comes from; README.md :: Cutting a new version
+- kind: decision
+- logged: v0.2.0 · 2026-12-20
+
+The lead's decision for 0.2.0: form3d is the single source of truth for its crates. FormRig 0.18.0 removed its copies and builds from the pack, so the 0.1.0 guidance (change in FormRig first, copy here file by file) no longer holds. A change to any pack crate is made in `formai-binaries/form3d` through its own pull request, the pack takes a new version, and each app (FormRig, FormSculpt, FormFabric, FormShot, FormCharacter) takes it by updating its carried record and pinned version in its own release. Law 9 (FormRig's law 13) is unchanged. `origin` in the workspace metadata still names ed87c64, where the `frg-*` crates were extracted.
+
 ### where it comes from
 - refers-to: crates/**
 - kind: rationale
