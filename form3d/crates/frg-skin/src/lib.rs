@@ -10,9 +10,9 @@ mod voxel;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
-use std::time::Instant;
 
 use frg_analyze::Kind;
+use frg_core::host::Clock;
 use frg_core::{Document, SkinSet, Stage};
 use glam::{Mat3, Mat4, Vec3};
 
@@ -403,7 +403,7 @@ fn solve_body(c: &Comp, skel: &Skel, opt: &Options, h_global: f32, small_limit: 
 }
 
 pub fn bind(doc: &mut Document, opt: &Options) -> Result<BindReport, String> {
-    let started = Instant::now();
+    let started = Clock::start();
     let skel = Skel::from_document(doc).ok_or("build or import a skeleton first")?;
     if doc.meshes.is_empty() {
         return Err("there is no mesh to bind".into());
@@ -451,18 +451,14 @@ pub fn bind(doc: &mut Document, opt: &Options) -> Result<BindReport, String> {
     body_ids.sort_by_key(|i| std::cmp::Reverse(comps[*i].pos.len()));
     let slots: Mutex<Vec<Slot>> = Mutex::new((0..comps.len()).map(|_| None).collect());
     let next = AtomicUsize::new(0);
-    let threads = std::thread::available_parallelism().map_or(2, |n| n.get()).min(body_ids.len().max(1));
-    std::thread::scope(|scope| {
-        for _ in 0..threads {
-            scope.spawn(|| loop {
-                let k = next.fetch_add(1, Ordering::Relaxed);
-                let Some(&ci) = body_ids.get(k) else { break };
-                let t = Instant::now();
-                let (w, method, note) = solve_body(&comps[ci], &skel, &opt, h_global, small_limit, largest_count);
-                let report = PartReport { component: ci, mode: Mode::Body, vertices: comps[ci].vertices.len(), method, seconds: t.elapsed().as_secs_f64(), note };
-                slots.lock().unwrap()[ci] = Some((w, report));
-            });
-        }
+    let threads = frg_core::host::workers(body_ids.len());
+    frg_core::host::run(threads, || loop {
+        let k = next.fetch_add(1, Ordering::Relaxed);
+        let Some(&ci) = body_ids.get(k) else { break };
+        let t = Clock::start();
+        let (w, method, note) = solve_body(&comps[ci], &skel, &opt, h_global, small_limit, largest_count);
+        let report = PartReport { component: ci, mode: Mode::Body, vertices: comps[ci].vertices.len(), method, seconds: t.seconds(), note };
+        slots.lock().unwrap()[ci] = Some((w, report));
     });
     for (i, s) in slots.into_inner().unwrap().into_iter().enumerate() {
         if s.is_some() {
@@ -472,7 +468,7 @@ pub fn bind(doc: &mut Document, opt: &Options) -> Result<BindReport, String> {
 
     for (ci, c) in comps.iter().enumerate() {
         let p = &info[ci];
-        let t = Instant::now();
+        let t = Clock::start();
         let n = c.pos.len();
         let (w, note): (Vec<Sparse>, Option<String>) = match p.mode {
             Mode::Rigid => {
@@ -518,7 +514,7 @@ pub fn bind(doc: &mut Document, opt: &Options) -> Result<BindReport, String> {
         };
         let fallback = skel.nearest_joint(centre(c)) as u16;
         let w = if p.mode == Mode::Hair { finish_all(w, c, &opt, true, fallback) } else { finish_all(w, c, &opt, false, fallback) };
-        let report = PartReport { component: ci, mode: p.mode, vertices: c.vertices.len(), method: p.mode.as_str(), seconds: t.elapsed().as_secs_f64(), note };
+        let report = PartReport { component: ci, mode: p.mode, vertices: c.vertices.len(), method: p.mode.as_str(), seconds: t.seconds(), note };
         results[ci] = Some((w, report));
     }
 
@@ -539,7 +535,7 @@ pub fn bind(doc: &mut Document, opt: &Options) -> Result<BindReport, String> {
         let index = cloth::BodyIndex::new(&body, radius);
         for ci in cloth_ids {
             let c = &comps[ci];
-            let t = Instant::now();
+            let t = Clock::start();
             let fallback = |p: Vec3| skel.nearest_joint(p) as u16;
             let out = if body.tris.is_empty() {
                 warnings.push(format!("component {ci} is cloth but no body part exists to transfer from"));
@@ -549,7 +545,7 @@ pub fn bind(doc: &mut Document, opt: &Options) -> Result<BindReport, String> {
             };
             let note = Some(format!("{} transferred, {} inpainted, {} closest bone", out.transferred, out.inpainted, out.fallback));
             let w = finish_all(out.weights, c, &opt, true, skel.nearest_joint(centre(c)) as u16);
-            let report = PartReport { component: ci, mode: Mode::Cloth, vertices: c.vertices.len(), method: "transfer", seconds: t.elapsed().as_secs_f64(), note };
+            let report = PartReport { component: ci, mode: Mode::Cloth, vertices: c.vertices.len(), method: "transfer", seconds: t.seconds(), note };
             results[ci] = Some((w, report));
         }
     }
@@ -587,5 +583,5 @@ pub fn bind(doc: &mut Document, opt: &Options) -> Result<BindReport, String> {
     doc.rig.stage = Stage::Bound;
     doc.rig.provisional_skin = false;
     warnings.truncate(20);
-    Ok(BindReport { method: opt.method, seconds: started.elapsed().as_secs_f64(), per_part, warnings })
+    Ok(BindReport { method: opt.method, seconds: started.seconds(), per_part, warnings })
 }

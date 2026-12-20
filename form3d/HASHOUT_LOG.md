@@ -10,6 +10,9 @@ form3d/
 ├── Cargo.lock            crates.io versions pinned to FormRig's native/Cargo.lock
 ├── rust-toolchain.toml   Rust 1.99.1, FormRig's
 ├── crates/               FormRig's crates, unchanged, without their tests
+│   ├── frg-body/         form3d's own parametric body over the form3d-bodies data pack: src/, README.md
+│   ├── frg-measure/      form3d's own tape measures and pinned-measurement solve: src/, data/tapes.json, README.md
+│   ├── frg-facesolve/    form3d's own face solving (markers, marker sculpt, precision layer, fairing): src/, README.md
 │   └── form3d-view/      form3d's own wgpu viewport: src/, src/shaders/*.wgsl, examples/studio.rs, README.md
 ├── pack.py               the archive, the record, SHA256SUMS, release notes
 ├── records/              form3d-<version>.json
@@ -19,11 +22,15 @@ form3d/
 ## Table of contents
 
 - the pack as a whole · where it comes from; which crates; why the crates keep version 0.17.1; why the tests stay in FormRig
-- crates/form3d-view · which presentation path and why; wgpu 30 and its features; skinning only through frg-drive; the shading; picking; uniforms and uploads; what is not there yet
+- crates/frg-core/src/host.rs · the browser seam for time and threads
+- crates/frg-body · the solver hooks; why a new crate, and its name and version; the data stays outside; the evaluation order; skeleton from shape; skinning only through frg-drive; the presets and their constants; the height pin and grounding; MHR bone proportions and the rigged document; what is not there yet
+- crates/frg-measure · why a new crate, and what it builds on; tapes by anatomy, resolved into fixed samples; the solve; what is not there yet
+- crates/frg-facesolve · why a new crate; the face basis: each base's own targets, not ICT-FaceKit's identity modes; markers by profile and probes; the marker solve; the precision layer and fairing; what is not there yet
+- crates/form3d-view · the example's measured body and sculpted face; the example's bodies; which presentation path and why; wgpu 30 and its features; skinning only through frg-drive; the shading; picking; uniforms and uploads; what is not there yet
 - Cargo.toml · wgpu in the table; the pack's version in workspace metadata
 - Cargo.lock · wgpu's packages added, FormRig's pins kept; versions pinned to FormRig's
 - pack.py · widened for wgpu; what it refuses; a reproducible archive from a commit
-- NOTICE.md, THIRD-PARTY-NOTICES.txt · the viewport's crates; what travels
+- NOTICE.md, THIRD-PARTY-NOTICES.txt · the solvers bring no third-party material; the body data's notices live with the data; the viewport's crates; what travels
 - .github/workflows/form3d.yml · the toolchain from rust-toolchain.toml, no secrets
 
 ## the pack as a whole
@@ -63,7 +70,176 @@ The eight named crates need three more FormRig crates: `frg-drive` and `frg-cont
 
 Each FormRig crate has a `tests/` folder, and seven of them reach `frg-core/tests/support/humanoid.rs` through `#[path]`. They are FormRig's tests and keep running there (the FormRig addendum: units FormRig already has keep FormRig's own tests); the family rule is that no test is added to a repository unless the owner asks. `cargo check --workspace` does not need them, and no crate has dev-dependencies. If the owner wants them here, they copy over unchanged with the support folder and still resolve.
 
+## crates/frg-core/src/host.rs
+
+### the browser seam for time and threads
+- refers-to: crates/frg-core/src/host.rs :: Clock, workers, run; crates/frg-skin/src/lib.rs :: bind; crates/frg-facefit/src/hybrid.rs :: fit_jaw; crates/frg-facefit/src/transfer.rs :: fit
+- kind: decision
+- logged: v0.3.0 · 2026-12-20
+
+On `wasm32-unknown-unknown` `std::time::Instant::now()` panics and `std::thread::scope` cannot spawn, so `frg_skin::bind` (its timing and its worker threads) and the two `frg-facefit` timers panicked in a browser build; FormSculpt had to refuse auto weights there. The crates compiled for wasm32 all along, which is why law 4's check did not catch it: the panic is at run time. The fix is one seam in `frg-core` (every crate depends on it): `host::Clock` (start, seconds), `host::workers(jobs)` and `host::run(workers, work)`. On every target other than `wasm32-unknown-unknown` they are exactly the old calls: `Instant`, `available_parallelism().map_or(2, ..).min(jobs.max(1))`, and a scoped spawn of that many threads, each running the same work loop, so native results, thread counts and reports are unchanged (the `f32` timers now take `seconds() as f32` in place of `as_secs_f32()`, a difference in the last bit of a timing value). On `wasm32-unknown-unknown` the clock reads 0.0 seconds and the work runs once on the calling thread, which drains the same atomic queue, so the weights are the same as one native worker gives. `wasm32-wasip1` and Emscripten keep the native path, since they have a clock. No new dependency (no js-sys for `performance.now()`), so a browser report says 0.0 seconds; an app that wants a time measures around the call. Law 4 says no threads; frg-skin's worker threads came with FormRig and stay on native, now behind this seam. This touches no deformer code: `frg-drive`'s skinning, dual quaternion and delta mush are unchanged, and law 9 (FormRig's law 13) is not engaged.
+
+## crates/frg-body
+
+### the solver hooks
+- refers-to: crates/frg-body/src/pack.rs :: crown, influences_of, add_component, descends_from; src/shape.rs :: coefficient_gradient, tent_slope; src/eval.rs :: rest_standing, evaluate_with
+- kind: decision
+- logged: v0.4.0 · 2026-12-20
+
+frg-measure and frg-facesolve need the shape basis column by column (exact Jacobians, the face basis), the skin influences (regions, the head mask), the joint tree, the crown, and the standing rest body the height pin measures; they get them through these additions rather than by opening the crate's fields, so the F3BODY layout stays private. `coefficient_gradient` is the analytic derivative of MPFB's multilinear corner weights by one macro: the product rule over the corner tents, each tent's slope taken on the segment the value lies in (the right-hand one at a breakpoint, matching `tent`'s value there). `evaluate_with` takes rest-space offsets per mesh vertex, added after the shape and before the correctives and skinning (the same place the correctives go), so a face layer poses with the body; it does not move the skeleton or the height pin, which are measured on the unsculpted body, so a sculpt never changes the pinned height. `evaluate` is now `evaluate_with` with no offsets, so its results are unchanged. The crate moves to 0.4.0, the pack version it last changed in. The tape measures and the staged solver of the 0.3.0 todo are frg-measure's (0.4.0).
+
+### why a new crate, and its name and version
+- refers-to: crates/frg-body/Cargo.toml; Cargo.toml :: workspace.dependencies.frg-body
+- kind: decision
+- logged: v0.3.0 · 2026-12-20
+
+The clean-room FormRig addendum (option B, unit list items 1 to 7) puts the body shape model in a new crate named `frg-body` beside FormRig's; form3d is now where those crates live, so it is made here under that name. Like `form3d-view` it is form3d's own and starts at the pack version it first shipped in (0.3.0); the `frg-*` crates FormRig wrote keep 0.17.1, which `frg-core` reports as `ENGINE_VERSION`. Its dependencies are the workspace's own (frg-core, frg-drive, glam, serde, serde_json): no new crate, no new licence row. Behaviour comes from the clean-room spec section 1.2 and the FormSculpt and FormFabric plans; the code, the presets, the constants and the data layout are ours. Section 1.3 (the Creator body) is behaviour only and is not built; no Creator or MetaHuman data is used.
+
+### the data stays outside
+- refers-to: crates/frg-body/src/pack.rs :: BodyModel::from_bytes; ../form3d-bodies
+- kind: decision
+- logged: v0.3.0 · 2026-12-20
+
+Law 4 keeps data a crate needs inside the crate, but the bodies are 23 MB and optional, so they ship as their own pack (`formai-binaries/form3d-bodies`, tag `form3d-bodies-<version>`) and `frg-body` takes the bytes of a file. That keeps the crate free of I/O (law 4 still holds) and the form3d archive small; an app downloads the bodies only when the user wants one. `from_bytes` checks every count, index and section bound and refuses an F3BODY format it does not know, so a bad file is an error, not a panic.
+
+### the evaluation order
+- refers-to: crates/frg-body/src/eval.rs :: BodyModel::evaluate
+- kind: rationale
+- logged: v0.3.0 · 2026-12-20
+
+Spec 1.2's order: shape blend, parameter transform, FK, correctives before skinning, linear skinning, normals, height pin, grounding with a two-sole roll. The pose features are each joint's rotation relative to its rest rotation (for MHR that is exactly the Euler part after the prerotation), so a preset or a hand rotation drives the correctives the same way model parameters do. The height pin is measured on the rest body without correctives (with MHR's shape proportion channels applied), so it does not change with the pose; it scales the whole posed result uniformly about the origin, which equals skinning a scaled rig. Native units stay in the pack (MHR centimetres, MPFB decimetres) and become metres at the end.
+
+### skeleton from shape
+- refers-to: crates/frg-body/src/shape.rs :: BodyModel::rest
+- kind: decision
+- logged: v0.3.0 · 2026-12-20
+
+MHR's own skeleton ignores the identity shape, so a strongly shaped body bends about pivots that no longer sit inside its limbs. Each joint therefore moves by its regressor (the converter's: nearest-vertex weights for MHR, the joint cube mean for MPFB). Rest rotations stay the published ones; only positions move. At the default shape the skeleton is exactly the published one, so default bodies match MHR's own evaluation.
+
+### skinning only through frg-drive
+- refers-to: crates/frg-body/src/eval.rs :: document, evaluate
+- kind: rationale
+- logged: v0.3.0 · 2026-12-20
+
+Law 9 (FormRig's law 13) binds: the crate builds a frg-core document (one mesh with up to two four-wide skin sets, a node per joint, inverse binds from the shaped rest frames) and calls `frg_drive::lbs`. It adds no skinning, dual quaternion or delta mush code and changes none in frg-drive. MHR has no dual quaternion skinning, and linear blend is what both sources were weighted for.
+
+### the presets and their constants
+- refers-to: crates/frg-body/src/pose.rs :: spec, apply_preset, widths
+- kind: decision
+- logged: v0.3.0 · 2026-12-20
+
+The seven spec presets are written as limb directions in the body frame (abduction from hanging, forward flexion, elbow or knee bend about the limb's own front), not as joint angles, so the same preset reads the same on MHR (an A pose rest with prerotated joints) and MPFB (world-aligned joints). A limb swings by the shortest arc from its current direction, top-down, and the feet are set back to their rest orientation so the soles stay flat. Our constants (degrees), tuned by eye on our own renders of both bases: A 45, T 90, relaxed 8 with 14 elbow, contrapposto with the free left leg forward 8 and bent 14, pelvis roll 5 and spine counter-bend 8, stride legs 24 and -16, squat thighs 85 with 120 knee bend and 28 spine flex, reach right arm 160. Width-driven abduction: arms gain 90 degrees per unit of (torso half-width over shoulder spacing) above the default body's ratio, up to 20; legs gain 40 per unit of (thigh radius over hip spacing), up to 10. The 30-control semantic slider table the spec mentions is the owner team's to author; the crate takes coefficients, controls and parameters by name.
+
+### the height pin and grounding
+- refers-to: crates/frg-body/src/eval.rs :: extent, scale_for, evaluate
+- kind: rationale
+- logged: v0.3.0 · 2026-12-20
+
+Height is exact by construction: scale = target over (highest crown vertex minus lowest vertex) of the rest body. Planting for contrapposto and reach rolls the whole posed body about the pelvis (the root's roll, applied after skinning, which is the same rigid motion) until the lowest vertex of each foot is level: four secant steps on the two lowest points, capped at 15 degrees. Then the lowest vertex goes to y = 0. Foot vertices are those whose strongest influence is a foot joint the pack names.
+
+### MHR bone proportions and the rigged document
+- refers-to: crates/frg-body/src/eval.rs :: standing, rigged
+- kind: rationale
+- logged: v0.3.0 · 2026-12-20
+
+MHR's scale channels change the posed skeleton, not the bind, so in `evaluate` they act like a pose on the zero-parameter bind and the rest body is the skinned result. `rigged` gives apps a document whose bind is that proportioned rest (so FormRig, FormSculpt and form3d-view can pose it with plain frg-drive). Skinning a re-bound mixed-weight vertex is not exactly the same as skinning the original bind, so `rigged` plus `Evaluated::locals` matches `evaluate` closely but not bit for bit when proportion channels are set; with none set it matches apart from the correctives, which `rigged` leaves out.
+
+### what is not there yet
+- refers-to: crates/frg-body
+- kind: todo
+- logged: v0.3.0 · 2026-12-20
+
+The anatomical bells and medial-axis sculpt, the four-influence weight reduction for single-skin-set renderers, the tape measures and the staged solver (`frg-measure`), the semantic slider table, MPFB's height, proportion, breast and face targets, expressions wired to a face rig, and the pose parameter limits. LOD 0 is readable when the data pack ships it.
+
+## crates/frg-measure
+
+### why a new crate, and what it builds on
+- refers-to: crates/frg-measure/Cargo.toml; Cargo.toml :: workspace.dependencies.frg-measure
+- kind: decision
+- logged: v0.4.0 · 2026-12-20
+
+The FormRig addendum (option B, unit 2) names the tape solver `frg-measure`. It is form3d's own and starts at 0.4.0. Its dependencies are the workspace's (frg-body, glam, serde, serde_json): no new crate, no licence row. Behaviour is from the clean-room spec section 1.3 (tapes, the pinning solve) built on our own bases, MHR and MPFB2, never on Creator or MetaHuman data, and the FormFabric and FormSculpt plans; the definitions, the constants and the code are ours.
+
+### tapes by anatomy, resolved into fixed samples
+- refers-to: crates/frg-measure/data/tapes.json; src/tape.rs :: resolve_from, Ctx::anchor, Ctx::section, Ctx::triangles
+- kind: decision
+- logged: v0.4.0 · 2026-12-20
+
+Tapes are defined by joint roles, fractions and body-frame directions instead of vertex indices, so one table serves both bases (the base overrides map is empty today) and an app can add its own. They are resolved once on a shape (the solve's prior) into fixed samples: anchors become vertices, girths become edge crossings found by walking the plane section across shared edges, the loop kept being the closed one round the bone or body axis (winding number in the plane), smallest if several. Fixed samples make every tape a smooth function of the coefficients with an exact Jacobian, as the spec's barycentric samples do; the price is that a section does not re-slice as the shape changes, which for girths on bodies of one base moves the tape by a few millimetres at most. Girths are measured round the convex hull of the section in its own plane (how a tape lies across the navel or under the bust); the hull is recomputed from the current points each time, so the Jacobian is exact for the hull's active vertices. Searching the plane position for the fullest or narrowest section on the resolving body replaces authored heights. `only` and `skip` (strongest-influence subtrees) keep a thigh section from joining the other leg at the crotch and a chest section from running into the arm at the armpit; such a section comes out open and is passed over. Our constants, tuned on the default bodies of both bases: anchor radii 5.5 % (acromion), 3.5 % (elbow), 3 % (wrist) and 14 % (crotch, within 0.8 % of the midline) of the stature; girth ranges as `tapes.json` gives them, 24 plane positions each. Shoulder width is biacromial (straight); arm length runs acromion, elbow, wrist.
+
+### the solve
+- refers-to: crates/frg-measure/src/solve.rs :: Measurer::solve, variables, region_of, read, column
+- kind: decision
+- logged: v0.4.0 · 2026-12-20
+
+The inversion-lemma update of the plans with per-variable prior weights D = 1/sigma^2 and pins with standard deviation `noise_cm` (0.1 cm by default, so a reachable target is met within a millimetre or two; the spec's 1 cm noise left the fit soft). Values are in centimetres at the pinned height: m = 100 s L with s = H / E, E the stature, so dm = 100 (s dL - L s dE / E) and the height pin stays exact while every other tape scales with it. Exact Jacobians: sample points are weighted sums of rest vertices, rest vertices are linear in the MHR identity components and the MPFB controls and target components, and MPFB's macros go through `coefficient_gradient`. An MPFB control at exactly zero switches target, so its column there is the mean of the two sides; the next step is on one side. The staged unlock (spec 1.3, plan 6.3): stages frame, torso, limbs, extremities, `iterations` (2) steps each, `polish` (2) with everything. A variable's stage is its region's: MPFB macros are the frame, its controls go by their group (torso and head groups to the torso, arms and legs to the limbs), its head scale targets to the extremities; an MHR identity component goes to the region (by strongest skin influence, under the deepest joint role) holding at least 55 % of its delta energy, else to the frame. A full Gauss-Newton step can overshoot where the model is not linear (MPFB's corner breakpoints, a range clamp), so a step that does not lower the staged objective is retried with Levenberg damping towards the current shape at 0.5, 3, 20, 150 and 1000 times the prior weight, which folds into the same update as a moved prior. Ranges: MPFB's own; MHR identity plus or minus 3 (unit-variance components). The spec's separate clamp of the groin and pelvis components to two standard deviations is covered by those ranges for now.
+
+### what is not there yet
+- refers-to: crates/frg-measure
+- kind: todo
+- logged: v0.4.0 · 2026-12-20
+
+MHR's lengths: its identity does not change stature or limb lengths (the bone proportion channels do), so MHR inseam and arm length fit only as far as identity reaches; solving the `scale_*` channels needs the derivative of skinning through the parameter transform and FK, which belongs in frg-body. With proportion channels set in the prior, the Jacobian is the rest-space one (a close approximation). The semantic tape kind, the fat adjustment, CSV export and the overlay colours are the apps'. No wrist variable exists on MPFB, so a wrist pin is met only through the macros.
+
+## crates/frg-facesolve
+
+### why a new crate
+- refers-to: crates/frg-facesolve/Cargo.toml; Cargo.toml :: workspace.dependencies.frg-facesolve
+- kind: decision
+- logged: v0.4.0 · 2026-12-20
+
+The FormRig addendum (unit 4) names it `frg-facesolve`: the marker solve over a basis, the Wendland precision layer and fairing. form3d's own, starting at 0.4.0, on the workspace's frg-body, glam and serde only. Behaviour from the clean-room spec 4.3 and 4.4 and the FormSculpt plan 2.5; no Creator or MetaHuman face data, landmarks, masks or regions are used, and the code and constants are ours.
+
+### the face basis: each base's own targets, not ICT-FaceKit's identity modes
+- refers-to: crates/frg-facesolve/src/head.rs :: basis; ../form3d-bodies/convert.py :: MPFB_FACE; NOTICE.md
+- kind: decision
+- logged: v0.4.0 · 2026-12-20
+
+The brief offered two bases: the ICT-FaceKit Light identity modes (MIT) mapped onto each base's head, or a basis built from the bases' own CC0 and Apache targets. We chose the bases' own. MHR's 45 identity components (Apache-2.0, already in form3d-bodies) faded by the head mask serve MHR, and MPFB2's 264 CC0 face targets (added to form3d-bodies 0.2.0) serve MPFB2. Why: the ICT modes are not in `ict_face.bin` (FormRig left them out), so using them would add a new derived data file of about 100 modes over the ICT topology, and each mode would have to be carried onto each base through a fitted correspondence (frg-facefit's NRICP), a resampling step whose errors land in every column and must be redone when a base changes. The bases' own targets live on the base's own topology, cost no new correspondence, carry a licence already in our notices (MHR Apache-2.0, MPFB2 CC0), and MPFB2's are local by design (a nose target moves the nose), which is what marker sculpting needs. MHR's identity is global (body, face and hands in one PCA), so a marker on MHR moves the face as a whole; measured on our default MHR head, a 9 mm nose-tip drag with the forehead, bridge, eyes and ears pinned reaches about 1 mm, against 9 mm on MPFB2. The precision layer covers local MHR edits. If MHR needs local face columns later, authored region masks over the identity components (the plan's route) or the MHR expression shapes as extra columns are the next steps, and the ICT route stays open. FormRig's ICT notice is unchanged because no new ICT data is used.
+
+### markers by profile and probes
+- refers-to: crates/frg-facesolve/src/head.rs :: Head::new, landmarks, Profile
+- kind: decision
+- logged: v0.4.0 · 2026-12-20
+
+Markers are found on each base's default body instead of shipped as vertex lists, so a new base or LOD gets them without authoring. The skin is the connected part of the head-weighted vertices (mask at least 0.5) holding the top vertex, which leaves out eyeballs, teeth and tongue. The midline features come from the front profile of the head's section by x = 0 (the frontmost segment point per height bin of 2 % of the head height above the head joint), which is continuous whatever the vertex spacing; an earlier per-vertex profile failed on MPFB2, whose nose bridge has sparse rows. Features are turning points of that profile in windows in head heights, our constants: nose tip the frontmost midline point; bridge the deepest point 5 to 60 % above it; forehead the fullest 3 to 35 % above the bridge; nose base the deepest 2 to 15 % below the tip; upper lip the fullest just below; lower lip the next fullest 3 to 13 % lower; mouth line the midline vertex between the lips; chin fold and chin by the same rule. Lateral markers are frontmost (or outermost) skin vertices in boxes at fractions of the head half-width at eye level (eyes and brows 0.42, cheeks 0.58, mouth corners 0.3; nostrils, jaw angles and ears outermost in their bands), found on the left and mirrored to the nearest skin vertex on the right. Checked by eye on renders of both default heads.
+
+### the marker solve
+- refers-to: crates/frg-facesolve/src/marker.rs :: MarkerSolve, stage, drag_delta
+- kind: decision
+- logged: v0.4.0 · 2026-12-20
+
+Spec 4.3's ridge solve, with three choices of ours. Pinned markers are hard constraints, solved by the Schur complement of A_p x = 0 against the Cholesky factor of the normal matrix (with a 1e-9 relative floor so more pins than columns degrades to least squares instead of failing); a 20,000 weight would leave a residual drift, the constraint leaves about 1e-7 mm. The regulariser is the size of the whole head displacement, x^T G x with G the basis Gram matrix, plus a 2 % ridge, scaled by lambda (default 0.03) times the dragged rows' trace over G's: with a plain ridge on the coefficients, MPFB2's whole-head targets (scale, shape) were as cheap as a nose target and every drag reshaped the head; with the displacement norm, a wide column costs what it moves. The stabilising pass is the spec's: dragged markers target their remaining misfit and untouched markers the negative of their predicted motion, solved with a second factor, and the two changes add. Both factors are made once per marker set. Clamp: the basis limit (3 for MHR's unit-variance components, 1 for MPFB2's targets) unless a coefficient already was beyond it. `drag_delta` keeps the spec's mapping (unproject at the marker's depth, speed 0.01 to 1, into the head frame, depth only on the modifier); the per-region rotation correction of the spec has no counterpart here, as the basis has no regions.
+
+### the precision layer and fairing
+- refers-to: crates/frg-facesolve/src/precision.rs :: Precision, wendland; src/fair.rs :: fair
+- kind: decision
+- logged: v0.4.0 · 2026-12-20
+
+Spec 4.4's interpolation: Wendland C2 kernels with each handle's own radius, the kernel matrix factored once per layout by LU with row pivoting (it is not symmetric when radii differ), three right-hand sides per drag. Constants are ours: radius 22 mm by default within 4 to 90 mm, offsets within 20 mm per axis, the displacement capped at 25 mm per vertex, scaled by strength and multiplied by the head mask (the spec divides by max(0.9, mask), which lifts edits in the neck; we fade them instead). Fairing smooths a displacement layer, not positions, over welded edges with a hinge weight ((1 + cos of the dihedral) / 2, squared) so creases smooth along themselves; the spec's delta-mush interpolation after the last pass is left out on purpose, so nothing here comes near law 9's delta mush rules. Fairing a precision layer pulls its handles back a little (2 passes at 0.3 left about 0.7 mm on MHR and 1.5 mm on MPFB2 of 3.5 mm offsets in the example); an app fairs before the handles' final solve or with the handles' vertices masked out.
+
+### what is not there yet
+- refers-to: crates/frg-facesolve
+- kind: todo
+- logged: v0.4.0 · 2026-12-20
+
+Symmetric editing (mirror the drag to the paired marker), lid closure in the precision layer, saving the marker set and its factor with a project, and region masks over MHR's identity for local MHR sculpting. The expressions of MHR as a second face source and the eye motion generator are later units of the addendum.
+
 ## crates/form3d-view
+
+### the example's measured body and sculpted face
+- refers-to: crates/form3d-view/examples/studio.rs :: measure_and_face, sculpt, table, head_mesh, FACE_BASE; crates/form3d-view/Cargo.toml :: dev-dependencies
+- kind: decision
+- logged: v0.4.0 · 2026-12-20
+
+The brief for 0.4.0: one body solved to two target tape sets side by side, and a marker-sculpted face. Given the form3d-bodies folder, the example still renders the 0.3.0 scene to its first PNG and now writes a second, `<out>-measure-face.png`, so the earlier image stays comparable. The MPFB2 body is fitted from the default shape to two full tape sets (a short slight body and a tall broad one), rendered at rest with its tapes drawn as strands, and each fit prints target, achieved and residual per tape and the largest residual after each stage. Both bases' faces are sculpted (nose tip forward and down, chin forward by a depth-only drag, cheeks out, seven markers pinned; then three precision handles on the upper lip and brows, faired twice) and print their marker tables; the image shows MPFB2's head before and after (`FACE_BASE`), since its local targets show a sculpt, beside the bodies at three times size, with the markers as short normal ticks. The camera is orthographic so the two heads compare at the same size. `frg-measure` and `frg-facesolve` are dev-dependencies only; the viewport library's dependencies are unchanged. The tape sets and the sculpt are example constants.
+
+### the example's bodies
+- refers-to: crates/form3d-view/examples/studio.rs :: bodies; crates/form3d-view/Cargo.toml :: dev-dependencies
+- kind: decision
+- logged: v0.3.0 · 2026-12-20
+
+The brief for 0.3.0: the example builds one MPFB2 and one MHR body at two shapes each, in one pose, and renders them. The example is not library code, so it may read files: it takes the unpacked form3d-bodies folder as a second argument or `FORM3D_BODIES`, and without it renders the 0.2.0 scene unchanged. The bodies stand in contrapposto (an asymmetric preset, so planting runs) behind the props, at 1.64, 1.86, 1.70 and 1.80 m, as plain meshes from `render_mesh` (the correctives make the posed shape a rest-space change, so `add_skinned` with `rigged` would leave them out). `frg-body` is a dev-dependency, so the viewport library gains no dependency. The colours are example constants; an app takes its own from its tokens.
 
 ### which presentation path and why
 - refers-to: crates/form3d-view/src/surface.rs, src/render.rs :: render_surface, render_rgba, render_view
@@ -170,6 +346,20 @@ formvector's pack refuses an import that leaves the folder. The Rust equivalents
 The same as formvector's: files from git at a ref, entries sorted, times, owners and groups 0, files 0644 and folders 0755, an uncompressed PAX tar. Packed: the workspace files, `README.md`, `CLAUDE.md` (so the patent guardrails travel with the code into each app's vendor folder), the notices and `crates/`. Not packed: `pack.py`, `records/`, `CHANGELOG.md` and every `HASHOUT_LOG.md`.
 
 ## NOTICE.md, THIRD-PARTY-NOTICES.txt
+
+### the solvers bring no third-party material
+- refers-to: NOTICE.md :: Where the code comes from; THIRD-PARTY-NOTICES.txt; ../form3d-bodies/NOTICE.md
+- kind: decision
+- logged: v0.4.0 · 2026-12-20
+
+frg-measure and frg-facesolve are the owner's code with no new crates.io dependency, so `pack.py`'s licence table and the dependency lists are unchanged. Their only data inside the archive is our own tape table. The face basis is body data: MHR's identity (Apache-2.0, already noted) and MPFB2's face targets, whose CC0 credit and change list were added to the form3d-bodies NOTICE in 0.2.0, where the data travels. NOTICE.md records the face basis choice and why (the ICT identity route, its cost and why not), as the brief asked; FormRig's ICT-FaceKit notice is unchanged because no ICT data was added.
+
+### the body data's notices live with the data
+- refers-to: NOTICE.md; THIRD-PARTY-NOTICES.txt; ../form3d-bodies/NOTICE.md
+- kind: decision
+- logged: v0.3.0 · 2026-12-20
+
+`frg-body` is the owner's code and holds no third-party data, so form3d's notices gain only a pointer: the MHR Apache-2.0 notice with its change list and the MPFB2 CC0 credit travel inside the form3d-bodies archive, where the data is, and an app that offers bodies carries those rows. `pack.py` needed no change for 0.3.0: frg-body's dependencies all come from the workspace table, `form3d-view`'s new dev-dependency does too, and there is no bundled data to record. CLAUDE.md law 4 now says that time and threads go through `frg_core::host` and that the body data is the one kind of crate data that lives outside the crate.
 
 ### the viewport's crates
 - refers-to: NOTICE.md, THIRD-PARTY-NOTICES.txt :: crates from crates.io for form3d-view

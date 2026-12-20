@@ -165,8 +165,11 @@ checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 name = "form3d-view"
 version = "0.2.0"
 dependencies = [
+ "frg-body",
  "frg-core",
  "frg-drive",
+ "frg-facesolve",
+ "frg-measure",
  "glam",
  "wgpu",
 ]
@@ -185,6 +188,17 @@ version = "0.17.1"
 dependencies = [
  "frg-core",
  "glam",
+]
+
+[[package]]
+name = "frg-body"
+version = "0.4.0"
+dependencies = [
+ "frg-core",
+ "frg-drive",
+ "glam",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -235,6 +249,25 @@ version = "0.17.1"
 dependencies = [
  "frg-core",
  "frg-face",
+ "glam",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "frg-facesolve"
+version = "0.4.0"
+dependencies = [
+ "frg-body",
+ "glam",
+ "serde",
+]
+
+[[package]]
+name = "frg-measure"
+version = "0.4.0"
+dependencies = [
+ "frg-body",
  "glam",
  "serde",
  "serde_json",

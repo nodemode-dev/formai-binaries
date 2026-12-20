@@ -12,3 +12,8 @@ frg-core.workspace = true
 frg-drive.workspace = true
 glam.workspace = true
 wgpu.workspace = true
+
+[dev-dependencies]
+frg-body.workspace = true
+frg-facesolve.workspace = true
+frg-measure.workspace = true

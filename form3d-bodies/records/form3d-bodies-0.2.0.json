@@ -1,0 +1,121 @@
+{
+  "schema": 1,
+  "library": "form3d-bodies",
+  "version": "0.2.0",
+  "tag": "form3d-bodies-0.2.0",
+  "asset": "form3d-bodies-0.2.0.tar",
+  "url": "https://github.com/nodemode-dev/formai-binaries/releases/download/form3d-bodies-0.2.0/form3d-bodies-0.2.0.tar",
+  "sha256": "8853171b6dab5e909be411ecf749c33d9aa095528815be5a46e8ce4d652fc779",
+  "bytes": 24043520,
+  "files": {
+    "LICENSE": {
+      "sha256": "09f0164ed17629bd4af182c3d6bc7de6122396332347d95f0e727a6eb7b868c5",
+      "bytes": 11347
+    },
+    "NOTICE.md": {
+      "sha256": "048577f1eb2ae113fa2407255994dd6e8492e1ecab14b86effb054791a6c5310",
+      "bytes": 4070
+    },
+    "README.md": {
+      "sha256": "74bc2598633c258abbcbf4a2d0de643ad58b024120b67e0c73482b6b2dc0f5be",
+      "bytes": 6625
+    },
+    "bodies.json": {
+      "sha256": "8367772c053e8e6b64d13298cb5dbee4c6f451999ee7b10752093ee580028b88",
+      "bytes": 52396
+    },
+    "bodies/mhr-lod1.f3body": {
+      "sha256": "c68939cf5659e496a9866a3d34d9c33d28a765e12cb6378c546648277aab13b4",
+      "bytes": 18262764
+    },
+    "bodies/mpfb2.f3body": {
+      "sha256": "57610bc1b46e42b2a9b89e41bbcc871eb331c7639928f06a1a78a19204ff0bc9",
+      "bytes": 5674816
+    },
+    "licences/MHR-LICENSE.txt": {
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "bytes": 11358
+    },
+    "licences/MPFB2-LICENSE.ASSETS.md": {
+      "sha256": "f6089cba01cb570a24712b41ab8a586ccd3cc5ef53dc266ca50b95c288956d2c",
+      "bytes": 6962
+    }
+  },
+  "bodies": {
+    "mhr-lod1": {
+      "kind": "mhr",
+      "format": 1,
+      "vertices": 18439,
+      "triangles": 36874,
+      "quads": 0,
+      "joints": 127,
+      "components": {
+        "identity": 45,
+        "expression": 72
+      },
+      "controls": 0,
+      "parameters": 204,
+      "correctives": true,
+      "licence": "Apache-2.0"
+    },
+    "mpfb2": {
+      "kind": "mpfb",
+      "format": 1,
+      "vertices": 13380,
+      "triangles": 0,
+      "quads": 13378,
+      "joints": 53,
+      "components": {
+        "macro": 80,
+        "target": 34,
+        "face": 264
+      },
+      "controls": 17,
+      "parameters": 0,
+      "correctives": false,
+      "licence": "CC0-1.0"
+    }
+  },
+  "reader": "form3d frg-body, F3BODY format 1",
+  "sources": {
+    "mhr": {
+      "name": "Momentum Human Rig v1.2.2",
+      "repository": "facebookresearch/MHR",
+      "release": "v1.2.2",
+      "commit": "eaa6b64da221e15cded4d0141bd85870beb5969d",
+      "licence": "Apache-2.0",
+      "files": {
+        "mhr-assets-v1-common.zip": {
+          "url": "https://github.com/facebookresearch/MHR/releases/download/v1.2.2/mhr-assets-v1-common.zip",
+          "sha256": "e8fa874ccdaa12a87ee830d5aac84581c68bde6dceb919836d75c39671c05724"
+        },
+        "mhr-assets-v1-lod1.zip": {
+          "url": "https://github.com/facebookresearch/MHR/releases/download/v1.2.2/mhr-assets-v1-lod1.zip",
+          "sha256": "2ce8cb91de90873ec80813a0c587344738496819ba3f09fefbc5393c40dc6e2e"
+        },
+        "face_expression.py": {
+          "url": "https://raw.githubusercontent.com/facebookresearch/MHR/eaa6b64da221e15cded4d0141bd85870beb5969d/mhr/face_expression.py",
+          "sha256": "3a6ae979e5cdf5a82842f71c2067ec48ed5a2393555f303d12324bf437316055"
+        }
+      }
+    },
+    "mpfb2": {
+      "name": "MPFB2 assets (MakeHuman base mesh hm08, game engine rig and weights, shape targets)",
+      "repository": "makehumancommunity/mpfb2",
+      "commit": "232321450cb8f1090efb30dd70465c6749dc94d6",
+      "licence": "CC0-1.0",
+      "files": 398
+    }
+  },
+  "licences": {
+    "bodies/mhr-*.f3body": "Apache-2.0, NOTICE.md and licences/MHR-LICENSE.txt",
+    "bodies/mpfb2.f3body": "CC0-1.0, licences/MPFB2-LICENSE.ASSETS.md",
+    "README.md, NOTICE.md, bodies.json": "Apache-2.0 (LICENSE), Copyright 2026 NodeAgentc, Inc."
+  },
+  "source": {
+    "repository": "nodemode-dev/formai-binaries",
+    "path": "form3d-bodies",
+    "commit": "4b774ed5cf686c9bdbeceb3b5fe345adb21e04ac",
+    "note": "the commit that last changed a packed or conversion file when the record was written; a commit signed on merge gets a new hash, the sha256 is what binds the archive"
+  }
+}
