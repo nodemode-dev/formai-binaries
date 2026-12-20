@@ -1,6 +1,6 @@
 export { installKit, kit, localize, localized, storeKey, type KitHost, type KitDialog, type KitMenuItem, type KitMenuCommand, type KitSubMenu, type KitStageHost } from './host';
 export { Dialog, promptName } from './dialog';
-export { patchList, el, q, setText, setClass, setHidden, setStyleVar, setTitle, setValue, setChecked, setDisabled, setHtml, escapeHtml } from './dom';
+export { patchList, el, q, setText, setOwnText, setClass, setHidden, setStyleVar, setTitle, setValue, setChecked, setDisabled, setHtml, escapeHtml } from './dom';
 export { fitOf, type Fit } from './coherence';
 export { Rail, railMarkup, paintCss } from './rail';
 export { RailDock, type RailDockOptions } from './rail-dock';
@@ -22,6 +22,9 @@ export { ColorPanel, SwatchesPanel, GradientPanel, swatchPaint } from './panels/
 export { ColorPicker } from './panels/color-picker';
 export { SwatchLibraryPanel, SwatchLibraryMenu, BrushLibraryPanel, swatchInfo, userSwatchLibraries, keepUserSwatchLibrary, userBrushLibraries, keepUserBrushLibrary, userSymbolLibraries, keepUserSymbolLibrary } from './panels/libraries';
 export { PatternOptionsPanel } from './panels/pattern-options';
+export { PropertiesPanel, TransformPanel, ShapeFields, refPoint, type PropertiesHost } from './panels/properties';
+export { StrokePanel } from './panels/stroke';
+export { customProfileNames, deleteWidthProfile, isCustomProfile, onWidthProfiles, resetWidthProfiles, saveWidthProfile } from './width-profiles';
 export { GraphDataWindow } from './panels/graph-data';
 export { graphTypeDialog, graphSizeDialog, graphColumnDialog, graphMarkerDialog, GraphDesignDialog } from './panels/graph-dialogs';
 export { defineGrid, saveGridPreset, savedPresets, presetById, presetChoices, type GridPreset } from './panels/perspective-grid';

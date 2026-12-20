@@ -318,6 +318,56 @@
 :where(.cv-kit) .cv-gradp-dither input { margin: 0; accent-color: var(--k-accent); }
 :where(.cv-kit) .cv-gradp-chip { flex: none; width: 24px; height: 24px; padding: 0; border: 1px solid var(--k-line-3); border-radius: 5px; background: var(--sw, transparent); cursor: pointer; }
 
+/* Properties and Transform: the head, the reference point, X Y W H with the proportions link, rotate and shear, the
+   Appearance row, Quick Actions; the selection and Document parts share one cell, so switching never moves what is below */
+:where(.cv-kit) .cv-props-head { display: flex; align-items: center; gap: 12px; padding: 8px 4px 12px; border-bottom: 1px solid var(--k-line-2); }
+:where(.cv-kit) .cv-props-tile { display: inline-grid; place-items: center; width: 36px; height: 36px; flex: none; border: 1px solid var(--k-line-2); border-radius: 8px; background: var(--k-surface-2); color: var(--k-text-2); }
+:where(.cv-kit) .cv-props-name { min-width: 0; overflow: hidden; color: var(--k-text); font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+:where(.cv-kit) .cv-props-transform { display: flex; align-items: flex-start; gap: 8px; }
+:where(.cv-kit) .cv-props-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; flex: 1; min-width: 0; }
+:where(.cv-kit) .cv-link-btn { display: inline-grid; place-items: center; width: 28px; height: 28px; flex: none; padding: 0; border: 1px solid var(--k-line-2); border-radius: 7px; background: var(--k-surface-2); color: var(--k-text-2); cursor: pointer; }
+:where(.cv-kit) .cv-link-btn.is-on { border-color: var(--k-accent-line); background: var(--k-accent-soft); color: var(--k-accent); }
+:where(.cv-kit) .cv-refpt { display: grid; grid-template-columns: repeat(3, 9px); gap: 3px; flex: none; padding: 5px; border: 1px solid var(--k-line-2); border-radius: 7px; background: var(--k-surface-1); }
+:where(.cv-kit) .cv-refpt button { width: 9px; height: 9px; padding: 0; border: 1px solid var(--k-muted); border-radius: 2px; background: transparent; cursor: pointer; }
+:where(.cv-kit) .cv-refpt button:hover { border-color: var(--k-text); }
+:where(.cv-kit) .cv-refpt button.is-on { border-color: var(--k-accent); background: var(--k-accent); }
+:where(.cv-kit) .cv-xform { display: flex; flex-direction: column; gap: 6px; }
+:where(.cv-kit) .cv-xform > .cv-kit-row > .cv-props-field { flex: 1 1 0; }
+:where(.cv-kit) .cv-xform .cv-num { gap: 2px; padding: 0 5px; }
+:where(.cv-kit) .cv-xform .cv-num input { font-size: 12px; }
+:where(.cv-kit) .cv-xform .cv-unit { font-size: 11px; }
+:where(.cv-kit) .cv-xform .cv-props-grid .cv-unit { display: none; }
+:where(.cv-kit) .cv-xform .cv-props-grid > .cv-props-field { gap: 4px; }
+:where(.cv-kit) .cv-xform .cv-props-grid .cv-num { padding: 0 3px; }
+:where(.cv-kit) .cv-propsp { padding-bottom: var(--k-s2); }
+:where(.cv-kit) .cv-propsp-sel, :where(.cv-kit) .cv-propsp-doc { display: flex; flex-direction: column; gap: 6px; }
+:where(.cv-kit) .cv-propsp-sel[hidden], :where(.cv-kit) .cv-propsp-doc[hidden], :where(.cv-kit) .cv-propsp-quick[hidden] { display: none; }
+:where(.cv-kit) .cv-propsp-stack { display: grid; align-content: start; min-height: var(--cv-props-floor, 0px); }
+:where(.cv-kit) .cv-propsp-stack > * { grid-area: 1 / 1; align-self: start; min-width: 0; }
+:where(.cv-kit) .cv-propsp-stack > .is-off { visibility: hidden; pointer-events: none; }
+:where(.cv-kit) .cv-propsp-app { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; }
+:where(.cv-kit) .cv-propsp-paint { display: flex; align-items: center; gap: 6px; }
+:where(.cv-kit) .cv-propsp-paint .cv-props-field .cv-num { width: 76px; flex: none; }
+:where(.cv-kit) .cv-propsp-quick, :where(.cv-kit) .cv-propsp-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+:where(.cv-kit) .cv-quick-btn { height: 28px; font-size: 12px; }
+:where(.cv-kit) .cv-propsp-flags { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; }
+:where(.cv-kit) .cv-propsp-none { margin: 6px 2px; color: var(--k-muted); font-size: 12px; }
+:where(.cv-kit) .cv-xformp { padding-bottom: var(--k-s1); }
+:where(.cv-kit) .cv-stroke-link { padding: 0 2px; border: 0; background: transparent; color: var(--k-text-2); font: inherit; font-size: 12px; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+:where(.cv-kit) .cv-stroke-link:hover, :where(.cv-kit) .cv-stroke-link.is-menu-open { color: var(--k-accent-ink); }
+:where(.cv-kit) .cv-shapef, :where(.cv-kit) .cv-shapef-group { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+:where(.cv-kit) .cv-shapef[hidden], :where(.cv-kit) .cv-shapef-group[hidden] { display: none; }
+:where(.cv-kit) .cv-shapef .cv-kit-row > .cv-props-field { flex: 1 1 0; min-width: 0; }
+:where(.cv-kit) .cv-shapef .cv-props-field .cv-num { padding: 0 6px; }
+:where(.cv-kit) .cv-shapef .cv-props-field .cv-num input { width: 100%; }
+
+/* Stroke: six dash and gap fields in one row, label over field */
+:where(.cv-kit) .cv-strokep-dash { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+:where(.cv-kit) .cv-strokep-dash[hidden] { display: none; }
+:where(.cv-kit) .cv-strokep-dash .cv-props-field { flex-direction: column; align-items: stretch; gap: 2px; font-size: 11px; }
+:where(.cv-kit) .cv-strokep-dash .cv-num { padding: 0 4px; }
+:where(.cv-kit) .cv-strokep-dash .cv-num input { width: 100%; text-align: center; }
+
 /* Layers (FormMorpheus's Objects) */
 :where(.cv-kit) .cv-lp-search { padding: var(--kit-layers-search-pad, 6px 8px 2px); }
 :where(.cv-kit) .cv-lp-search .cv-input { width: 100%; height: 28px; border-radius: 8px; background: var(--k-field); font-size: 12px; }

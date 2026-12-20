@@ -1,7 +1,7 @@
 {
   "name": "@formai/vector",
   "private": true,
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "formvector · the vector engine, tools, icons and strings the Form apps share",
   "license": "Apache-2.0",
   "type": "module",

@@ -66,6 +66,14 @@ export function besideRail(anchor: DOMRect, rail: DOMRect, w: number, rtl: boole
   return Math.max(gap, Math.min(max, x));
 }
 
+/** A name the person typed is marked translate=no, so the page translator of the app leaves it as typed. */
+export function setOwnText(node: Element, text: string, own: boolean): void {
+  const flip = node.hasAttribute('translate') !== own;
+  if (flip && own) node.setAttribute('translate', 'no');
+  else if (flip) node.removeAttribute('translate');
+  if (flip || node.textContent !== text) node.textContent = text;
+}
+
 export function setHtml(node: Element, html: string, key: string): void {
   const n = node as HTMLElement;
   if (n.dataset.htmlKey === key) return;

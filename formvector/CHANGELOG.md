@@ -1,5 +1,12 @@
 # formvector changes
 
+## v0.3.3 · 2026-12-20
+
+- Form Patterns, a pattern library under Patterns beside Dots and Grids and Basic Lines: FormMorpheus 0.90.0's Checker, Stripes, Dots and Noise as pattern swatches at their old defaults.
+- FormPath's Properties, Transform and Stroke panels are in the kit, so FormMorpheus's Vector Studio has the same ones: `PropertiesPanel`, `TransformPanel`, `ShapeFields`, `StrokePanel` and the added width profiles (kept as `<prefix>widthProfiles`, which is FormPath's own key). `PropertiesHost.has` leaves out Quick Actions an app cannot run, and `document: false` replaces the Document part for an app without documents of its own.
+- The moved panels are translated in all 29 languages, including the reference point's nine buttons and the dash and gap fields, which FormPath showed in English.
+- The Transform fields fit a 3840-pixel movie's values.
+
 ## v0.3.2 · 2026-12-19
 
 - A dimmed tool's hint (its tooltip and the option bar's note) is whole in every language: the kinds it acts on are plural nouns translated in all 29 languages and listed the language's way (`Intl.ListFormat`), after a colon in a whole sentence, so Japanese, Korean and Arabic read naturally.

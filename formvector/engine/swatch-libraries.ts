@@ -1,5 +1,5 @@
 import { anchor, ellipsePath, rectPath } from './geometry';
-import { BLACK, cmyk, gray, linearGradient, parseColor, radialGradient, solid, stop, tinted } from './paint';
+import { BLACK, cmyk, gray, linearGradient, parseColor, radialGradient, solid, stop, tinted, WHITE } from './paint';
 import type { Color, Doc, Gradient, Paint, PathData, PatternDef, Rect, VNode } from './types';
 import { vf } from '../i18n/text';
 
@@ -24,6 +24,29 @@ const wave = (w: number, h: number, t: number): PathData => [{ closed: true, pts
   anchor(0, h / 2, 0, h / 2, w / 4, h / 2 - h / 3), anchor(w, h / 2, w * 3 / 4, h / 2 + h / 3, w, h / 2),
   anchor(w, h / 2 + t, w, h / 2 + t, w * 3 / 4, h / 2 + h / 3 + t), anchor(0, h / 2 + t, w / 4, h / 2 - h / 3 + t, 0, h / 2 + t),
 ] }];
+
+function hash01(i: number, seed: number): number {
+  let h = (Math.imul(i | 0, 0x27d4eb2d) ^ Math.imul(seed | 0, 0x165667b1)) >>> 0;
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0;
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+function formPatterns(): LibSwatch[] {
+  const ground = (w: number, h: number): VNode => shape(rectPath(0, 0, w, h));
+  const mark = (d: PathData, opacity = 1): VNode => ({ ...shape(d, WHITE), opacity });
+  const noise: VNode[] = [ground(32, 32)];
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+    const lvl = Math.floor(hash01(y * 8 + x, 1) * 4);
+    if (lvl) noise.push(mark(rectPath(x * 4, y * 4, 4, 4), Math.round((lvl / 3) * 0.7 * 100) / 100));
+  }
+  return [
+    pat('Checker', 32, 32, [ground(32, 32), mark(rectPath(16, 0, 16, 16)), mark(rectPath(0, 16, 16, 16))]),
+    pat('Stripes', 34, 34, [ground(34, 34), mark(poly([0, 0], [17, 0], [0, 17])), mark(poly([34, 0], [34, 17], [17, 34], [0, 34]))]),
+    pat('Dots', 20, 10, [ground(20, 10), mark(ellipsePath(10 - 3.15, 5 - 3.15, 6.3, 6.3))], 'brick_row'),
+    pat('Noise', 32, 32, noise),
+  ];
+}
 
 function webSafe(): LibSwatch[] {
   const out: LibSwatch[] = [], v = ['00', '33', '66', '99', 'CC', 'FF'];
@@ -103,6 +126,7 @@ export const SWATCH_LIBRARIES: SwatchLibrary[] = [
     pat('Grid Paper', 12, 12, [shape(rectPath(0, 0, 12, 0.5), c('#4f8cff')), shape(rectPath(0, 0, 0.5, 12), c('#4f8cff'))]),
     pat('Brick', 20, 10, [shape(rectPath(0.5, 0.5, 19, 9), c('#a0522d'))], 'brick_row'),
   ] }] },
+  { id: 'form', name: 'Form Patterns', folder: 'Patterns', groups: [{ name: 'Form Patterns', swatches: formPatterns() }] },
   { id: 'seasons', name: 'Seasons', folder: 'Nature', groups: [
     { name: 'Spring', swatches: set([['Blossom', '#f7b6c8'], ['New Leaf', '#9ad06b'], ['Daffodil', '#ffe066'], ['Lilac Bloom', '#c3a6e0'], ['Rain Sky', '#a9c8e8']]) },
     { name: 'Summer', swatches: set([['Sun', '#ffc21a'], ['Sea', '#0096c7'], ['Watermelon', '#f25c78'], ['Palm', '#2e8b57'], ['Sand Dune', '#f1d6a0']]) },

@@ -21,8 +21,10 @@ ui/kit/
 ├── form-dialog.ts        askForm, formHooks
 ├── tool-dialogs.ts       hostToolCommands: what toolHost.run opens
 ├── width-point-dialog.ts, ase.ts, pattern-thumb.ts, palette.ts, color-sampler.ts, text-decode.ts, keys.ts
+├── width-profiles.ts     the width profiles the person added, kept through the host's storage
 ├── panels/               color, color-picker, libraries, pattern-options, graph-data, graph-dialogs,
-│                         perspective-grid, preview-edit, layers, layer-menu, registered, kit (controls)
+│                         perspective-grid, preview-edit, layers, layer-menu, registered, properties,
+│                         stroke, kit (controls)
 ├── kit.css               the kit's look on --kit-* tokens, scoped :where(.cv-kit)
 ```
 
@@ -40,6 +42,18 @@ ui/kit/
 - panels/kit.ts, kit.css · segment labels on one line in every language
 - panels/layers.ts, panels/color.ts, stage.ts · row names, swatch names, canvas labels
 - coherence.ts, host.ts · the dimmed tool's hint in every language
+- panels/properties.ts, panels/stroke.ts, width-profiles.ts · FormPath's Properties, Transform and Stroke panels for both apps
+
+## 0.3.3
+
+### panels/properties.ts, panels/stroke.ts, width-profiles.ts, dom.ts, kit.css
+
+- 2026-12-20 · A FormMorpheus tester drew a rectangle in the Vector Studio and could not find a way to change its stroke weight: the Studio had no Properties panel and no Stroke panel, because both were FormPath's own code (`ui/properties.ts`, `ui/shape-fields.ts`, `ui/panels/stroke.ts`, `io/width-profiles.ts`) and never moved into the kit. They are moved here unchanged in what they do: `PropertiesPanel` (Transform, Appearance with the fill and stroke chips and the weight, opacity, Quick Actions, the live shape's fields, or the Document part with nothing selected), `TransformPanel`, `ShapeFields`, `refPoint`, `StrokePanel`, and the added width profiles.
+- What changed in moving: the text FormPath left to its page translator goes through `t` and `tf` (button labels, "No Document", "{0} Objects", the chips' and the link's labels); the reference point's nine buttons are named in the language ("Reference point {0} {1}" with Top, Middle, Bottom and Left, Center, Right), where FormPath named them in English only; and the dash fields are "Dash" and "Gap", the rows FormPath has, where the lowercase labels had none. `setOwnText` moves into `dom.ts` with them.
+- `PropertiesHost`: `run(cmd)` is the app's command; `has(cmd)` says which Quick Actions and Document buttons the app can run, and a button for one it cannot is left out (FormMorpheus runs about two dozen through the engine; FormPath runs all); `document: false` replaces the Document part with "Select an object to see its properties." for an app whose drawings have no units, artboards or view switches of their own. The chips and the Stroke label still send `cv-paint-menu` and `cv-stroke-menu`; FormPath opens its popovers, FormMorpheus brings its Color and Stroke panels into view.
+- The width profiles are read through `readStore`/`writeStore` (`<prefix>widthProfiles`), on first use since the host is installed after the module loads. With FormPath's prefix `formpath.` the key is `formpath.widthProfiles`, the one FormPath already writes, so its saved profiles carry over.
+- kit.css has the panels' rules on the kit's tokens. The X, Y, W and H fields take 2 px less padding and gap than FormPath's: a 3840-pixel movie's 1066.67 is 50 px of text and the field had 48.
+- FormPath keeps its own copies for now; moving it onto these is the next step, and its own rules load after kit.css and win where both style a control.
 
 ## 0.3.2
 
