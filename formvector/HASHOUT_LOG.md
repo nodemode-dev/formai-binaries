@@ -37,7 +37,7 @@ formvector/
 - engine/point-ids.ts · ids that survive edits
 - engine/render.ts · layers clipped to the one below, guides
 - engine/svg.ts · text in docSvg; docSvg
-- i18n · swatch kinds, default names and the kit's own lowercase words; the canvas readouts; strings at run time, templates and plural forms; every language complete, checked; names the registry composes; Greek, Serbian (Latin), Arabic and Hindi; language aliases, the Falloff row; rows copied from FormPath
+- i18n · lists in the language's own form; swatch kinds, default names and the kit's own lowercase words; the canvas readouts; strings at run time, templates and plural forms; every language complete, checked; names the registry composes; Greek, Serbian (Latin), Arabic and Hindi; language aliases, the Falloff row; rows copied from FormPath
 - pack.py · a reproducible archive from a commit
 - ui/kit · one UI layer for both apps (details in ui/kit/HASHOUT_LOG.md)
 
@@ -242,6 +242,13 @@ FormMorpheus's Copy as SVG and Save Drawing as SVG dropped every text object. `W
 M1 needs Copy as SVG and Save Drawing as SVG without FormPath's `io/svg.ts`, which depends on its fonts, project format and filters. `docSvg` is a small writer for the vector art: it lowers the document first, so strokes are their outlines and guides are left out. Inside and outside strokes use a clip path and a mask with a doubled width, width profiles use the engine's outline, gradients take the engine's own geometry. A run of `clipBelow` layers is wrapped in a group masked by the layer below (`mask-type="alpha"`, sized to the run's visual bounds), as FormMorpheus 0.91.0's Drawing as SVG did and as `renderNodes` draws it (M1's request 7). Text and raster effects are not written; text needs the host's fonts.
 
 ## i18n
+
+### i18n · lists in the language's own form
+- refers-to: i18n/text.ts :: vlist, vhas; ui/kit/coherence.ts :: WORDS, named, fitOf; ui/kit/rail.ts :: EditToolbar; engine/document-info.ts :: documentInfoText (names); engine/paint.ts :: describePaint; i18n/own.json; i18n/ignore.json
+- kind: rationale
+- logged: v0.3.2 · 2026-12-19
+
+The lead asked that no list in the library be joined with English punctuation or "and" or "or". `vlist(items, type)` joins with `Intl.ListFormat` in the current language: `conjunction` ("a, b and c"), `disjunction`, or `unit` (commas only, for names in parentheses). Every visible join was searched for: the dimmed tool's kinds (see ui/kit/HASHOUT_LOG.md), the Edit Toolbar's tool names, and the names after the Document Info counts now use it. `describePaint` (FormPath's Info panel) wrote "linear gradient (perceptual method) #a to #b (along the stroke)" in English; it now writes "Linear gradient: #a → #b" and the qualifiers as their own templates, the stops joined by an arrow, which reads the same in every language; "none" is the `None` row. Rows for the new words and sentences are in `own.json` for all 29 languages. `graphSummary` stays English: only an agent reads it. Other joins in the library build CSS values, keys or ids, or put two readouts side by side with spaces.
 
 ### i18n · swatch kinds, default names and the kit's own lowercase words
 - refers-to: strings.py :: CALL; i18n/own.json; i18n/ignore.json; ui/kit/panels/color.ts :: swatchName, SwatchesPanel.fill; ui/kit/panels/libraries.ts :: kindLabel; ui/kit/ase.ts :: readAse; ui/kit/panels/graph-dialogs.ts :: appliesNote, markersNote; ui/kit/coherence.ts
