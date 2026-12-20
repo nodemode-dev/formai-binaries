@@ -37,7 +37,7 @@ formvector/
 - engine/point-ids.ts · ids that survive edits
 - engine/render.ts · layers clipped to the one below, guides
 - engine/svg.ts · text in docSvg; docSvg
-- i18n · strings at run time, templates and plural forms; every language complete, checked; names the registry composes; Greek, Serbian (Latin), Arabic and Hindi; language aliases, the Falloff row; rows copied from FormPath
+- i18n · the canvas readouts; strings at run time, templates and plural forms; every language complete, checked; names the registry composes; Greek, Serbian (Latin), Arabic and Hindi; language aliases, the Falloff row; rows copied from FormPath
 - pack.py · a reproducible archive from a commit
 - ui/kit · one UI layer for both apps (details in ui/kit/HASHOUT_LOG.md)
 
@@ -235,6 +235,13 @@ FormMorpheus's Copy as SVG and Save Drawing as SVG dropped every text object. `W
 M1 needs Copy as SVG and Save Drawing as SVG without FormPath's `io/svg.ts`, which depends on its fonts, project format and filters. `docSvg` is a small writer for the vector art: it lowers the document first, so strokes are their outlines and guides are left out. Inside and outside strokes use a clip path and a mask with a doubled width, width profiles use the engine's outline, gradients take the engine's own geometry. A run of `clipBelow` layers is wrapped in a group masked by the layer below (`mask-type="alpha"`, sized to the run's visual bounds), as FormMorpheus 0.91.0's Drawing as SVG did and as `renderNodes` draws it (M1's request 7). Text and raster effects are not written; text needs the host's fonts.
 
 ## i18n
+
+### i18n · the canvas readouts
+- refers-to: tools/util.ts :: sizeLines, distLine, axisLine, hud; tools/view.ts, tools/draw.ts, tools/graph.ts, tools/select.ts, tools/paint.ts, tools/perspective.ts; strings.py :: READOUTS, harvest; i18n/own.json
+- kind: rationale
+- logged: v0.3.1 · 2026-12-19
+
+The W:, H: and D: readouts the Artboard, shape, graph, selection, Measure and Perspective Selection tools draw on the canvas were English text with no rows. They now come from `sizeLines`, `distLine` and `axisLine`, which fill the templates `W: {v}`, `H: {v}`, `D: {v}`, `X: {v}` and `Y: {v}`. W and H take the letters FormPath 0.75.0 gives its single-letter W and H labels in each language (P2's choice, corrected from the old `W: {0} pt` rows for ru, pl, cs, it, nl and da), with W and H kept in Chinese, Japanese, Korean and Thai; Greek, Serbian (Latin), Arabic and Hindi take the letters their hand tables already used. D is the language's own word for distance (each table's `Distance: {0}` row), except in Chinese, Japanese, Korean and Thai, which keep D as they keep W and H. X and Y are X and Y everywhere, with each language's colon spacing (French puts a no-break space before it). The Perspective Selection tool's size readout used the `W: {0} pt` rows, whose letters were wrong in six languages; it now uses the same templates, so those two keys are gone. The templates have no two-letter word, so `strings.py` lets the five through by name (`READOUTS`); the rows are in `own.json` for all 29 languages.
 
 ### i18n · strings at run time, templates and plural forms
 - refers-to: i18n/text.ts :: vt, vtx, vf, vn, templateKey, setVectorText, useVectorLanguage, onVectorText; engine/doc.ts, engine/index.ts, engine/document-info.ts, tools/transform.ts, tools/liquify-detail.ts, tools/type.ts, tools/perspective.ts, tools/select.ts, tools/view.ts, extras/palette/*

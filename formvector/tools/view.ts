@@ -8,7 +8,7 @@ import type { Artboard, Doc, Pt, Rect } from '../engine';
 import { registerTool } from './registry';
 import { CURSORS, cursorFor } from '../ui/cursors';
 import { boxHandles } from './select';
-import { dragRect, hud, marquee, unitLabel } from './util';
+import { dragRect, hud, marquee, sizeLines, unitLabel } from './util';
 import { vf } from '../i18n/text';
 
 const H = { last: null as Pt | null };
@@ -181,9 +181,9 @@ registerTool({
       g.fillStyle = '#fff';
       for (const h of boxHandles(r)) { g.fillRect(h.x - 3.5, h.y - 3.5, 7, 7); g.strokeRect(h.x - 3.5, h.y - 3.5, 7, 7); }
       g.restore();
-      if (AB.mode === 'move' || AB.mode === 'resize') hud(ctx, g, t, [`W: ${unitLabel(e, a.w)}`, `H: ${unitLabel(e, a.h)}`]);
+      if (AB.mode === 'move' || AB.mode === 'resize') hud(ctx, g, t, sizeLines(unitLabel(e, a.w), unitLabel(e, a.h)));
     }
-    if (AB.mode === 'new') { marquee(ctx, g, AB.start, AB.cur); const r = dragRect(AB.start, AB.cur, false, false); hud(ctx, g, v.toScreen(AB.cur), [`W: ${unitLabel(e, r.w)}`, `H: ${unitLabel(e, r.h)}`]); }
+    if (AB.mode === 'new') { marquee(ctx, g, AB.start, AB.cur); const r = dragRect(AB.start, AB.cur, false, false); hud(ctx, g, v.toScreen(AB.cur), sizeLines(unitLabel(e, r.w), unitLabel(e, r.h))); }
   },
   cancel: (ctx) => { if (ctx.engine.dragging) ctx.engine.cancelDrag(); AB.mode = null; ctx.redraw(); },
 });

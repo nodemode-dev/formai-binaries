@@ -19,7 +19,7 @@ import { CORNER_TYPES, cornerAlong, cornerFrame, cornerRadiusFor, tangentFromAlo
 import { setCornersOp, type CornerTargets } from '../engine/ops/corner-ops';
 import { CURSORS, cursorFor } from '../ui/cursors';
 import { isMac } from '../ui/platform';
-import { anchorUi, fmt, hud, layerColor, measureHud, marquee, outlineNode, stroke2, tolDoc, unitLabel } from './util';
+import { anchorUi, axisLine, fmt, hud, layerColor, measureHud, marquee, outlineNode, sizeLines, stroke2, tolDoc, unitLabel } from './util';
 import { pivotIsSet, pivotOf, setPivot } from './pivot';
 import { vf } from '../i18n/text';
 
@@ -92,7 +92,7 @@ export function dragTransform(ctx: ToolContext, S: Drag, p: ToolPointer): void {
     const sm = mul(toDoc, mul(scaleAbout(sx, sy, o.x, o.y), toLocal));
     e.dragTo(transformNodes(origin, S.ids, sm, false, xf(e)).doc);
     e.noteDragTransform(sm, false);
-    S.info = [`W: ${unitLabel(e, r.w * Math.abs(sx))}`, `H: ${unitLabel(e, r.h * Math.abs(sy))}`];
+    S.info = sizeLines(unitLabel(e, r.w * Math.abs(sx)), unitLabel(e, r.h * Math.abs(sy)));
   } else if (S.mode === 'rotate') {
     const fc = S.frame?.corners, c = S.pivot ?? (fc ? { x: (fc[0].x + fc[2].x) / 2, y: (fc[0].y + fc[2].y) / 2 } : { x: b.x + b.w / 2, y: b.y + b.h / 2 });
     let deg = ((Math.atan2(p.doc.y - c.y, p.doc.x - c.x) - Math.atan2(S.start.y - c.y, S.start.x - c.x)) * 180) / Math.PI;
@@ -262,7 +262,7 @@ function dragSlice(ctx: ToolContext, p: ToolPointer): void {
   const v = k[0] === 'x' ? p.doc.x - s.origin.x : p.doc.y - s.origin.y;
   SG.moved = true;
   e.dragTo({ ...base, symbols: base.symbols.map((x) => (x.id === s.symbol && x.slice ? { ...x, slice: { ...x.slice, [k]: v } } : x)) });
-  e.setOverlay({ label: `${k[0] === 'x' ? 'X' : 'Y'}: ${unitLabel(e, v)}`, at: p.doc, lines: [] });
+  e.setOverlay({ label: axisLine(k[0] === 'x' ? 'x' : 'y', unitLabel(e, v)), at: p.doc, lines: [] });
 }
 
 registerTool({

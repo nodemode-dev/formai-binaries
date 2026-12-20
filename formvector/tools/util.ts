@@ -5,6 +5,7 @@ import { envelopeGrid } from '../engine/live';
 import { layoutText, lineBaseline } from '../engine/text';
 import type { Doc, Engine, PathData, Pt, Rect, VNode } from '../engine';
 import { dashed, type ToolContext } from './registry';
+import { vf } from '../i18n/text';
 
 export const anchorUi = { scale: 1 };
 export const ANCHOR_TOL = 5;
@@ -94,6 +95,11 @@ export function unitLabel(engine: Engine, pt: number): string {
   const u = engine.doc?.units ?? 'pt', k = { pt: 1, px: 1, mm: 72 / 25.4, cm: 72 / 2.54, in: 72, pc: 12 }[u];
   return `${fmt(pt / k)} ${u}`;
 }
+
+/** The canvas readouts, each a template with a row in every language (W and H take the letters FormPath uses). */
+export const sizeLines = (w: string, h: string): string[] => [vf('W: {v}', { v: w }), vf('H: {v}', { v: h })];
+export const distLine = (d: string): string => vf('D: {v}', { v: d });
+export const axisLine = (axis: 'x' | 'y', v: string): string => (axis === 'x' ? vf('X: {v}', { v }) : vf('Y: {v}', { v }));
 
 export function anchorDot(g: CanvasRenderingContext2D, p: Pt, color: string, filled: boolean, r0 = 3): void {
   const r = r0 * anchorUi.scale;

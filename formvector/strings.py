@@ -51,6 +51,7 @@ PAIR = re.compile(r"""(['"])((?:\\.|(?!\1).)*)\1\s*:\s*(['"])((?:\\.|(?!\3).)*)\
 CALL = re.compile(r"""\b(vt|vf|vn|tf|tn)\(\s*(?:[\w.]+,\s*)?(['"])((?:\\.|(?!\2).)*)\2(?:\s*,\s*(['"])((?:\\.|(?!\4).)*)\4)?""")
 NAMED = re.compile(r"\{([A-Za-z_]\w*)\}")
 WORDS = re.compile(r"[A-Za-z]{2}")
+READOUTS = {"W: {0}", "H: {0}", "D: {0}", "X: {0}", "Y: {0}"}
 CAT = re.compile(r"#(zero|one|two|few|many|other)$")
 
 
@@ -113,7 +114,7 @@ def harvest(fp, folders, extra: set[str], plurals: set[tuple[str, str]]) -> set[
             fp.harvest_file(text, keys)
             for m in CALL.finditer(text):
                 first = keyed(fp, m.group(3))
-                if not WORDS.search(first):
+                if not WORDS.search(first) and first not in READOUTS:
                     continue
                 extra.add(first)
                 if m.group(1) in ("vn", "tn") and m.group(5) is not None:
