@@ -1,0 +1,737 @@
+use std::collections::HashMap;
+use std::sync::mpsc;
+
+use glam::{Mat4, Vec3, Vec4};
+
+use crate::bytes::{floats, words, Bytes};
+use crate::camera::Camera;
+use crate::device::Gpu;
+use crate::mesh::MeshData;
+use crate::pick::{self, Pick};
+use crate::scene::{ObjectId, Scene, Strands, StrandsId};
+use crate::style::Style;
+use crate::surface::WindowSurface;
+use crate::{Error, Result};
+
+const COMMON: &str = include_str!("shaders/common.wgsl");
+const MESH: &str = include_str!("shaders/mesh.wgsl");
+const GRID: &str = include_str!("shaders/grid.wgsl");
+const LINES: &str = include_str!("shaders/lines.wgsl");
+
+const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
+const OFFSCREEN: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
+const PICK: wgpu::TextureFormat = wgpu::TextureFormat::Rg32Uint;
+const FRAME_BYTES: u64 = 64 + 17 * 16;
+const OBJECT_BYTES: u64 = 128 + 5 * 16;
+const LINE_STRIDE: u64 = 28;
+const ROW_ALIGN: u32 = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
+
+/// Viewport settings fixed at creation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ViewportOptions {
+    /// Multisample count asked for (1 or 4); the viewport falls back to 1 where the adapter cannot.
+    pub msaa: u32,
+}
+
+impl Default for ViewportOptions {
+    fn default() -> Self {
+        ViewportOptions { msaa: 4 }
+    }
+}
+
+/// An offscreen frame: premultiplied RGBA8, sRGB-encoded, rows top to bottom with no padding.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Frame {
+    pub width: u32,
+    pub height: u32,
+    pub rgba: Vec<u8>,
+}
+
+struct GpuMesh {
+    revision: u64,
+    vertices: usize,
+    indices: usize,
+    positions: wgpu::Buffer,
+    normals: wgpu::Buffer,
+    uvs: wgpu::Buffer,
+    index: wgpu::Buffer,
+}
+
+struct GpuLines {
+    revision: u64,
+    buffer: Option<wgpu::Buffer>,
+    count: u32,
+}
+
+struct Pipelines {
+    mesh: wgpu::RenderPipeline,
+    outline: wgpu::RenderPipeline,
+    grid: wgpu::RenderPipeline,
+    lines: wgpu::RenderPipeline,
+}
+
+struct Targets {
+    key: (u32, u32, wgpu::TextureFormat, u32),
+    color: Option<wgpu::TextureView>,
+    depth: wgpu::TextureView,
+}
+
+struct Offscreen {
+    size: (u32, u32),
+    texture: wgpu::Texture,
+    view: wgpu::TextureView,
+    readback: wgpu::Buffer,
+}
+
+struct PickTarget {
+    view: wgpu::TextureView,
+    texture: wgpu::Texture,
+    depth: wgpu::TextureView,
+    readback: wgpu::Buffer,
+}
+
+#[derive(Clone, Copy)]
+struct Draw {
+    id: ObjectId,
+    offset: u32,
+    outline: bool,
+}
+
+/// The renderer: pipelines, GPU copies of the scene's meshes and strands, and the frame targets. One per view.
+pub struct Viewport {
+    pub style: Style,
+    samples_wanted: u32,
+    object_layout: wgpu::BindGroupLayout,
+    mesh_layout: wgpu::PipelineLayout,
+    flat_layout: wgpu::PipelineLayout,
+    mesh_module: wgpu::ShaderModule,
+    grid_module: wgpu::ShaderModule,
+    lines_module: wgpu::ShaderModule,
+    pipelines: HashMap<(wgpu::TextureFormat, u32), Pipelines>,
+    pick_pipeline: wgpu::RenderPipeline,
+    frame_buffer: wgpu::Buffer,
+    frame_bind: wgpu::BindGroup,
+    pick_frame_buffer: wgpu::Buffer,
+    pick_frame_bind: wgpu::BindGroup,
+    object_stride: u64,
+    object_capacity: usize,
+    object_buffer: wgpu::Buffer,
+    object_bind: wgpu::BindGroup,
+    meshes: HashMap<ObjectId, GpuMesh>,
+    lines: HashMap<StrandsId, GpuLines>,
+    targets: Option<Targets>,
+    offscreen: Option<Offscreen>,
+    pick_target: PickTarget,
+}
+
+fn uniform_entry(dynamic: bool, size: u64) -> wgpu::BindGroupLayoutEntry {
+    wgpu::BindGroupLayoutEntry {
+        binding: 0,
+        visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
+        ty: wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Uniform, has_dynamic_offset: dynamic, min_binding_size: wgpu::BufferSize::new(size) },
+        count: None,
+    }
+}
+
+fn buffer(gpu: &Gpu, label: &str, size: u64, usage: wgpu::BufferUsages) -> wgpu::Buffer {
+    gpu.device().create_buffer(&wgpu::BufferDescriptor { label: Some(label), size: size.max(4), usage, mapped_at_creation: false })
+}
+
+fn data_buffer(gpu: &Gpu, label: &str, bytes: &[u8], usage: wgpu::BufferUsages) -> wgpu::Buffer {
+    let b = buffer(gpu, label, (bytes.len() as u64).next_multiple_of(4), usage | wgpu::BufferUsages::COPY_DST);
+    if !bytes.is_empty() {
+        gpu.queue().write_buffer(&b, 0, bytes);
+    }
+    b
+}
+
+fn bind(gpu: &Gpu, layout: &wgpu::BindGroupLayout, buffer: &wgpu::Buffer, size: u64) -> wgpu::BindGroup {
+    gpu.device().create_bind_group(&wgpu::BindGroupDescriptor {
+        label: None,
+        layout,
+        entries: &[wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding { buffer, offset: 0, size: wgpu::BufferSize::new(size) }) }],
+    })
+}
+
+fn texture(gpu: &Gpu, label: &str, size: (u32, u32), format: wgpu::TextureFormat, samples: u32, usage: wgpu::TextureUsages) -> wgpu::Texture {
+    gpu.device().create_texture(&wgpu::TextureDescriptor {
+        label: Some(label),
+        size: wgpu::Extent3d { width: size.0.max(1), height: size.1.max(1), depth_or_array_layers: 1 },
+        mip_level_count: 1,
+        sample_count: samples,
+        dimension: wgpu::TextureDimension::D2,
+        format,
+        usage,
+        view_formats: &[],
+    })
+}
+
+const POSITION: [wgpu::VertexAttribute; 1] = [wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x3, offset: 0, shader_location: 0 }];
+const NORMAL: [wgpu::VertexAttribute; 1] = [wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x3, offset: 0, shader_location: 1 }];
+const UV: [wgpu::VertexAttribute; 1] = [wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x2, offset: 0, shader_location: 2 }];
+const LINE: [wgpu::VertexAttribute; 2] = [
+    wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x3, offset: 0, shader_location: 0 },
+    wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x4, offset: 12, shader_location: 1 },
+];
+
+fn layouts(with_uv: bool) -> Vec<Option<wgpu::VertexBufferLayout<'static>>> {
+    let one = |stride: u64, attributes: &'static [wgpu::VertexAttribute]| Some(wgpu::VertexBufferLayout { array_stride: stride, step_mode: wgpu::VertexStepMode::Vertex, attributes });
+    let mut out = vec![one(12, &POSITION), one(12, &NORMAL)];
+    if with_uv {
+        out.push(one(8, &UV));
+    }
+    out
+}
+
+fn depth_state(write: bool, compare: wgpu::CompareFunction) -> Option<wgpu::DepthStencilState> {
+    Some(wgpu::DepthStencilState { format: DEPTH, depth_write_enabled: Some(write), depth_compare: Some(compare), stencil: Default::default(), bias: Default::default() })
+}
+
+fn premultiplied() -> Option<wgpu::BlendState> {
+    Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING)
+}
+
+struct PipelineSpec<'a> {
+    label: &'a str,
+    layout: &'a wgpu::PipelineLayout,
+    module: &'a wgpu::ShaderModule,
+    vs: &'a str,
+    fs: &'a str,
+    buffers: &'a [Option<wgpu::VertexBufferLayout<'a>>],
+    topology: wgpu::PrimitiveTopology,
+    cull: Option<wgpu::Face>,
+    depth: Option<wgpu::DepthStencilState>,
+    target: wgpu::ColorTargetState,
+    samples: u32,
+}
+
+fn pipeline(gpu: &Gpu, s: PipelineSpec) -> wgpu::RenderPipeline {
+    gpu.device().create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some(s.label),
+        layout: Some(s.layout),
+        vertex: wgpu::VertexState { module: s.module, entry_point: Some(s.vs), compilation_options: Default::default(), buffers: s.buffers },
+        primitive: wgpu::PrimitiveState { topology: s.topology, front_face: wgpu::FrontFace::Ccw, cull_mode: s.cull, ..Default::default() },
+        depth_stencil: s.depth,
+        multisample: wgpu::MultisampleState { count: s.samples, mask: !0, alpha_to_coverage_enabled: false },
+        fragment: Some(wgpu::FragmentState { module: s.module, entry_point: Some(s.fs), compilation_options: Default::default(), targets: &[Some(s.target)] }),
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
+fn module(gpu: &Gpu, label: &str, body: &str) -> wgpu::ShaderModule {
+    let source = [COMMON, body].concat();
+    gpu.device().create_shader_module(wgpu::ShaderModuleDescriptor { label: Some(label), source: wgpu::ShaderSource::Wgsl(source.into()) })
+}
+
+fn color_target(format: wgpu::TextureFormat, blend: Option<wgpu::BlendState>) -> wgpu::ColorTargetState {
+    wgpu::ColorTargetState { format, blend, write_mask: wgpu::ColorWrites::ALL }
+}
+
+fn pick_matrix(x: f32, y: f32, width: f32, height: f32) -> Mat4 {
+    let cx = (x + 0.5) / width * 2.0 - 1.0;
+    let cy = 1.0 - (y + 0.5) / height * 2.0;
+    Mat4::from_cols(Vec4::new(width, 0.0, 0.0, 0.0), Vec4::new(0.0, height, 0.0, 0.0), Vec4::Z, Vec4::new(-cx * width, -cy * height, 0.0, 1.0))
+}
+
+fn line_bytes(strands: &Strands) -> (Vec<u8>, u32) {
+    let (root, tip) = (Vec3::from(strands.root.linear()), Vec3::from(strands.tip.linear()));
+    let alpha = strands.opacity.clamp(0.0, 1.0);
+    let mut out = Bytes::default();
+    let mut count = 0;
+    for strip in strands.strips.iter().filter(|s| s.len() >= 2) {
+        let last = (strip.len() - 1) as f32;
+        let point = |i: usize| strands.transform.transform_point3(Vec3::from(strip[i]));
+        for i in 0..strip.len() - 1 {
+            for k in [i, i + 1] {
+                let p = point(k);
+                let c = root.lerp(tip, k as f32 / last);
+                out.f32(p.x).f32(p.y).f32(p.z).vec4(c.extend(alpha));
+                count += 1;
+            }
+        }
+    }
+    (out.0, count)
+}
+
+impl Viewport {
+    pub fn new(gpu: &Gpu, style: Style, options: ViewportOptions) -> Viewport {
+        let device = gpu.device();
+        let frame_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: Some("form3d-view frame"), entries: &[uniform_entry(false, FRAME_BYTES)] });
+        let object_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: Some("form3d-view object"), entries: &[uniform_entry(true, OBJECT_BYTES)] });
+        let mesh_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("form3d-view mesh"), bind_group_layouts: &[Some(&frame_layout), Some(&object_layout)], immediate_size: 0 });
+        let flat_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("form3d-view flat"), bind_group_layouts: &[Some(&frame_layout)], immediate_size: 0 });
+        let mesh_module = module(gpu, "form3d-view mesh", MESH);
+        let grid_module = module(gpu, "form3d-view grid", GRID);
+        let lines_module = module(gpu, "form3d-view lines", LINES);
+        let pick_pipeline = pipeline(gpu, PipelineSpec {
+            label: "form3d-view pick",
+            layout: &mesh_layout,
+            module: &mesh_module,
+            vs: "vs_mesh",
+            fs: "fs_pick",
+            buffers: &layouts(true),
+            topology: wgpu::PrimitiveTopology::TriangleList,
+            cull: None,
+            depth: depth_state(true, wgpu::CompareFunction::Less),
+            target: color_target(PICK, None),
+            samples: 1,
+        });
+        let uniform = wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST;
+        let frame_buffer = buffer(gpu, "form3d-view frame", FRAME_BYTES, uniform);
+        let frame_bind = bind(gpu, &frame_layout, &frame_buffer, FRAME_BYTES);
+        let pick_frame_buffer = buffer(gpu, "form3d-view pick frame", FRAME_BYTES, uniform);
+        let pick_frame_bind = bind(gpu, &frame_layout, &pick_frame_buffer, FRAME_BYTES);
+        let object_stride = OBJECT_BYTES.next_multiple_of(device.limits().min_uniform_buffer_offset_alignment as u64);
+        let object_capacity = 16;
+        let object_buffer = buffer(gpu, "form3d-view objects", object_stride * object_capacity as u64, uniform);
+        let object_bind = bind(gpu, &object_layout, &object_buffer, OBJECT_BYTES);
+        let pick_tex = texture(gpu, "form3d-view pick", (1, 1), PICK, 1, wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC);
+        let pick_depth = texture(gpu, "form3d-view pick depth", (1, 1), DEPTH, 1, wgpu::TextureUsages::RENDER_ATTACHMENT);
+        let pick_target = PickTarget {
+            view: pick_tex.create_view(&Default::default()),
+            texture: pick_tex,
+            depth: pick_depth.create_view(&Default::default()),
+            readback: buffer(gpu, "form3d-view pick readback", ROW_ALIGN as u64, wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ),
+        };
+        Viewport {
+            style,
+            samples_wanted: if options.msaa >= 4 { 4 } else { 1 },
+            object_layout,
+            mesh_layout,
+            flat_layout,
+            mesh_module,
+            grid_module,
+            lines_module,
+            pipelines: HashMap::new(),
+            pick_pipeline,
+            frame_buffer,
+            frame_bind,
+            pick_frame_buffer,
+            pick_frame_bind,
+            object_stride,
+            object_capacity,
+            object_buffer,
+            object_bind,
+            meshes: HashMap::new(),
+            lines: HashMap::new(),
+            targets: None,
+            offscreen: None,
+            pick_target,
+        }
+    }
+
+    fn samples_for(&self, gpu: &Gpu, format: wgpu::TextureFormat) -> u32 {
+        let ok = |f: wgpu::TextureFormat| gpu.adapter().get_texture_format_features(f).flags.sample_count_supported(self.samples_wanted);
+        if self.samples_wanted > 1 && ok(format) && ok(DEPTH) {
+            self.samples_wanted
+        } else {
+            1
+        }
+    }
+
+    fn ensure_pipelines(&mut self, gpu: &Gpu, format: wgpu::TextureFormat, samples: u32) {
+        if self.pipelines.contains_key(&(format, samples)) {
+            return;
+        }
+        let tri = wgpu::PrimitiveTopology::TriangleList;
+        let mesh = pipeline(gpu, PipelineSpec {
+            label: "form3d-view surface",
+            layout: &self.mesh_layout,
+            module: &self.mesh_module,
+            vs: "vs_mesh",
+            fs: "fs_mesh",
+            buffers: &layouts(true),
+            topology: tri,
+            cull: None,
+            depth: depth_state(true, wgpu::CompareFunction::Less),
+            target: color_target(format, None),
+            samples,
+        });
+        let outline = pipeline(gpu, PipelineSpec {
+            label: "form3d-view outline",
+            layout: &self.mesh_layout,
+            module: &self.mesh_module,
+            vs: "vs_outline",
+            fs: "fs_outline",
+            buffers: &layouts(false),
+            topology: tri,
+            cull: Some(wgpu::Face::Front),
+            depth: depth_state(false, wgpu::CompareFunction::LessEqual),
+            target: color_target(format, None),
+            samples,
+        });
+        let grid = pipeline(gpu, PipelineSpec {
+            label: "form3d-view grid",
+            layout: &self.flat_layout,
+            module: &self.grid_module,
+            vs: "vs_grid",
+            fs: "fs_grid",
+            buffers: &[],
+            topology: tri,
+            cull: None,
+            depth: depth_state(false, wgpu::CompareFunction::LessEqual),
+            target: color_target(format, premultiplied()),
+            samples,
+        });
+        let line_layout = [Some(wgpu::VertexBufferLayout { array_stride: LINE_STRIDE, step_mode: wgpu::VertexStepMode::Vertex, attributes: &LINE })];
+        let lines = pipeline(gpu, PipelineSpec {
+            label: "form3d-view lines",
+            layout: &self.flat_layout,
+            module: &self.lines_module,
+            vs: "vs_line",
+            fs: "fs_line",
+            buffers: &line_layout,
+            topology: wgpu::PrimitiveTopology::LineList,
+            cull: None,
+            depth: depth_state(true, wgpu::CompareFunction::LessEqual),
+            target: color_target(format, premultiplied()),
+            samples,
+        });
+        self.pipelines.insert((format, samples), Pipelines { mesh, outline, grid, lines });
+    }
+
+    fn ensure_targets(&mut self, gpu: &Gpu, width: u32, height: u32, format: wgpu::TextureFormat, samples: u32) {
+        let key = (width, height, format, samples);
+        if self.targets.as_ref().is_some_and(|t| t.key == key) {
+            return;
+        }
+        let attach = wgpu::TextureUsages::RENDER_ATTACHMENT;
+        let color = (samples > 1).then(|| texture(gpu, "form3d-view colour", (width, height), format, samples, attach).create_view(&Default::default()));
+        let depth = texture(gpu, "form3d-view depth", (width, height), DEPTH, samples, attach).create_view(&Default::default());
+        self.targets = Some(Targets { key, color, depth });
+    }
+
+    fn upload_mesh(gpu: &Gpu, mesh: &MeshData, revision: u64, old: Option<GpuMesh>) -> GpuMesh {
+        let uvs: Vec<[f32; 2]> = if mesh.uvs.len() == mesh.positions.len() { mesh.uvs.clone() } else { vec![[0.0; 2]; mesh.positions.len()] };
+        let vertex = wgpu::BufferUsages::VERTEX;
+        if let Some(g) = old.filter(|g| g.vertices == mesh.positions.len() && g.indices == mesh.indices.len()) {
+            let q = gpu.queue();
+            if !mesh.positions.is_empty() {
+                q.write_buffer(&g.positions, 0, &floats(&mesh.positions));
+                q.write_buffer(&g.normals, 0, &floats(&mesh.normals));
+                q.write_buffer(&g.uvs, 0, &floats(&uvs));
+            }
+            if !mesh.indices.is_empty() {
+                q.write_buffer(&g.index, 0, &words(&mesh.indices));
+            }
+            return GpuMesh { revision, ..g };
+        }
+        GpuMesh {
+            revision,
+            vertices: mesh.positions.len(),
+            indices: mesh.indices.len(),
+            positions: data_buffer(gpu, "form3d-view positions", &floats(&mesh.positions), vertex),
+            normals: data_buffer(gpu, "form3d-view normals", &floats(&mesh.normals), vertex),
+            uvs: data_buffer(gpu, "form3d-view uvs", &floats(&uvs), vertex),
+            index: data_buffer(gpu, "form3d-view indices", &words(&mesh.indices), wgpu::BufferUsages::INDEX),
+        }
+    }
+
+    fn sync(&mut self, gpu: &Gpu, scene: &Scene) {
+        self.meshes.retain(|id, _| scene.object(*id).is_some());
+        for (id, object) in scene.objects() {
+            if self.meshes.get(&id).is_some_and(|g| g.revision == object.revision) {
+                continue;
+            }
+            let old = self.meshes.remove(&id);
+            self.meshes.insert(id, Viewport::upload_mesh(gpu, &object.mesh, object.revision, old));
+        }
+        let live: Vec<StrandsId> = scene.strands().map(|(id, _)| id).collect();
+        self.lines.retain(|id, _| live.contains(id));
+        for (id, strands) in scene.strands() {
+            if self.lines.get(&id).is_some_and(|g| g.revision == strands.revision) {
+                continue;
+            }
+            let (bytes, count) = line_bytes(strands);
+            let reuse = self.lines.remove(&id).and_then(|g| g.buffer).filter(|b| b.size() >= bytes.len() as u64);
+            let buffer = match reuse {
+                Some(b) if !bytes.is_empty() => {
+                    gpu.queue().write_buffer(&b, 0, &bytes);
+                    Some(b)
+                }
+                _ if !bytes.is_empty() => Some(data_buffer(gpu, "form3d-view strands", &bytes, wgpu::BufferUsages::VERTEX)),
+                _ => None,
+            };
+            self.lines.insert(id, GpuLines { revision: strands.revision, buffer, count });
+        }
+    }
+
+    fn frame_bytes(&self, camera: &Camera, view_proj: Mat4, width: u32, height: u32, encode: bool) -> Vec<u8> {
+        let s = &self.style;
+        let st = &s.studio;
+        let dir = |d: [f32; 3]| -> Vec4 {
+            let d = Vec3::from(d).normalize_or_zero();
+            let w = if st.follow_camera { camera.right() * d.x + camera.up() * d.y + camera.back() * d.z } else { d };
+            w.extend(0.0)
+        };
+        let eye = camera.eye();
+        let mut b = Bytes::default();
+        b.mat4(&view_proj)
+            .vec4(eye.extend(1.0))
+            .vec4(camera.forward().extend(0.0))
+            .vec4(Vec4::new(width as f32, height as f32, if camera.orthographic { 1.0 } else { 0.0 }, if encode { 1.0 } else { 0.0 }))
+            .vec4(dir(st.key.direction))
+            .rgb(st.key.color.scaled(st.key.intensity), 0.0)
+            .vec4(dir(st.fill.direction))
+            .rgb(st.fill.color.scaled(st.fill.intensity), 0.0)
+            .vec4(dir(st.rim.direction))
+            .rgb(st.rim.color.scaled(st.rim.intensity), 0.0)
+            .rgb(st.sky.linear(), st.environment)
+            .rgb(st.horizon.linear(), st.exposure)
+            .rgb(st.ground.linear(), 0.0)
+            .rgb(s.grid_minor.linear(), s.grid_spacing)
+            .rgb(s.grid_major.linear(), s.grid_extent)
+            .rgb(s.axis_x.linear(), 0.0)
+            .rgb(s.axis_z.linear(), 0.0);
+        let snap = (s.grid_spacing * s.grid_major_every).max(1e-4);
+        let center = (camera.target / snap).round() * snap;
+        b.vec4(Vec4::new(center.x, center.z, s.grid_opacity, s.grid_major_every));
+        b.pad_to(FRAME_BYTES as usize);
+        b.0
+    }
+
+    fn objects(&mut self, gpu: &Gpu, scene: &Scene) -> Vec<Draw> {
+        let s = &self.style;
+        let mut bytes = Vec::new();
+        let mut draws = Vec::new();
+        for (id, object) in scene.objects().filter(|(_, o)| o.visible) {
+            let m = &object.material;
+            let (highlight, amount, width) = if scene.is_selected(id) {
+                (s.selection, 1.0, s.outline_px)
+            } else if scene.hover() == Some(id) {
+                (s.hover, 0.6, s.hover_outline_px)
+            } else {
+                (s.selection, 0.0, 0.0)
+            };
+            let mut b = Bytes::default();
+            b.mat4(&object.transform)
+                .mat4(&object.transform.inverse().transpose())
+                .rgb(m.base_color.linear(), m.metallic)
+                .vec4(Vec4::new(m.roughness, m.reflectance, width, m.uv_checker))
+                .rgb(m.emissive.scaled(m.emissive_strength), 0.0)
+                .rgb(highlight.linear(), amount)
+                .u32(if object.pickable { id } else { 0 })
+                .u32(0)
+                .u32(0)
+                .u32(0)
+                .pad_to(self.object_stride as usize);
+            draws.push(Draw { id, offset: bytes.len() as u32, outline: amount > 0.0 && width > 0.0 });
+            bytes.extend_from_slice(&b.0);
+        }
+        if draws.len() > self.object_capacity {
+            self.object_capacity = draws.len().next_power_of_two();
+            self.object_buffer = buffer(gpu, "form3d-view objects", self.object_stride * self.object_capacity as u64, wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST);
+            self.object_bind = bind(gpu, &self.object_layout, &self.object_buffer, OBJECT_BYTES);
+        }
+        if !bytes.is_empty() {
+            gpu.queue().write_buffer(&self.object_buffer, 0, &bytes);
+        }
+        draws
+    }
+
+    fn draw_mesh<'p>(&'p self, pass: &mut wgpu::RenderPass<'p>, draw: &Draw, with_uv: bool) -> bool {
+        let Some(g) = self.meshes.get(&draw.id).filter(|g| g.indices > 0) else { return false };
+        pass.set_bind_group(1, &self.object_bind, &[draw.offset]);
+        pass.set_vertex_buffer(0, g.positions.slice(..));
+        pass.set_vertex_buffer(1, g.normals.slice(..));
+        if with_uv {
+            pass.set_vertex_buffer(2, g.uvs.slice(..));
+        }
+        pass.set_index_buffer(g.index.slice(..), wgpu::IndexFormat::Uint32);
+        pass.draw_indexed(0..g.indices as u32, 0, 0..1);
+        true
+    }
+
+    /// Records the frame into `encoder`, drawing into `target` (a `format` texture of `width` by `height`).
+    pub fn encode(&mut self, gpu: &Gpu, encoder: &mut wgpu::CommandEncoder, target: &wgpu::TextureView, format: wgpu::TextureFormat, width: u32, height: u32, scene: &Scene, camera: &Camera) {
+        let (width, height) = (width.max(1), height.max(1));
+        let samples = self.samples_for(gpu, format);
+        self.ensure_pipelines(gpu, format, samples);
+        self.ensure_targets(gpu, width, height, format, samples);
+        self.sync(gpu, scene);
+        let view_proj = camera.view_projection(width as f32 / height as f32);
+        let frame = self.frame_bytes(camera, view_proj, width, height, !format.is_srgb());
+        gpu.queue().write_buffer(&self.frame_buffer, 0, &frame);
+        let draws = self.objects(gpu, scene);
+        let (Some(pipes), Some(targets)) = (self.pipelines.get(&(format, samples)), self.targets.as_ref()) else { return };
+        let bg = if format.is_srgb() { self.style.background.linear() } else { self.style.background.0 };
+        let a = self.style.background_alpha.clamp(0.0, 1.0) as f64;
+        let clear = wgpu::Color { r: bg[0] as f64 * a, g: bg[1] as f64 * a, b: bg[2] as f64 * a, a };
+        let (view, resolve) = match &targets.color {
+            Some(msaa) => (msaa, Some(target)),
+            None => (target, None),
+        };
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("form3d-view frame"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view,
+                depth_slice: None,
+                resolve_target: resolve,
+                ops: wgpu::Operations { load: wgpu::LoadOp::Clear(clear), store: if resolve.is_some() { wgpu::StoreOp::Discard } else { wgpu::StoreOp::Store } },
+            })],
+            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                view: &targets.depth,
+                depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(1.0), store: wgpu::StoreOp::Discard }),
+                stencil_ops: None,
+            }),
+            ..Default::default()
+        });
+        pass.set_bind_group(0, &self.frame_bind, &[]);
+        pass.set_pipeline(&pipes.mesh);
+        for d in &draws {
+            self.draw_mesh(&mut pass, d, true);
+        }
+        pass.set_pipeline(&pipes.outline);
+        for d in draws.iter().filter(|d| d.outline) {
+            self.draw_mesh(&mut pass, d, false);
+        }
+        pass.set_pipeline(&pipes.lines);
+        for (id, _) in scene.strands().filter(|(_, s)| s.visible) {
+            if let Some(GpuLines { buffer: Some(b), count, .. }) = self.lines.get(&id) {
+                pass.set_vertex_buffer(0, b.slice(..));
+                pass.draw(0..*count, 0..1);
+            }
+        }
+        if self.style.show_grid {
+            pass.set_pipeline(&pipes.grid);
+            pass.draw(0..6, 0..1);
+        }
+    }
+
+    /// Draws into any texture view the app owns and submits.
+    pub fn render_view(&mut self, gpu: &Gpu, target: &wgpu::TextureView, format: wgpu::TextureFormat, width: u32, height: u32, scene: &Scene, camera: &Camera) {
+        let mut encoder = gpu.device().create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("form3d-view") });
+        self.encode(gpu, &mut encoder, target, format, width, height, scene, camera);
+        gpu.queue().submit([encoder.finish()]);
+    }
+
+    /// Draws a frame into the window surface and presents it. False when no frame was shown (the window is hidden,
+    /// or the surface was out of date and has been configured again for the next frame).
+    pub fn render_surface(&mut self, gpu: &Gpu, surface: &WindowSurface, scene: &Scene, camera: &Camera) -> Result<bool> {
+        let frame = match surface.surface.get_current_texture() {
+            wgpu::CurrentSurfaceTexture::Success(t) | wgpu::CurrentSurfaceTexture::Suboptimal(t) => t,
+            wgpu::CurrentSurfaceTexture::Timeout | wgpu::CurrentSurfaceTexture::Occluded => return Ok(false),
+            wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => {
+                surface.reconfigure(gpu);
+                return Ok(false);
+            }
+            other => return Err(Error::Surface(format!("{other:?}"))),
+        };
+        let view = frame.texture.create_view(&Default::default());
+        let (w, h) = surface.size();
+        self.render_view(gpu, &view, surface.format(), w, h, scene, camera);
+        gpu.queue().present(frame);
+        Ok(true)
+    }
+
+    /// Draws a frame offscreen and reads it back as RGBA, for a shell that hands frames to its web view.
+    pub fn render_rgba(&mut self, gpu: &Gpu, scene: &Scene, camera: &Camera, width: u32, height: u32) -> Result<Frame> {
+        let (width, height) = (width.max(1), height.max(1));
+        let row = (width * 4).next_multiple_of(ROW_ALIGN);
+        if self.offscreen.as_ref().is_none_or(|o| o.size != (width, height)) {
+            let t = texture(gpu, "form3d-view offscreen", (width, height), OFFSCREEN, 1, wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC);
+            self.offscreen = Some(Offscreen {
+                size: (width, height),
+                view: t.create_view(&Default::default()),
+                texture: t,
+                readback: buffer(gpu, "form3d-view readback", row as u64 * height as u64, wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ),
+            });
+        }
+        let Some(off) = self.offscreen.take() else { return Err(Error::Readback("no offscreen target".into())) };
+        let mut encoder = gpu.device().create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("form3d-view offscreen") });
+        self.encode(gpu, &mut encoder, &off.view, OFFSCREEN, width, height, scene, camera);
+        encoder.copy_texture_to_buffer(
+            wgpu::TexelCopyTextureInfo { texture: &off.texture, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
+            wgpu::TexelCopyBufferInfo { buffer: &off.readback, layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(row), rows_per_image: Some(height) } },
+            wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+        );
+        gpu.queue().submit([encoder.finish()]);
+        let read = read_back(gpu, &off.readback);
+        let out = read.map(|bytes| {
+            let mut rgba = Vec::with_capacity((width * height * 4) as usize);
+            for y in 0..height as usize {
+                let start = y * row as usize;
+                rgba.extend_from_slice(&bytes[start..start + width as usize * 4]);
+            }
+            Frame { width, height, rgba }
+        });
+        self.offscreen = Some(off);
+        out
+    }
+
+    /// The object and triangle under pixel `(x, y)` of a `width` by `height` view, origin top left, from a
+    /// one-pixel depth pass; None over empty space or an object that is not pickable.
+    pub fn pick(&mut self, gpu: &Gpu, scene: &Scene, camera: &Camera, x: f32, y: f32, width: u32, height: u32) -> Result<Option<Pick>> {
+        let (w, h) = (width.max(1) as f32, height.max(1) as f32);
+        if !(0.0..w).contains(&x) || !(0.0..h).contains(&y) {
+            return Ok(None);
+        }
+        self.sync(gpu, scene);
+        let view_proj = pick_matrix(x, y, w, h) * camera.view_projection(w / h);
+        let frame = self.frame_bytes(camera, view_proj, width, height, false);
+        gpu.queue().write_buffer(&self.pick_frame_buffer, 0, &frame);
+        let draws = self.objects(gpu, scene);
+        let mut encoder = gpu.device().create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("form3d-view pick") });
+        {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("form3d-view pick"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &self.pick_target.view,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT), store: wgpu::StoreOp::Store },
+                })],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: &self.pick_target.depth,
+                    depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(1.0), store: wgpu::StoreOp::Discard }),
+                    stencil_ops: None,
+                }),
+                ..Default::default()
+            });
+            pass.set_bind_group(0, &self.pick_frame_bind, &[]);
+            pass.set_pipeline(&self.pick_pipeline);
+            for d in &draws {
+                self.draw_mesh(&mut pass, d, true);
+            }
+        }
+        encoder.copy_texture_to_buffer(
+            wgpu::TexelCopyTextureInfo { texture: &self.pick_target.texture, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
+            wgpu::TexelCopyBufferInfo { buffer: &self.pick_target.readback, layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(ROW_ALIGN), rows_per_image: Some(1) } },
+            wgpu::Extent3d { width: 1, height: 1, depth_or_array_layers: 1 },
+        );
+        gpu.queue().submit([encoder.finish()]);
+        let bytes = read_back(gpu, &self.pick_target.readback)?;
+        let id = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
+        let distance = f32::from_bits(u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]));
+        let Some(object) = scene.object(id).filter(|_| id != 0 && distance.is_finite()) else { return Ok(None) };
+        let ray = camera.ray(x + 0.5, y + 0.5, w, h);
+        let Some(triangle) = pick::triangle(&object.mesh, &object.transform, &ray, distance) else { return Ok(None) };
+        let position = (ray.origin + ray.direction * distance).to_array();
+        Ok(Some(Pick { object: id, triangle, position, distance }))
+    }
+
+    /// Drops the GPU copies and targets; the next frame rebuilds what it needs.
+    pub fn release(&mut self) {
+        self.meshes.clear();
+        self.lines.clear();
+        self.targets = None;
+        self.offscreen = None;
+    }
+}
+
+fn read_back(gpu: &Gpu, buffer: &wgpu::Buffer) -> Result<Vec<u8>> {
+    let (tx, rx) = mpsc::channel();
+    buffer.map_async(wgpu::MapMode::Read, .., move |r| {
+        let _ = tx.send(r);
+    });
+    gpu.wait()?;
+    match rx.recv() {
+        Ok(Ok(())) => {}
+        Ok(Err(e)) => return Err(Error::Readback(e.to_string())),
+        Err(e) => return Err(Error::Readback(e.to_string())),
+    }
+    let bytes = buffer.get_mapped_range(..).map_err(|e| Error::Readback(format!("{e:?}")))?.to_vec();
+    buffer.unmap();
+    Ok(bytes)
+}

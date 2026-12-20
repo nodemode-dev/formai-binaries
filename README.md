@@ -20,8 +20,8 @@ libraries:
   strings, as TypeScript source under Apache-2.0. See [formvector](#formvector)
   below and its page, [`formvector/`](formvector/README.md).
 - **form3d**, the 3D Rust engine the 3D apps share: FormRig's document,
-  skinning, weights, controls, face and morph crates, as Rust source under
-  Apache-2.0. See [form3d](#form3d) below and its page, [`form3d/`](form3d/README.md).
+  skinning, weights, controls, face and morph crates, and the family's wgpu
+  viewport `form3d-view`, as Rust source under Apache-2.0. See [form3d](#form3d) below and its page, [`form3d/`](form3d/README.md).
 
 A dependency another Form app needs later gets its own folder and its own
 release tags here in the same way.
@@ -203,8 +203,9 @@ the release, refusing a release that exists. How to cut a version is in
 `form3d/` holds the 3D Rust engine the Form apps with characters share:
 FormRig's `frg-core`, `frg-drive`, `frg-skin`, `frg-weights`, `frg-control`,
 `frg-face`, `frg-facefit` and `frg-morph`, with `frg-anim`, `frg-analyze` and
-`frg-rig`, which they need, as one Cargo workspace under FormRig's crate names.
-It holds no C code, no build script and no I/O. It is source, not a build,
+`frg-rig`, which they need, as one Cargo workspace under FormRig's crate names,
+and `form3d-view`, the real-time 3D viewport on wgpu (since 0.2.0). It holds no
+C code and no build script; only `form3d-view` does I/O, to the GPU. It is source, not a build,
 and it is published like formvector: the tag `form3d-<version>` carries
 `form3d-<version>.tar`, uncompressed (one top folder `form3d-<version>/` with
 the workspace, its `Cargo.lock`, the crates, `LICENSE`, `NOTICE.md` and

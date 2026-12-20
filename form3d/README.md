@@ -1,6 +1,6 @@
 # form3d
 
-The shared 3D Rust engine of the Form family: FormRig's document model, skinning, auto weights, weight editing, controls and IK, face rig, face template fitting and morph tools, as one Cargo workspace that the 3D apps build against, so a rig, a skin or a face made in one app means the same in every other. It is FormRig's own code, moved here unchanged so every Form app with characters uses the same crates and the same behaviour. Like formvector it is source, not a program; it is published the same way, as a release archive each app downloads and checks against a SHA-256 record it carries.
+The shared 3D Rust engine of the Form family: FormRig's document model, skinning, auto weights, weight editing, controls and IK, face rig, face template fitting and morph tools, as one Cargo workspace that the 3D apps build against, so a rig, a skin or a face made in one app means the same in every other. It began as FormRig's own code, moved here unchanged so every Form app with characters uses the same crates and the same behaviour, and it is now where those crates live: FormRig builds from the pack like the other apps. Since 0.2.0 it also carries `form3d-view`, the family's real-time 3D viewport. Like formvector it is source, not a program; it is published the same way, as a release archive each app downloads and checks against a SHA-256 record it carries.
 
 Git holds the source. The release archive lives on the [releases](https://github.com/nodemode-dev/formai-binaries/releases) page under the tag `form3d-<version>`.
 
@@ -23,10 +23,11 @@ A published tag is never replaced; a change goes out as a new version.
 | `frg-facefit` | fitting the bundled face template onto a head and transferring its 53 ARKit expression shapes, visemes and look shapes |
 | `frg-morph` | morph tools: editing, regions, symmetry, links, the morph graph, brushes on morphs and their storage |
 | `frg-anim`, `frg-analyze`, `frg-rig` | what the crates above need: clips, BVH and ASF/AMC read from text, sampling and range of motion; mesh analysis, orientation and fixes; skeleton templates for humans and creatures, building from markers and editing |
+| `form3d-view` | the family's real-time 3D viewport on wgpu: device and window surface or offscreen frames, meshes and skinned meshes posed by `frg-drive`, a physically based studio look, grid and axes, selection and hover outlines, orbit, pan, zoom, frame, turntable and fly cameras, hair-guide strands, depth picking of object and triangle, RGBA readback. Its README says how frames reach a Tauri window on each platform |
 
-The crates keep FormRig's names and FormRig's crate version (0.17.1), so FormRig switches to form3d by changing only the paths in its workspace table, and `ENGINE_VERSION` stays what FormRig reports. FormRig's `frg-io` (which builds the ufbx C library), `frg-ai`, `frg-commands`, `frg-py` and its other app crates are not here: an app keeps its own file formats, commands and bindings.
+The `frg-*` crates keep FormRig's names and FormRig's crate version (0.17.1), so FormRig switches to form3d by changing only the paths in its workspace table, and `ENGINE_VERSION` stays what FormRig reports. FormRig's `frg-io` (which builds the ufbx C library), `frg-ai`, `frg-commands`, `frg-py` and its other app crates are not here: an app keeps its own file formats, commands and bindings. `form3d-view` is form3d's own and carries the pack version it last changed in (0.2.0).
 
-The crates hold no C code, no build script and no I/O, and every crate builds for `wasm32-unknown-unknown`.
+The crates hold no C code and no build script, and every crate builds for `wasm32-unknown-unknown`. Only `form3d-view` does I/O, to the GPU through wgpu (Vulkan, Metal, Direct3D 12 and GL; no WebGL or WebGPU backend is enabled, so on `wasm32` it builds with no backend).
 
 ## Layout
 
@@ -34,10 +35,10 @@ The paths below are relative to `form3d/`.
 
 | Path | What it is |
 | --- | --- |
-| `Cargo.toml` | the workspace: members `crates/*`, the package fields the crates inherit, the dependency table (the crates by path, and glam, serde and serde_json), FormRig's profiles, and `[workspace.metadata.form3d] version`, the pack's version |
+| `Cargo.toml` | the workspace: members `crates/*`, the package fields the crates inherit, the dependency table (the crates by path, and glam, serde, serde_json and wgpu), FormRig's profiles, and `[workspace.metadata.form3d] version`, the pack's version |
 | `Cargo.lock` | the crates.io versions, the same as FormRig's `native/Cargo.lock` at the extraction |
 | `rust-toolchain.toml` | Rust 1.99.1, FormRig's |
-| `crates/<name>/` | each crate's `Cargo.toml`, `src/` and, for `frg-facefit`, `assets/` (`ict_face.bin`, `mappings.json`, `CREDITS.md`) |
+| `crates/<name>/` | each crate's `Cargo.toml`, `src/` and, for `frg-facefit`, `assets/` (`ict_face.bin`, `mappings.json`, `CREDITS.md`); for `form3d-view`, `src/shaders/*.wgsl`, `examples/studio.rs` and its `README.md` |
 | `LICENSE`, `NOTICE.md`, `THIRD-PARTY-NOTICES.txt` | Apache-2.0, where the code comes from, and the ICT-FaceKit notice and change list with the crates.io licences |
 | `CLAUDE.md` | the rules for changing the crates, with FormRig's deformer patent guardrails |
 | `pack.py` | packs the archive from a commit and writes the record, `SHA256SUMS` and the release notes |
@@ -84,22 +85,26 @@ The paths below are relative to `form3d/`.
 
 ```
 cd form3d && cargo check --workspace --locked
+cd form3d && cargo check --workspace --locked --target wasm32-unknown-unknown
+cd form3d && cargo run -p form3d-view --release --example studio -- /tmp/form3d-view.png
 python3 form3d/pack.py --check
 ```
+
+The example needs an adapter; a machine with no GPU uses Mesa's llvmpipe through the GL backend.
 
 `pack.py` refuses a build script, C or C++ source, a path dependency, `#[path]` or include that leaves the folder, a registry dependency it does not name, and a locked package with no licence row.
 
 ## Cutting a new version
 
-1. Change the source on a branch. While FormRig is where the crates are developed, copy the changed files from a FormRig commit unchanged and name that commit in `HASHOUT_LOG.md`.
+1. Change the source on a branch of formai-binaries. form3d is the single source of truth for its crates (FormRig removed its copies in 0.18.0), so every change to a pack crate is made here, in `form3d/`, through its own pull request; no app edits a copy.
 2. Bump `[workspace.metadata.form3d] version` in `Cargo.toml` (minor for features or a breaking change, patch for fixes); bump `[workspace.package] version` only when the crates take a new FormRig engine version. Add the `CHANGELOG.md` section and a `HASHOUT_LOG.md` entry. A new crates.io dependency also needs its rows in `NOTICE.md`, `THIRD-PARTY-NOTICES.txt` and `pack.py`'s licence table.
 3. Run `cargo check --workspace --locked` (after `cargo update -p <crate>` for a new dependency), commit, then run `python3 form3d/pack.py`. It packs the committed tree (never uncommitted files), writes `records/form3d-<version>.json` and puts the archive in `form3d/dist/`. Commit the record last, as `chore(release): form3d <version>`. The record is outside the archive, so committing it does not change the archive.
 4. Open a pull request. The `form3d` workflow checks the workspace and checks the record against a fresh pack.
 5. After the merge, push the tag `form3d-<version>` on the merge commit. The workflow checks the tag against `Cargo.toml`, refuses if that release exists, checks the record again, and publishes the archive, the record and `SHA256SUMS`.
-6. Copy the record into each app through a pull request, so the app pins the new hash.
+6. Each app (FormRig, FormSculpt, FormFabric, FormShot, FormCharacter) takes the new version in its own release: it updates the record it carries and the version its workspace pins (`vendor/form3d-<version>/` paths), so it builds against the new hash.
 
 The archive is reproducible: the same commit gives the same bytes and the same SHA-256 (entries sorted, times, owners and groups 0, files 0644, folders 0755). It is an uncompressed tar for the same reason as formvector's: gzip's bytes depend on the zlib that writes them.
 
 ## Licence
 
-Apache-2.0 (`LICENSE` in this folder), Copyright 2026 NodeAgentc, Inc. The crates come from FormRig, the same owner. The one piece of third-party material inside is the face template `crates/frg-facefit/assets/ict_face.bin`, derived from ICT-FaceKit Light (MIT, Copyright (c) 2020 USC Institute for Creative Technologies); its notice and change list are in `THIRD-PARTY-NOTICES.txt`. The crates.io dependencies (glam, serde and serde_json with what they need, MIT or Apache-2.0) are downloaded by cargo and are not inside the archive.
+Apache-2.0 (`LICENSE` in this folder), Copyright 2026 NodeAgentc, Inc. The `frg-*` crates come from FormRig and `form3d-view` was written here, both by the same owner. The one piece of third-party material inside is the face template `crates/frg-facefit/assets/ict_face.bin`, derived from ICT-FaceKit Light (MIT, Copyright (c) 2020 USC Institute for Creative Technologies); its notice and change list are in `THIRD-PARTY-NOTICES.txt`. The crates.io dependencies (glam, serde and serde_json with what they need, and wgpu with what it needs for `form3d-view`; MIT, Apache-2.0, Zlib, ISC or BSD, listed with versions in `THIRD-PARTY-NOTICES.txt`) are downloaded by cargo and are not inside the archive.

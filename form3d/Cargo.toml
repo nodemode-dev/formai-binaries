@@ -11,7 +11,7 @@ rust-version = "1.88"
 publish = false
 
 [workspace.metadata.form3d]
-version = "0.1.0"
+version = "0.2.0"
 origin = "nodemode-dev/formrig native/crates at ed87c64"
 
 [workspace.dependencies]
@@ -26,9 +26,11 @@ frg-control = { path = "crates/frg-control" }
 frg-face = { path = "crates/frg-face" }
 frg-facefit = { path = "crates/frg-facefit" }
 frg-morph = { path = "crates/frg-morph" }
+form3d-view = { path = "crates/form3d-view" }
 glam = "0.34"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
+wgpu = { version = "=30.0.1", default-features = false, features = ["std", "wgsl", "vulkan", "metal", "dx12", "gles"] }
 
 [profile.release]
 codegen-units = 1

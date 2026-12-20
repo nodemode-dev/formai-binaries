@@ -10,6 +10,7 @@ form3d/
 ├── Cargo.lock            crates.io versions pinned to FormRig's native/Cargo.lock
 ├── rust-toolchain.toml   Rust 1.99.1, FormRig's
 ├── crates/               FormRig's crates, unchanged, without their tests
+│   └── form3d-view/      form3d's own wgpu viewport: src/, src/shaders/*.wgsl, examples/studio.rs, README.md
 ├── pack.py               the archive, the record, SHA256SUMS, release notes
 ├── records/              form3d-<version>.json
 ├── LICENSE, NOTICE.md, THIRD-PARTY-NOTICES.txt, CLAUDE.md, README.md, CHANGELOG.md, HASHOUT_LOG.md
@@ -18,13 +19,21 @@ form3d/
 ## Table of contents
 
 - the pack as a whole · where it comes from; which crates; why the crates keep version 0.17.1; why the tests stay in FormRig
-- Cargo.toml · the pack's version in workspace metadata
-- Cargo.lock · versions pinned to FormRig's
-- pack.py · what it refuses; a reproducible archive from a commit
-- NOTICE.md, THIRD-PARTY-NOTICES.txt · what travels
+- crates/form3d-view · which presentation path and why; wgpu 30 and its features; skinning only through frg-drive; the shading; picking; uniforms and uploads; what is not there yet
+- Cargo.toml · wgpu in the table; the pack's version in workspace metadata
+- Cargo.lock · wgpu's packages added, FormRig's pins kept; versions pinned to FormRig's
+- pack.py · widened for wgpu; what it refuses; a reproducible archive from a commit
+- NOTICE.md, THIRD-PARTY-NOTICES.txt · the viewport's crates; what travels
 - .github/workflows/form3d.yml · the toolchain from rust-toolchain.toml, no secrets
 
 ## the pack as a whole
+
+### the single source of truth
+- refers-to: CLAUDE.md :: Where the code comes from; README.md :: Cutting a new version
+- kind: decision
+- logged: v0.2.0 · 2026-12-20
+
+The lead's decision for 0.2.0: form3d is the single source of truth for its crates. FormRig 0.18.0 removed its copies and builds from the pack, so the 0.1.0 guidance (change in FormRig first, copy here file by file) no longer holds. A change to any pack crate is made in `formai-binaries/form3d` through its own pull request, the pack takes a new version, and each app (FormRig, FormSculpt, FormFabric, FormShot, FormCharacter) takes it by updating its carried record and pinned version in its own release. Law 9 (FormRig's law 13) is unchanged. `origin` in the workspace metadata still names ed87c64, where the `frg-*` crates were extracted.
 
 ### where it comes from
 - refers-to: crates/**
@@ -54,7 +63,65 @@ The eight named crates need three more FormRig crates: `frg-drive` and `frg-cont
 
 Each FormRig crate has a `tests/` folder, and seven of them reach `frg-core/tests/support/humanoid.rs` through `#[path]`. They are FormRig's tests and keep running there (the FormRig addendum: units FormRig already has keep FormRig's own tests); the family rule is that no test is added to a repository unless the owner asks. `cargo check --workspace` does not need them, and no crate has dev-dependencies. If the owner wants them here, they copy over unchanged with the support folder and still resolve.
 
+## crates/form3d-view
+
+### which presentation path and why
+- refers-to: crates/form3d-view/src/surface.rs, src/render.rs :: render_surface, render_rgba, render_view
+- kind: decision
+- logged: v0.2.0 · 2026-12-20
+
+Read on 20 December 2026: FormShot never puts wgpu frames into its Tauri window. Its tracer renders in the engine process, the frontend fetches each frame as an image from `/api/render/frame` and draws it on a 2D canvas; its interactive preview is a WebGL2 rasteriser in TypeScript and its browser build runs the tracer through WebGPU (`fsh-wasm`); its shell links no wgpu. FormCharacter's shell is one opaque `WebviewWindow` on the backend's URL with a Python sidecar and no native view. Decision 4 rules out WebGPU in the web view (WebKitGTK has none) and the family rules out WebGL and three.js. So form3d-view supports both remaining paths behind one `Viewport`: a native child surface under a transparent web view (`WindowSurface`, from a raw-window-handle or raw handles the shell owns; macOS child `NSView`/`CAMetalLayer` under `WKWebView`, Windows child `HWND` under WebView2) and frames handed to the web view (`render_rgba`, premultiplied sRGB RGBA8 rows), which is the Linux path because GTK 3 gives no Wayland subsurface for a foreign surface and WebKitGTK transparency over native children differs by compositor; it is also the fallback everywhere and the path for thumbnails. The window embedding itself (creating the child view, transparency, input forwarding) is the shell's work in each app; this crate only needs the handles or a size. Not yet proved on a real macOS or Windows window from this machine; only the offscreen path ran here.
+
+### wgpu 30 and its features
+- refers-to: crates/form3d-view/src/device.rs :: Gpu::request
+- kind: decision
+- logged: v0.2.0 · 2026-12-20
+
+The device asks for no features and `downlevel_webgl2_defaults` limits raised to the adapter's resolution, so it opens on GL 3.3 or ES 3.0 class hardware and on llvmpipe; nothing in the shaders needs storage buffers, compute or primitive index. When the first adapter request fails it retries with `force_fallback_adapter`. `block_on` is a busy poll with a no-op waker: wgpu's native futures complete on the device's own polling, so no executor crate (pollster) is added. On `wasm32` the crate compiles with no backend (no `webgpu`/`webgl` feature), which keeps law 4's wasm build without adding a web path; `Gpu::open` is native only.
+
+### skinning only through frg-drive
+- refers-to: crates/form3d-view/src/scene.rs :: Scene::pose, SkinMethod
+- kind: rationale
+- logged: v0.2.0 · 2026-12-20
+
+Law 9 (FormRig's law 13) binds: `pose` calls `frg_drive::preview::evaluate` (positions and normals for lbs, dqs, blended and delta mush) and, when no morph weights are given, `frg_drive::apply` for the document's drivers. form3d-view has no skinning maths of its own and no GPU skinning. Todo: `evaluate` rebuilds the delta mush operator on every call because frg-drive keeps its builder private; a cached path belongs in frg-drive (made here, through a pack pull request), not in this crate.
+
+### the shading
+- refers-to: crates/form3d-view/src/shaders/*.wgsl, src/style.rs
+- kind: rationale
+- logged: v0.2.0 · 2026-12-20
+
+Published methods only: GGX distribution, height-correlated Smith visibility, Schlick Fresnel, Lambert diffuse, Karis's analytic environment BRDF ("Physically Based Shading on Mobile", 2014) over a sky, horizon and ground gradient as the environment term (rougher surfaces blend toward the irradiance), and Narkowicz's ACES fit for tone mapping. Three directional lights (key, fill, rim) in view space by default so the subject is lit from wherever the camera turns. Every colour is a `Style` field taken from the app's tokens as sRGB; the defaults are a dark studio. Output is written to an sRGB target; on a surface with no sRGB format the shaders encode by hand (`frame.viewport.w`). Selection and hover show as an inverted-hull outline (back faces pushed out along the normal by a pixel width in clip space) plus a rim tint; the grid is one quad on y = 0 with antialiased lines from `fwidth`, major lines every `grid_major_every`, the X and Z axes in their token colours, fading with distance and at grazing angles. No shadows yet.
+
+### picking
+- refers-to: crates/form3d-view/src/render.rs :: pick, pick_matrix; src/pick.rs :: triangle
+- kind: decision
+- logged: v0.2.0 · 2026-12-20
+
+A pick renders one pixel: the camera's projection is narrowed by a pick matrix onto that pixel and the meshes are drawn into a 1x1 `Rg32Uint` target holding the object id and the distance along the ray (bit-cast float), so no full-size id buffer and no float render target (not renderable everywhere on GLES) are needed. The triangle is then found on the CPU among that object's triangles only: the ray hit closest to the measured distance, else the triangle whose centre is nearest the depth point (a silhouette pixel). Strands are not pickable.
+
+### uniforms and uploads
+- refers-to: crates/form3d-view/src/render.rs :: objects, sync, upload_mesh; src/bytes.rs
+- kind: rationale
+- logged: v0.2.0 · 2026-12-20
+
+One frame uniform (336 bytes) and one object uniform per visible object in a dynamic-offset buffer (stride rounded to the adapter's alignment, grown by powers of two). Bytes are written by a small writer rather than bytemuck, so the crate's own dependency list stays wgpu, glam and the frg crates. A mesh is re-uploaded only when its scene revision changes, into the same buffers when the vertex and index counts match, which keeps posing free of reallocation. Strands are flattened to line segments with root-to-tip colour on the CPU when they change.
+
+### what is not there yet
+- refers-to: crates/form3d-view
+- kind: todo
+- logged: v0.2.0 · 2026-12-20
+
+Textures (the material is scalar), shadows and contact shadow, an orientation gizmo (the TypeScript UI can draw one), wireframe and X-ray modes, picking of strands and of single vertices, GPU skinning, and a turntable clock (the app calls `Camera::advance` from its frame loop). The example writes its PNG with stored deflate blocks so that no image crate is added.
+
 ## Cargo.toml
+
+### wgpu in the table
+- refers-to: Cargo.toml :: workspace.dependencies.wgpu, workspace.dependencies.form3d-view
+- kind: decision
+- logged: v0.2.0 · 2026-12-20
+
+`wgpu = "=30.0.1"`, the exact version FormShot's `fsh-render-gpu` pins, so an app that links both builds one wgpu. `default-features = false` with `std`, `wgsl`, `vulkan`, `metal`, `dx12` and `gles`: the native backends only. `webgpu` and `webgl` are off on purpose (decision 4 of the clean-room pack: no WebGPU in the web view, and the family never draws through WebGL). `parking_lot` is off; wgpu then uses std's locks, one crate fewer. `form3d-view` is in the table by path like every other crate.
 
 ### the pack's version in workspace metadata
 - refers-to: Cargo.toml :: workspace.metadata.form3d
@@ -65,6 +132,13 @@ Each FormRig crate has a `tests/` folder, and seven of them reach `frg-core/test
 
 ## Cargo.lock
 
+### wgpu's packages added, FormRig's pins kept
+- refers-to: Cargo.lock
+- kind: decision
+- logged: v0.2.0 · 2026-12-20
+
+`cargo check -p form3d-view` (without `--locked`) added 114 locked packages for every platform wgpu supports: 111 new crates, a second version of hashbrown and of jni-sys, and syn 2.0.119 (thiserror's and wasm-bindgen's derives) beside FormRig's syn 3.0.9; the twelve FormRig pins did not move, checked by comparing each name and version with the 0.1.0 lock. wgpu resolves to 30.0.1 and its own crates (wgpu-core, wgpu-hal, wgpu-types, naga) to 30.0.2, which is what FormShot's lock holds as well. Every package is MIT, Apache-2.0, Zlib, ISC or BSD-2-Clause, or a choice among them; the licence of each was read from its published `Cargo.toml`.
+
 ### versions pinned to FormRig's
 - refers-to: Cargo.lock
 - kind: decision
@@ -73,6 +147,13 @@ Each FormRig crate has a `tests/` folder, and seven of them reach `frg-core/test
 `cargo generate-lockfile` picked itoa 1.0.19, memchr 2.8.4 and syn 3.0.10; `cargo update --precise` took them back to FormRig's 1.0.18, 2.8.3 and 3.0.9, so all twelve crates.io packages are the versions FormRig's `native/Cargo.lock` has at ed87c64 and the notices name exactly what FormRig ships. An app's own lock decides what it builds with.
 
 ## pack.py
+
+### widened for wgpu
+- refers-to: pack.py :: REGISTRY, LOCKED, locked
+- kind: decision
+- logged: v0.2.0 · 2026-12-20
+
+Three narrow changes and nothing else. `REGISTRY` gains `wgpu`, the one new registry dependency the workspace table names. `LOCKED` gains a row for each of the 111 new packages with the licence its `Cargo.toml` declares (`/` written as `OR`), so the refusal of an unknown package still holds for everything else. `locked` keys a second version of a package as `"<name> <version>"` in the record's `dependencies`, because hashbrown, jni-sys and syn are locked twice and a plain name key dropped the first silently. Nothing else needed widening: the WGSL files sit inside the crate (`src/shaders/`) and are read with `include_str!`, which the existing check already accepts as long as the target is inside the archive; the example sits under `examples/` inside the crate and is packed with it; wgpu's registry crates carry build scripts, but the build-script refusal applies to the tree's own crates only, as it always did for serde.
 
 ### what it refuses
 - refers-to: pack.py :: problems, locked
@@ -89,6 +170,13 @@ formvector's pack refuses an import that leaves the folder. The Rust equivalents
 The same as formvector's: files from git at a ref, entries sorted, times, owners and groups 0, files 0644 and folders 0755, an uncompressed PAX tar. Packed: the workspace files, `README.md`, `CLAUDE.md` (so the patent guardrails travel with the code into each app's vendor folder), the notices and `crates/`. Not packed: `pack.py`, `records/`, `CHANGELOG.md` and every `HASHOUT_LOG.md`.
 
 ## NOTICE.md, THIRD-PARTY-NOTICES.txt
+
+### the viewport's crates
+- refers-to: NOTICE.md, THIRD-PARTY-NOTICES.txt :: crates from crates.io for form3d-view
+- kind: decision
+- logged: v0.2.0 · 2026-12-20
+
+NOTICE.md gains one row for the wgpu family and its platform bindings, naming the licence groups; THIRD-PARTY-NOTICES.txt gains the full table (crate, version, declared licence, the licence form3d uses it under, source) and the texts of the three crates not usable under MIT or Apache-2.0 (foldhash and slotmap, Zlib; libloading, ISC), copied from their published LICENSE files. The five Apache-2.0-only crates publish no NOTICE file, so LICENSE covers them. Unlike the twelve FormRig dependencies, the 105 MIT crates' own copyright lines are not reproduced here: none of them is inside the archive, and each app's notices generator already copies the licence file of every crate in its Cargo.lock. Todo: if the owner wants form3d's file to be complete on its own, generate the per-crate MIT texts from the registry sources in a later version.
 
 ### what travels
 - refers-to: NOTICE.md, THIRD-PARTY-NOTICES.txt
