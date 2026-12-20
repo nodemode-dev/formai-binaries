@@ -177,6 +177,50 @@ The inversion-lemma update of the plans with per-variable prior weights D = 1/si
 
 MHR's lengths: its identity does not change stature or limb lengths (the bone proportion channels do), so MHR inseam and arm length fit only as far as identity reaches; solving the `scale_*` channels needs the derivative of skinning through the parameter transform and FK, which belongs in frg-body. With proportion channels set in the prior, the Jacobian is the rest-space one (a close approximation). The semantic tape kind, the fat adjustment, CSV export and the overlay colours are the apps'. No wrist variable exists on MPFB, so a wrist pin is met only through the macros.
 
+## crates/frg-facesolve
+
+### why a new crate
+- refers-to: crates/frg-facesolve/Cargo.toml; Cargo.toml :: workspace.dependencies.frg-facesolve
+- kind: decision
+- logged: v0.4.0 · 2026-12-20
+
+The FormRig addendum (unit 4) names it `frg-facesolve`: the marker solve over a basis, the Wendland precision layer and fairing. form3d's own, starting at 0.4.0, on the workspace's frg-body, glam and serde only. Behaviour from the clean-room spec 4.3 and 4.4 and the FormSculpt plan 2.5; no Creator or MetaHuman face data, landmarks, masks or regions are used, and the code and constants are ours.
+
+### the face basis: each base's own targets, not ICT-FaceKit's identity modes
+- refers-to: crates/frg-facesolve/src/head.rs :: basis; ../form3d-bodies/convert.py :: MPFB_FACE; NOTICE.md
+- kind: decision
+- logged: v0.4.0 · 2026-12-20
+
+The brief offered two bases: the ICT-FaceKit Light identity modes (MIT) mapped onto each base's head, or a basis built from the bases' own CC0 and Apache targets. We chose the bases' own. MHR's 45 identity components (Apache-2.0, already in form3d-bodies) faded by the head mask serve MHR, and MPFB2's 264 CC0 face targets (added to form3d-bodies 0.2.0) serve MPFB2. Why: the ICT modes are not in `ict_face.bin` (FormRig left them out), so using them would add a new derived data file of about 100 modes over the ICT topology, and each mode would have to be carried onto each base through a fitted correspondence (frg-facefit's NRICP), a resampling step whose errors land in every column and must be redone when a base changes. The bases' own targets live on the base's own topology, cost no new correspondence, carry a licence already in our notices (MHR Apache-2.0, MPFB2 CC0), and MPFB2's are local by design (a nose target moves the nose), which is what marker sculpting needs. MHR's identity is global (body, face and hands in one PCA), so a marker on MHR moves the face as a whole; measured on our default MHR head, a 9 mm nose-tip drag with the forehead, bridge, eyes and ears pinned reaches about 1 mm, against 9 mm on MPFB2. The precision layer covers local MHR edits. If MHR needs local face columns later, authored region masks over the identity components (the plan's route) or the MHR expression shapes as extra columns are the next steps, and the ICT route stays open. FormRig's ICT notice is unchanged because no new ICT data is used.
+
+### markers by profile and probes
+- refers-to: crates/frg-facesolve/src/head.rs :: Head::new, landmarks, Profile
+- kind: decision
+- logged: v0.4.0 · 2026-12-20
+
+Markers are found on each base's default body instead of shipped as vertex lists, so a new base or LOD gets them without authoring. The skin is the connected part of the head-weighted vertices (mask at least 0.5) holding the top vertex, which leaves out eyeballs, teeth and tongue. The midline features come from the front profile of the head's section by x = 0 (the frontmost segment point per height bin of 2 % of the head height above the head joint), which is continuous whatever the vertex spacing; an earlier per-vertex profile failed on MPFB2, whose nose bridge has sparse rows. Features are turning points of that profile in windows in head heights, our constants: nose tip the frontmost midline point; bridge the deepest point 5 to 60 % above it; forehead the fullest 3 to 35 % above the bridge; nose base the deepest 2 to 15 % below the tip; upper lip the fullest just below; lower lip the next fullest 3 to 13 % lower; mouth line the midline vertex between the lips; chin fold and chin by the same rule. Lateral markers are frontmost (or outermost) skin vertices in boxes at fractions of the head half-width at eye level (eyes and brows 0.42, cheeks 0.58, mouth corners 0.3; nostrils, jaw angles and ears outermost in their bands), found on the left and mirrored to the nearest skin vertex on the right. Checked by eye on renders of both default heads.
+
+### the marker solve
+- refers-to: crates/frg-facesolve/src/marker.rs :: MarkerSolve, stage, drag_delta
+- kind: decision
+- logged: v0.4.0 · 2026-12-20
+
+Spec 4.3's ridge solve, with three choices of ours. Pinned markers are hard constraints, solved by the Schur complement of A_p x = 0 against the Cholesky factor of the normal matrix (with a 1e-9 relative floor so more pins than columns degrades to least squares instead of failing); a 20,000 weight would leave a residual drift, the constraint leaves about 1e-7 mm. The regulariser is the size of the whole head displacement, x^T G x with G the basis Gram matrix, plus a 2 % ridge, scaled by lambda (default 0.03) times the dragged rows' trace over G's: with a plain ridge on the coefficients, MPFB2's whole-head targets (scale, shape) were as cheap as a nose target and every drag reshaped the head; with the displacement norm, a wide column costs what it moves. The stabilising pass is the spec's: dragged markers target their remaining misfit and untouched markers the negative of their predicted motion, solved with a second factor, and the two changes add. Both factors are made once per marker set. Clamp: the basis limit (3 for MHR's unit-variance components, 1 for MPFB2's targets) unless a coefficient already was beyond it. `drag_delta` keeps the spec's mapping (unproject at the marker's depth, speed 0.01 to 1, into the head frame, depth only on the modifier); the per-region rotation correction of the spec has no counterpart here, as the basis has no regions.
+
+### the precision layer and fairing
+- refers-to: crates/frg-facesolve/src/precision.rs :: Precision, wendland; src/fair.rs :: fair
+- kind: decision
+- logged: v0.4.0 · 2026-12-20
+
+Spec 4.4's interpolation: Wendland C2 kernels with each handle's own radius, the kernel matrix factored once per layout by LU with row pivoting (it is not symmetric when radii differ), three right-hand sides per drag. Constants are ours: radius 22 mm by default within 4 to 90 mm, offsets within 20 mm per axis, the displacement capped at 25 mm per vertex, scaled by strength and multiplied by the head mask (the spec divides by max(0.9, mask), which lifts edits in the neck; we fade them instead). Fairing smooths a displacement layer, not positions, over welded edges with a hinge weight ((1 + cos of the dihedral) / 2, squared) so creases smooth along themselves; the spec's delta-mush interpolation after the last pass is left out on purpose, so nothing here comes near law 9's delta mush rules. Fairing a precision layer pulls its handles back a little (2 passes at 0.3 left about 0.7 mm on MHR and 1.5 mm on MPFB2 of 3.5 mm offsets in the example); an app fairs before the handles' final solve or with the handles' vertices masked out.
+
+### what is not there yet
+- refers-to: crates/frg-facesolve
+- kind: todo
+- logged: v0.4.0 · 2026-12-20
+
+Symmetric editing (mirror the drag to the paired marker), lid closure in the precision layer, saving the marker set and its factor with a project, and region masks over MHR's identity for local MHR sculpting. The expressions of MHR as a second face source and the eye motion generator are later units of the addendum.
+
 ## crates/form3d-view
 
 ### the example's bodies
