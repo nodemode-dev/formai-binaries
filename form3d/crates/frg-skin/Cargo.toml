@@ -1,0 +1,13 @@
+[package]
+name = "frg-skin"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+frg-core.workspace = true
+frg-analyze.workspace = true
+glam.workspace = true

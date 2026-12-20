@@ -1,0 +1,88 @@
+name: form3d
+
+# form3d, the 3D Rust engine the Form apps share. On a pull request that
+# touches it: check the workspace on its own with its lock and toolchain, and
+# check that a fresh pack.py gives the archive the committed record names. On
+# a tag form3d-<version>: the same checks, then pack and publish the release
+# with the archive, the record and SHA256SUMS. A published release is never
+# replaced: a tag whose release exists fails here.
+on:
+  pull_request:
+    paths:
+      - form3d/**
+      - .github/workflows/form3d.yml
+  push:
+    tags: ['form3d-*']
+
+concurrency:
+  group: form3d-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - name: Install the toolchain rust-toolchain.toml names
+        working-directory: form3d
+        run: rustup toolchain install
+      - name: Check the workspace on its own
+        working-directory: form3d
+        run: cargo check --workspace --locked
+      - name: The record matches a fresh pack
+        run: python3 form3d/pack.py --check
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/form3d-')
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - name: The tag names the version in Cargo.toml
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("form3d/Cargo.toml", "rb"))["workspace"]["metadata"]["form3d"]["version"])')
+          if [ "$TAG" != "form3d-$version" ]; then
+            echo "::error title=Wrong tag::$TAG does not match form3d/Cargo.toml [workspace.metadata.form3d] version $version"
+            exit 1
+          fi
+      - name: Refuse a release that exists
+        run: |
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error title=Already published::$TAG is published and is never replaced; a new build needs a new version"
+            exit 1
+          fi
+      - name: Pack, and compare with the committed record
+        run: |
+          python3 form3d/pack.py --check
+          python3 form3d/pack.py --out "$RUNNER_TEMP/release"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: form3d-release
+          path: ${{ runner.temp }}/release/
+          if-no-files-found: error
+      - name: Publish
+        run: |
+          find "$RUNNER_TEMP/release" -maxdepth 1 -type f ! -name RELEASE_NOTES.md -print0 | xargs -0 \
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --verify-tag \
+              --title "form3d ${TAG#form3d-} for the Form apps" --notes-file "$RUNNER_TEMP/release/RELEASE_NOTES.md"
+          echo "::notice title=Published::$TAG with its archive, record and SHA256SUMS"

@@ -2,8 +2,8 @@
 
 The programs the Form apps depend on and do not carry in their installers,
 published as release archives for every app of the family to download and
-verify when it needs them. Today it holds three sets of programs and one
-library:
+verify when it needs them. Today it holds three sets of programs and two
+libraries:
 
 - **ffmpeg**, the LGPL builds the media apps use, one archive per platform.
   The rest of this page describes them.
@@ -19,6 +19,9 @@ library:
   document engine, the drawing and editing tools, their icons, settings and
   strings, as TypeScript source under Apache-2.0. See [formvector](#formvector)
   below and its page, [`formvector/`](formvector/README.md).
+- **form3d**, the 3D Rust engine the 3D apps share: FormRig's document,
+  skinning, weights, controls, face and morph crates, as Rust source under
+  Apache-2.0. See [form3d](#form3d) below and its page, [`form3d/`](form3d/README.md).
 
 A dependency another Form app needs later gets its own folder and its own
 release tags here in the same way.
@@ -195,6 +198,35 @@ request that touches it, and on the tag `formvector-<version>` it publishes
 the release, refusing a release that exists. How to cut a version is in
 [`formvector/README.md`](formvector/README.md#cutting-a-new-version).
 
+## form3d
+
+`form3d/` holds the 3D Rust engine the Form apps with characters share:
+FormRig's `frg-core`, `frg-drive`, `frg-skin`, `frg-weights`, `frg-control`,
+`frg-face`, `frg-facefit` and `frg-morph`, with `frg-anim`, `frg-analyze` and
+`frg-rig`, which they need, as one Cargo workspace under FormRig's crate names.
+It holds no C code, no build script and no I/O. It is source, not a build,
+and it is published like formvector: the tag `form3d-<version>` carries
+`form3d-<version>.tar`, uncompressed (one top folder `form3d-<version>/` with
+the workspace, its `Cargo.lock`, the crates, `LICENSE`, `NOTICE.md` and
+`THIRD-PARTY-NOTICES.txt`), the record `form3d-<version>.json` and
+`SHA256SUMS`. The record is also committed as
+`form3d/records/form3d-<version>.json`.
+
+An app carries a copy of the record, downloads
+`https://github.com/nodemode-dev/formai-binaries/releases/download/form3d-<version>/form3d-<version>.tar`,
+checks its SHA-256 against the record, and unpacks the top folder to
+`vendor/form3d-<version>/`; if the hash differs, nothing is installed.
+`FORM3D_ARCHIVE=/path/to/form3d-<version>.tar` makes it use a local archive
+instead, still checked against the record. The app's Cargo workspace points at
+the crates through path dependencies.
+
+`python3 form3d/pack.py` packs the committed tree reproducibly and writes the
+record; `--check` compares a fresh pack with the committed record. The `form3d`
+workflow runs `cargo check --workspace --locked` and that check on every pull
+request that touches it, and on the tag `form3d-<version>` it publishes the
+release, refusing a release that exists. How to cut a version is in
+[`form3d/README.md`](form3d/README.md#cutting-a-new-version).
+
 ## Licences
 
 ffmpeg is built with `--disable-gpl --disable-nonfree`, so it is
@@ -210,7 +242,12 @@ each target.
 The scripts and documents of this repository are Apache-2.0 ([`LICENSE`](LICENSE)).
 formvector is Apache-2.0 too ([`formvector/LICENSE`](formvector/LICENSE), FormPath's,
 the same owner); its one dependency, paper.js (MIT), is installed by each app
-and is not inside its archive.
+and is not inside its archive. form3d is Apache-2.0 too ([`form3d/LICENSE`](form3d/LICENSE),
+FormRig's code, the same owner); the face template inside `frg-facefit` is
+derived from ICT-FaceKit Light (MIT), whose notice and change list
+[`form3d/THIRD-PARTY-NOTICES.txt`](form3d/THIRD-PARTY-NOTICES.txt) carries and
+every app that links `frg-facefit` carries in its own notices. Its crates.io
+dependencies (MIT or Apache-2.0) are downloaded by cargo and are not inside its archive.
 
 ## Publishing a build
 
