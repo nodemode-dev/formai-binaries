@@ -43,6 +43,14 @@ cd form3d && cargo run -p form3d-view --release --example studio -- out.png
 
 Renders a built-in scene (a gold sphere with hair guides and a selection outline, a checker-textured block under hover, and a limb bent by frg-drive's dual quaternion skinning) offscreen with whatever adapter exists, writes it as a PNG, and picks the sphere's centre pixel. On a machine without a GPU, Mesa's llvmpipe through the GL backend is enough.
 
+Given the unpacked form3d-bodies data pack as a second argument (or in `FORM3D_BODIES`), the scene also stands four `frg-body` bodies in the contrapposto preset behind the props: MPFB2 at two shapes (1.64 m and 1.86 m) and MHR at two shapes (1.70 m and 1.80 m), each split at its texture seams by `render_mesh`:
+
+```
+cd form3d && cargo run -p form3d-view --release --example studio -- out.png /path/to/form3d-bodies-0.1.0
+```
+
+`frg-body` is a dev-dependency only: the viewport library itself does not depend on it.
+
 ## Using it
 
 ```rust

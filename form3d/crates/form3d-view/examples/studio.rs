@@ -1,8 +1,14 @@
-//! Renders a small built-in scene offscreen and writes it as a PNG: `cargo run -p form3d-view --release --example studio [out.png]`.
+//! Renders a small built-in scene offscreen and writes it as a PNG:
+//! `cargo run -p form3d-view --release --example studio [out.png] [form3d-bodies folder]`.
+//! With the unpacked form3d-bodies data pack (or `FORM3D_BODIES` naming it), the scene also stands an MPFB2 and an
+//! MHR body, each at two shapes, in the contrapposto preset.
 
+use std::collections::BTreeMap;
+use std::path::Path;
 use std::sync::Arc;
 
 use form3d_view::{Camera, Gpu, GpuOptions, Material, MeshData, Rgb, Scene, SkinMethod, Style, Viewport, ViewportOptions};
+use frg_body::{BodyModel, Options, Pose, Preset, Shape};
 use frg_core::{Document, Joint, Node, SkinSet, Skeleton};
 use glam::{Mat4, Quat, Vec3};
 
@@ -51,6 +57,35 @@ fn guides(center: Vec3, radius: f32) -> Vec<Vec<[f32; 3]>> {
         strips.push(strip);
     }
     strips
+}
+
+fn map(pairs: &[(&str, f32)]) -> BTreeMap<String, f32> {
+    pairs.iter().map(|(k, v)| (k.to_string(), *v)).collect()
+}
+
+fn bodies(scene: &mut Scene, folder: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    let read = |name: &str| -> Result<BodyModel, Box<dyn std::error::Error>> { Ok(BodyModel::from_bytes(&std::fs::read(folder.join("bodies").join(name))?)?) };
+    let mpfb = read("mpfb2.f3body")?;
+    let mhr = read("mhr-lod1.f3body")?;
+    let pose = Pose { preset: Some(Preset::Contrapposto), ..Default::default() };
+    let slender = Shape { macros: map(&[("gender", 0.1), ("weight", 0.4), ("muscle", 0.45)]), controls: map(&[("waist", -0.4), ("hips", 0.3)]), ..Default::default() };
+    let broad = Shape { macros: map(&[("gender", 0.95), ("weight", 0.7), ("muscle", 0.8)]), controls: map(&[("shoulders", 0.5), ("belly", 0.3)]), ..Default::default() };
+    let lean = Shape { components: map(&[("identity_00", -1.6), ("identity_01", 1.2)]), ..Default::default() };
+    let heavy = Shape { components: map(&[("identity_00", 2.0), ("identity_02", 1.5)]), parameters: map(&[("scale_shoulder_width", 0.06)]), ..Default::default() };
+    let cast = [
+        ("mpfb2 slender", &mpfb, slender, 1.64, Rgb::bytes(214, 168, 140)),
+        ("mpfb2 broad", &mpfb, broad, 1.86, Rgb::bytes(176, 128, 100)),
+        ("mhr lean", &mhr, lean, 1.70, Rgb::bytes(196, 150, 128)),
+        ("mhr heavy", &mhr, heavy, 1.80, Rgb::bytes(150, 108, 86)),
+    ];
+    for (i, (name, model, shape, height, colour)) in cast.into_iter().enumerate() {
+        let body = model.evaluate(&shape, &pose, &Options { height_m: Some(height), ..Default::default() })?;
+        let mesh = model.render_mesh(&body);
+        println!("{name}: {} vertices, height {:.3} m, planted roll {:.2} degrees", body.positions.len(), body.height_m, body.roll.to_degrees());
+        let id = scene.add_mesh(name, MeshData { positions: mesh.positions, normals: mesh.normals, uvs: mesh.uvs, indices: mesh.indices }, Material { base_color: colour, roughness: 0.55, ..Default::default() })?;
+        scene.set_transform(id, Mat4::from_translation(Vec3::new(-1.45 + 0.95 * i as f32, 0.0, -1.6)));
+    }
+    Ok(())
 }
 
 fn crc32(bytes: &[u8]) -> u32 {
@@ -124,6 +159,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     scene.add_strands(guides(sphere_center, 0.36), Rgb::bytes(62, 40, 28), Rgb::bytes(196, 150, 96));
     scene.select(&[sphere]);
     scene.set_hover(Some(block));
+    if let Some(folder) = std::env::args().nth(2).or_else(|| std::env::var("FORM3D_BODIES").ok()) {
+        bodies(&mut scene, Path::new(&folder))?;
+    }
 
     let mut camera = Camera { yaw: 0.35, pitch: 0.32, ..Default::default() };
     if let Some(b) = scene.bounds(false) {

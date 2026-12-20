@@ -142,6 +142,13 @@ The anatomical bells and medial-axis sculpt, the four-influence weight reduction
 
 ## crates/form3d-view
 
+### the example's bodies
+- refers-to: crates/form3d-view/examples/studio.rs :: bodies; crates/form3d-view/Cargo.toml :: dev-dependencies
+- kind: decision
+- logged: v0.3.0 · 2026-12-20
+
+The brief for 0.3.0: the example builds one MPFB2 and one MHR body at two shapes each, in one pose, and renders them. The example is not library code, so it may read files: it takes the unpacked form3d-bodies folder as a second argument or `FORM3D_BODIES`, and without it renders the 0.2.0 scene unchanged. The bodies stand in contrapposto (an asymmetric preset, so planting runs) behind the props, at 1.64, 1.86, 1.70 and 1.80 m, as plain meshes from `render_mesh` (the correctives make the posed shape a rest-space change, so `add_skinned` with `rigged` would leave them out). `frg-body` is a dev-dependency, so the viewport library gains no dependency. The colours are example constants; an app takes its own from its tokens.
+
 ### which presentation path and why
 - refers-to: crates/form3d-view/src/surface.rs, src/render.rs :: render_surface, render_rgba, render_view
 - kind: decision
