@@ -17,7 +17,7 @@ form3d-bodies/
 ## Table of contents
 
 - the pack as a whole · why a separate data pack; which sources and which not
-- convert.py · reading NumPy without pickle; the quantization; the joint regressor; the crown; MPFB2's corners; what MPFB2 keeps
+- convert.py · MPFB2's face targets; reading NumPy without pickle; the quantization; the joint regressor; the crown; MPFB2's corners; what MPFB2 keeps
 - pack.py · text from git, data from checked upstream files; what the record binds
 - bodies.json · pinned release and commits, not latest
 

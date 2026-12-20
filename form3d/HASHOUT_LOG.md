@@ -11,6 +11,8 @@ form3d/
 ├── rust-toolchain.toml   Rust 1.99.1, FormRig's
 ├── crates/               FormRig's crates, unchanged, without their tests
 │   ├── frg-body/         form3d's own parametric body over the form3d-bodies data pack: src/, README.md
+│   ├── frg-measure/      form3d's own tape measures and pinned-measurement solve: src/, data/tapes.json, README.md
+│   ├── frg-facesolve/    form3d's own face solving (markers, marker sculpt, precision layer, fairing): src/, README.md
 │   └── form3d-view/      form3d's own wgpu viewport: src/, src/shaders/*.wgsl, examples/studio.rs, README.md
 ├── pack.py               the archive, the record, SHA256SUMS, release notes
 ├── records/              form3d-<version>.json
@@ -21,12 +23,14 @@ form3d/
 
 - the pack as a whole · where it comes from; which crates; why the crates keep version 0.17.1; why the tests stay in FormRig
 - crates/frg-core/src/host.rs · the browser seam for time and threads
-- crates/frg-body · why a new crate, and its name and version; the data stays outside; the evaluation order; skeleton from shape; skinning only through frg-drive; the presets and their constants; the height pin and grounding; MHR bone proportions and the rigged document; what is not there yet
-- crates/form3d-view · which presentation path and why; wgpu 30 and its features; skinning only through frg-drive; the shading; picking; uniforms and uploads; what is not there yet
+- crates/frg-body · the solver hooks; why a new crate, and its name and version; the data stays outside; the evaluation order; skeleton from shape; skinning only through frg-drive; the presets and their constants; the height pin and grounding; MHR bone proportions and the rigged document; what is not there yet
+- crates/frg-measure · why a new crate, and what it builds on; tapes by anatomy, resolved into fixed samples; the solve; what is not there yet
+- crates/frg-facesolve · why a new crate; the face basis: each base's own targets, not ICT-FaceKit's identity modes; markers by profile and probes; the marker solve; the precision layer and fairing; what is not there yet
+- crates/form3d-view · the example's measured body and sculpted face; the example's bodies; which presentation path and why; wgpu 30 and its features; skinning only through frg-drive; the shading; picking; uniforms and uploads; what is not there yet
 - Cargo.toml · wgpu in the table; the pack's version in workspace metadata
 - Cargo.lock · wgpu's packages added, FormRig's pins kept; versions pinned to FormRig's
 - pack.py · widened for wgpu; what it refuses; a reproducible archive from a commit
-- NOTICE.md, THIRD-PARTY-NOTICES.txt · the body data's notices live with the data; the viewport's crates; what travels
+- NOTICE.md, THIRD-PARTY-NOTICES.txt · the solvers bring no third-party material; the body data's notices live with the data; the viewport's crates; what travels
 - .github/workflows/form3d.yml · the toolchain from rust-toolchain.toml, no secrets
 
 ## the pack as a whole
@@ -342,6 +346,13 @@ formvector's pack refuses an import that leaves the folder. The Rust equivalents
 The same as formvector's: files from git at a ref, entries sorted, times, owners and groups 0, files 0644 and folders 0755, an uncompressed PAX tar. Packed: the workspace files, `README.md`, `CLAUDE.md` (so the patent guardrails travel with the code into each app's vendor folder), the notices and `crates/`. Not packed: `pack.py`, `records/`, `CHANGELOG.md` and every `HASHOUT_LOG.md`.
 
 ## NOTICE.md, THIRD-PARTY-NOTICES.txt
+
+### the solvers bring no third-party material
+- refers-to: NOTICE.md :: Where the code comes from; THIRD-PARTY-NOTICES.txt; ../form3d-bodies/NOTICE.md
+- kind: decision
+- logged: v0.4.0 · 2026-12-20
+
+frg-measure and frg-facesolve are the owner's code with no new crates.io dependency, so `pack.py`'s licence table and the dependency lists are unchanged. Their only data inside the archive is our own tape table. The face basis is body data: MHR's identity (Apache-2.0, already noted) and MPFB2's face targets, whose CC0 credit and change list were added to the form3d-bodies NOTICE in 0.2.0, where the data travels. NOTICE.md records the face basis choice and why (the ICT identity route, its cost and why not), as the brief asked; FormRig's ICT-FaceKit notice is unchanged because no ICT data was added.
 
 ### the body data's notices live with the data
 - refers-to: NOTICE.md; THIRD-PARTY-NOTICES.txt; ../form3d-bodies/NOTICE.md

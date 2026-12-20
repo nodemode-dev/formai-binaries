@@ -23,6 +23,13 @@ Rig v1.2.2, Apache-2.0, Copyright (c) Meta Platforms, Inc. and affiliates; the
 MPFB2 base mesh and targets, CC0 1.0) are in the separate form3d-bodies pack,
 whose NOTICE.md carries their licences and the list of changes.
 
+The measurement crate frg-measure and the face crate frg-facesolve (form3d's
+own, since 0.4.0) add no crates.io dependency. frg-measure's tape definitions
+(data/tapes.json) are form3d's own data. frg-facesolve's face basis is each
+body's own data from the form3d-bodies pack: the MHR identity components
+(Apache-2.0) and, since form3d-bodies 0.2.0, the MPFB2 face targets (CC0 1.0).
+It uses no ICT-FaceKit data; the ICT identity shapes remain unused.
+
 ==============================================================================
 data: ICT-FaceKit Light, inside the archive
 Licence: MIT

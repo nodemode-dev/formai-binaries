@@ -208,7 +208,9 @@ the release, refusing a release that exists. How to cut a version is in
 FormRig's `frg-core`, `frg-drive`, `frg-skin`, `frg-weights`, `frg-control`,
 `frg-face`, `frg-facefit` and `frg-morph`, with `frg-anim`, `frg-analyze` and
 `frg-rig`, which they need, as one Cargo workspace under FormRig's crate names,
-and `form3d-view`, the real-time 3D viewport on wgpu (since 0.2.0). It holds no
+and `form3d-view`, the real-time 3D viewport on wgpu (since 0.2.0), `frg-body`, the
+parametric body (since 0.3.0), and `frg-measure` and `frg-facesolve`, the tape
+measures with their pinned-measurement solve and the face solving (since 0.4.0). It holds no
 C code and no build script; only `form3d-view` does I/O, to the GPU. It is source, not a build,
 and it is published like formvector: the tag `form3d-<version>` carries
 `form3d-<version>.tar`, uncompressed (one top folder `form3d-<version>/` with
@@ -236,7 +238,8 @@ release, refusing a release that exists. How to cut a version is in
 
 `form3d-bodies/` makes the body data form3d's `frg-body` (form3d 0.3.0 and
 later) reads: `bodies/mhr-lod1.f3body` from the Momentum Human Rig v1.2.2 and
-`bodies/mpfb2.f3body` from the MPFB2 base mesh, rig, weights and shape targets.
+`bodies/mpfb2.f3body` from the MPFB2 base mesh, rig, weights and shape targets
+(with its face targets since 0.2.0, which form3d's `frg-facesolve` uses).
 Git holds the converter (`convert.py`, standard-library Python that never
 unpickles), the pack script, `bodies.json` (every upstream file with its
 address and SHA-256), the upstream licences and the notice; the data itself is
