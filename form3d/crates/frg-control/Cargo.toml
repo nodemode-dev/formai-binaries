@@ -1,0 +1,16 @@
+[package]
+name = "frg-control"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+frg-core.workspace = true
+frg-anim.workspace = true
+frg-rig.workspace = true
+glam.workspace = true
+serde.workspace = true
+serde_json.workspace = true
