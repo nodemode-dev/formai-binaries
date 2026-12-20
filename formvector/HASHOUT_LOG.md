@@ -31,13 +31,13 @@ formvector/
 - engine/kinds.ts · Convert to Path may give a group; render and lowerings; the node-kind registry
 - engine/types.ts · the stroke node, point ids, clip below, the commit event; ext on nodes and on the document
 - engine/index.ts · the point map on every commit, and the hidden or locked check; the seams for animating hosts
-- engine/point-map.ts · which old points each new point comes from
+- engine/point-map.ts · kept neighbours only when they were neighbours; which old points each new point comes from
 - engine/guard.ts · what counts as a change to hidden or locked art
 - engine/canvas.ts · the canvas from a host seam
 - engine/point-ids.ts · ids that survive edits
 - engine/render.ts · layers clipped to the one below, guides
 - engine/svg.ts · text in docSvg; docSvg
-- i18n · the canvas readouts; strings at run time, templates and plural forms; every language complete, checked; names the registry composes; Greek, Serbian (Latin), Arabic and Hindi; language aliases, the Falloff row; rows copied from FormPath
+- i18n · swatch kinds, default names and the kit's own lowercase words; the canvas readouts; strings at run time, templates and plural forms; every language complete, checked; names the registry composes; Greek, Serbian (Latin), Arabic and Hindi; language aliases, the Falloff row; rows copied from FormPath
 - pack.py · a reproducible archive from a commit
 - ui/kit · one UI layer for both apps (details in ui/kit/HASHOUT_LOG.md)
 
@@ -175,6 +175,13 @@ FormMorpheus keeps one library document per drawing and frame, and its own undo.
 
 ## engine/point-map.ts
 
+### engine/point-map.ts · kept neighbours only when they were neighbours
+- refers-to: engine/point-map.ts :: between, adjacent, Slot, pointCorrespondence (oldSlots)
+- kind: rationale
+- logged: v0.3.1 · 2026-12-19
+
+M3 found that Smooth Lines on a piece the Stroke Eraser had cut gave a sample near the piece's start the sources "first sample 0.91, last sample 0.09", far from where the sample is, and a host replaying keys interpolated it there. Smooth Lines resamples the stroke and keeps only the two end samples' ids (they keep their positions), so the nearest kept neighbours along the new ring were the first and last samples, and `between` interpolated across the whole piece. It was not a closed-ring wrap. `between` now takes its two kept neighbours only when they are next to each other on an old ring (`adjacent`), so the new points between them come from that one old segment, as with Add Anchor; otherwise the point is projected onto the nearest old segment, whose two ends are its real neighbours. Checked in Chrome on FormPath 0.75.0 with this tree: a Vector Brush stroke erased, split, and split then welded, then Smooth Lines; the 0.3.0 map put the replayed point up to 114, 130 and 147 pt from the new sample, this one 2.7, 3.2 and 3.2 pt, which is the distance Smooth Lines moved the samples (each replayed point is on the nearest old segment, the least any choice of sources could give). Pencil paths erased, split with Scissors, and joined, densified with Add Anchor Points, then Simplify and Smooth: Simplify only drops points and Smooth keeps every id, so no added point there. Simplify and Smooth (Object > Path) leave stroke nodes unchanged.
+
 ### engine/point-map.ts · which old points each new point comes from
 - refers-to: engine/point-map.ts :: pointCorrespondence, PointMap, PointRef, AddedPoint, DroppedPoint, exact, between, project
 - kind: rationale
@@ -236,12 +243,19 @@ M1 needs Copy as SVG and Save Drawing as SVG without FormPath's `io/svg.ts`, whi
 
 ## i18n
 
+### i18n · swatch kinds, default names and the kit's own lowercase words
+- refers-to: strings.py :: CALL; i18n/own.json; i18n/ignore.json; ui/kit/panels/color.ts :: swatchName, SwatchesPanel.fill; ui/kit/panels/libraries.ts :: kindLabel; ui/kit/ase.ts :: readAse; ui/kit/panels/graph-dialogs.ts :: appliesNote, markersNote; ui/kit/coherence.ts
+- kind: rationale
+- logged: v0.3.1 · 2026-12-19
+
+M3 found `process`, `global process`, `spot`, `[None]` and `[Registration]` English in FormMorpheus in every language. FormPath's harvester skips all-lowercase strings and strings that start with a bracket as code, so they never became keys. `strings.py` now also harvests the literal of every `t`, `tf` and `tn` call (the kit's), which brought in those and four more the kit showed in English: `gradient` and `pattern` (Swatch Libraries tooltips), `units` (Graph Column) and `the selection` and `this drawing` (the fit hint, whose rows FormPath has). The swatch kinds and the two built-in swatch names take FormMorpheus 0.93.0's own rows (265bb83, its Studio pack, es-MX and fr-CA from es and fr), copied into `own.json` since the pinned FormMorpheus export predates them; `gradient`, `pattern` and `units` are translated here. `[None]` and `[Registration]` stay English in the document, since inks and exports look for them, and are shown translated (`swatchName`). An ASE file's unnamed groups and swatches and a library with no name are named in the current language. "Applies to the selected series." and the Graph Marker note are whole sentences now, so no language has to fit "the selected series" into a sentence's case. `Mod`, a key name the formatter replaces, is in `ignore.json`.
+
 ### i18n · the canvas readouts
 - refers-to: tools/util.ts :: sizeLines, distLine, axisLine, hud; tools/view.ts, tools/draw.ts, tools/graph.ts, tools/select.ts, tools/paint.ts, tools/perspective.ts; strings.py :: READOUTS, harvest; i18n/own.json
 - kind: rationale
 - logged: v0.3.1 · 2026-12-19
 
-The W:, H: and D: readouts the Artboard, shape, graph, selection, Measure and Perspective Selection tools draw on the canvas were English text with no rows. They now come from `sizeLines`, `distLine` and `axisLine`, which fill the templates `W: {v}`, `H: {v}`, `D: {v}`, `X: {v}` and `Y: {v}`. W and H take the letters FormPath 0.75.0 gives its single-letter W and H labels in each language (P2's choice, corrected from the old `W: {0} pt` rows for ru, pl, cs, it, nl and da), with W and H kept in Chinese, Japanese, Korean and Thai; Greek, Serbian (Latin), Arabic and Hindi take the letters their hand tables already used. D is the language's own word for distance (each table's `Distance: {0}` row), except in Chinese, Japanese, Korean and Thai, which keep D as they keep W and H. X and Y are X and Y everywhere, with each language's colon spacing (French puts a no-break space before it). The Perspective Selection tool's size readout used the `W: {0} pt` rows, whose letters were wrong in six languages; it now uses the same templates, so those two keys are gone. The templates have no two-letter word, so `strings.py` lets the five through by name (`READOUTS`); the rows are in `own.json` for all 29 languages.
+The W:, H: and D: readouts the Artboard, shape, graph, selection, Measure and Perspective Selection tools draw on the canvas were English text with no rows. They now come from `sizeLines`, `distLine` and `axisLine`, which fill the templates `W: {v}`, `H: {v}`, `D: {v}`, `X: {v}` and `Y: {v}`. W and H take the letters FormPath 0.75.0 gives its single-letter W and H labels in each language (P2's choice, corrected from the old `W: {0} pt` rows for ru, pl, cs, it, nl and da), with W and H kept in Chinese, Japanese, Korean and Thai; Greek, Serbian (Latin), Arabic and Hindi take the letters their hand tables already used. D is the language's own word for distance (each table's `Distance: {0}` row), except in Chinese, Japanese, Korean and Thai, which keep D as they keep W and H. X and Y are X and Y everywhere, with each language's colon spacing (French puts a no-break space before it). The Perspective Selection tool's size readout used the `W: {0} pt` rows, whose letters were wrong in six languages; it now uses the same templates, so those two keys are gone. The templates have no two-letter word, so `strings.py` lets the five through by name (`READOUTS`); the rows are in `own.json` for all 29 languages. On a right-to-left page the canvas took `start` as its right edge, so the readout text hung outside its box and a negative angle read "21.8°-"; `hud` now sets each line's direction itself: an Arabic or Hebrew line reads from the box's right edge, any other from its left. Checked in Chrome on FormPath 0.75.0 with this tree in German, Russian, French and Japanese, and in Arabic with the library's table and the page right to left; left-to-right pages draw exactly as before.
 
 ### i18n · strings at run time, templates and plural forms
 - refers-to: i18n/text.ts :: vt, vtx, vf, vn, templateKey, setVectorText, useVectorLanguage, onVectorText; engine/doc.ts, engine/index.ts, engine/document-info.ts, tools/transform.ts, tools/liquify-detail.ts, tools/type.ts, tools/perspective.ts, tools/select.ts, tools/view.ts, extras/palette/*
