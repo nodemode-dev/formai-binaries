@@ -1,0 +1,55 @@
+# form3d-view
+
+The Form family's real-time 3D viewport as a library: pure Rust over wgpu 30 (Vulkan, Metal, Direct3D 12, OpenGL), used first by FormCharacter and later by FormRig, FormSculpt, FormFabric and FormShot. The app's TypeScript UI draws the panels, rails and docks; this crate draws the 3D view. Apache-2.0, Copyright 2026 NodeAgentc, Inc.
+
+## What it does
+
+| Part | What it is |
+| --- | --- |
+| `Gpu`, `GpuOptions` | opens an adapter (hardware first, a software adapter such as llvmpipe or WARP when allowed) and its device; `Gpu::open` blocks on native, `Gpu::request` is the async form and takes the window's display handle when GL presents to a window |
+| `WindowSurface` | a swap chain on a window or a native child view, from anything with a raw-window-handle (`new`) or from raw handles the shell owns (`unsafe from_raw`); picks an sRGB format when there is one |
+| `Scene`, `MeshData`, `Material` | meshes with positions, normals, UVs and indices, a transform, a physically based material (base colour, metallic, roughness, reflectance, emission, a UV checker); visibility, pickability, selection and hover |
+| `Scene::add_skinned`, `Scene::pose` | a mesh of a form3d `frg_core::Document`, deformed by `frg_drive::preview::evaluate` (linear, dual quaternion, the painted blend, direct delta mush) with joint locals and morph weights, or with the weights the document's drivers give through `frg_drive::apply`. No skinning code lives here (CLAUDE.md law 9, FormRig's law 13) |
+| `Scene::add_strands` | hair guides or any polylines, drawn as line strips shaded from root to tip |
+| `Camera` | orbit, pan, zoom, frame a box, a turntable, a fly mode (look and move), perspective or orthographic, and the ray through a pixel |
+| `Style`, `Studio`, `Light`, `Rgb` | every colour the view uses, passed in from the app's theme tokens (`Rgb::hex("#1e1f22")`): background, grid minor and major lines, the X and Z axes, selection and hover outlines, the key, fill and rim lights, the sky, horizon and ground of the environment term, exposure. The defaults are the dark fallback |
+| `Viewport` | the renderer: GGX lighting from the three-light studio rig (following the camera by default) plus a sky and ground environment term, ACES-fit tone mapping, 4x multisampling where the adapter allows, a ground grid with its axes, outline and rim highlight for the selection and the hovered object, strands |
+| `Viewport::render_surface` | draws and presents into a `WindowSurface` |
+| `Viewport::render_rgba` | draws offscreen and returns premultiplied, sRGB-encoded RGBA8 rows |
+| `Viewport::render_view`, `encode` | draws into any texture view the app owns |
+| `Viewport::pick` | a one-pixel depth pass under a pick matrix gives the object id and the distance along the ray; the triangle is the ray hit on that object nearest that distance. Returns the object, the triangle, the world point and the distance |
+
+Meshes upload when their revision changes, and a changed shape with the same vertex and index counts is written into the existing buffers, so posing does not reallocate.
+
+## How the frames reach the window
+
+Read from the code as it is on 20 December 2026:
+
+- FormShot does not show wgpu frames in its Tauri window. Its wgpu path tracer (`fsh-render-gpu`) runs in the engine process; the frontend fetches each converged frame as an encoded image from `/api/render/frame` and draws it onto a 2D canvas with `createImageBitmap`. Its interactive preview is a WebGL2 rasteriser in TypeScript, and a browser build runs the tracer through WebGPU in `fsh-wasm`. Its Tauri shell links no wgpu.
+- FormCharacter's shell (Tauri 2) opens one `WebviewWindow` on the local backend's URL with an opaque background colour, an overlay title bar on macOS and its own title bar on Linux and Windows; the engine is a Python sidecar. It links no wgpu and has no native view under the web view yet.
+
+form3d-view therefore supports both paths behind one `Viewport`; the shell chooses per platform:
+
+1. **A native child surface under a transparent web view** (`WindowSurface` and `render_surface`): the shell creates a native view or window below the web view, hands its raw handles to `WindowSurface::from_raw`, makes the web view transparent over the 3D area, and forwards pointer input it does not use. This is the path for macOS (a child `NSView` with a `CAMetalLayer` under `WKWebView`, which Tauri's `macOSPrivateApi` transparency allows) and Windows (a child `HWND` below WebView2 with a transparent default background). Full frame rate, no copies.
+2. **Rendered frames handed to the web view** (`render_rgba`): the shell renders offscreen and sends the RGBA rows to the web view (a Tauri custom protocol or channel), which draws them on a 2D canvas, as FormShot does with its traced frames. This is the path for Linux: WebKitGTK has no WebGPU, and stacking a foreign Wayland or X11 surface under a transparent WebKitGTK widget in one GTK window is not reliable (Wayland needs a subsurface GTK 3 does not hand out, and WebKitGTK's transparency over native children varies by compositor). It is also the fallback on any platform where the child surface cannot be made, and the path for thumbnails and exports.
+
+Both paths share the scene, the camera, the style and the picking, so switching costs nothing in the app's code. Never a WebGL or three.js path, and no WebGPU inside the web view.
+
+## Example
+
+```
+cd form3d && cargo run -p form3d-view --release --example studio -- out.png
+```
+
+Renders a built-in scene (a gold sphere with hair guides and a selection outline, a checker-textured block under hover, and a limb bent by frg-drive's dual quaternion skinning) offscreen with whatever adapter exists, writes it as a PNG, and picks the sphere's centre pixel. On a machine without a GPU, Mesa's llvmpipe through the GL backend is enough.
+
+## Using it
+
+```rust
+let gpu = form3d_view::Gpu::open(&Default::default())?;
+let mut viewport = form3d_view::Viewport::new(&gpu, style_from_tokens(), Default::default());
+let mut scene = form3d_view::Scene::new();
+let body = scene.add_skinned("body", document.clone(), 0, form3d_view::SkinMethod::Blended, Default::default())?;
+scene.pose(body, &locals, None)?;
+let frame = viewport.render_rgba(&gpu, &scene, &camera, width, height)?;
+```

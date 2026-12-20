@@ -10,11 +10,12 @@ Its notice and its change list are below, and travel with every build that
 links frg-facefit: an app that links it carries them in its own NOTICE.md and
 THIRD-PARTY-NOTICES.txt.
 
-The crates also depend on twelve crates from crates.io that cargo downloads
+The FormRig crates depend on twelve crates from crates.io that cargo downloads
 when the app builds; they are not inside this archive. Their licences are
-listed after the face template, with the MIT texts they publish. An app's own
-notices generator reads them from its Cargo.lock as it does for its other
-crates.
+listed after the face template, with the MIT texts they publish. The viewport
+crate form3d-view (form3d's own, since 0.2.0) adds wgpu and the crates it
+needs; they are listed last. An app's own notices generator reads them from
+its Cargo.lock as it does for its other crates.
 
 ==============================================================================
 data: ICT-FaceKit Light, inside the archive
@@ -154,3 +155,181 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 [[ end file LICENSE-MIT ]]
+
+==============================================================================
+crates from crates.io for form3d-view, downloaded by cargo, not inside the archive
+
+form3d-view depends on wgpu 30.0.1 with its std, wgsl, vulkan, metal, dx12 and
+gles features (no webgpu or webgl feature). Cargo.lock pins the crates below;
+it lists every platform's crates, and each build compiles only those of its
+own target (ash, khronos-egl and the Wayland and GL loaders on Linux; objc2
+and the Metal crates on macOS; the windows crates on Windows). Some are used
+only while compiling (derive macros, build-script helpers).
+
+| Crate | Version | Licence | Used under | Source |
+| --- | --- | --- | --- | --- |
+| allocator-api2 | 0.2.22 | MIT OR Apache-2.0 | MIT | https://github.com/zakarumych/allocator-api2 |
+| android_system_properties | 0.1.7 | MIT OR Apache-2.0 | MIT | https://github.com/nical/android_system_properties |
+| arrayvec | 0.7.9 | MIT OR Apache-2.0 | MIT | https://github.com/bluss/arrayvec |
+| ash | 0.38.0+1.3.281 | MIT OR Apache-2.0 | MIT | https://github.com/ash-rs/ash |
+| autocfg | 1.5.2 | Apache-2.0 OR MIT | MIT | https://github.com/cuviper/autocfg |
+| bit-set | 0.10.0 | Apache-2.0 OR MIT | MIT | https://github.com/contain-rs/bit-set |
+| bit-vec | 0.9.1 | Apache-2.0 OR MIT | MIT | https://github.com/contain-rs/bit-vec |
+| bitflags | 2.13.2 | MIT OR Apache-2.0 | MIT | https://github.com/bitflags/bitflags |
+| block2 | 0.6.2 | MIT | MIT | https://github.com/madsmtm/objc2 |
+| bumpalo | 3.20.4 | MIT OR Apache-2.0 | MIT | https://github.com/fitzgen/bumpalo |
+| bytemuck | 1.25.2 | Zlib OR Apache-2.0 OR MIT | MIT | https://github.com/Lokathor/bytemuck |
+| bytemuck_derive | 1.12.1 | Zlib OR Apache-2.0 OR MIT | MIT | https://github.com/Lokathor/bytemuck |
+| cfg-if | 1.0.5 | MIT OR Apache-2.0 | MIT | https://github.com/rust-lang/cfg-if |
+| cfg_aliases | 0.2.2 | MIT | MIT | https://github.com/katharostech/cfg_aliases |
+| codespan-reporting | 0.13.1 | Apache-2.0 | Apache-2.0 | https://github.com/brendanzab/codespan |
+| crunchy | 0.2.4 | MIT | MIT | https://github.com/eira-fransham/crunchy |
+| dispatch2 | 0.3.1 | Zlib OR Apache-2.0 OR MIT | MIT | https://github.com/madsmtm/objc2 |
+| dlib | 0.5.3 | MIT | MIT | https://github.com/elinorbgr/dlib |
+| document-features | 0.2.12 | MIT OR Apache-2.0 | MIT | https://github.com/slint-ui/document-features |
+| equivalent | 1.0.3 | Apache-2.0 OR MIT | MIT | https://github.com/indexmap-rs/equivalent |
+| foldhash | 0.2.0 | Zlib | Zlib | https://github.com/orlp/foldhash |
+| futures-core | 0.3.34 | MIT OR Apache-2.0 | MIT | https://github.com/rust-lang/futures-rs |
+| futures-task | 0.3.34 | MIT OR Apache-2.0 | MIT | https://github.com/rust-lang/futures-rs |
+| futures-util | 0.3.34 | MIT OR Apache-2.0 | MIT | https://github.com/rust-lang/futures-rs |
+| gl_generator | 0.14.0 | Apache-2.0 | Apache-2.0 | https://github.com/brendanzab/gl-rs/ |
+| glow | 0.17.0 | MIT OR Apache-2.0 OR Zlib | MIT | https://github.com/grovesNL/glow |
+| glutin_wgl_sys | 0.6.1 | Apache-2.0 | Apache-2.0 | https://github.com/rust-windowing/glutin |
+| gpu-allocator | 0.28.0 | MIT OR Apache-2.0 | MIT | https://github.com/Traverse-Research/gpu-allocator |
+| half | 2.7.1 | MIT OR Apache-2.0 | MIT | https://github.com/VoidStarKat/half-rs |
+| hashbrown | 0.16.1 | MIT OR Apache-2.0 | MIT | https://github.com/rust-lang/hashbrown |
+| hashbrown | 0.17.2 | MIT OR Apache-2.0 | MIT | https://github.com/rust-lang/hashbrown |
+| indexmap | 2.15.0 | Apache-2.0 OR MIT | MIT | https://github.com/indexmap-rs/indexmap |
+| jni-sys | 0.3.1 | MIT OR Apache-2.0 | MIT | https://github.com/jni-rs/jni-sys |
+| jni-sys | 0.4.1 | MIT OR Apache-2.0 | MIT | https://github.com/jni-rs/jni-sys |
+| jni-sys-macros | 0.4.1 | MIT OR Apache-2.0 | MIT | https://github.com/jni-rs/jni-sys |
+| js-sys | 0.3.107 | MIT OR Apache-2.0 | MIT | https://github.com/wasm-bindgen/wasm-bindgen |
+| khronos-egl | 6.0.0 | MIT OR Apache-2.0 | MIT | https://github.com/timothee-haudebourg/khronos-egl |
+| khronos_api | 3.1.0 | Apache-2.0 | Apache-2.0 | https://github.com/brendanzab/gl-rs/ |
+| libc | 0.2.192 | MIT OR Apache-2.0 | MIT | https://github.com/rust-lang/libc |
+| libloading | 0.8.9 | ISC | ISC | https://github.com/nagisa/rust_libloading/ |
+| libm | 0.2.16 | MIT | MIT | https://github.com/rust-lang/compiler-builtins |
+| litrs | 1.1.0 | MIT OR Apache-2.0 | MIT | https://github.com/LukasKalbertodt/litrs |
+| lock_api | 0.4.14 | MIT OR Apache-2.0 | MIT | https://github.com/Amanieu/parking_lot |
+| log | 0.4.35 | MIT OR Apache-2.0 | MIT | https://github.com/rust-lang/log |
+| naga | 30.0.2 | MIT OR Apache-2.0 | MIT | https://github.com/gfx-rs/wgpu |
+| naga-types | 30.0.2 | MIT OR Apache-2.0 | MIT | https://github.com/gfx-rs/wgpu |
+| ndk-sys | 0.6.0+11769913 | MIT OR Apache-2.0 | MIT | https://github.com/rust-mobile/ndk |
+| num-traits | 0.2.19 | MIT OR Apache-2.0 | MIT | https://github.com/rust-num/num-traits |
+| objc2 | 0.6.5 | MIT | MIT | https://github.com/madsmtm/objc2 |
+| objc2-core-foundation | 0.3.2 | Zlib OR Apache-2.0 OR MIT | MIT | https://github.com/madsmtm/objc2 |
+| objc2-core-graphics | 0.3.2 | Zlib OR Apache-2.0 OR MIT | MIT | https://github.com/madsmtm/objc2 |
+| objc2-encode | 4.1.0 | MIT | MIT | https://github.com/madsmtm/objc2 |
+| objc2-foundation | 0.3.2 | MIT | MIT | https://github.com/madsmtm/objc2 |
+| objc2-io-surface | 0.3.2 | Zlib OR Apache-2.0 OR MIT | MIT | https://github.com/madsmtm/objc2 |
+| objc2-metal | 0.3.2 | Zlib OR Apache-2.0 OR MIT | MIT | https://github.com/madsmtm/objc2 |
+| objc2-quartz-core | 0.3.2 | Zlib OR Apache-2.0 OR MIT | MIT | https://github.com/madsmtm/objc2 |
+| once_cell | 1.21.4 | MIT OR Apache-2.0 | MIT | https://github.com/matklad/once_cell |
+| ordered-float | 5.5.1 | MIT | MIT | https://github.com/reem/rust-ordered-float |
+| parking_lot | 0.12.5 | MIT OR Apache-2.0 | MIT | https://github.com/Amanieu/parking_lot |
+| parking_lot_core | 0.9.12 | MIT OR Apache-2.0 | MIT | https://github.com/Amanieu/parking_lot |
+| pin-project-lite | 0.2.19 | Apache-2.0 OR MIT | MIT | https://github.com/taiki-e/pin-project-lite |
+| pkg-config | 0.3.34 | MIT OR Apache-2.0 | MIT | https://github.com/rust-lang/pkg-config-rs |
+| portable-atomic | 1.15.0 | Apache-2.0 OR MIT | MIT | https://github.com/taiki-e/portable-atomic |
+| portable-atomic-util | 0.2.8 | Apache-2.0 OR MIT | MIT | https://github.com/taiki-e/portable-atomic-util |
+| presser | 0.3.1 | MIT OR Apache-2.0 | MIT | https://github.com/EmbarkStudios/presser |
+| profiling | 1.0.18 | MIT OR Apache-2.0 | MIT | https://github.com/aclysma/profiling |
+| range-alloc | 0.1.5 | MIT OR Apache-2.0 | MIT | https://github.com/gfx-rs/range-alloc |
+| raw-window-handle | 0.6.2 | MIT OR Apache-2.0 OR Zlib | MIT | https://github.com/rust-windowing/raw-window-handle |
+| raw-window-metal | 1.1.0 | MIT OR Apache-2.0 | MIT | https://github.com/rust-windowing/raw-window-metal |
+| redox_syscall | 0.5.18 | MIT | MIT | https://gitlab.redox-os.org/redox-os/syscall |
+| renderdoc-sys | 1.1.0 | MIT OR Apache-2.0 | MIT | https://github.com/ebkalderon/renderdoc-rs |
+| rustc-hash | 1.1.0 | Apache-2.0 OR MIT | MIT | https://github.com/rust-lang-nursery/rustc-hash |
+| rustversion | 1.0.23 | MIT OR Apache-2.0 | MIT | https://github.com/dtolnay/rustversion |
+| scopeguard | 1.2.0 | MIT OR Apache-2.0 | MIT | https://github.com/bluss/scopeguard |
+| slab | 0.4.12 | MIT | MIT | https://github.com/tokio-rs/slab |
+| slotmap | 1.1.1 | Zlib | Zlib | https://github.com/orlp/slotmap |
+| smallvec | 1.16.7 | MIT OR Apache-2.0 | MIT | https://github.com/smallvec/smallvec |
+| spirv | 0.4.0+sdk-1.4.341.0 | Apache-2.0 | Apache-2.0 | https://github.com/gfx-rs/rspirv |
+| static_assertions | 1.1.0 | MIT OR Apache-2.0 | MIT | https://github.com/nvzqz/static-assertions-rs |
+| thiserror | 2.0.21 | MIT OR Apache-2.0 | MIT | https://github.com/dtolnay/thiserror |
+| thiserror-impl | 2.0.21 | MIT OR Apache-2.0 | MIT | https://github.com/dtolnay/thiserror |
+| tokio | 1.54.2 | MIT | MIT | https://github.com/tokio-rs/tokio |
+| unicode-width | 0.2.3 | MIT OR Apache-2.0 | MIT | https://github.com/unicode-rs/unicode-width |
+| version_check | 0.9.5 | MIT OR Apache-2.0 | MIT | https://github.com/SergioBenitez/version_check |
+| wasm-bindgen | 0.2.130 | MIT OR Apache-2.0 | MIT | https://github.com/wasm-bindgen/wasm-bindgen |
+| wasm-bindgen-futures | 0.4.80 | MIT OR Apache-2.0 | MIT | https://github.com/wasm-bindgen/wasm-bindgen |
+| wasm-bindgen-macro | 0.2.130 | MIT OR Apache-2.0 | MIT | https://github.com/wasm-bindgen/wasm-bindgen |
+| wasm-bindgen-macro-support | 0.2.130 | MIT OR Apache-2.0 | MIT | https://github.com/wasm-bindgen/wasm-bindgen |
+| wasm-bindgen-shared | 0.2.130 | MIT OR Apache-2.0 | MIT | https://github.com/wasm-bindgen/wasm-bindgen |
+| wayland-sys | 0.31.11 | MIT | MIT | https://github.com/smithay/wayland-rs |
+| web-sys | 0.3.107 | MIT OR Apache-2.0 | MIT | https://github.com/wasm-bindgen/wasm-bindgen |
+| wgpu | 30.0.1 | MIT OR Apache-2.0 | MIT | https://github.com/gfx-rs/wgpu |
+| wgpu-core | 30.0.2 | MIT OR Apache-2.0 | MIT | https://github.com/gfx-rs/wgpu |
+| wgpu-core-deps-apple | 30.0.2 | MIT OR Apache-2.0 | MIT | https://github.com/gfx-rs/wgpu |
+| wgpu-core-deps-emscripten | 30.0.2 | MIT OR Apache-2.0 | MIT | https://github.com/gfx-rs/wgpu |
+| wgpu-core-deps-windows-linux-android | 30.0.2 | MIT OR Apache-2.0 | MIT | https://github.com/gfx-rs/wgpu |
+| wgpu-hal | 30.0.2 | MIT OR Apache-2.0 | MIT | https://github.com/gfx-rs/wgpu |
+| wgpu-naga-bridge | 30.0.2 | MIT OR Apache-2.0 | MIT | https://github.com/gfx-rs/wgpu |
+| wgpu-types | 30.0.2 | MIT OR Apache-2.0 | MIT | https://github.com/gfx-rs/wgpu |
+| windows | 0.62.2 | MIT OR Apache-2.0 | MIT | https://github.com/microsoft/windows-rs |
+| windows-collections | 0.3.2 | MIT OR Apache-2.0 | MIT | https://github.com/microsoft/windows-rs |
+| windows-core | 0.62.2 | MIT OR Apache-2.0 | MIT | https://github.com/microsoft/windows-rs |
+| windows-future | 0.3.2 | MIT OR Apache-2.0 | MIT | https://github.com/microsoft/windows-rs |
+| windows-implement | 0.60.2 | MIT OR Apache-2.0 | MIT | https://github.com/microsoft/windows-rs |
+| windows-interface | 0.59.3 | MIT OR Apache-2.0 | MIT | https://github.com/microsoft/windows-rs |
+| windows-link | 0.2.1 | MIT OR Apache-2.0 | MIT | https://github.com/microsoft/windows-rs |
+| windows-numerics | 0.3.1 | MIT OR Apache-2.0 | MIT | https://github.com/microsoft/windows-rs |
+| windows-result | 0.4.1 | MIT OR Apache-2.0 | MIT | https://github.com/microsoft/windows-rs |
+| windows-strings | 0.5.1 | MIT OR Apache-2.0 | MIT | https://github.com/microsoft/windows-rs |
+| windows-threading | 0.2.1 | MIT OR Apache-2.0 | MIT | https://github.com/microsoft/windows-rs |
+| xml-rs | 0.8.29 | MIT | MIT | https://github.com/kornelski/xml-rs |
+| zerocopy | 0.8.66 | BSD-2-Clause OR Apache-2.0 OR MIT | MIT | https://github.com/google/zerocopy |
+| zerocopy-derive | 0.8.66 | BSD-2-Clause OR Apache-2.0 OR MIT | MIT | https://github.com/google/zerocopy |
+
+The Apache-2.0 crates (codespan-reporting, gl_generator, glutin_wgl_sys,
+khronos_api, spirv) are used under the text in LICENSE in this folder; none of
+them publishes a NOTICE file. The MIT crates publish the MIT permission notice
+with their own copyright lines in their crate; cfg_aliases also publishes
+NOTICES.md for the MIT code it took from tectonic_cfg_support. An app's
+notices generator copies each crate's own licence file from its Cargo.lock.
+The three crates used under other licences carry these texts:
+
+foldhash 0.2.0 (Zlib):
+
+[[ begin file LICENSE ]]
+Copyright (c) 2024 Orson Peters
+
+This software is provided 'as-is', without any express or implied warranty. In
+no event will the authors be held liable for any damages arising from the use of
+this software.
+
+Permission is granted to anyone to use this software for any purpose, including
+commercial applications, and to alter it and redistribute it freely, subject to
+the following restrictions:
+
+1. The origin of this software must not be misrepresented; you must not claim
+    that you wrote the original software. If you use this software in a product,
+    an acknowledgment in the product documentation would be appreciated but is
+    not required.
+
+2. Altered source versions must be plainly marked as such, and must not be
+    misrepresented as being the original software.
+
+3. This notice may not be removed or altered from any source distribution.
+[[ end file LICENSE ]]
+
+slotmap 1.1.1 (Zlib): the same text as foldhash's, with the line
+"Copyright (c) 2021 Orson Peters <orsonpeters@gmail.com>".
+
+libloading 0.8.9 (ISC):
+
+[[ begin file LICENSE ]]
+Copyright © 2015, Simonas Kazlauskas
+
+Permission to use, copy, modify, and/or distribute this software for any purpose with or without
+fee is hereby granted, provided that the above copyright notice and this permission notice appear
+in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS
+SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE
+AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT,
+NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
+THIS SOFTWARE.
+[[ end file LICENSE ]]
