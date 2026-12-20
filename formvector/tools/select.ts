@@ -21,6 +21,7 @@ import { CURSORS, cursorFor } from '../ui/cursors';
 import { isMac } from '../ui/platform';
 import { anchorUi, fmt, hud, layerColor, measureHud, marquee, outlineNode, stroke2, tolDoc, unitLabel } from './util';
 import { pivotIsSet, pivotOf, setPivot } from './pivot';
+import { vf } from '../i18n/text';
 
 const xf = (e: Engine) => ({ strokes: e.view.scaleStrokes, patterns: e.view.transformPatterns, gradients: true });
 
@@ -73,7 +74,7 @@ export function dragTransform(ctx: ToolContext, S: Drag, p: ToolPointer): void {
     S.copyIds = p.alt ? r.ids : null;
     e.dragTo(r.doc);
     e.noteDragTransform(translate(dx, dy), p.alt);
-    S.info = [`dX: ${unitLabel(e, dx)}`, `dY: ${unitLabel(e, dy)}`];
+    S.info = [vf('dX: {d}', { d: unitLabel(e, dx) }), vf('dY: {d}', { d: unitLabel(e, dy) })];
   } else if (S.mode === 'scale') {
     const a = S.frame?.angle ?? 0, r = S.frame?.local ?? b, toLocal = rotateAbout(-a, 0, 0), toDoc = rotateAbout(a, 0, 0);
     const i = S.handle, hs = boxHandles(r), h = hs[i], o = p.alt ? (S.pivot ? apply(toLocal, S.pivot.x, S.pivot.y) : { x: r.x + r.w / 2, y: r.y + r.h / 2 }) : hs[(i + 4) % 8];
@@ -241,7 +242,7 @@ function dragWidget(ctx: ToolContext, p: ToolPointer): void {
     if (n.live.kind === 'rect' && p.alt) { const l = normalizeLive(n.live) as Extract<LiveShape, { kind: 'rect' }>; const radii = [...l.radii] as [number, number, number, number]; radii[w.corner] = r; return editLive(n, { radii }); }
     return editLive(n, { radius: r });
   }));
-  e.setOverlay({ label: `Radius: ${unitLabel(e, r)}`, at: p.doc, lines: [] });
+  e.setOverlay({ label: vf('Radius: {r}', { r: unitLabel(e, r) }), at: p.doc, lines: [] });
 }
 
 const SG: { edge: 'x1' | 'x2' | 'y1' | 'y2' | null; moved: boolean } = { edge: null, moved: false };
@@ -267,7 +268,7 @@ function dragSlice(ctx: ToolContext, p: ToolPointer): void {
 registerTool({
   id: 'selection', label: 'Selection Tool', group: 'select', order: 10, shortcut: 'V',
   icon: () => 'vSelect',
-  hint: () => `Click or drag a marquee to select; ${isMac ? 'Cmd' : 'Ctrl'}-click again to select the object behind. Drag to move, Alt-drag to copy, Shift to constrain. Drag a handle to scale, just outside a corner to rotate, a corner widget to round corners. Drag the pivot point to set the center of rotation (Alt-scaling uses it too); double-click it to center it again. Double-click a group to isolate it.`,
+  hint: () => vf('Click or drag a marquee to select; {mod}-click again to select the object behind. Drag to move, Alt-drag to copy, Shift to constrain. Drag a handle to scale, just outside a corner to rotate, a corner widget to round corners. Drag the pivot point to set the center of rotation (Alt-scaling uses it too); double-click it to center it again. Double-click a group to isolate it.', { mod: isMac ? 'Cmd' : 'Ctrl' }),
   cursor: (ctx, p) => {
     if (L.id) return CURSORS.loadedText;
     if (!p) return CURSORS.select;
@@ -603,7 +604,7 @@ function cornerMove(ctx: ToolContext, p: ToolPointer): void {
   const mode = w.spec.mode ?? 'absolute', r = cornerRadiusFor(f, { type: w.spec.type, mode }, raw);
   CD.clamped = raw >= f.tmax - 1e-6;
   e.dragTo(setCornersOp(base, CD.targets, { r, mode }));
-  e.setOverlay({ label: mode === 'relative' ? `Radius: ${Math.round(r * 100)}%` : `Radius: ${unitLabel(e, r)}`, at: p.doc, lines: [] });
+  e.setOverlay({ label: mode === 'relative' ? vf('Radius: {r}%', { r: Math.round(r * 100) }) : vf('Radius: {r}', { r: unitLabel(e, r) }), at: p.doc, lines: [] });
 }
 
 function cornerUp(ctx: ToolContext): void {

@@ -61,9 +61,29 @@ export interface Tool {
 
 const tools = new Map<ToolId, Tool>();
 
+type Handler = 'down' | 'move' | 'up' | 'dblclick' | 'keydown' | 'activate' | 'deactivate';
+const HANDLERS: readonly Handler[] = ['down', 'move', 'up', 'dblclick', 'keydown', 'activate', 'deactivate'];
+
+function scoped<A extends unknown[], R>(fn: ((ctx: ToolContext, ...a: A) => R) | undefined): ((ctx: ToolContext, ...a: A) => R) | undefined {
+  return fn && ((ctx: ToolContext, ...a: A): R => ctx.engine.asTool(() => fn(ctx, ...a)));
+}
+
+function scopedOptions(spec: OptionSpec, e: Engine): OptionSpec {
+  if ('run' in spec) { const run = spec.run; return { ...spec, run: () => e.asTool(run) }; }
+  if ('set' in spec) { const set = spec.set as (v: never) => void; return { ...spec, set: (v: never) => e.asTool(() => set(v)) } as OptionSpec; }
+  return spec;
+}
+
+export function editsAsTool(fn: (engine: Engine) => OptionSpec[]): (engine: Engine) => OptionSpec[] {
+  return (e) => fn(e).map((s) => scopedOptions(s, e));
+}
+
 export function registerTool(tool: Tool): void {
   if (tools.has(tool.id)) throw new Error(`duplicate tool: ${tool.id}`);
-  tools.set(tool.id, tool);
+  const guarded: Tool = { ...tool };
+  for (const h of HANDLERS) (guarded as unknown as Record<Handler, unknown>)[h] = scoped(tool[h] as ((ctx: ToolContext, ...a: unknown[]) => unknown) | undefined);
+  if (tool.options) guarded.options = editsAsTool(tool.options.bind(tool));
+  tools.set(tool.id, guarded);
 }
 export const toolList = (): Tool[] => [...tools.values()].sort((a, b) => a.order - b.order);
 export const getTool = (id: ToolId): Tool | undefined => tools.get(id);

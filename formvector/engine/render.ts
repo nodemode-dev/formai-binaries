@@ -1,4 +1,5 @@
 import { selectionBounds, strokeReach, visualBounds } from './bounds';
+import { makeCanvas } from './canvas';
 import { childrenOf } from './doc';
 import { arrowGeometry, brushGeometry, effectPath, has3d, rasterEffects, rasterEffectsOf, rayTraceImage, strokeOutline, textureArt, textureTile, threeDFaces, TRACE_ID, type RasterFx } from './effects';
 import { emptyRect, inflate, isEmptyRect, pathBounds, toPath2D, tracePath, transformRect, unionRect } from './geometry';
@@ -54,12 +55,6 @@ export function cachedPath(d: PathData): Path2D {
 const BLEND_CSS = new Map(BLEND_MODES.map((b) => [b.id, b.css]));
 export const blendCss = (b: BlendMode): GlobalCompositeOperation => BLEND_CSS.get(b) ?? 'source-over';
 
-function makeCanvas(w: number, h: number): HTMLCanvasElement | OffscreenCanvas {
-  if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(Math.max(1, w), Math.max(1, h));
-  const c = document.createElement('canvas');
-  c.width = Math.max(1, w); c.height = Math.max(1, h);
-  return c;
-}
 export function canvas2d(w: number, h: number): { canvas: HTMLCanvasElement | OffscreenCanvas; ctx: CanvasRenderingContext2D } {
   const canvas = makeCanvas(w, h);
   return { canvas, ctx: canvas.getContext('2d') as unknown as CanvasRenderingContext2D };

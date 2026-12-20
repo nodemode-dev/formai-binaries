@@ -86,7 +86,7 @@ function options(op: SymbolismOp, e: Engine): OptionSpec[] {
     if (op === 'style' && !p.alt &&!e.doc?.styles.some((s) => s.id === e.currentStyle)) { e.notice('Choose a graphic style in the options bar or the Graphic Styles panel first.'); return; }
     S.op = op; S.on = true; S.alt = p.alt; S.last = p.doc; S.ctx = ctx;
     e.beginDrag(SYMBOLISM_NAMES[op]);
-    if (TIMED.has(op)) { step(ctx, p.doc); S.timer = window.setInterval(() => { if (S.on && S.ctx) step(S.ctx, S.last); }, 90); }
+    if (TIMED.has(op)) { step(ctx, p.doc); S.timer = window.setInterval(() => { const c = S.ctx; if (S.on && c) c.engine.asTool(() => step(c, S.last)); }, 90); }
   },
   move: (ctx, p) => {
     S.hover = p.doc;

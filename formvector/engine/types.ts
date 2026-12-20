@@ -299,7 +299,7 @@ export interface Notice { text: string; kind: 'info' | 'error' }
 export interface EngineEvents {
   projects: null; doc: null; selection: null; active: null; viewport: null; tool: null; options: null;
   history: null; colors: null; render: null; overlay: null; busy: boolean; notice: Notice;
-  commit: { name: string; doc: Doc; merge: boolean };
+  commit: { name: string; doc: Doc; merge: boolean; points?: import('./point-map').PointMap };
 }
 
 export const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);

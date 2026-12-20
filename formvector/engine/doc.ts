@@ -2,6 +2,7 @@ import { basicAppearance, BLACK, defaultSwatches, emptyAppearance, NONE, solid, 
 import type { Artboard, ContainerNode, Doc, LayerNode, Units, VNode } from './types';
 import { clampArtboardSide } from './types';
 import { nodeKind } from './kinds';
+import { vf } from '../i18n/text';
 
 export const LAYER_COLORS = ['#4f80ff', '#ff4f4f', '#4fbf4f', '#4f4fff', '#ffd400', '#ff4fff', '#4fdfff', '#9f9f9f', '#ff8f2f', '#2f9f8f', '#9f4fff', '#bf8f4f'];
 
@@ -23,7 +24,7 @@ export function newDoc(w0: number, h0: number, opts: { title?: string; units?: U
   const w = clampArtboardSide(w0), h = clampArtboardSide(h0);
   const count = Math.max(1, Math.min(100, opts.artboards ?? 1)), gap = 20, cols = Math.ceil(Math.sqrt(count));
   const artboards: Artboard[] = [];
-  for (let i = 0; i < count; i++) artboards.push({ id: newId('a'), name: `Artboard ${i + 1}`, x: (i % cols) * (w + gap), y: Math.floor(i / cols) * (h + gap), w, h, bg: null });
+  for (let i = 0; i < count; i++) artboards.push({ id: newId('a'), name: vf('Artboard {n}', { n: i + 1 }), x: (i % cols) * (w + gap), y: Math.floor(i / cols) * (h + gap), w, h, bg: null });
   const swatches = [
     { id: newId('s'), name: '[None]', paint: NONE, global: false, spot: false },
     { id: newId('s'), name: '[Registration]', paint: solid(BLACK), global: true, spot: false },
@@ -31,7 +32,7 @@ export function newDoc(w0: number, h0: number, opts: { title?: string; units?: U
   ];
   return {
     version: 1, title: opts.title ?? 'Untitled', units: opts.units ?? 'pt', colorMode: opts.colorMode ?? 'rgb',
-    artboards, layers: [makeLayer('Layer 1', 0)], swatches, symbols: [], styles: [
+    artboards, layers: [makeLayer(vf('Layer {n}', { n: 1 }), 0)], swatches, symbols: [], styles: [
       { id: newId('g'), name: 'Default Graphic Style', ap: basicAppearance(solid(WHITE), solid(BLACK), 1), opacity: 1, blend: 'normal' },
     ], brushes: [], patterns: [], charStyles: [], paraStyles: [], guides: [], grid: { spacing: 72, subdivisions: 8 }, images: {}, rasterPpi: 300,
   };
@@ -198,7 +199,7 @@ export function nodeLabel(n: VNode): string {
     case 'blend': return 'Blend';
     case 'envelope': return 'Envelope';
     case 'mesh': return 'Mesh';
-    case 'repeat': return `Repeat ${n.spec.kind[0].toUpperCase()}${n.spec.kind.slice(1)}`;
+    case 'repeat': return n.spec.kind === 'radial' ? 'Repeat Radial' : n.spec.kind === 'grid' ? 'Repeat Grid' : 'Repeat Mirror';
     default: return nodeKind(n.kind)?.label?.(n) ?? `${n.kind[0].toUpperCase()}${n.kind.slice(1)}`;
   }
 }

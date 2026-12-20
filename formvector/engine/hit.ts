@@ -1,6 +1,7 @@
 import { geomBounds, nodePath, visualBounds } from './bounds';
 import { fxBase, fxNode, hasGeomFx } from './groupfx';
 import { childrenOf } from './doc';
+import { context2d } from './canvas';
 import { apply, flatIndex, hasIn, hasOut, inflate, invert, nearestOnPath, pointInPolygon, rectContains, rectsTouch, segments, segBounds, flattenSub } from './geometry';
 import { cornered } from './corners';
 import { editPath, nodeKind } from './kinds';
@@ -16,7 +17,7 @@ import type { Doc, GroupNode, PathData, Pt, Rect, SymbolNode, VNode } from './ty
 
 let hctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null = null;
 function ctx(): CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D {
-  if (!hctx) hctx = typeof OffscreenCanvas !== 'undefined' ? (new OffscreenCanvas(2, 2).getContext('2d') as OffscreenCanvasRenderingContext2D) : (document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D);
+  if (!hctx) hctx = context2d(2, 2) as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
   return hctx;
 }
 

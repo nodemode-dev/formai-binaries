@@ -8,6 +8,7 @@ import { CURSORS } from '../ui/cursors';
 import { typing } from './host';
 import { aliasesOf, families, stylesOf } from './host';
 import { marquee, tolDoc } from './util';
+import { vt } from '../i18n/text';
 
 const S = { on: false, start: { x: 0, y: 0 }, cur: { x: 0, y: 0 }, word: false };
 
@@ -38,7 +39,10 @@ function typeTool(id: string, label: string, iconName: string, order: number, sh
   registerTool({
     id, label, group: 'type', order, shortcut,
     icon: () => iconName,
-    hint: () => (kind === 'point' ? `Click to type a ${vertical ? 'vertical column' : 'line'}, drag to make a text box. Click in existing type to edit it; double-click selects a word. Escape finishes.` : kind === 'area' ? `Click a closed path to fill it with ${vertical ? 'vertical ' : ''}type, or drag a text box.` : `Click a path to set ${vertical ? 'vertical ' : ''}type along it.`),
+    hint: () => vt(kind === 'point'
+      ? (vertical ? 'Click to type a vertical column, drag to make a text box. Click in existing type to edit it; double-click selects a word. Escape finishes.' : 'Click to type a line, drag to make a text box. Click in existing type to edit it; double-click selects a word. Escape finishes.')
+      : kind === 'area' ? (vertical ? 'Click a closed path to fill it with vertical type, or drag a text box.' : 'Click a closed path to fill it with type, or drag a text box.')
+        : (vertical ? 'Click a path to set vertical type along it.' : 'Click a path to set type along it.')),
     cursor: () => (vertical ? CURSORS.typeVertical : CURSORS.type),
     options: typeOptions,
     activate: (ctx) => {

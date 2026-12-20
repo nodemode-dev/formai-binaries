@@ -1,6 +1,7 @@
 import { clip, findNode, newId, nodeLabel, updateNodes } from './doc';
 import { cleanData, parseGrid, parseTable } from './graph';
 import { plainText, setPlainText } from './text';
+import { vf } from '../i18n/text';
 import type { DataSet, Doc, GraphData, ImageAsset, Mat, Variable, VariableKind, VariableValue, VNode } from './types';
 
 export const VARIABLE_KINDS: ReadonlyArray<readonly [VariableKind, string]> = [['text', 'Text String'], ['image', 'Linked File'], ['visibility', 'Visibility'], ['graph', 'Graph Data']];
@@ -89,7 +90,7 @@ export function variablesFromRows(doc: Doc, header: string[], rows: string[][], 
     return v;
   });
   const sets: DataSet[] = rows.map((r, k) => ({
-    id: newId('ds'), name: (nameCol !== null ? r[nameCol] : '') || `Data Set ${(doc.dataSets?.length ?? 0) + k + 1}`,
+    id: newId('ds'), name: (nameCol !== null ? r[nameCol] : '') || vf('Data Set {n}', { n: (doc.dataSets?.length ?? 0) + k + 1 }),
     values: Object.fromEntries(cols.flatMap((v, i) => (v ? [[v.id, v.kind === 'visibility' ? asBool(r[i] ?? '') : (r[i] ?? '')]] : []))),
   }));
   return { variables: vars, sets };

@@ -10,6 +10,7 @@
 | `formvector/engine/` | FormPath's document engine: model, geometry, path operations, paint, canvas rendering, hit testing, history |
 | `formvector/tools/` | FormPath's tools, `registry.ts` (tools, kinds, panels, option descriptors), `acts.ts` (the kinds of each FormPath tool), `host.ts` (the app seams) |
 | `formvector/ui/` | Cursors, the tool icons as currentColor SVG, `isMac` |
+| `formvector/ui/kit/` | The UI kit (0.3.0): the tool rail, option bar, Stage, text editor, panels, dialogs and Layers panel both apps use, with `kit.css` |
 | `formvector/i18n/` | The library's strings: rows copied from FormPath's 25 tables, and Greek, Serbian (Latin), Arabic and Hindi from FormMorpheus's tables and by hand |
 | `formvector/extras/` | Features ported from FormMorpheus |
 | `formvector/pack.py` | Packs the archive from a commit, writes the record, `SHA256SUMS` and the release notes; `--check` compares |
@@ -30,6 +31,11 @@ The archive is reproducible: `pack.py` reads the files from git at a commit, sor
 3. `FORMVECTOR_ARCHIVE=/path/to/formvector-<version>.tar` uses a local archive instead, for a version not yet published, still checked against the record.
 4. npm `preinstall` or `prebuild` and the app's CI run the script; TypeScript and Vite resolve `@formai/vector` to the vendor folder through a path alias.
 5. The app installs `paper` 0.12.18, calls `setFontSource` at boot, and its text editor sets `typing.editor`.
+6. An app that uses the UI kit calls `installKit(host)` once at boot and loads `ui/kit/kit.css` before its own styles.
+
+## The UI kit
+
+Since 0.3.0 the vector UI is written once, in `formvector/ui/kit/`: the tool rail (one or two columns, the menus' more-below hint, floating and docked back), the option bar with its "cannot act here" hint, the Stage on its own view (FormPath) or over a host's affine matrix (FormMorpheus), the text editor, Color, Swatches, Gradient, Swatch and Brush Libraries with ASE in and out, Pattern Options, Linked Palette and Brush Strokes, the graph, perspective and width point dialogs, the Color Picker, and the Layers panel with FormPath's right-click menu. Each app gives what is its own (icons, strings, the storage prefix, its dialog shell and popup menu, its dropdown, notices, file saving, fonts, commands) through one `KitHost`, and no kit file imports anything outside the library. `kit.css` is scoped with `:where(.cv-kit)` and built on `--kit-*` tokens that fall back to the design tokens both apps share; z-index only from the app's scale.
 
 ## Kinds
 
@@ -39,7 +45,7 @@ Since 0.2.0 a brush stroke can be a node kind of its own, `stroke`: a centre lin
 
 ## Seams for animating hosts
 
-FormMorpheus keys points per frame, so 0.2.0 adds `engine.replaceDocument` (a document in without a history step), `engine.commitHook` (sees and may change every commit before it is kept), the `commit` event, stable point ids (`engine.pointIds`, `keepPointIds`), `LayerNode.clipBelow` (a layer clipped by alpha to the one below) and `setDirectFalloff`. None of them changes what FormPath does unless it turns them on.
+Since 0.3.0 every commit also reports which points it added and dropped and where they came from (`PointMap`, with `engine.pointIds` on), tools refuse to edit hidden or locked layers and objects, every canvas comes from `setCanvasFactory`, and strings made at run time go through `vt`, `vf` and `vn` in all 29 languages. FormMorpheus keys points per frame, so 0.2.0 adds `engine.replaceDocument` (a document in without a history step), `engine.commitHook` (sees and may change every commit before it is kept), the `commit` event, stable point ids (`engine.pointIds`, `keepPointIds`), `LayerNode.clipBelow` (a layer clipped by alpha to the one below) and `setDirectFalloff`. None of them changes what FormPath does unless it turns them on.
 
 ## Cutting a version
 

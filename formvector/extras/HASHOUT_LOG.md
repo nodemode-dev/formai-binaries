@@ -40,6 +40,13 @@ extras/
 
 ## vbrush
 
+### vbrush/node.ts · Convert to Path keeps holes and styles
+- refers-to: vbrush/node.ts :: ringsToAnchors, strokeToAnchors, styledOutline, vstrokeToPath, autoSmooth, coloredStamps; vbrush/tool.ts :: convertSelected
+- kind: rationale
+- logged: v0.3.0 · 2026-12-19
+
+The todo below is done. Every ring of the outline is converted, so a closed stroke keeps its inner ring as a hole (nonzero, the rings run opposite ways, as the outline is drawn). A stroke with a custom style converts to what it draws: a brush profile's rings, the stamps' shapes as they are placed, or, for a stamp of several colors, a group of one path per color with the stroke's appearance; `vstrokeToPath` takes the document for the style. A tile style is a fill pattern, kept with the appearance. The handles at each point now lie along the same tangent as before but are a third of the length of their own side, not a sixth of the span between the neighbours, and a ring's last kept point is dropped when it sits within four tolerances of its first: the seam of a closed ring, where both were kept a pixel apart, drew a bump. Checked in Chrome against the render for a plain closed stroke, a calligraphic one, a stamp style and a two-color stamp: 153, 130, 0 and 0 pixels of 93,600 differ, all on edges (/tmp/r3/l3a/convert-to-path.png). The Vector Brush's Draw as Paths uses the same conversion, so a closed shape drawn that way keeps its hole too.
+
 ### vbrush/node.ts · the stroke kind is opt-in
 - refers-to: vbrush/node.ts :: strokeMode, setStrokeKind, brushIn, brushOut, BrushNode, restroke, makeVStroke, legacyRestroke, REF, refOf, vstrokeToPath; index.ts :: registerExtras opts.strokeKind
 - kind: rationale
@@ -172,6 +179,13 @@ FormMorpheus's palette styles beyond a plain color are kinds: brush profiles (Ta
 A `PanelModule` whose body is option descriptors, so the host draws it with the option bar renderer and no DOM lives here. Shortcut Alt+Mod+L (free in FormPath). The parameter rows of every style kind are listed once and shown with `when`, because the option bar builds a tool's rows once.
 
 ## i18n
+
+### i18n · the palette's names, and the check
+- refers-to: palette/panel.ts :: options; palette/ops.ts :: paletteFromArt; i18n/locales/*.json; ../strings.py
+- kind: rationale
+- logged: v0.3.0 · 2026-12-19
+
+`Palette {0}` and `Gradient {0}` were composed with no row, so a new palette and its gradient swatches were named in English in every language; they are templates now (`vf`) with rows in all 29 tables, and a new custom style's default name uses its kind's translated label. The tables are still kept by hand, but `strings.py --check` now harvests `extras/` and fails on any key missing from a table, a placeholder difference or a missing plural row.
 
 ### i18n · Greek, Serbian (Latin), Arabic and Hindi
 - refers-to: i18n/locales/el.json, sr-Latn.json, ar.json, hi.json

@@ -1,6 +1,7 @@
 import { anchor, ellipsePath, rectPath } from './geometry';
 import { BLACK, cmyk, gray, linearGradient, parseColor, radialGradient, solid, stop, tinted } from './paint';
 import type { Color, Doc, Gradient, Paint, PathData, PatternDef, Rect, VNode } from './types';
+import { vf } from '../i18n/text';
 
 export interface LibPattern { tile: Rect; art: VNode; type: PatternDef['type']; hs: number; vs: number }
 export interface LibSwatch { name: string; paint: Paint; spot?: boolean; global?: boolean; pattern?: LibPattern }
@@ -32,7 +33,7 @@ function webSafe(): LibSwatch[] {
 
 function grays(): LibSwatch[] {
   const out: LibSwatch[] = [];
-  for (let k = 0; k <= 100; k += 5) out.push({ name: `Gray ${k}%`, paint: solid(gray(k)) });
+  for (let k = 0; k <= 100; k += 5) out.push({ name: vf('Gray {k}%', { k }), paint: solid(gray(k)) });
   return out;
 }
 

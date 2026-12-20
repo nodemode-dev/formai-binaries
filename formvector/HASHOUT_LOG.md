@@ -12,10 +12,11 @@ formvector/
 ├── engine/               FormPath's document engine
 ├── tools/                FormPath's tools, registry.ts, acts.ts, host.ts
 ├── ui/                   cursors.ts, icons-vector.ts, platform.ts
-├── i18n/                 keys.json, locales/<lang>.json (29), own.json, hand/<lang>.json, composed.json, index.ts
+├── ui/kit/               the UI kit both apps use; its own HASHOUT_LOG.md
+├── i18n/                 keys.json, locales/<lang>.json (29), own.json, hand/<lang>.json, composed.json, ignore.json, index.ts, text.ts
 ├── extras/               features ported from FormMorpheus (agent X's folder)
 ├── pack.py               the archive, the record, SHA256SUMS, release notes
-├── strings.py            the strings' rows from a FormPath checkout, and a FormMorpheus one for four languages
+├── strings.py            the strings' rows from a FormPath and a FormMorpheus checkout and the hand tables; --check fails on any gap
 ├── records/              formvector-<version>.json
 ├── LICENSE, THIRD-PARTY-NOTICES.txt, README.md, HASHOUT_LOG.md
 ```
@@ -23,20 +24,31 @@ formvector/
 ## Table of contents
 
 - the library as a whole · where it comes from
-- tools/registry.ts · acts, kinds and panels
+- tools/registry.ts · every tool edits through the hidden or locked check; acts, kinds and panels
 - tools/acts.ts · the stroke kind in the tools' acts; the kinds of FormPath's tools
 - tools/host.ts · the app seams
 - tools/select.ts · Direct Selection on a stroke's centre line; the Falloff a host turns on
-- engine/kinds.ts · render and lowerings; the node-kind registry
+- engine/kinds.ts · Convert to Path may give a group; render and lowerings; the node-kind registry
 - engine/types.ts · the stroke node, point ids, clip below, the commit event; ext on nodes and on the document
-- engine/index.ts · the seams for animating hosts
+- engine/index.ts · the point map on every commit, and the hidden or locked check; the seams for animating hosts
+- engine/point-map.ts · which old points each new point comes from
+- engine/guard.ts · what counts as a change to hidden or locked art
+- engine/canvas.ts · the canvas from a host seam
 - engine/point-ids.ts · ids that survive edits
 - engine/render.ts · layers clipped to the one below, guides
-- engine/svg.ts · docSvg
-- i18n · names the registry composes; Greek, Serbian (Latin), Arabic and Hindi; language aliases, the Falloff row; rows copied from FormPath
+- engine/svg.ts · text in docSvg; docSvg
+- i18n · strings at run time, templates and plural forms; every language complete, checked; names the registry composes; Greek, Serbian (Latin), Arabic and Hindi; language aliases, the Falloff row; rows copied from FormPath
 - pack.py · a reproducible archive from a commit
+- ui/kit · one UI layer for both apps (details in ui/kit/HASHOUT_LOG.md)
 
 ## the library as a whole
+
+### ui/kit · one UI layer for both apps
+- refers-to: ui/kit/**, index.ts :: kit
+- kind: rationale
+- logged: v0.3.0 · 2026-12-19
+
+FormMorpheus 0.92.0 carried copies of FormPath's rail, bars, panels and dialogs in its own tree, and two copies drift. 0.3.0 moves them into the library once, from FormMorpheus's versions with what FormPath had and FormMorpheus had dropped, behind one `KitHost`. The kit is DOM code, so it lives under `ui/` beside the cursors and icons, not in the engine, which stays free of the DOM. The reasons file by file are in `ui/kit/HASHOUT_LOG.md`; pack.py leaves every HASHOUT_LOG.md out of the archive and packs `kit.css` with the rest of `ui/`.
 
 ### formvector · where it comes from
 - refers-to: engine/**, tools/*.ts, ui/cursors.ts, ui/icons-vector.ts, ui/platform.ts
@@ -46,6 +58,13 @@ formvector/
 The base is FormPath's code at 0.73.0 (origin/main 253f505): `frontend/src/engine/` whole, `frontend/src/tools/`, `extensions/registry.ts` (now `tools/registry.ts`), `ui/cursors.ts` and `ui/icons-vector.ts`. The owner's decision is one vector library for FormPath and FormMorpheus, kept here so every Form app takes it the way it takes its binaries. It was extracted, not redesigned: FormPath must behave the same after it switches. The tools changed only in their imports: `../extensions/registry` is `./registry`, `../ui/dom` is `../ui/platform` (the `isMac` line, the only thing the select tool took from it), and `../ui/text-editor` and `../io/fonts` are `./host`. The text editor is a DOM class bound to FormPath's stage, and `io/fonts.ts` loads HarfBuzz and calls the engine service, so both stay in the app. The engine still makes a canvas with `document.createElement` where `OffscreenCanvas` is missing, as in FormPath; that fallback was kept so behaviour stays the same. `CUT.md` in the sprint folder has the dependency graph.
 
 ## tools/registry.ts
+
+### tools/registry.ts · every tool edits through the hidden or locked check
+- refers-to: tools/registry.ts :: registerTool, scoped, scopedOptions, editsAsTool; engine/index.ts :: Engine.asTool; tools/symbolism.ts :: the repeat timer; tools/view.ts :: contentsOf; extras/strokes/panel.ts :: strokeActionsPanel
+- kind: rationale
+- logged: v0.3.0 · 2026-12-19
+
+`registerTool` keeps a copy of the tool whose `down`, `move`, `up`, `dblclick`, `keydown`, `activate` and `deactivate`, and the `set` and `run` of its option descriptors, run inside `engine.asTool`, so every tool, the extras' and a host's own included, is covered by the engine's check without code of its own. The Symbolism tools' repeat timer runs outside a handler, so it calls `asTool` itself; the Brush Strokes panel wraps its options with `editsAsTool`. The Artboard tool moved the art on an artboard even when it sat on a locked or hidden layer (it skipped only objects locked themselves), which the check would have refused as a whole; it now leaves that art where it is, as Illustrator does. Audited in Chrome by dragging every registered tool over a selected path and stroke on a layer locked, then hidden, after selection, with and without the check: without it, Pen, Curvature, Line, Arc, Spiral, both grids, Rectangle, Rounded Rectangle, Ellipse, Polygon, Star, Flare, Pencil, Shaper, Paintbrush, Blob Brush, Vector Brush, the nine graph tools and the Artboard tool changed the locked layer, and on the hidden layer also Direct Selection, Rotate, Reflect, Scale, Shear, Warp, Twirl, Pucker, Bloat, Scallop, Crystallize, Wrinkle, Magnet, Gradient, Shape Crafter and Fill Regions, and the Fill tool on the locked one; with it, none did. Selection, Group Selection, Free Transform, Reshape, Width, Eraser, Stroke Eraser, Mesh and Perspective Selection already skipped such art. Smooth, Path Eraser, Join, Scissors, Knife and Add and Delete Anchor made no edit with that gesture even on an unlocked layer; the same wrapping covers them.
 
 ### tools/registry.ts · acts, kinds and panels
 - refers-to: tools/registry.ts :: ActKind, Tool.acts, actsOf, kindsOf, canAct, toolsActingOn, PanelModule, registerPanel, panelList, getPanel
@@ -92,6 +111,13 @@ The Falloff is FormMorpheus's `softMoveAnchors` (smoothstep of 1 - d/r from the 
 
 ## engine/kinds.ts
 
+### engine/kinds.ts · Convert to Path may give a group
+- refers-to: engine/kinds.ts :: NodeKindModule.toPath, convertToPath; extras/vbrush/node.ts :: vstrokeToPath
+- kind: rationale
+- logged: v0.3.0 · 2026-12-19
+
+A stroke whose stamp has parts of several colors draws as a group, and Convert to Path should give what is drawn, so `toPath` and `convertToPath` return any node, not only a path. Neither app called `convertToPath` with the narrower type (checked in both trees), so nothing breaks; a caller that needs a path checks `kind`.
+
 ### engine/kinds.ts · render and lowerings
 - refers-to: engine/kinds.ts :: NodeKindModule.render, registerLowering, Lowering, lowerOther, hasLowerings, lowerNode, lowerTree, lowerDoc; render.ts :: renderNode
 - kind: rationale
@@ -124,12 +150,55 @@ Agent X asked for a place to keep the extras' data: the Vector Brush's centre li
 
 ## engine/index.ts
 
+### engine/index.ts · the clipboard carries what extras keep in the document
+- refers-to: engine/index.ts :: Engine.copy, Engine.paste, ClipboardData.ext; engine/clipboard.ts :: registerClipboardExt, collectClipboardExt, mergeClipboardExt; extras/styles/clipboard.ts
+- kind: rationale
+- logged: v0.3.0 · 2026-12-19
+
+P2 found that a stroke with a custom style, or a path with a line style, pasted into another document kept its style id but drew unstyled: `copy` carried the symbols, swatches, patterns and brushes the nodes use, but not `doc.ext['formvector.styles']`, which the engine does not know. The engine now asks every registered `ClipboardExt` for its part when copying (kept in `ClipboardData.ext` under its key) and lets each merge its part into the target when pasting, in the same edit, so undo takes it back with the paste. The extras register one for the style store: the styles the copied nodes use, by brush style, line style or tile pattern, added to the target by id when it lacks them, as swatches are. Checked in Chrome: a calligraphic stroke copied from one document and pasted into a new one keeps its style.
+
+### engine/index.ts · the point map on every commit, and the hidden or locked check
+- refers-to: engine/index.ts :: Engine.kept, Engine.committed, Engine.commitHook, Engine.asTool, Engine.inTool, Engine.refused, Engine.edit, Engine.dragTo; point-map.ts :: pointCorrespondence; guard.ts :: lockedChange; types.ts :: EngineEvents.commit.points
+- kind: rationale
+- logged: v0.3.0 · 2026-12-19
+
+FormMorpheus keys points by id, and an edit that adds, drops or resamples points (split, simplify, smooth, weld, erase, Add or Delete Anchor, Convert) left new ids with no key and old keys with no point. `kept` already sees the document before and after every commit, so it is the one place to compute the map: with `pointIds` on it runs `pointCorrespondence` after the ids are carried, passes it to `commitHook` as a fourth argument and keeps it for the `commit` event, which `committed` emits. No tool reports anything itself, so a tool added later is covered too. With `pointIds` off nothing is computed and the event is as in 0.2.0.
+
+Tools edited hidden and locked art: Pencil and Pen drew into a locked or hidden active layer, the transform and liquify tools moved a selection on a layer locked or hidden after it was selected, and so on (the list is in the tools/registry.ts entry). Each tool filtering its own targets had already missed these, so the check is in the engine: while `asTool` runs (the registry wraps every tool's handlers), `edit` and `dragTo` refuse a change that touches a hidden or locked layer or object (`lockedChange`), with one notice per 1.5 s. A refused drag leaves the document as it was, so there is nothing to undo. Menus, panels and dialogs are not wrapped: unlocking, showing and deleting a locked layer from the Layers panel still work, as in Illustrator.
+
 ### engine/index.ts · the seams for animating hosts
 - refers-to: engine/index.ts :: Engine.replaceDocument, Engine.commitHook, Engine.pointIds, Engine.kept, Engine.edit, Engine.commitDrag, Engine.addProject; history.ts :: History.merged
 - kind: rationale
 - logged: v0.2.0 · 2026-12-19
 
 FormMorpheus keeps one library document per drawing and frame, and its own undo. `replaceDocument` swaps the document in with no history step. `edit` and `commitDrag` are the only places that push history, so both call `kept`, which applies point ids and then `commitHook`; a hook that throws is reported as an error notice and the unhooked document is kept, so a host bug cannot lose an edit. Live drag frames (`dragTo`) are not hooked: the host sees the gesture once, at its commit. The `commit` event follows the push with `History.merged`, which `push` now records, so a host can fold a gesture's merged steps into one of its own. With no hook, ids off and no listener, both paths do what 0.1.0 did.
+
+## engine/point-map.ts
+
+### engine/point-map.ts · which old points each new point comes from
+- refers-to: engine/point-map.ts :: pointCorrespondence, PointMap, PointRef, AddedPoint, DroppedPoint, exact, between, project
+- kind: rationale
+- logged: v0.3.0 · 2026-12-19
+
+Ids kept in the same node need no entry: the host's keys stay on them. Only changed path and stroke nodes are read. A new id is placed by, in order: an old point at the same position in this node or a nearby changed one (weight 1, which covers Scissors, Weld, Split and Join, whose pieces keep the old positions under new ids); else the nearest kept neighbours before and after it in the new ring, weighted by length along the new ring (Add Anchor gives 0.5/0.5 at a midpoint); else its projection onto the old polyline of the source (Smooth, Simplify, Convert, a resample that kept no id). A dropped id is projected onto the new rings of the same node, or of new nodes near it, so its key can fold into the points that replaced it. A node is "near" when the boxes meet within 5% of their size, so an unrelated object edited in the same step is not taken as a source. Anchors are matched on their positions only; handles are left out, which keeps the map the same for paths and for stroke samples. Checked in Chrome on Add Anchor, Delete Anchor, Scissors, Add Anchor Points, Simplify, Smooth, Smooth Lines, Weld, Split, Stroke Eraser, Magnet and Convert to Path and to Stroke: no added point without a source, no dropped point without a target.
+
+## engine/guard.ts
+
+### engine/guard.ts · what counts as a change to hidden or locked art
+- refers-to: engine/guard.ts :: lockedChange, changed
+- kind: rationale
+- logged: v0.3.0 · 2026-12-19
+
+The documents are immutable, so the walk compares by identity and goes down only where a node changed: an unchanged layer costs one comparison, which is cheap enough for every `dragTo`. A change is refused when it replaces, removes or adds inside a node that is hidden or locked before or after, or removes or adds a hidden or locked child. Ancestors count through the walk, so an object in a locked layer is covered without being locked itself.
+
+## engine/canvas.ts
+
+### engine/canvas.ts · the canvas from a host seam
+- refers-to: engine/canvas.ts :: setCanvasFactory, makeCanvas, context2d; render.ts :: canvas2d; text.ts :: mctx; hit.ts :: ctx; tools/paint.ts :: ctxHit; extras/fill/fill.ts :: surface
+- kind: rationale
+- logged: v0.3.0 · 2026-12-19
+
+The engine made its own canvases with `OffscreenCanvas` or, without it, `document.createElement`, and the Shape Crafter's hit test always made a DOM canvas. Every one now comes from `makeCanvas`, which calls the factory a host sets with `setCanvasFactory`; the default is `OffscreenCanvas`, which every browser both apps support has, and it throws a clear error where there is none. No DOM call is left in `engine/`, `tools/` or `extras/`, so the library runs in a worker. The Shape Crafter's hit canvas is now an `OffscreenCanvas` too, whose `isPointInPath` gives the same answers.
 
 ## engine/point-ids.ts
 
@@ -151,6 +220,13 @@ FormMorpheus 0.83.0 has object layers that draw only where the layer below draws
 
 ## engine/svg.ts
 
+### engine/svg.ts · text in docSvg
+- refers-to: engine/svg.ts :: Writer.text, Writer.fillOf, Writer.node
+- kind: rationale
+- logged: v0.3.0 · 2026-12-19
+
+FormMorpheus's Copy as SVG and Save Drawing as SVG dropped every text object. `Writer.text` is FormPath's own SVG text writer (`io/svg.ts`), moved here with the engine's layout: a point or area text is one `<text>` with a `<tspan>` per run and line at the laid-out glyph positions, with font family, weight, style, stretch, features and axes; vertical text and text on a path are written glyph by glyph, and text on a path keeps FormPath's `data-formpath-textpath` hint. So FormPath's SVG import reads it back as text (point and path text as they were, area text as point text with its lines, as FormPath's own export does), and FormMorpheus's import, which turns `<text>` into a picture, shows it as drawn. Glyphs with outlines from the host's shaper are written as paths, as in FormPath. Checked in Chrome by importing the output with FormPath's `importSvg` and FormMorpheus's `parseSvgParts`.
+
 ### engine/svg.ts · docSvg
 - refers-to: engine/svg.ts :: docSvg, Writer
 - kind: rationale
@@ -159,6 +235,20 @@ FormMorpheus 0.83.0 has object layers that draw only where the layer below draws
 M1 needs Copy as SVG and Save Drawing as SVG without FormPath's `io/svg.ts`, which depends on its fonts, project format and filters. `docSvg` is a small writer for the vector art: it lowers the document first, so strokes are their outlines and guides are left out. Inside and outside strokes use a clip path and a mask with a doubled width, width profiles use the engine's outline, gradients take the engine's own geometry. A run of `clipBelow` layers is wrapped in a group masked by the layer below (`mask-type="alpha"`, sized to the run's visual bounds), as FormMorpheus 0.91.0's Drawing as SVG did and as `renderNodes` draws it (M1's request 7). Text and raster effects are not written; text needs the host's fonts.
 
 ## i18n
+
+### i18n · strings at run time, templates and plural forms
+- refers-to: i18n/text.ts :: vt, vtx, vf, vn, templateKey, setVectorText, useVectorLanguage, onVectorText; engine/doc.ts, engine/index.ts, engine/document-info.ts, tools/transform.ts, tools/liquify-detail.ts, tools/type.ts, tools/perspective.ts, tools/select.ts, tools/view.ts, extras/palette/*
+- kind: rationale
+- logged: v0.3.0 · 2026-12-19
+
+Hosts translate the library's English by exact lookup (FormMorpheus) or by matching `{0}` patterns in the page (FormPath), so a string the library composed, such as "Layer 3", "Into left plane" or "drag to rotate", stayed English in FormMorpheus and put an English verb into a translated sentence in FormPath. Every composed string is now `vf(template, vars)` with named placeholders; its table key is the template with the names numbered in order of first appearance, FormPath's own harvester rule, so the rows FormPath already had (`Layer {0}`, `Add Symbol {0}`) apply unchanged and a row may put the placeholders in any order. A sentence that had a verb or noun slot ("drag to {0}", "Drag over objects to {0} them", "Click to type a {0}") is now one whole sentence per tool, translated in all 29 languages from the row FormPath had. Counts go through `vn(n, one, other)`, which picks the form with `Intl.PluralRules`; a language with more categories has rows under `<other key>#few`, `#many`, `#two` and `#zero`, as FormMorpheus's `tn` does, and `strings.py` requires them for Russian, Ukrainian, Polish, Czech, Serbian and Arabic. `useVectorLanguage(code, more)` loads the core and extras tables into the formatter, `setVectorText` sets one directly, and English stays the default, so a host that sets nothing sees exactly 0.2.0's text. Default names (layers, artboards, data sets, patterns, brushes, copies) are made in the current language, as Illustrator names them; history step names stay English, since hosts compare them, and `vtx` translates such a composed English string by its template for display.
+
+### i18n · every language complete, checked
+- refers-to: strings.py :: main, harvest, CALL, PLURALS, FM_CODE, FM_PARENT, numbered, morpheus_rows, slots; i18n/hand/<lang>.json; i18n/own.json; i18n/ignore.json; extras/i18n/locales/*.json
+- kind: rationale
+- logged: v0.3.0 · 2026-12-19
+
+Greek, Serbian (Latin), Arabic and Hindi had no rows for 752 engine-only strings (filters, brush, swatch and graph library names, effect labels), which fell back to English; they are translated by hand in the hand tables with the terms the tools' rows already use there. `strings.py --check` now fails on any key with no row in any of the 29 languages (engine-only strings included), on a row whose `{n}` placeholders differ from its key's, on a missing plural row, and on any gap or placeholder difference in the extras' tables, whose keys it now harvests and writes too. The calls `vt`, `vf` and `vn` are harvested as keys even where FormPath's harvester would skip them (a template that starts with a placeholder). FormMorpheus's rows are read for all 29 languages, after FormPath's and before `own.json`, with its named placeholders numbered the same way and es-MX and fr-CA falling back to es and fr as FormMorpheus does, so its terms come first where FormPath has no row. `--formmorpheus` is now required, since the tables depend on it. `i18n/ignore.json` lists literals that are not shown to users (CSS values, developer errors), next to FormPath's own ignore list.
 
 ### i18n · names the registry composes
 - refers-to: i18n/composed.json; strings.py :: composed, fill_composed, tool_keys; tools/registry.ts :: toolList

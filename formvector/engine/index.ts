@@ -52,6 +52,10 @@ import { applyDataSetDoc, captureValues, kindFits, uniqueName, type ResolvedImag
 import { History } from './history';
 import { migrateDoc } from './kinds';
 import { keepPointIds } from './point-ids';
+import { pointCorrespondence, type PointMap } from './point-map';
+import { lockedChange } from './guard';
+import { collectClipboardExt, mergeClipboardExt } from './clipboard';
+import { vf, vt } from '../i18n/text';
 import { withDefaults } from './color-management';
 import type { ColorSettings } from './types';
 import type { DataSet, GraphColumnDesign, GraphData, GraphSeriesType, GraphSpec, GraphType, Variable, VariableKind } from './types';
@@ -71,6 +75,10 @@ export const SYMBOLISM_NAMES: Record<SymbolismOp, string> = { shift: 'Symbol Shi
 export { Viewport } from './viewport';
 export { registerNodeKind, nodeKind, nodeKinds, isKindNode, lowerNode, lowerDoc, registerLowering, type Lowering, canConvertToPath, convertToPath, editPath, withEditPath, migrateDoc, type NodeKindModule, type KindPart } from './kinds';
 export { keepPointIds } from './point-ids';
+export { pointCorrespondence, type PointMap, type PointRef, type AddedPoint, type DroppedPoint } from './point-map';
+export { setCanvasFactory, type CanvasFactory, type AnyCanvas } from './canvas';
+export { lockedChange } from './guard';
+export { registerClipboardExt, type ClipboardExt } from './clipboard';
 export { docSvg, type DocSvgOptions } from './svg';
 
 export interface ViewFlags {
@@ -89,7 +97,7 @@ export interface ToolOptions {
   puppetExpand?: number; puppetMesh?: boolean; dim?: Partial<DimensionSpec>; dimPick?: 'center' | 'three';
   graph?: Partial<GraphSpec>;
 }
-export interface ClipboardData { stamp: string; nodes: VNode[]; symbols: Doc['symbols']; swatches: Doc['swatches']; patterns: Doc['patterns']; brushes: Doc['brushes']; images: Doc['images']; assets: Map<string, Blob>; bounds: Rect }
+export interface ClipboardData { stamp: string; nodes: VNode[]; symbols: Doc['symbols']; swatches: Doc['swatches']; patterns: Doc['patterns']; brushes: Doc['brushes']; images: Doc['images']; assets: Map<string, Blob>; bounds: Rect; ext?: Record<string, unknown> }
 
 export type RecordedOp =
   | { op: 'transform'; m: Mat; c: Pt; copy: boolean; name: string }
@@ -205,6 +213,7 @@ export class Engine extends Emitter<EngineEvents> {
       const r = fn(p.doc, p);
       const made = this.syncSymbolEdit(p, reflow('layers' in r ? r : r.doc)), sel = 'layers' in r ? undefined : r.select;
       if (made === p.doc && sel === undefined) return false;
+      if (this.refused(p.doc, made)) return false;
       const next = made === p.doc ? made : this.kept(name, p.doc, made);
       p.doc = next;
       if (sel) p.selection = new Set(sel);
@@ -212,7 +221,7 @@ export class Engine extends Emitter<EngineEvents> {
       const pushed = p.history.push(name, next, [...p.selection], opts.merge || (this.gestureDepth > 0 && this.gestureEdits > 0));
       if (pushed) this.gestureEdits++;
       this.refresh();
-      if (pushed) this.emit('commit', { name, doc: next, merge: p.history.merged });
+      if (pushed) this.committed(name, next, p.history.merged);
       return true;
     } catch (err) {
       this.notice(`${name}: ${message(err)}`, 'error');
@@ -267,7 +276,7 @@ export class Engine extends Emitter<EngineEvents> {
     }
   }
   beginDrag(name: string): void { const p = this.current; if (!p) return; this.dragBase = p.doc; this.dragName = name; this.dragXf = null; }
-  dragTo(doc: Doc): void { const p = this.current; if (!p || !this.dragBase) return; p.doc = this.syncSymbolEdit(p, reflow(doc)); invalidateBounds(); this.emit('render', null); }
+  dragTo(doc: Doc): void { const p = this.current; if (!p || !this.dragBase || this.refused(this.dragBase, doc)) return; p.doc = this.syncSymbolEdit(p, reflow(doc)); invalidateBounds(); this.emit('render', null); }
   reflowAll(): void { for (const p of this.projects) { if (p.id === this.currentId && this.dragBase) continue; const d = reflow(p.doc); if (d !== p.doc) p.doc = d; } this.refresh(); }
   get dragging(): boolean { return this.dragBase !== null; }
   get dragOrigin(): Doc | null { return this.dragBase; }
@@ -284,19 +293,41 @@ export class Engine extends Emitter<EngineEvents> {
     this.dragXf = null;
     if (changed && xf) { this.lastTransform = { m: xf.m, copy: xf.copy }; this.rec({ op: 'transform', m: xf.m, c: xf.c, copy: xf.copy, name: this.dragName }); }
     this.refresh();
-    if (pushed) this.emit('commit', { name: this.dragName, doc: p.doc, merge: p.history.merged });
+    if (pushed) this.committed(this.dragName, p.doc, p.history.merged);
     return changed;
   }
   cancelDrag(): void { const p = this.current; if (!p || !this.dragBase) return; p.doc = this.dragBase; this.dragBase = null; this.dragXf = null; this.refresh(); }
 
-  commitHook: ((name: string, before: Doc, after: Doc) => Doc) | null = null;
+  private toolDepth = 0;
+  private refusedAt = 0;
+  asTool<T>(fn: () => T): T {
+    this.toolDepth++;
+    try { return fn(); } finally { this.toolDepth--; }
+  }
+  get inTool(): boolean { return this.toolDepth > 0; }
+  private refused(before: Doc, after: Doc): boolean {
+    if (!this.toolDepth || !lockedChange(before, after)) return false;
+    const now = Date.now();
+    if (now - this.refusedAt > 1500) this.notice(vt('Hidden or locked layers and objects cannot be edited. Show or unlock them first.'), 'info');
+    this.refusedAt = now;
+    return true;
+  }
+  commitHook: ((name: string, before: Doc, after: Doc, points?: PointMap) => Doc) | null = null;
   pointIds = false;
+  private lastPoints: PointMap | undefined;
   private kept(name: string, before: Doc, after: Doc): Doc {
     let out = this.pointIds ? keepPointIds(before, after) : after;
+    const points = this.pointIds ? pointCorrespondence(before, out) : undefined;
+    this.lastPoints = points;
     if (this.commitHook) {
-      try { out = this.commitHook(name, before, out) ?? out; } catch (err) { this.notice(`${name}: ${message(err)}`, 'error'); }
+      try { out = this.commitHook(name, before, out, points) ?? out; } catch (err) { this.notice(`${name}: ${message(err)}`, 'error'); }
     }
     return out;
+  }
+  private committed(name: string, doc: Doc, merge: boolean): void {
+    const points = this.lastPoints;
+    this.lastPoints = undefined;
+    this.emit('commit', points ? { name, doc, merge, points } : { name, doc, merge });
   }
   replaceDocument(doc: Doc, opts: { selection?: string[]; keepAnchors?: boolean } = {}): void {
     const p = this.current;
@@ -514,7 +545,7 @@ export class Engine extends Emitter<EngineEvents> {
   addNodes(name: string, nodes: VNode[], opts: { layer?: string; above?: string; select?: boolean } = {}): string[] {
     const p = this.current;
     if (!p || !nodes.length) return [];
-    if (!p.doc.layers.length) this.edit('New Layer', (d) => ({ ...d, layers: [makeLayer('Layer 1', 0)] }));
+    if (!p.doc.layers.length) this.edit('New Layer', (d) => ({ ...d, layers: [makeLayer(vf('Layer {n}', { n: 1 }), 0)] }));
     if (this.options.shapeMode === 'inside' && p.selection.size === 1 && !opts.layer) {
       const target = this.selected()[0];
       if (target && (target.kind === 'path' || target.kind === 'compound')) {
@@ -695,7 +726,7 @@ export class Engine extends Emitter<EngineEvents> {
   }
 
   addEffect(id: string, params?: Record<string, number | string | boolean>, ids?: string[], item?: number): boolean {
-    if (!EFFECT_IDS.has(id)) { this.notice(`There is no effect called ${id}.`, 'error'); return false; }
+    if (!EFFECT_IDS.has(id)) { this.notice(vf('There is no effect called {id}.', { id }), 'error'); return false; }
     if (id.startsWith('pathfinder.') && !this.targetIds(ids).every((t) => this.nodeById(t)?.kind === 'group')) { this.notice('Pathfinder effects apply to groups. Group the objects first.'); return false; }
     const prm = { ...effectDefaults(id), ...(params ?? {}) };
     this.lastEffect = { id, params: prm };
@@ -914,7 +945,7 @@ export class Engine extends Emitter<EngineEvents> {
 
   addLayer(name?: string, opts: { above?: string; sublayerOf?: string } = {}): string {
     const p = this.current; if (!p) return '';
-    const l = makeLayer(name ?? `Layer ${allNodes(p.doc).filter((n) => n.kind === 'layer').length + 1}`, p.doc.layers.length);
+    const l = makeLayer(name ?? vf('Layer {n}', { n: allNodes(p.doc).filter((n) => n.kind === 'layer').length + 1 }), p.doc.layers.length);
     this.edit('New Layer', (d) => {
       if (opts.sublayerOf) { const lp = pathOf(d, opts.sublayerOf); if (lp) { const parent = nodeAt(d, lp) as VNode; return insertInto(d, lp, (childrenOf(parent) ?? []).length, [l]); } }
       if (opts.above) { const ap = pathOf(d, opts.above); if (ap) return insertInto(d, ap.slice(0, -1), ap[ap.length - 1] + 1, [l]); }
@@ -947,7 +978,7 @@ export class Engine extends Emitter<EngineEvents> {
     const p = this.current; if (!p) return;
     const t = this.targetIds(ids);
     if (!t.length) return;
-    const l = makeLayer(`Layer ${p.doc.layers.length + 1}`, p.doc.layers.length);
+    const l = makeLayer(vf('Layer {n}', { n: p.doc.layers.length + 1 }), p.doc.layers.length);
     this.edit('Collect in New Layer', (d) => { const withL = { ...d, layers: [...d.layers, l] }; const r = moveToParent(withL, t, l.id); return { doc: r.doc, select: r.ids }; });
   }
   get layerSelection(): string[] { const p = this.current; return p ? [...p.layerSel].filter((id) => findNode(p.doc, id)?.kind === 'layer') : []; }
@@ -1010,7 +1041,7 @@ export class Engine extends Emitter<EngineEvents> {
 
   addArtboard(r: Rect, name?: string): void {
     const p = this.current; if (!p) return;
-    const a: Artboard = { id: newId('a'), name: name ?? `Artboard ${p.doc.artboards.length + 1}`, x: r.x, y: r.y, w: clampArtboardSide(r.w), h: clampArtboardSide(r.h), bg: null };
+    const a: Artboard = { id: newId('a'), name: name ?? vf('Artboard {n}', { n: p.doc.artboards.length + 1 }), x: r.x, y: r.y, w: clampArtboardSide(r.w), h: clampArtboardSide(r.h), bg: null };
     this.edit('New Artboard', (d) => ({ ...d, artboards: [...d.artboards, a] }));
     p.activeArtboard = p.doc.artboards.length - 1;
   }
@@ -1130,7 +1161,7 @@ export class Engine extends Emitter<EngineEvents> {
     const made = new Map<string, VNode>();
     for (const t of texts) {
       const d = await provider(t);
-      if (!d || !d.length) { this.notice(`The outlines of “${clip(plainText(t), 30)}” need its font, ${t.spans[0]?.style.font}, which formpath could not load.`, 'error'); continue; }
+      if (!d || !d.length) { this.notice(vf('The outlines of “{text}” need its font, {font}, which formpath could not load.', { text: clip(plainText(t), 30), font: t.spans[0]?.style.font ?? '' }), 'error'); continue; }
       const st = t.spans[0]?.style ?? DEFAULT_CHAR;
       const items = [...(st.fill.type !== 'none' ? [fill(st.fill)] : []), ...(st.stroke.type !== 'none' ? [stroke(st.stroke, st.strokeWidth)] : []), ...t.ap.items];
       made.set(t.id, { id: newId('c'), kind: 'compound', rule: 'nonzero', children: d.map((sp) => ({ id: newId(), kind: 'path', d: [sp], rule: 'nonzero', opacity: 1, blend: 'normal', ap: emptyAppearance() })), opacity: t.opacity, blend: t.blend, ap: { items, effects: t.ap.effects }, name: t.name });
@@ -1334,8 +1365,8 @@ export class Engine extends Emitter<EngineEvents> {
     const s = this.symbolDef(key);
     if (!s || !this.doc) return '';
     const names = new Set(this.doc.symbols.map((x) => x.name));
-    let name = `${s.name} copy`, k = 2;
-    while (names.has(name)) name = `${s.name} copy ${k++}`;
+    let name = vf('{name} copy', { name: s.name }), k = 2;
+    while (names.has(name)) name = vf('{name} copy {n}', { name: s.name, n: k++ });
     const def: SymbolDef = { ...s, id: newId('y'), name, art: cloneNode(s.art) };
     this.edit('Duplicate Symbol', (d) => ({ ...d, symbols: [...d.symbols, def] }));
     this.currentSymbol = def.id;
@@ -1424,7 +1455,7 @@ export class Engine extends Emitter<EngineEvents> {
     const inst = instanceId ? findNode(p.doc, instanceId) : null, onInst = inst?.kind === 'symbol' && inst.symbol === def.id ? inst : null;
     const v = p.viewport, origin = onInst ? { x: onInst.xf[4], y: onInst.xf[5] } : v.toDoc(v.centerX, v.height / 2);
     const { kids, shell, plain, ids } = sessionStart(def, origin);
-    const g: GroupNode = { id: newId('g'), kind: 'group', name: `Symbol: ${def.name}`, clip: false, children: kids, opacity: 1, blend: 'normal', ap: emptyAppearance() };
+    const g: GroupNode = { id: newId('g'), kind: 'group', name: vf('Symbol: {name}', { name: def.name }), clip: false, children: kids, opacity: 1, blend: 'normal', ap: emptyAppearance() };
     const mark = p.history.mark(), start = p.history.current, before = [...p.selection];
     const session: SymbolSession = { symbol: def.id, group: g.id, instance: onInst?.id ?? null, hidden: !!onInst?.hidden, origin, shell, plain, mark, start, before, ids };
     const ok = this.edit('Edit Symbol', (d) => {
@@ -2127,7 +2158,7 @@ export class Engine extends Emitter<EngineEvents> {
     const nodes = inDocOrder(p.doc, new Set(t)).map((id) => findNode(p.doc, id)).filter((n): n is VNode => !!n);
     const art: VNode = nodes.length === 1 ? cloneNode(nodes[0]) : { id: newId('g'), kind: 'group', clip: false, children: nodes.map((n) => cloneNode(n)), opacity: 1, blend: 'normal', ap: emptyAppearance() };
     const id = newId('gd');
-    return this.edit('New Design', (d) => ({ ...d, graphDesigns: [...(d.graphDesigns ?? []), { id, name: name || `Design ${(d.graphDesigns?.length ?? 0) + 1}`, art }] })) ? id : null;
+    return this.edit('New Design', (d) => ({ ...d, graphDesigns: [...(d.graphDesigns ?? []), { id, name: name || vf('Design {n}', { n: (d.graphDesigns?.length ?? 0) + 1 }), art }] })) ? id : null;
   }
   renameGraphDesign(id: string, name: string): boolean { return this.edit('Rename Design', (d) => ({ ...d, graphDesigns: (d.graphDesigns ?? []).map((x) => (x.id === id ? { ...x, name } : x)) })); }
   deleteGraphDesign(id: string): boolean {
@@ -2170,7 +2201,7 @@ export class Engine extends Emitter<EngineEvents> {
     const p = this.current;
     if (!p || !(p.doc.variables ?? []).length) return -1;
     const n = (p.doc.dataSets ?? []).length;
-    return this.edit('Capture Data Set', (d) => ({ ...d, dataSets: [...(d.dataSets ?? []), { id: newId('ds'), name: name?.trim() || `Data Set ${n + 1}`, values: captureValues(d) }], dataSet: n })) ? n : -1;
+    return this.edit('Capture Data Set', (d) => ({ ...d, dataSets: [...(d.dataSets ?? []), { id: newId('ds'), name: name?.trim() || vf('Data Set {n}', { n: n + 1 }), values: captureValues(d) }], dataSet: n })) ? n : -1;
   }
   updateDataSet(index?: number): boolean {
     const p = this.current, i = index ?? p?.doc.dataSet ?? -1;
@@ -2286,7 +2317,7 @@ export class Engine extends Emitter<EngineEvents> {
     const p = this.current; if (!p) return false;
     if (p.patternEdit) this.exitPatternEdit(true);
     const def = patternId ? p.doc.patterns.find((x) => x.id === patternId || x.name === patternId) ?? null : null;
-    if (patternId && !def) { this.notice(`No pattern named ${patternId}.`); return false; }
+    if (patternId && !def) { this.notice(vf('No pattern named {id}.', { id: patternId })); return false; }
     const kids = def ? artChildren(def.art).map((n) => cloneNode(n)) : this.targetIds(ids).map((id) => findNode(p.doc, id)).filter((n): n is VNode => !!n && n.kind !== 'layer').map((n) => cloneNode(n));
     if (!kids.length) { this.notice('Select the artwork for the pattern first.'); return false; }
     const g: VNode = { id: newId('g'), kind: 'group', name: 'Pattern Tile', clip: false, children: kids, opacity: 1, blend: 'normal', ap: emptyAppearance() };
@@ -2295,7 +2326,7 @@ export class Engine extends Emitter<EngineEvents> {
     if (!ok) return false;
     const b = selectionBounds(p.doc, [g]), fit = !def || (Math.abs(def.tile.w - b.w) < 0.01 && Math.abs(def.tile.h - b.h) < 0.01);
     p.patternEdit = {
-      pattern: def?.id ?? null, group: g.id, name: def?.name ?? `New Pattern ${p.doc.patterns.length + 1}`, type: def?.type ?? 'grid',
+      pattern: def?.id ?? null, group: g.id, name: def?.name ?? vf('New Pattern {n}', { n: p.doc.patterns.length + 1 }), type: def?.type ?? 'grid',
       hs: fit ? def?.hs ?? 0 : 0, vs: fit ? def?.vs ?? 0 : 0, brick: def?.brick ?? 0.5, overlap: def?.overlap ?? ['left', 'top'],
       fit, w: def?.tile.w ?? b.w, h: def?.tile.h ?? b.h, copies: 3, dim: 0.7, edge: true, mark, start, before,
     };
@@ -2320,7 +2351,7 @@ export class Engine extends Emitter<EngineEvents> {
       this.emit('history', null);
       return null;
     }
-    const id = s.pattern && !copy ? s.pattern : newId('pt'), name = copy && s.pattern ? `${s.name} copy` : s.name;
+    const id = s.pattern && !copy ? s.pattern : newId('pt'), name = copy && s.pattern ? vf('{name} copy', { name: s.name }) : s.name;
     const def: PatternDef = { id, name, art: { ...cloneNode(g), name: undefined }, tile: geo.tile, type: geo.type, hs: geo.hs, vs: geo.vs, brick: s.brick, overlap: s.overlap };
     this.edit(s.pattern && !copy ? 'Edit Pattern' : 'Make Pattern', (d) => {
       const out = removeNodes(d, [s.group]), exists = out.patterns.some((x) => x.id === id);
@@ -2338,7 +2369,7 @@ export class Engine extends Emitter<EngineEvents> {
     if (!t.length) { this.notice('Select the art to collect as assets.'); return []; }
     const have = new Set((p.doc.exportAssets ?? []).map((a) => a.name));
     let k = 0;
-    const next = (want?: string): string => { let name = want && !have.has(want) ? want : ''; while (!name) { k += 1; const c = `Asset ${k}`; if (!have.has(c)) name = c; } have.add(name); return name; };
+    const next = (want?: string): string => { let name = want && !have.has(want) ? want : ''; while (!name) { k += 1; const c = vf('Asset {n}', { n: k }); if (!have.has(c)) name = c; } have.add(name); return name; };
     const made: ExportAsset[] = single ? [{ id: newId('ea'), name: next(), ids: t }] : t.map((id) => ({ id: newId('ea'), name: next(findNode(p.doc, id)?.name), ids: [id] }));
     this.edit('Add to Asset Export', (d) => ({ ...d, exportAssets: [...(d.exportAssets ?? []), ...made] }));
     return made.map((a) => a.id);
@@ -2358,7 +2389,7 @@ export class Engine extends Emitter<EngineEvents> {
   }
   setPatternOptions(id: string, o: { name?: string; type?: PatternDef['type']; hs?: number; vs?: number; brick?: number; overlap?: PatternDef['overlap']; width?: number; height?: number }): boolean {
     const def = this.doc?.patterns.find((x) => x.id === id || x.name === id);
-    if (!def) { this.notice(`No pattern named ${id}.`); return false; }
+    if (!def) { this.notice(vf('No pattern named {id}.', { id })); return false; }
     const b = this.doc ? selectionBounds(this.doc, [def.art]) : def.tile, cx = b.x + b.w / 2, cy = b.y + b.h / 2;
     const w = o.width && o.width > 0 ? o.width : def.tile.w, h = o.height && o.height > 0 ? o.height : def.tile.h;
     const tile = o.width || o.height ? { x: cx - w / 2, y: cy - h / 2, w, h } : def.tile;
@@ -2384,7 +2415,7 @@ export class Engine extends Emitter<EngineEvents> {
         : { type: 'pattern', art, spacing: num('spacing', 0), fit: (['stretch', 'space', 'approximate'].includes(String(o.fit)) ? o.fit : 'stretch') as 'stretch', flip: o.flip === true, flipAlong: o.flipAlong === true, ...this.patternTiles(o) };
     }
     const id = newId('br');
-    this.edit('New Brush', (d) => ({ ...d, brushes: [...d.brushes, { id, name: name || `Brush ${d.brushes.length + 1}`, brush, colorize }] }));
+    this.edit('New Brush', (d) => ({ ...d, brushes: [...d.brushes, { id, name: name || vf('Brush {n}', { n: d.brushes.length + 1 }), brush, colorize }] }));
     this.currentBrush = id;
     this.emit('options', null);
     return id;
@@ -2434,7 +2465,7 @@ export class Engine extends Emitter<EngineEvents> {
   }
   applyBrush(brush: string | null, ids?: string[]): boolean {
     const def = brush ? this.doc?.brushes.find((b) => b.id === brush || b.name === brush) : null;
-    if (brush && !def) { this.notice(`There is no brush called ${brush}.`, 'error'); return false; }
+    if (brush && !def) { this.notice(vf('There is no brush called {brush}.', { brush }), 'error'); return false; }
     this.currentBrush = def?.id ?? null;
     return this.applyToSelection('Apply Brush', (n) => ({ ...n, ap: withFirstStroke(n.ap, { brush: def?.id ?? null, ...(def?.brush.type === 'calligraphic' ? {} : {}) }) }), ids);
   }
@@ -2464,6 +2495,8 @@ export class Engine extends Emitter<EngineEvents> {
       patterns: p.doc.patterns.filter((x) => pats.has(x.id)), brushes: p.doc.brushes.filter((b) => brs.has(b.id)),
       images: Object.fromEntries([...imgs].map((k) => [k, p.doc.images[k]]).filter(([, v]) => v)), assets, bounds: selectionBounds(p.doc, nodes),
     };
+    const ext = collectClipboardExt(p.doc, nodes);
+    if (ext) this.clipboard.ext = ext;
     this.emit('options', null);
   }
   paste(mode: 'center' | 'in_place' | 'front' | 'back' = 'center'): void {
@@ -2476,7 +2509,7 @@ export class Engine extends Emitter<EngineEvents> {
     }
     for (const [k, b] of c.assets) if (!p.assets.has(k)) p.assets.set(k, b);
     this.edit('Paste', (d) => {
-      const merged: Doc = { ...d, symbols: [...d.symbols, ...c.symbols.filter((s) => !d.symbols.some((x) => x.id === s.id))], swatches: [...d.swatches, ...c.swatches.filter((s) => !d.swatches.some((x) => x.id === s.id))], patterns: [...d.patterns, ...c.patterns.filter((s) => !d.patterns.some((x) => x.id === s.id))], brushes: [...d.brushes, ...c.brushes.filter((s) => !d.brushes.some((x) => x.id === s.id))], images: { ...c.images, ...d.images } };
+      const merged: Doc = mergeClipboardExt({ ...d, symbols: [...d.symbols, ...c.symbols.filter((s) => !d.symbols.some((x) => x.id === s.id))], swatches: [...d.swatches, ...c.swatches.filter((s) => !d.swatches.some((x) => x.id === s.id))], patterns: [...d.patterns, ...c.patterns.filter((s) => !d.patterns.some((x) => x.id === s.id))], brushes: [...d.brushes, ...c.brushes.filter((s) => !d.brushes.some((x) => x.id === s.id))], images: { ...c.images, ...d.images } }, c.ext);
       const sel = topObjects(d, p.selection);
       if ((mode === 'front' || mode === 'back') && sel.length) {
         const ref = mode === 'front' ? sel[sel.length - 1] : sel[0];

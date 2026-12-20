@@ -1,5 +1,21 @@
 # formvector changes
 
+## v0.3.0 · 2026-12-19
+
+- The UI kit (`ui/kit/`, `@formai/vector/ui/kit`, `kit` on the root): the one DOM layer FormPath and FormMorpheus build their vector UI from. The tool rail with FormPath's one-or-two-columns chevron, families in rows, the menus' more-below fade and pill, and floating as a panel that docks back to its spot; the option bar with the reason and a Convert button when the tool in use cannot act on the drawing; the Stage on its own view (FormPath) or as an overlay on any host matrix (FormMorpheus); the text editor; Color, Swatches, Gradient, Swatch Libraries with ASE in and out, Brush Libraries, Pattern Options, Linked Palette and Brush Strokes with their hints; the form dialog, Color Picker, Width Point Edit, Graph Data, Graph Type, Column, Marker and Design, and the Perspective Grid dialogs; pattern swatches drawn by the library's renderer; and the Layers panel with FormPath's right-click layer menu, so FormMorpheus's Objects panel has it too.
+- One host interface, `KitHost` and `installKit`: icons, strings (the library's tables when the app has no row), the storage prefix, the app's dialog shell and popup menu, its dropdown, notices and file saving, fonts, the canvas seam, commands that run ahead of the kit's own, and optional hooks. No kit file imports anything outside the library.
+- `ui/kit/kit.css` in the archive, scoped with `:where(.cv-kit)` and built on `--kit-*` tokens that fall back to the design tokens both apps share; z-index only from the host's scale.
+- Every string the library makes at run time goes through a template (`vt`, `vf`, `vn`, `vtx`, `useVectorLanguage`), with plural forms by `Intl.PluralRules`; hints that put an English verb into a sentence are whole sentences per tool.
+- All 29 languages complete, including the 752 engine-only strings Greek, Serbian (Latin), Arabic and Hindi lacked and every kit string; `strings.py --check` fails on any gap, placeholder difference or missing plural form, in the extras' tables too.
+- Every commit reports which points were added and dropped and where they came from (`PointMap`), so hosts keep point keys across split, simplify, smooth, weld, erase, Add and Delete Anchor and Convert.
+- Tools no longer edit hidden or locked layers and objects; the Artboard tool leaves such art in place.
+- Convert to Path keeps a closed stroke's hole and gives a styled stroke's drawn outline (brush profile, stamps, colored stamps as a group).
+- `docSvg` writes text.
+- Copy and paste carry the custom styles of the copied strokes and paths (`registerClipboardExt`).
+- The engine, tools and extras make no DOM call; canvases come from `setCanvasFactory`.
+- New graphs and default names (layers, artboards, data sets, patterns, brushes, copies) are named in the current language.
+- The actions in the other workflows are pinned by SHA.
+
 ## v0.2.0 · 2026-12-19
 
 - A node-kind registry: a new kind of node renders, hit-tests, bounds, clips, transforms, warps and exports as the path its module gives, and Direct Selection edits the path the module names.

@@ -1,6 +1,7 @@
 import { childrenOf, cloneNode, comparePaths, findNode, makeLayer, newId, nodeAt, nodeLabel, pathOf, removeNodes, topObjects, updateAt, updateNodes, withChildren, type IndexPath } from '../doc';
 import { emptyAppearance } from '../paint';
 import type { Doc, GroupNode, LayerNode, VNode } from '../types';
+import { vf } from '../../i18n/text';
 
 export interface LayerResult { doc: Doc; ids: string[] }
 
@@ -44,7 +45,7 @@ export function duplicateLayers(doc: Doc, ids: string[]): LayerResult {
   let out = doc;
   const fresh: string[] = [];
   const copies = new Map<string, LayerNode>();
-  for (const l of tops) copies.set(l.id, { ...cloneNode(l), name: `${nodeLabel(l)} copy` });
+  for (const l of tops) copies.set(l.id, { ...cloneNode(l), name: vf('{name} copy', { name: nodeLabel(l) }) });
   for (const l of tops) {
     const p = pathOf(out, l.id) as IndexPath, copy = copies.get(l.id) as LayerNode;
     const parent = p.slice(0, -1);

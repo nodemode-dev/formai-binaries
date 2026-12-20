@@ -28,8 +28,8 @@ export function currentStyleId(e: Engine): string | undefined {
 export function convertSelected(e: Engine): number {
   const doc = e.doc;
   if (!doc) return 0;
-  const tol = 1.5 / zoomOf(e), made = new Map<string, PathNode>();
-  for (const id of e.selectedIds()) { const n = findNode(doc, id); if (isVStroke(n)) { const p = vstrokeToPath(n, tol); if (p) made.set(id, p); } }
+  const tol = 1.5 / zoomOf(e), made = new Map<string, VNode>();
+  for (const id of e.selectedIds()) { const n = findNode(doc, id); if (isVStroke(n)) { const p = vstrokeToPath(n, tol, true, doc); if (p) made.set(id, p); } }
   if (!made.size) { e.notice('Select Vector Brush strokes to convert to paths.', 'info'); return 0; }
   e.edit('Convert to Path', (d) => ({ doc: updateNodes(d, made.keys(), (n) => made.get(n.id) ?? n), select: [...made.values()].map((p) => p.id) }));
   return made.size;

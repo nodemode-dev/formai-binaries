@@ -2,11 +2,15 @@ import { geomBounds } from '../engine/bounds';
 import { findNode, topObjects, updateNodes } from '../engine/doc';
 import { emptyRect, isEmptyRect, normRect, scaleAbout, unionRect } from '../engine/geometry';
 import { duplicateNodes } from '../engine/ops/objects';
-import { attachPlace, dragGrid, fromPlane, gridHandles, gridOf, HANDLE_LABELS, leafPlaneBounds, localScale, perspLeaves, placeMatrix, planeAt, PLANE_LABELS, reprojectDoc, type GridHandleId } from '../engine/perspective';
+import { attachPlace, dragGrid, fromPlane, gridHandles, gridOf, HANDLE_LABELS, leafPlaneBounds, localScale, perspLeaves, placeMatrix, planeAt, reprojectDoc, type GridHandleId } from '../engine/perspective';
 import type { Doc, Engine, PerspGrid, PerspPlane, Pt, Rect, VNode } from '../engine';
 import { registerTool, toolHost, type OptionSpec, type ToolContext, type ToolPointer } from './registry';
 import { CURSORS, cursorFor } from '../ui/cursors';
 import { fmt, hud, marquee } from './util';
+import { vf, vt } from '../i18n/text';
+
+const PLANE_NAMES: Record<PerspPlane, string> = { left: 'Left plane', right: 'Right plane', floor: 'Horizontal plane' };
+const INTO_PLANE: Record<PerspPlane, string> = { left: 'Into left plane', right: 'Into right plane', floor: 'Into horizontal plane' };
 
 const HANDLE_PX = 7;
 const planeChoices = [{ id: 'left', label: 'Left' }, { id: 'floor', label: 'Horizontal' }, { id: 'right', label: 'Right' }, { id: 'none', label: 'None' }] as const;
@@ -85,10 +89,10 @@ registerTool({
     if (GD?.moved) {
       const gr = gridOf(d), u = (n: number): string => `${fmt(n)} pt`;
       const info: Record<GridHandleId, string[]> = {
-        vpl: [`Angle: ${fmt(gr.angle)}°`, `Distance: ${u(gr.distance)}`], vpr: [`Angle: ${fmt(gr.angle)}°`, `Distance: ${u(gr.distance)}`], vp1: [`Horizon: ${u(gr.height)}`],
-        vp3: [`Third point: ${u(gr.vp3)}`], horizonL: [`Horizon: ${u(gr.height)}`], horizonR: [`Horizon: ${u(gr.height)}`], ground: [`X: ${fmt(gr.ground.x)}`, `Y: ${fmt(gr.ground.y)}`],
-        extL: [`Left extent: ${u(gr.ext.left)}`], extR: [`Right extent: ${u(gr.ext.right)}`], extH: [`Height: ${u(gr.ext.height)}`], cell: [`Cell: ${u(gr.cell)}`],
-        offL: [`Left plane: ${u(gr.off.left)}`], offR: [`Right plane: ${u(gr.off.right)}`], offF: [`Horizontal plane: ${u(gr.off.floor)}`],
+        vpl: [vf('Angle: {v}°', { v: fmt(gr.angle) }), vf('Distance: {v}', { v: u(gr.distance) })], vpr: [vf('Angle: {v}°', { v: fmt(gr.angle) }), vf('Distance: {v}', { v: u(gr.distance) })], vp1: [vf('Horizon: {v}', { v: u(gr.height) })],
+        vp3: [vf('Third point: {v}', { v: u(gr.vp3) })], horizonL: [vf('Horizon: {v}', { v: u(gr.height) })], horizonR: [vf('Horizon: {v}', { v: u(gr.height) })], ground: [`X: ${fmt(gr.ground.x)}`, `Y: ${fmt(gr.ground.y)}`],
+        extL: [vf('Left extent: {v}', { v: u(gr.ext.left) })], extR: [vf('Right extent: {v}', { v: u(gr.ext.right) })], extH: [vf('Height: {v}', { v: u(gr.ext.height) })], cell: [vf('Cell: {v}', { v: u(gr.cell) })],
+        offL: [vf('Left plane: {v}', { v: u(gr.off.left) })], offR: [vf('Right plane: {v}', { v: u(gr.off.right) })], offF: [vf('Horizontal plane: {v}', { v: u(gr.off.floor) })],
       };
       hud(ctx, g, v.toScreen(GD.at), [HANDLE_LABELS[GD.id], ...info[GD.id]]);
     }
@@ -145,14 +149,14 @@ function dragDoc(e: Engine, s: SelDrag, base: Doc, p: ToolPointer): Doc | null {
     if (s.perp) {
       const a = planeAt(g, s.plane, s.off, s.start.doc), k = a ? localScale(g, s.plane, s.off, a) : 1;
       const dn = -(p.doc.y - s.start.doc.y) / k;
-      s.info = [`Perpendicular: ${fmt(dn)} pt`];
+      s.info = [vf('Perpendicular: {v} pt', { v: fmt(dn) })];
       return e.perspMoveDoc(d, ids, s.plane, { x: 0, y: 0, n: dn });
     }
     const a = planeAt(g, s.plane, s.off, s.start.doc), b = planeAt(g, s.plane, s.off, p.doc);
     if (!a || !b) return null;
     let dx = b.x - a.x, dy = b.y - a.y;
     if (p.shift) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
-    s.info = [`${PLANE_LABELS[s.plane]} plane`, `X: ${fmt(dx)} pt`, `Y: ${fmt(dy)} pt`];
+    s.info = [vt(PLANE_NAMES[s.plane]), vf('X: {v} pt', { v: fmt(dx) }), vf('Y: {v} pt', { v: fmt(dy) })];
     return e.perspMoveDoc(d, ids, s.plane, { x: dx, y: dy, n: 0 });
   }
   if (s.mode === 'place') {
@@ -166,7 +170,7 @@ function dragDoc(e: Engine, s: SelDrag, base: Doc, p: ToolPointer): Doc | null {
     const out = new Map<string, VNode>();
     for (const n of nodes) out.set(n.id, attachPlace(d, n, g, { plane: s.plane, off: s.off }, m));
     s.select = nodes.map((n) => out.get(n.id)?.id ?? n.id);
-    s.info = [`Into ${PLANE_LABELS[s.plane].toLowerCase()} plane`];
+    s.info = [vt(INTO_PLANE[s.plane])];
     return updateNodes({ ...d, persp: g }, out.keys(), (n) => out.get(n.id) ?? n);
   }
   if (s.mode === 'scale' && s.box) {
