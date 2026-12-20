@@ -1,0 +1,40 @@
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.17.1"
+edition = "2021"
+license = "Apache-2.0"
+authors = ["nodemode-ai"]
+rust-version = "1.88"
+publish = false
+
+[workspace.metadata.form3d]
+version = "0.1.0"
+origin = "nodemode-dev/formrig native/crates at ed87c64"
+
+[workspace.dependencies]
+frg-core = { path = "crates/frg-core" }
+frg-rig = { path = "crates/frg-rig" }
+frg-analyze = { path = "crates/frg-analyze" }
+frg-skin = { path = "crates/frg-skin" }
+frg-weights = { path = "crates/frg-weights" }
+frg-anim = { path = "crates/frg-anim" }
+frg-drive = { path = "crates/frg-drive" }
+frg-control = { path = "crates/frg-control" }
+frg-face = { path = "crates/frg-face" }
+frg-facefit = { path = "crates/frg-facefit" }
+frg-morph = { path = "crates/frg-morph" }
+glam = "0.34"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
+opt-level = 3
+panic = "unwind"
+
+[profile.dev]
+opt-level = 1

@@ -1,0 +1,156 @@
+form3d third-party notices
+
+form3d is Apache-2.0 (see LICENSE and NOTICE.md). Its crates come from FormRig
+(nodemode-dev/formrig, Apache-2.0, the same owner), where FormRig's NOTICE and
+LICENSES.md list them as written for that project.
+
+The archive holds one piece of third-party material, the face template
+crates/frg-facefit/assets/ict_face.bin, derived from ICT-FaceKit Light (MIT).
+Its notice and its change list are below, and travel with every build that
+links frg-facefit: an app that links it carries them in its own NOTICE.md and
+THIRD-PARTY-NOTICES.txt.
+
+The crates also depend on twelve crates from crates.io that cargo downloads
+when the app builds; they are not inside this archive. Their licences are
+listed after the face template, with the MIT texts they publish. An app's own
+notices generator reads them from its Cargo.lock as it does for its other
+crates.
+
+==============================================================================
+data: ICT-FaceKit Light, inside the archive
+Licence: MIT
+Source: https://github.com/ICT-VGL/ICT-FaceKit
+Where: crates/frg-facefit/assets/ict_face.bin (read by
+crates/frg-facefit/src/template.rs through include_bytes!, so it is compiled
+into every build that links frg-facefit), credits in
+crates/frg-facefit/assets/CREDITS.md
+
+ict_face.bin is derived from ICT-FaceKit Light, released under the MIT licence
+(its README states "ICT-FaceKit is released under the MIT license").
+
+Copyright (c) 2020 USC Institute for Creative Technologies. Core contributors
+listed by the project: Kalle Bladin, Owen Ingraham, Yajie Zhao, Pratusha
+Prasad, Xinglei Ren, Bipin Kishore, Marcel Ramos; internships Yuka Murata, Tal
+Rastopchin, Xiang Li.
+
+Changes, made in FormRig by setup/tools/ict_face_template.py: scaled from
+centimetres to metres; kept vertices 0 to 24590 (face, head and neck, mouth
+socket, eye sockets, gums and tongue, teeth, eyeballs) and dropped lacrimal
+fluid, eye blend, eye occlusion and eyelashes; split the gums and tongue block
+into upper gums, lower gums and tongue and reordered those vertices; stored the
+expression shapes as sparse quantised deltas under ARKit names (browInnerUp and
+cheekPuff are the sums of the left and right ICT shapes; cheekRaiser,
+pupilDilate and the single-sided brow and cheek puff shapes are kept as ext_
+shapes); added a synthesised tongueOut shape; added a mirror vertex map and
+eyeball centre points. form3d carries the file unchanged from FormRig.
+
+Not used: the 100 identity PCA shape vectors, and the full ICT Face Model
+(released under a different USC licence).
+
+Reference for the paper behind the data: Li et al., "Learning Formation of
+Physically-Based Face Attributes", CVPR 2020, arXiv 2004.03458.
+
+  MIT License
+
+  Copyright (c) 2020 USC Institute for Creative Technologies
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+
+==============================================================================
+crates from crates.io, downloaded by cargo, not inside the archive
+
+The versions are the ones Cargo.lock pins, the same as FormRig's
+native/Cargo.lock at ed87c64. Compiled into a build: glam, serde, serde_core,
+serde_json, itoa, memchr and zmij. Used only while compiling (serde's derive
+macro and its parser): serde_derive, proc-macro2, quote, syn and
+unicode-ident.
+
+| Crate | Version | Licence | Source |
+| --- | --- | --- | --- |
+| glam | 0.34.3 | MIT OR Apache-2.0 | https://github.com/bitshifter/glam-rs |
+| serde | 1.0.230 | MIT OR Apache-2.0 | https://github.com/serde-rs/serde |
+| serde_core | 1.0.230 | MIT OR Apache-2.0 | https://github.com/serde-rs/serde |
+| serde_derive | 1.0.230 | MIT OR Apache-2.0 | https://github.com/serde-rs/serde |
+| serde_json | 1.0.157 | MIT OR Apache-2.0 | https://github.com/serde-rs/json |
+| itoa | 1.0.18 | MIT OR Apache-2.0 | https://github.com/dtolnay/itoa |
+| memchr | 2.8.3 | Unlicense OR MIT | https://github.com/BurntSushi/memchr |
+| zmij | 1.0.23 | MIT | https://github.com/dtolnay/zmij |
+| proc-macro2 | 1.0.107 | MIT OR Apache-2.0 | https://github.com/dtolnay/proc-macro2 |
+| quote | 1.0.47 | MIT OR Apache-2.0 | https://github.com/dtolnay/quote |
+| syn | 3.0.9 | MIT OR Apache-2.0 | https://github.com/dtolnay/syn |
+| unicode-ident | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 | https://github.com/dtolnay/unicode-ident |
+
+Each is used under MIT. The Apache-2.0 alternative is the same text as LICENSE
+in this folder. unicode-ident also carries Unicode data under the Unicode
+License v3, whose notice travels in the published crate; it is used only
+while compiling.
+
+Every crate above except memchr publishes this LICENSE-MIT, byte for byte:
+
+[[ begin file LICENSE-MIT ]]
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+[[ end file LICENSE-MIT ]]
+
+memchr 2.8.3 publishes its own:
+
+[[ begin file LICENSE-MIT ]]
+The MIT License (MIT)
+
+Copyright (c) 2015 Andrew Gallant
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+[[ end file LICENSE-MIT ]]
