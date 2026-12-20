@@ -2,6 +2,7 @@ import { findNode, updateNodes, type Engine, type ExtraPanel, type OptionSpec, t
 import { convertSelected } from '../vbrush/tool';
 import { brushIn, brushOut, plainPath, strokePath } from '../vbrush/node';
 import { pathfinder } from '../../engine/ops/paths';
+import { editsAsTool } from '../../tools/registry';
 import { isPlainPath, pathToStroke, smoothStroke, splitStroke, strokesIn, weldStrokes, widthScaled } from './ops';
 
 const S = { smooth: 50 };
@@ -83,5 +84,5 @@ export const strokeActionsPanel: ExtraPanel = {
   id: 'brush-strokes', label: 'Brush Strokes', icon: 'xVectorBrush', shortcut: 'Alt+Mod+K',
   acts: ['stroke', 'path', 'compound', 'shape'],
   hint: 'Smooth, widen, narrow, weld and split brush strokes, or turn them into paths and back.',
-  options,
+  options: editsAsTool(options),
 };

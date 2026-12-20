@@ -1,5 +1,6 @@
 import { apply, emptyRect, invert, mul, nearestOnSeg, pathBounds, pathLength, pointAtLength, rectCorners, reversePath, segLength, segments, toPath2D, transformPath, transformRect, unionRect } from './geometry';
 import { allowedBreaks, DEFAULT_HYPH } from './hyphen';
+import { context2d } from './canvas';
 import { BLACK, NONE, solid } from './paint';
 import type { AreaOptions, CharStyle, CharTouch, Justification, ListStyle, Mat, ParaStyle, PathData, Pt, Rect, Span, SubPath, TabStop, TextNode } from './types';
 
@@ -17,7 +18,7 @@ export interface TextLayout { lines: Line[]; glyphs: Glyph[]; bounds: Rect; over
 let measureCtx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null = null;
 function mctx(): CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D {
   if (!measureCtx) {
-    measureCtx = typeof OffscreenCanvas !== 'undefined' ? (new OffscreenCanvas(4, 4).getContext('2d') as OffscreenCanvasRenderingContext2D) : (document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D);
+    measureCtx = context2d(4, 4) as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
   }
   return measureCtx;
 }

@@ -52,6 +52,9 @@ import { applyDataSetDoc, captureValues, kindFits, uniqueName, type ResolvedImag
 import { History } from './history';
 import { migrateDoc } from './kinds';
 import { keepPointIds } from './point-ids';
+import { pointCorrespondence, type PointMap } from './point-map';
+import { lockedChange } from './guard';
+import { vt } from '../i18n/text';
 import { withDefaults } from './color-management';
 import type { ColorSettings } from './types';
 import type { DataSet, GraphColumnDesign, GraphData, GraphSeriesType, GraphSpec, GraphType, Variable, VariableKind } from './types';
@@ -71,6 +74,9 @@ export const SYMBOLISM_NAMES: Record<SymbolismOp, string> = { shift: 'Symbol Shi
 export { Viewport } from './viewport';
 export { registerNodeKind, nodeKind, nodeKinds, isKindNode, lowerNode, lowerDoc, registerLowering, type Lowering, canConvertToPath, convertToPath, editPath, withEditPath, migrateDoc, type NodeKindModule, type KindPart } from './kinds';
 export { keepPointIds } from './point-ids';
+export { pointCorrespondence, type PointMap, type PointRef, type AddedPoint, type DroppedPoint } from './point-map';
+export { setCanvasFactory, type CanvasFactory, type AnyCanvas } from './canvas';
+export { lockedChange } from './guard';
 export { docSvg, type DocSvgOptions } from './svg';
 
 export interface ViewFlags {
@@ -205,6 +211,7 @@ export class Engine extends Emitter<EngineEvents> {
       const r = fn(p.doc, p);
       const made = this.syncSymbolEdit(p, reflow('layers' in r ? r : r.doc)), sel = 'layers' in r ? undefined : r.select;
       if (made === p.doc && sel === undefined) return false;
+      if (this.refused(p.doc, made)) return false;
       const next = made === p.doc ? made : this.kept(name, p.doc, made);
       p.doc = next;
       if (sel) p.selection = new Set(sel);
@@ -212,7 +219,7 @@ export class Engine extends Emitter<EngineEvents> {
       const pushed = p.history.push(name, next, [...p.selection], opts.merge || (this.gestureDepth > 0 && this.gestureEdits > 0));
       if (pushed) this.gestureEdits++;
       this.refresh();
-      if (pushed) this.emit('commit', { name, doc: next, merge: p.history.merged });
+      if (pushed) this.committed(name, next, p.history.merged);
       return true;
     } catch (err) {
       this.notice(`${name}: ${message(err)}`, 'error');
@@ -267,7 +274,7 @@ export class Engine extends Emitter<EngineEvents> {
     }
   }
   beginDrag(name: string): void { const p = this.current; if (!p) return; this.dragBase = p.doc; this.dragName = name; this.dragXf = null; }
-  dragTo(doc: Doc): void { const p = this.current; if (!p || !this.dragBase) return; p.doc = this.syncSymbolEdit(p, reflow(doc)); invalidateBounds(); this.emit('render', null); }
+  dragTo(doc: Doc): void { const p = this.current; if (!p || !this.dragBase || this.refused(this.dragBase, doc)) return; p.doc = this.syncSymbolEdit(p, reflow(doc)); invalidateBounds(); this.emit('render', null); }
   reflowAll(): void { for (const p of this.projects) { if (p.id === this.currentId && this.dragBase) continue; const d = reflow(p.doc); if (d !== p.doc) p.doc = d; } this.refresh(); }
   get dragging(): boolean { return this.dragBase !== null; }
   get dragOrigin(): Doc | null { return this.dragBase; }
@@ -284,19 +291,41 @@ export class Engine extends Emitter<EngineEvents> {
     this.dragXf = null;
     if (changed && xf) { this.lastTransform = { m: xf.m, copy: xf.copy }; this.rec({ op: 'transform', m: xf.m, c: xf.c, copy: xf.copy, name: this.dragName }); }
     this.refresh();
-    if (pushed) this.emit('commit', { name: this.dragName, doc: p.doc, merge: p.history.merged });
+    if (pushed) this.committed(this.dragName, p.doc, p.history.merged);
     return changed;
   }
   cancelDrag(): void { const p = this.current; if (!p || !this.dragBase) return; p.doc = this.dragBase; this.dragBase = null; this.dragXf = null; this.refresh(); }
 
-  commitHook: ((name: string, before: Doc, after: Doc) => Doc) | null = null;
+  private toolDepth = 0;
+  private refusedAt = 0;
+  asTool<T>(fn: () => T): T {
+    this.toolDepth++;
+    try { return fn(); } finally { this.toolDepth--; }
+  }
+  get inTool(): boolean { return this.toolDepth > 0; }
+  private refused(before: Doc, after: Doc): boolean {
+    if (!this.toolDepth || !lockedChange(before, after)) return false;
+    const now = Date.now();
+    if (now - this.refusedAt > 1500) this.notice(vt('Hidden or locked layers and objects cannot be edited. Show or unlock them first.'), 'info');
+    this.refusedAt = now;
+    return true;
+  }
+  commitHook: ((name: string, before: Doc, after: Doc, points?: PointMap) => Doc) | null = null;
   pointIds = false;
+  private lastPoints: PointMap | undefined;
   private kept(name: string, before: Doc, after: Doc): Doc {
     let out = this.pointIds ? keepPointIds(before, after) : after;
+    const points = this.pointIds ? pointCorrespondence(before, out) : undefined;
+    this.lastPoints = points;
     if (this.commitHook) {
-      try { out = this.commitHook(name, before, out) ?? out; } catch (err) { this.notice(`${name}: ${message(err)}`, 'error'); }
+      try { out = this.commitHook(name, before, out, points) ?? out; } catch (err) { this.notice(`${name}: ${message(err)}`, 'error'); }
     }
     return out;
+  }
+  private committed(name: string, doc: Doc, merge: boolean): void {
+    const points = this.lastPoints;
+    this.lastPoints = undefined;
+    this.emit('commit', points ? { name, doc, merge, points } : { name, doc, merge });
   }
   replaceDocument(doc: Doc, opts: { selection?: string[]; keepAnchors?: boolean } = {}): void {
     const p = this.current;

@@ -1,5 +1,6 @@
 import { findNode, newId } from '../engine/doc';
 import { cachedPath } from '../engine/render';
+import { context2d } from '../engine/canvas';
 import { addMeshLine, meshPointAt, removeMeshLines } from '../engine/mesh';
 import { computeFaces, faceAt, faceContains, liveFaces, type LiveFace } from '../engine/livepaint';
 import { insideFill, nearestOnPath, pathLength } from '../engine/geometry';
@@ -573,7 +574,7 @@ function livePaintAt(ctx: ToolContext, at: Pt): GroupNode | null {
 
 let hc: CanvasRenderingContext2D | null = null;
 function ctxHit(d: PathData, p: Pt): boolean {
-  hc ??= document.createElement('canvas').getContext('2d');
+  hc ??= context2d(2, 2) as CanvasRenderingContext2D | null;
   return !!hc && hc.isPointInPath(cachedPath(d), p.x, p.y, 'evenodd');
 }
 

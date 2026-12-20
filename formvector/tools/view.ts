@@ -1,4 +1,4 @@
-import { allNodes, ancestors } from '../engine/doc';
+import { allNodes, ancestors, isLocked, isVisible } from '../engine/doc';
 import { geomBounds } from '../engine/bounds';
 import { normRect, rectContains, translate } from '../engine/geometry';
 import { transformNode } from '../engine/transform';
@@ -82,7 +82,7 @@ function artboardAt(doc: Doc, p: Pt): number {
 }
 
 function contentsOf(doc: Doc, a: Artboard): string[] {
-  return allNodes(doc).filter((n) => n.kind !== 'layer' && !n.locked && ancestors(doc, n.id).every((x) => x.kind === 'layer')).filter((n) => { const b = geomBounds(doc, n); const c = { x: b.x + b.w / 2, y: b.y + b.h / 2 }; return rectContains({ x: a.x, y: a.y, w: a.w, h: a.h }, c); }).map((n) => n.id);
+  return allNodes(doc).filter((n) => n.kind !== 'layer' && !isLocked(doc, n.id) && isVisible(doc, n.id) && ancestors(doc, n.id).every((x) => x.kind === 'layer')).filter((n) => { const b = geomBounds(doc, n); const c = { x: b.x + b.w / 2, y: b.y + b.h / 2 }; return rectContains({ x: a.x, y: a.y, w: a.w, h: a.h }, c); }).map((n) => n.id);
 }
 
 registerTool({

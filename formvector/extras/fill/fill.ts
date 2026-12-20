@@ -4,6 +4,7 @@
 // and its edges are traced into rings.
 import { allNodes, isVisible, type Doc, type PathData, type Rect, type VNode } from '../core';
 import { cachedPath } from '../../engine/render';
+import { context2d } from '../../engine/canvas';
 import { nodePath } from '../../engine/bounds';
 import { simplify, type Ring } from '../vbrush/outline';
 import { brushIn, strokePath } from '../vbrush/node';
@@ -15,10 +16,7 @@ const MAX_SIDE = 2048;
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 function surface(w: number, h: number): Ctx | null {
-  if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true });
-  const c = document.createElement('canvas');
-  c.width = w; c.height = h;
-  return c.getContext('2d', { willReadFrequently: true });
+  return context2d(w, h, { willReadFrequently: true });
 }
 
 function grow(m: Uint8Array, w: number, h: number, r: number): Uint8Array {
