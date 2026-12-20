@@ -51,6 +51,24 @@ export async function useVectorLanguage(lang: string, more: Readonly<Record<stri
 
 export const vt = (en: string): string => table[en] ?? en;
 
+/** Whether the current table has a row of its own for this string or template (named placeholders allowed). */
+export const vhas = (template: string): boolean => table[keyed(template).key] !== undefined;
+
+const lists = new Map<string, { format(items: Iterable<string>): string }>();
+
+/** Joins words the way the current language lists them (`Intl.ListFormat`): "paths, groups and symbols", German
+ *  "Pfade, Gruppen und Symbole", Japanese "パス、グループ、シンボル". `conjunction` joins with "and", `disjunction` with
+ *  "or", `unit` with commas only. Never a separator written here. */
+export function vlist(items: readonly string[], type: 'conjunction' | 'disjunction' | 'unit' = 'conjunction'): string {
+  const lang = code === 'en' ? 'en' : code;
+  let f = lists.get(`${lang}|${type}`);
+  if (!f) {
+    try { f = new Intl.ListFormat(lang, { type, style: type === 'unit' ? 'short' : 'long' }); } catch { f = new Intl.ListFormat('en', { type }); }
+    lists.set(`${lang}|${type}`, f);
+  }
+  return f.format(items);
+}
+
 let patterns: { of: Readonly<Record<string, string>>; list: Array<{ re: RegExp; at: number[]; row: string }> } | null = null;
 const escape = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 

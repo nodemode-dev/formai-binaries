@@ -1,7 +1,7 @@
 import { setFontSource, type FontSource } from '../../tools/host';
 import type { Mat } from '../../engine';
 import { setCanvasFactory } from '../../engine/canvas';
-import { onVectorText, vf, vn, vt } from '../../i18n/text';
+import { onVectorText, vf, vhas, vn, vt } from '../../i18n/text';
 import type { Tool, ToolPointer } from '../../tools/registry';
 
 /** A row of a menu the kit asks the host to show: a command, a separator or a submenu. Built fresh at each opening. */
@@ -108,6 +108,9 @@ export function t(english: string): string {
 
 export function tf(english: string, vars: Record<string, string | number> = {}): string {
   const h = kit();
+  // a template the library has a row for is filled from that row: an app's lookup may match a sentence it has no row
+  // for against shorter patterns of its own and translate it piece by piece ("none von them")
+  if (vhas(english)) return vf(english, vars);
   if (h.tf) {
     const own = h.tf(english, vars), plain = english.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
     return own !== plain ? own : vf(english, vars);
