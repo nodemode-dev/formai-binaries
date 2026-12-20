@@ -31,7 +31,7 @@ form3d/
 - Cargo.lock · wgpu's packages added, FormRig's pins kept; versions pinned to FormRig's
 - pack.py · widened for wgpu; what it refuses; a reproducible archive from a commit
 - NOTICE.md, THIRD-PARTY-NOTICES.txt · the solvers bring no third-party material; the body data's notices live with the data; the viewport's crates; what travels
-- .github/workflows/form3d.yml · the toolchain from rust-toolchain.toml, no secrets
+- .github/workflows/form3d.yml · the toolchain from rust-toolchain.toml, no secrets; only form3d-<version> tags start it
 
 ## the pack as a whole
 
@@ -383,3 +383,10 @@ The only third-party material inside the archive is `ict_face.bin`, which `frg-f
 - logged: v0.1.0 · 2026-12-20
 
 formvector's workflow with its pinned actions, and cargo in place of npm and tsc. The runner's rustup installs the channel `form3d/rust-toolchain.toml` names with `rustup toolchain install` (rustup 1.28 reads the override file when no name is given), so no toolchain action is added. The release job needs only `contents: write` and the run's own token; it does not build, since the archive is source and `pack.py --check` binds it to the record.
+
+### only form3d-<version> tags start it
+- refers-to: .github/workflows/form3d.yml
+- kind: fix
+- logged: v0.4.0 · 2026-12-20
+
+The trigger was `form3d-*`, which also matches the body data pack's tags (`form3d-bodies-<version>`), so pushing `form3d-bodies-0.1.0` and `form3d-bodies-0.2.0` started this workflow too; its release job then refused them at the version step ("does not match form3d/Cargo.toml"), as it should, but left a failed run on the tagged commit beside form3d-bodies' own successful one. A pack version always starts with a digit and the bodies tags never do, so `form3d-[0-9]*` keeps every pack tag and drops the bodies tags. The pull-request trigger and the release job's own tag check are unchanged.
