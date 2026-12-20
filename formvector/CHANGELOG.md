@@ -1,6 +1,19 @@
 # formvector changes
 
-## v0.3.3 · 2026-12-20
+## v0.3.4 · 2026-12-20
+
+The first release after v0.3.2: v0.3.3's changes below were merged but never published, so v0.3.4 carries them too.
+
+- The Style Palette panel (Alt+Mod+Y): the document's brush, stamp and pattern styles as thumbnails, as FormMorpheus 0.90.0's Palette showed them, and every kind under New Style, where a click makes a style and gives it to the selection. Apply to Stroke, Apply to Fill and Remove from Fill; the Linked Palette keeps the swatches.
+- Stamp styles get the settings of Moho's Stroke Brushes: Size variation and Variation scale, Angle jitter, Angle drift, Hue drift, Brightness drift, Pressure sets opacity, Merge overlaps, One shape per stamp and Random order, and a Mixed shapes kind. With the new settings at their defaults, every stroke draws as before.
+- Line boil and Boil every (frames) on stamp styles, for a host with a timeline (`enableLineBoil`, `setBoilFrame`); a stamp style stays put from frame to frame otherwise.
+- A stamp style on a fill covers the shape with its stamps, in the fill's color, clipped to the shape.
+- The option bar's `tiles` kind, a grid of thumbnail buttons; a registered panel's hidden rows stay hidden in a kit host, and its checkbox rows start with the box.
+- A registered panel's option labels keep one line (Brush Strokes, Linked Palette): the slider gives way instead, so German "Dünnste Stelle" and Russian "Размер штампа" no longer wrap.
+- The Layers panel's clipping mask button works on a sublayer, not only on a top-level layer.
+- The Warp effects' names are written out (`WARP_LABELS`), so the Effect menu's Warp items and the shortcut lists are translated in all 29 languages.
+
+## v0.3.3 · 2026-12-20 (not published; in v0.3.4)
 
 - Form Patterns, a pattern library under Patterns beside Dots and Grids and Basic Lines: FormMorpheus 0.90.0's Checker, Stripes, Dots and Noise as pattern swatches at their old defaults.
 - FormPath's Properties, Transform and Stroke panels are in the kit, so FormMorpheus's Vector Studio has the same ones: `PropertiesPanel`, `TransformPanel`, `ShapeFields`, `StrokePanel` and the added width profiles (kept as `<prefix>widthProfiles`, which is FormPath's own key). `PropertiesHost.has` leaves out Quick Actions an app cannot run, and `document: false` replaces the Document part for an app without documents of its own.
