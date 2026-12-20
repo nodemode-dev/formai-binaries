@@ -22,6 +22,7 @@ form3d/
 - Cargo.lock · versions pinned to FormRig's
 - pack.py · what it refuses; a reproducible archive from a commit
 - NOTICE.md, THIRD-PARTY-NOTICES.txt · what travels
+- .github/workflows/form3d.yml · the toolchain from rust-toolchain.toml, no secrets
 
 ## the pack as a whole
 
@@ -95,3 +96,12 @@ The same as formvector's: files from git at a ref, entries sorted, times, owners
 - logged: v0.1.0 · 2026-12-20
 
 The only third-party material inside the archive is `ict_face.bin`, which `frg-facefit` compiles in, so its MIT notice and FormRig's change list (from FormRig's `NOTICE`, `LICENSES.md` and the crate's `CREDITS.md`) are carried whole, and the addendum's rule that every app linking `frg-facefit` carries them is stated in both files. The crates.io crates are not inside; they are listed with their licences and the MIT texts they publish (eleven share one text byte for byte, memchr has its own), the same way formvector lists paper.js. FormRig's other entries (the desktop shell, Python, fonts, motion clips, add-ons, `licenses/crates`) concern code these crates do not contain.
+
+## .github/workflows/form3d.yml
+
+### the toolchain from rust-toolchain.toml, no secrets
+- refers-to: .github/workflows/form3d.yml
+- kind: rationale
+- logged: v0.1.0 · 2026-12-20
+
+formvector's workflow with its pinned actions, and cargo in place of npm and tsc. The runner's rustup installs the channel `form3d/rust-toolchain.toml` names with `rustup toolchain install` (rustup 1.28 reads the override file when no name is given), so no toolchain action is added. The release job needs only `contents: write` and the run's own token; it does not build, since the archive is source and `pack.py --check` binds it to the record.
