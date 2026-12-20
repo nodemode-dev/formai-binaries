@@ -6,8 +6,10 @@
 The English strings are harvested from engine/, tools/ and ui/ with FormPath's
 own harvester (setup/i18n.py, the same rules FormPath's check uses), so the
 keys match the rows FormPath translates, plus the literal templates of every
-vt, vf and vn call (i18n/text.ts), named placeholders numbered as FormPath
-numbers them. i18n/keys.json lists the English keys; literals in FormPath's
+vt, vf and vn call (i18n/text.ts) and of the kit's t, tf and tn (FormPath's
+harvester skips lowercase words such as "spot" and strings in brackets such as
+"[None]"), named placeholders numbered as FormPath numbers them. A template
+needs a two-letter word, except the canvas readouts (READOUTS: W, H, D, X, Y). i18n/keys.json lists the English keys; literals in FormPath's
 ignore list or i18n/ignore.json are left out. For each language a row comes
 from, in order: FormPath's frontend/src/i18n/locales/<lang>.json (for its 25
 languages) or i18n/hand/<lang>.json (Greek, Serbian (Latin), Arabic, Hindi,
@@ -48,7 +50,7 @@ FM_CODE = {"zh-Hans": "zh-CN", "zh-Hant": "zh-TW"}
 FM_PARENT = {"es-MX": "es", "fr-CA": "fr"}
 PLURALS = {"ru": ("few", "many"), "uk": ("few", "many"), "pl": ("few", "many"), "cs": ("few",), "sr-Latn": ("few",), "ar": ("zero", "two", "few", "many")}
 PAIR = re.compile(r"""(['"])((?:\\.|(?!\1).)*)\1\s*:\s*(['"])((?:\\.|(?!\3).)*)\3""")
-CALL = re.compile(r"""\b(vt|vf|vn|tf|tn)\(\s*(?:[\w.]+,\s*)?(['"])((?:\\.|(?!\2).)*)\2(?:\s*,\s*(['"])((?:\\.|(?!\4).)*)\4)?""")
+CALL = re.compile(r"""\b(t|vt|vf|vn|tf|tn)\(\s*(?:[\w.]+,\s*)?(['"])((?:\\.|(?!\2).)*)\2(?:\s*,\s*(['"])((?:\\.|(?!\4).)*)\4)?""")
 NAMED = re.compile(r"\{([A-Za-z_]\w*)\}")
 WORDS = re.compile(r"[A-Za-z]{2}")
 READOUTS = {"W: {0}", "H: {0}", "D: {0}", "X: {0}", "Y: {0}"}

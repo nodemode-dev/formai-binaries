@@ -69,6 +69,8 @@ export function marquee(ctx: ToolContext, g: CanvasRenderingContext2D, a: Pt, b:
   dashed(ctx, g, () => g.rect(x, y, w, h));
 }
 
+const RTL_TEXT = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/;
+
 export function hud(ctx: ToolContext, g: CanvasRenderingContext2D, at: Pt, lines: string[]): void {
   if (!lines.length) return;
   g.save();
@@ -80,7 +82,14 @@ export function hud(ctx: ToolContext, g: CanvasRenderingContext2D, at: Pt, lines
   g.roundRect(x, y, w, h, 4);
   g.fill();
   g.fillStyle = '#f2f2f2';
-  lines.forEach((l, i) => g.fillText(l, x + 6, y + 15 + i * 14));
+  // each line in its own direction, set here rather than taken from the page: a right-to-left line (Arabic, Hebrew)
+  // reads from the box's right edge, any other line from its left, so a bare number keeps its minus sign in front
+  lines.forEach((l, i) => {
+    const rtl = RTL_TEXT.test(l);
+    g.direction = rtl ? 'rtl' : 'ltr';
+    g.textAlign = rtl ? 'right' : 'left';
+    g.fillText(l, rtl ? x + w - 6 : x + 6, y + 15 + i * 14);
+  });
   g.restore();
 }
 

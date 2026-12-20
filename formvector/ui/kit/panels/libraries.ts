@@ -28,8 +28,8 @@ export function keepUserBrushLibrary(lib: BrushLibrary): boolean { return write(
 export const userSymbolLibraries = (): SymbolLibrary[] => read<SymbolLibrary>(USER_SY).filter((l) => l && typeof l.id === 'string' && Array.isArray(l.symbols)).map((l) => ({ ...l, user: true }));
 export function keepUserSymbolLibrary(lib: SymbolLibrary): boolean { return write(USER_SY, [...userSymbolLibraries().filter((l) => l.id !== lib.id), { ...lib, user: true }]); }
 
-const KIND: Record<string, string> = { spot: 'spot', global: 'global process', color: 'process', gradient: 'gradient', pattern: 'pattern' };
-const swatchTitle = (s: LibSwatch): string => tf('{name} · {kind}', { name: s.name, kind: t(KIND[s.spot ? 'spot' : s.global ? 'global' : s.paint.type] ?? 'pattern') });
+const kindLabel = (s: LibSwatch): string => (s.spot ? t('spot') : s.global ? t('global process') : s.paint.type === 'color' ? t('process') : s.paint.type === 'gradient' ? t('gradient') : t('pattern'));
+const swatchTitle = (s: LibSwatch): string => tf('{name} · {kind}', { name: s.name, kind: kindLabel(s) });
 const libraryName = (l: { name: string; user?: boolean; folder?: string }): string => (l.user ? tf('User Defined · {name}', { name: l.name }) : l.folder ? tf('{folder} · {name}', { folder: t(l.folder), name: t(l.name) }) : t(l.name));
 const iconButton = (name: string, label: string): HTMLButtonElement => { const b = el<HTMLButtonElement>(`<button class="cv-icon-btn" type="button">${icon(name, 16)}</button>`); b.title = t(label); b.setAttribute('aria-label', t(label)); return b; };
 

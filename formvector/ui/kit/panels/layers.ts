@@ -1,13 +1,17 @@
-import { ancestors, childrenOf, findNode, isContainer, LAYER_COLORS, nodeLabel } from '../../../engine/doc';
+import { ancestors, childrenOf, findNode, isContainer, LAYER_COLORS, nodeLabel, ownLabel } from '../../../engine/doc';
 import type { Engine, LayerNode, VNode } from '../../../engine';
 import { el, patchList, q, setAttr, setClass, setHtml, setStyleVar, setText, setTitle } from '../dom';
-import { icon, localized, t, tf, tn } from '../host';
+import { icon, localized, onLanguage, t, tf, tn } from '../host';
 import { askForm } from '../form-dialog';
 import { LayerMenu } from './layer-menu';
 
 export interface PopupMenu { openAt(x: number, y: number): void }
 
 interface Row { node: VNode; depth: number; layer: LayerNode; container: boolean; open: boolean; y: number }
+
+/** A row's name: the name the person gave it or a text object's own words as they are, a kind label ("Rectangle",
+ *  "Compound Path", "Type") in the app's language. */
+const rowLabel = (n: VNode): string => (ownLabel(n) ? nodeLabel(n) : t(nodeLabel(n)));
 
 const ROW_H = 28, LAYER_H = 32, OVERSCAN = 420, STEP = 10, VIEW_MIN = 900;
 
@@ -52,6 +56,7 @@ export class LayersPanel {
     input.addEventListener('keydown', (e) => e.stopPropagation());
     input.addEventListener('input', () => { this.filter = input.value.trim().toLowerCase(); this.sync(); });
     this.bind();
+    onLanguage(() => this.sync());
     this.list.addEventListener('scroll', () => { if (!this.scrollFrame) this.scrollFrame = requestAnimationFrame(() => { this.scrollFrame = 0; this.paint(); }); }, { passive: true });
     new ResizeObserver(() => this.paint()).observe(this.list);
     for (const k of ['doc', 'selection', 'active', 'projects'] as const) engine.on(k, () => this.queue());
@@ -75,7 +80,7 @@ export class LayersPanel {
       for (let i = nodes.length - 1; i >= 0; i--) {
         const n = nodes[i], l = n.kind === 'layer' ? n : (layer as LayerNode);
         const kids = n.kind === 'compound' ? null : childrenOf(n), open = !!kids && (this.isOpen(n) || (!!this.filter && kids.length > 0));
-        if (!this.filter || n.kind === 'layer' || nodeLabel(n).toLowerCase().includes(this.filter)) out.push({ node: n, depth, layer: l, container: !!kids && kids.length > 0, open, y: 0 });
+        if (!this.filter || n.kind === 'layer' || rowLabel(n).toLowerCase().includes(this.filter)) out.push({ node: n, depth, layer: l, container: !!kids && kids.length > 0, open, y: 0 });
         if (kids && open) walk(kids, depth + 1, l);
       }
     };
@@ -130,7 +135,7 @@ export class LayersPanel {
     const shaped = node.kind === 'group' && !!node.compoundShape;
     setHtml(q(n, '.cv-lrow-kind'), isLayer ? '' : icon(shaped ? 'pPathfinder' : KIND_ICON[node.kind] ?? 'vPen', 14), isLayer ? 'L' : shaped ? 'shape' : node.kind);
     const nameEl = q(n, '.cv-lrow-name');
-    if (!nameEl.firstElementChild) setText(nameEl, nodeLabel(node));
+    if (!nameEl.firstElementChild) setText(nameEl, rowLabel(node));
     setClass(n, 'is-layer', isLayer);
     setClass(n, 'is-hidden', !!node.hidden);
     setClass(n, 'is-locked', !!node.locked);
@@ -259,7 +264,8 @@ export class LayersPanel {
   private rename(n: VNode, row: HTMLElement): void {
     const name = q(row, '.cv-lrow-name');
     const input = el<HTMLInputElement>('<input class="cv-layer-rename" type="text">');
-    input.value = n.name ?? nodeLabel(n);
+    const shown = rowLabel(n);
+    input.value = shown;
     name.replaceChildren(input);
     input.focus();
     input.select();
@@ -268,8 +274,8 @@ export class LayersPanel {
       if (done) return;
       done = true;
       const v = input.value.trim();
-      name.textContent = nodeLabel(n);
-      if (ok && v && v !== n.name) { if (n.kind === 'layer') this.engine.setLayer(n.id, { name: v }); else this.engine.setObjectProps({ name: v }, [n.id]); }
+      name.textContent = shown;
+      if (ok && v && v !== shown) { if (n.kind === 'layer') this.engine.setLayer(n.id, { name: v }); else this.engine.setObjectProps({ name: v }, [n.id]); }
     };
     input.addEventListener('keydown', (ev) => { ev.stopPropagation(); if (ev.isComposing || ev.keyCode === 229) return; if (ev.key === 'Enter') finish(true); if (ev.key === 'Escape') finish(false); });
     input.addEventListener('blur', () => finish(true));

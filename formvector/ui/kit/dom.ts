@@ -54,6 +54,18 @@ export function setValue(node: HTMLInputElement | HTMLSelectElement, value: stri
 export function setChecked(node: HTMLInputElement, on: boolean): void { if (node.checked !== on) node.checked = on; }
 export function setAttr(node: Element, name: string, value: string): void { if (node.getAttribute(name) !== value) node.setAttribute(name, value); }
 
+/** Whether the element lays out right to left (the page's `dir`, or one set on an ancestor). */
+export function isRtl(node: Element): boolean { return getComputedStyle(node).direction === 'rtl'; }
+
+/** The left edge for a popup `w` wide beside the rail: on the inline-end side of the rail (right in LTR, left in RTL),
+ *  on the other side when that one has no room, and always inside the window. */
+export function besideRail(anchor: DOMRect, rail: DOMRect, w: number, rtl: boolean, gap = 4): number {
+  const after = Math.max(anchor.right, rail.right) + gap, before = Math.min(anchor.left, rail.left) - gap - w, max = window.innerWidth - w - gap;
+  const fitsAfter = after <= max, fitsBefore = before >= gap;
+  const x = rtl ? (fitsBefore || !fitsAfter ? before : after) : (fitsAfter || !fitsBefore ? after : before);
+  return Math.max(gap, Math.min(max, x));
+}
+
 export function setHtml(node: Element, html: string, key: string): void {
   const n = node as HTMLElement;
   if (n.dataset.htmlKey === key) return;

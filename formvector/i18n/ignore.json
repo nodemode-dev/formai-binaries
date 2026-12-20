@@ -13,6 +13,7 @@
 "linear-gradient(to right, {0}, {1})",
 "linear-gradient({0}deg, {1})",
 "missing element: {0}",
+"Mod",
 "radial-gradient(circle at {0}% {1}%, {2}, transparent 70%)",
 "radial-gradient(circle, {0})",
 "RGB {0} {1} {2}",

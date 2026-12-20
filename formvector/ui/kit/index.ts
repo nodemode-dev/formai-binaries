@@ -17,7 +17,7 @@ export { hostToolCommands } from './tool-dialogs';
 export { readAse, writeAse } from './ase';
 export { patternThumb, tileThumb } from './pattern-thumb';
 export { decodeText, fileText, localeLabel } from './text-decode';
-export { comboOfTool, toolForCombo } from './keys';
+export { comboOfTool, keyLabel, toolForCombo } from './keys';
 export { ColorPanel, SwatchesPanel, GradientPanel, swatchPaint } from './panels/color';
 export { ColorPicker } from './panels/color-picker';
 export { SwatchLibraryPanel, SwatchLibraryMenu, BrushLibraryPanel, swatchInfo, userSwatchLibraries, keepUserSwatchLibrary, userBrushLibraries, keepUserBrushLibrary, userSymbolLibraries, keepUserSymbolLibrary } from './panels/libraries';
