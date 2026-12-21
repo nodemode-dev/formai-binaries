@@ -1,5 +1,10 @@
 # formvector changes
 
+## v0.3.6 · 2026-12-21
+
+- `setDrawStyles(list)`, `drawStyles()` and `drawStyleById(doc, id)`: a host can draw a document with its own copy of the custom styles, matched by id, without touching the document. FormMorpheus uses it for Line boil keys, where every Start key carries the whole Style Palette.
+- With no list set (the default), every stroke, line and fill draws as in v0.3.5.
+
 ## v0.3.5 · 2026-12-21
 
 - A Rive-style clipping mask for hosts that set `engine.clipStyle = 'under'`: the bottom object clips the objects above it, its fill draws under them and its stroke over them, and it keeps its paint, so Release gives every object back whole. Make Clipping Mask (Ctrl+7) and the Layers panel's clipping mask button both make it, so the two no longer disagree.
