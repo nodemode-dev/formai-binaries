@@ -126,11 +126,15 @@ impl ToonMesh {
     /// The triangles of the given regions as a mesh of their own, unused vertices dropped, order kept. Draw
     /// `only(&[Region::Skin, Region::Neck])` with an eyeball of your own at each `ToonEye`, or the whole mesh, never
     /// both: the mesh's `Eye` caps lie exactly on `ToonEye::center` and `radius`, so a second ball there depth-fights.
+    /// On a mesh put together by hand, a triangle that names a vertex past `positions` is left out, and normals or
+    /// texture coordinates that are not one per vertex are left out whole, so the result's arrays always agree.
     pub fn only(&self, regions: &[Region]) -> ToonMesh {
-        let mut map = vec![u32::MAX; self.positions.len()];
+        let count = self.positions.len();
+        let (normals, uvs) = (self.normals.len() == count, self.uvs.len() == count);
+        let mut map = vec![u32::MAX; count];
         let mut out = ToonMesh::default();
         for (t, r) in self.indices.as_chunks::<3>().0.iter().zip(&self.regions) {
-            if !regions.contains(r) {
+            if !regions.contains(r) || t.iter().any(|v| *v as usize >= count) {
                 continue;
             }
             for v in t {
@@ -138,11 +142,11 @@ impl ToonMesh {
                 if map[vi] == u32::MAX {
                     map[vi] = out.positions.len() as u32;
                     out.positions.push(self.positions[vi]);
-                    if let Some(n) = self.normals.get(vi) {
-                        out.normals.push(*n);
+                    if normals {
+                        out.normals.push(self.normals[vi]);
                     }
-                    if let Some(uv) = self.uvs.get(vi) {
-                        out.uvs.push(*uv);
+                    if uvs {
+                        out.uvs.push(self.uvs[vi]);
                     }
                 }
                 out.indices.push(map[vi]);

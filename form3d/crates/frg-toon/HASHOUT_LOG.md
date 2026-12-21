@@ -27,6 +27,13 @@ Procedural modelling and line extraction are not among the patent areas COMMON.m
 
 ## src/head.rs
 
+### `only` on a mesh put together by hand (review)
+- refers-to: src/head.rs :: ToonMesh::only
+- kind: fix
+- logged: v0.16.0 · 2026-12-21
+
+`ToonMesh`'s fields are public, so an app can hand `only` a mesh whose arrays do not agree. It indexed `positions` with any index (a panic) and copied normals only for the vertices that had one, which shifted every later normal onto the wrong vertex. A triangle naming a missing vertex is now left out, and normals or texture coordinates that are not one per vertex are left out whole. Meshes from `generate` give the same result as before.
+
 ### the eyeballs are a region of the mesh: split them, seat by the docs (S-formcharacter-013)
 - refers-to: src/head.rs :: ToonMesh::only, ToonEye, ToonHead, generate
 - kind: fix
