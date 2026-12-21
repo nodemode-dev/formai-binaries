@@ -309,6 +309,8 @@ dependencies = [
 name = "frg-mouth"
 version = "0.9.0"
 dependencies = [
+ "frg-body",
+ "frg-facesolve",
  "glam",
  "serde",
  "serde_json",

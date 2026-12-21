@@ -134,7 +134,8 @@ pub struct Tooth {
 }
 
 /// The two arches: every present tooth, the gingival cuff of each arch (upper first) with its level per vertex (0
-/// at the margin, 1 at the fold), the lift that seated the lower arch and the occlusion found there.
+/// at the margin, 1 at the fold), the lift that seated the lower arch, the occlusion found there (after any
+/// settle), and the left halves of both arches' centre lines in the bite plane as (x, z), upper first.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Dentition {
     pub teeth: Vec<Tooth>,

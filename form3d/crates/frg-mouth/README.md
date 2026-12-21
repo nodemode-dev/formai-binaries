@@ -1,0 +1,49 @@
+# frg-mouth
+
+The mouth of the Form family's parametric heads: procedural teeth with a continuous gingival cuff per arch, the exact occlusion contact between the arches, a per-vertex crown shadow from neighbouring teeth, tooth, gum and tongue tints, a tongue fitted between the lingual crown support lines, the two lip strips (height, pigment variation, roughness, wetness) with a lip contour fitted from a traced outline, and the placement that makes teeth and tongue ride the head and jaw of the MHR and MPFB2 bodies from `frg-body`. Library code only: values in, meshes, colours and bytes out, no I/O, no clock, no threads, so it builds and runs on `wasm32-unknown-unknown`. Its only data, our crown templates, is inside the crate (`data/crowns.json`). Apache-2.0, Copyright 2026 NodeAgentc, Inc.
+
+## The mouth frame
+
+Every mesh is in millimetres in one frame: x to the body's left, y up along the bite normal, z forward, origin at the incisal point between the upper central incisors, the bite plane at y = 0. `Placement` maps it into a body in metres.
+
+## Teeth, cuffs and occlusion
+
+`Dentition::build(&TeethParams)`:
+
+1. **Arches**: the upper arch's occlusal centre line is a superelliptic front and a straight back (`ArchForm`); the lower one is that line moved inward by `overjet` at the incisors and `posterior_offset` at the molars, then forward by `lower_forward`.
+2. **Teeth**: each present tooth (FDI numbers 11 to 48; third molars start absent) takes the chord of its contact width along its line from the midline, so neighbours touch at their contact points. Its crown comes from our template for that position, sized by `width` (contact), `height` (exposed crown), `depth` (buccolingual), moved `offset` along the bite normal toward the other arch and turned by `torque`, `tip` and `rotation`. Crowns are closed meshes with a short hidden root stub; `Tooth::level` runs from 0 at the occlusal reference to 1 at the gum line.
+3. **Seating**: the lower arch is built `gap` mm open and closed onto the upper by the exact contact; with `settle` (0.6 mm by default) each lower tooth then rises on its own to its first contact within that distance.
+4. **Cuffs**: one closed gingival cuff per arch, scalloped round each crown with papillae between teeth (`GumParams`). `Dentition::gum_level` runs from 0 at the margin to 1 at the fold.
+
+`contact(&dentition)` gives the exact contact as the arches stand: the lift along +y that brings the lower arch to touch the upper (0 once seated) and the touching tooth pairs. The height difference of two facing triangles is affine over their overlap in the bite plane, so its minimum is at a corner of that overlap; the lift is the smallest such minimum, exact to floating point. `contact_meshes` does the same for any two sets and an optional transform of the lower one; `close_on_hinge` finds the hinge angle of first contact instead.
+
+## Shadow and tints
+
+`shadow(&dentition, &ShadowParams)` gives, per tooth and vertex, 1 where no neighbouring tooth hides the sky and toward 0 where neighbours close over the surface (rays over the hemisphere, nearer blocks darker; the tooth itself never counts; the cuffs optionally). `tints(&dentition, &TeethLook, &GumLook, Some(&shadow))` gives sRGB vertex colours with alpha for every tooth (alpha is the incisal translucency) and both cuffs; `tongue_tint` the tongue's.
+
+## Tongue
+
+`Tongue::fit(&dentition, &TongueParams)`: each crown's lingual support line (the line facing the tooth's outward direction through its most lingual point near the bite) bounds a convex corridor; the tongue's border runs along it at `clearance`, with a rounded tip behind the incisors, a domed, grooved dorsum and an underside. The tongue is in the mouth frame and rides the jaw like the lower arch.
+
+## Lips
+
+`lip_maps(&LipParams)` makes the two strips as RGBA8: the upper strip from the rim (v = 0) to the opening (v = 1) and the lower from the opening (v = 0) to the rim (v = 1), u from the right mouth corner (0) to the left (1); R height (128 level), G pigment variation (128 base), B roughness, A wetness. Lip lines, mottle, the pale rim, the wet band at the opening and optional dry flakes come from the parameters and a seed; the same parameters give the same bytes everywhere.
+
+`LipContour` is the outline the strips map onto, in a frontal plane in millimetres: `strip_coords` takes a point to (strip, u, v) and `strip_point` back. `LipContour::fit(&LipTrace, start)` fits it to a traced outline (rim points round both lips, opening points optional) and reports the residuals.
+
+## Placement and the jaw
+
+```rust
+let model = frg_body::BodyModel::from_bytes(&bytes)?;
+let options = frg_body::Options { height_m: Some(1.75), ..Default::default() };
+let teeth = frg_mouth::Dentition::build(&frg_mouth::TeethParams::default())?;
+let params = frg_mouth::PlacementParams { labial_reach: teeth.labial_reach(), ..Default::default() };
+let place = frg_mouth::Placement::fit(&model, &shape, &options, &params)?;
+let tongue = frg_mouth::Tongue::fit(&teeth, &Default::default())?;
+let body = model.evaluate(&shape, &pose, &options)?;
+let upper = place.upper(&body.joints);                               // mouth frame (mm) to world (m)
+let lower = place.lower(&body.joints, &frg_mouth::Jaw { open: 12.0, ..Default::default() });
+let lips = place.lips_world(&body.joints);                           // the lip frame, for place.lips
+```
+
+`Placement::fit` finds the mouth in the head from frg-facesolve's landmarks: the upper incisal edges just below the mouth line, their labial faces just behind the upper lip's inner face where the head has a mouth cavity (MPFB2) or a lip's thickness behind its front where it has none (MHR), the bite plane tilted up toward the back. The upper arch rides the head joint. The lower arch and the tongue ride MHR's `c_jaw` (so turning that joint opens the teeth with the chin); MPFB2's rig has no jaw joint, so there they ride the head and `Jaw` opens them about our hinge in front of the ears. `Placement::lips` is a first lip contour from the landmarks; a traced fit replaces it. Nothing here skins: every part moves rigidly with a joint (form3d law 9 is not engaged).

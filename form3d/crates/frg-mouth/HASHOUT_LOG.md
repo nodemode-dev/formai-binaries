@@ -8,6 +8,7 @@ Living context log for `form3d/crates/frg-mouth`. In-code comments stay near zer
 frg-mouth/
 ├── Cargo.toml          the crate, form3d's own, version 0.9.0
 ├── data/crowns.json    our crown templates, read with include_str!
+├── README.md           what the crate does and how an app uses it
 ├── HASHOUT_LOG.md      this log
 └── src/
     ├── lib.rs          the public surface
@@ -22,7 +23,8 @@ frg-mouth/
     ├── tint.rs         tooth, gum and tongue vertex colours
     ├── rng.rs          SplitMix64, lattice hash, value noise, its fractal sum, cell distance
     ├── lips.rs         the two lip strips as RGBA8
-    └── contour.rs      the lip contour, its strip coordinates and the fit to a traced outline
+    ├── contour.rs      the lip contour, its strip coordinates and the fit to a traced outline
+    └── place.rs        the mouth frame in a frg-body head, the jaw hinge and the ride
 ```
 
 ## Table of contents
@@ -38,6 +40,8 @@ frg-mouth/
 - src/rng.rs · determinism
 - src/lips.rs · the strips and their channels; the furrows; chapping
 - src/contour.rs · the contour model; strip coordinates; the fit
+- src/place.rs · the mouth frame in a head; the jaw and the ride; the first lip contour; why frg-body and frg-facesolve
+- the crate as a whole · what is not there yet
 
 ## the crate as a whole
 
@@ -228,3 +232,42 @@ u is the normalised x from the right corner to the left; v is the fraction of th
 - logged: v0.9.0 · 2026-12-20
 
 Damped Gauss-Newton (Levenberg-Marquardt) on the point-to-curve offsets: every traced rim point is matched to its closest point on the current outer rim (96 samples a side, cosine-spaced so the corners are dense) and every opening point to the opening line, each evaluation, with central-difference derivatives (steps 0.01 mm, 0.001 for shape exponents, fractions and roll), the damping scaled to the normal matrix's diagonal, divided by 3 on success and multiplied by 4 on failure, parameters clamped after each step, stopping when the cost falls by less than 1e-10 relatively. The start is `guess`: corners at the trace's extreme points, heights from the highest and lowest. Checked on a synthetic trace (a known contour, 120 rim and 21 opening points, each jittered by up to 0.15 mm): recovered every parameter to within the noise (half-width 25.497 against 25.5, notch 2.084 against 2.1, opening -0.913 against -0.9), RMS 0.081 mm, 6 iterations. Without opening points the opening stays where it starts, as it should: the rim does not constrain it.
+
+## src/place.rs
+
+### why frg-body and frg-facesolve
+- refers-to: Cargo.toml :: dependencies
+- kind: decision
+- logged: v0.9.0 · 2026-12-20
+
+Placement needs a head: frg-body evaluates the rest body and its joints, and frg-facesolve already finds our landmarks on both bases (mouth line, corners, lips, nose base, chin, ears), so the mouth reuses them rather than finding its own. Both are on main; neither changes.
+
+### the mouth frame in a head
+- refers-to: src/place.rs :: Placement::fit, PlacementParams, hits
+- kind: decision
+- logged: v0.9.0 · 2026-12-20
+
+The frame's origin is the incisal point: on the midline between the mouth corners, `incisal_drop` (2 mm) below the mouth line, so the lower lip covers the upper incisal edges with the lips closed. Depth comes from the head itself: rays along -z at 2, 4, 6 and 8 mm above the mouth line find the upper lip's front and, where the head has a mouth cavity (MPFB2's mouth pocket: a backward-facing surface within 25 mm behind the front), its inner face; the labial faces go `lip_gap` (0.8 mm) behind the deepest inner face found, and the incisal point `labial_reach` behind them (1.4 mm, which `Dentition::labial_reach` measures on the default dentition). MHR's head is closed at the mouth (no cavity), so there the faces go `lip_thickness` (12.5 mm) behind the lip's front. The bite plane tilts up toward the back by `occlusal_tilt` (8 degrees). The dentition keeps its millimetre sizes; `scale` is the mouth width over 47 mm, held within 0.88 to 1.12, so a small head gets slightly smaller teeth and a large one larger, but never toy or giant ones. Checked at 1.75 m: on MHR no crown, cuff or tongue vertex lies outside the skin, at rest or with the jaw open 14 degrees; on MPFB2 the only ones outside are 272 vertices in a 1.3 mm band at the parted lips' slit, seen through the opening, which is right. On MPFB2 parts of the incisors, canines and first premolars (11 to 85 vertices a tooth) and the cuffs' folds sit inside the lip and cheek tissue, hidden; MPFB2's pocket is shallower than a real mouth.
+
+### the jaw and the ride
+- refers-to: src/place.rs :: Placement::upper, lower, jaw_motion, Jaw, lips_world
+- kind: decision
+- logged: v0.9.0 · 2026-12-20
+
+The upper arch rides the head joint: its matrix is the posed head joint times the inverse of its rest frame times the mouth frame. The lower arch and the tongue ride MHR's `c_jaw` the same way where the base has it, so an app (or the face rig) that turns `c_jaw` carries the lower teeth with the chin; checked: vertices weighted wholly to `c_jaw` move exactly as the lower matrix says (0.0002 mm at 14 degrees), and the lower incisal point drops 18.2 mm. MPFB2's game-engine rig has no jaw joint, so its lower arch rides the head and a `Jaw` turns it about our hinge, set from the ear landmarks (0.15 of the ear-to-mouth height below the ears, 0.2 of the way from the ears to the lips), near where the condyle sits; at 14 degrees the lower incisal point drops 20 mm and moves back, as a hinge opening does. `Jaw` (open degrees, then forward and side millimetres) also adds to MHR's joint for apps that drive the mouth directly. The lips' frame rides the head. Law 9 is not engaged: every part moves rigidly with a joint; nothing is skinned here.
+
+### the first lip contour
+- refers-to: src/place.rs :: Placement::fit (lips), CORNER_REACH, LOWER_REACH
+- kind: decision
+- logged: v0.9.0 · 2026-12-20
+
+A first contour in the lip frame (origin at the mouth line, body axes) from the landmarks, for apps to start from before a photo trace or a hand edit: corners at frg-facesolve's mouth corners widened by 10 % (its corner probe sits inside the commissure on both heads, seen on our renders), the bow peaks 0.42 of the nose-to-mouth height above the mouth line, the lower rim 1.3 times the mouth-to-lower-lip height below it (the landmark is the lip's fullest point, about the middle of the vermilion), capped at 0.45 of the mouth-to-chin height. Checked by mapping the default strips onto both heads: the patch covers the visible lips from corner to corner on MPFB2; on MHR it sits slightly high. It is an estimate, not a fit; `LipContour::fit` on a trace is the fit.
+
+## the crate as a whole
+
+### what is not there yet
+- refers-to: frg-mouth
+- kind: todo
+- logged: v0.9.0 · 2026-12-20
+
+Deciduous and mixed dentitions (the crate builds adult teeth only, and no body below 18 is reachable anyway); per-tooth wear, chips and restorations; a palate surface and the floor of the mouth (the cuffs end at their folds); tongue posing beyond `tip_lift` (protrusion, curl, the MHR tongue joints); lips as geometry (the strips are maps for the face mesh's own lips); a lip contour found from the mesh itself rather than landmarks; driving MPFB2's lower face from `Jaw` (the face rig's work); textures from the tints (they are vertex colours).
