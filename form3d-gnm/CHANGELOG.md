@@ -1,5 +1,12 @@
 # form3d-gnm changes
 
+## v0.1.1 · 2026-12-21
+
+- Credits the second licensor GNM's own LICENSE file names: the tongue was adapted by Google from tongue animation meshes by Salvador Medina (MIT, Copyright (c) 2022). `NOTICE.md` says so, `licences/Medina-tongue-MIT.txt` carries the full text, and the record's licences list it.
+- States that the pack holds the whole published identity basis and that form3d keeps identities to adult proportions (`NOTICE.md`, `README.md`).
+- `convert.py` stops when the published pose corrective regressor has any value that is not zero, instead of recording it and going on.
+- The two `.f3gnm` files are byte for byte those of 0.1.0. Version 0.1.0 was never published.
+
 ## v0.1.0 · 2026-12-21
 
 - The first GNM data pack for form3d's `frg-gnm` (form3d 0.17.0), F3GNM format 1.

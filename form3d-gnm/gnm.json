@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "models": {
     "gnm-head": {"weights": "v4_0/gnm_head.npz", "decoders": true},
     "gnm-openxr-head": {"weights": "v4_0/gnm_openxr_head.npz", "decoders": false}
