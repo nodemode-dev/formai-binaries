@@ -4,6 +4,7 @@ The crate's own context log from form3d 0.5.0 on. Earlier entries (0.3.0, 0.4.0)
 
 ## Table of contents
 
+- a digest of the body file (0.16.0)
 - the joins for frg-layers and frg-facesolve
 - the slider table: data, not code
 - the MHR rows: tape transfer from MPFB2
@@ -13,6 +14,13 @@ The crate's own context log from form3d 0.5.0 on. Earlier entries (0.3.0, 0.4.0)
 - the blend
 - patents
 - what is not there yet
+
+## a digest of the body file
+- refers-to: src/pack.rs :: digest, BodyModel::digest
+- kind: decision
+- logged: v0.16.0 · 2026-12-21
+
+frg-photofit's calibration holds for the body file it was measured on, and nothing in a `BodyModel` said which file that was (F3BODY has no pack version in its META). `digest` mixes the file's bytes, eight at a time with their length, into 64 bits (an FNV-1a style mix with a shift, our own few lines, integer only so every platform agrees): 0.14 s for the 98 MB LOD 0 in a debug build at opt-level 3, 0.03 s for LOD 1. It says whether two files are the same bytes, nothing more; whether a file is the right one is still the app's check of the pack record's SHA-256. frg-photofit uses the same function for the landmark model.
 
 ## the joins for frg-layers and frg-facesolve
 - refers-to: src/eval.rs :: evaluate_layered, evaluate_moved; src/pack.rs :: seam_map

@@ -173,6 +173,23 @@ pub struct BodyModel {
     pub(crate) render: Vec<(u32, u32)>,
     pub(crate) render_triangles: Vec<[u32; 3]>,
     pub(crate) width_default: (f32, f32),
+    pub(crate) digest: String,
+}
+
+/// A 64-bit digest of a data file's bytes as 16 hex digits (an FNV-1a style mix over 8-byte words and the length),
+/// the same on every platform: a cheap identity for the file a value was measured on. Not a security hash; the pack
+/// records' SHA-256 is that.
+pub fn digest(bytes: &[u8]) -> String {
+    let mix = |h: u64, w: u64| {
+        let x = (h ^ w).wrapping_mul(0x0000_0100_0000_01B3);
+        x ^ (x >> 29)
+    };
+    let (words, rest) = bytes.as_chunks::<8>();
+    let mut h = words.iter().fold(0xCBF2_9CE4_8422_2325, |h, w| mix(h, u64::from_le_bytes(*w)));
+    let mut tail = [0u8; 8];
+    tail[..rest.len()].copy_from_slice(rest);
+    h = mix(mix(h, u64::from_le_bytes(tail)), bytes.len() as u64);
+    format!("{h:016x}")
 }
 
 struct Reader<'a> {
@@ -470,6 +487,7 @@ impl BodyModel {
             render,
             render_triangles,
             width_default: (1.0, 1.0),
+            digest: digest(bytes),
         };
         let rest = model.rest(&crate::Shape::default());
         model.width_default = crate::pose::widths(&model, &rest);
@@ -478,6 +496,12 @@ impl BodyModel {
 
     pub fn vertex_count(&self) -> usize {
         self.mesh_vertices
+    }
+
+    /// The `digest` of the F3BODY file this model was read from, so a value measured on one release of a body can
+    /// tell when it meets another.
+    pub fn digest(&self) -> &str {
+        &self.digest
     }
 
     pub fn triangles(&self) -> &[[u32; 3]] {

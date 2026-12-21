@@ -11,12 +11,15 @@ const EYE_A: usize = 33;
 const EYE_B: usize = 263;
 
 /// The 468 face mesh landmarks of one face: x and y in image pixels, z relative depth in the same pixel scale
-/// (smaller is nearer the camera), the face's presence score (0..1) and the region the model looked at.
+/// (smaller is nearer the camera), the face's presence score (0..1), the region the model looked at and the model that
+/// found them (`Landmarker::digest`; empty when it is not known).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Landmarks {
     pub points: Vec<[f32; 3]>,
     pub presence: f32,
     pub region: Rect,
+    #[serde(default)]
+    pub model: String,
 }
 
 /// The face landmark model (MediaPipe's face mesh model from the form3d-vision pack, 192 by 192 input, 468 points
@@ -25,6 +28,7 @@ pub struct Landmarks {
 #[derive(Debug, Clone)]
 pub struct Landmarker {
     model: Model,
+    digest: String,
 }
 
 fn turn(a: [f32; 2], b: [f32; 2]) -> f32 {
@@ -58,7 +62,12 @@ impl Landmarker {
         if model.input_shape(0) != Some(&[1, SIZE, SIZE, 3][..]) || model.output_shape(0).map(|s| s.iter().product::<usize>()) != Some(POINTS * 3) {
             return Err("this is not the face landmark model (192 by 192 in, 468 points out)".into());
         }
-        Ok(Landmarker { model })
+        Ok(Landmarker { model, digest: frg_body::digest(bytes) })
+    }
+
+    /// The digest of the model file (`frg_body::digest`), which every `Landmarks` it finds carries.
+    pub fn digest(&self) -> &str {
+        &self.digest
     }
 
     /// The landmarks inside `region` of `image`.
@@ -76,7 +85,7 @@ impl Landmarker {
             })
             .collect();
         let presence = 1.0 / (1.0 + (-out[1][0]).exp());
-        Ok(Landmarks { points, presence, region: *region })
+        Ok(Landmarks { points, presence, region: *region, model: self.digest.clone() })
     }
 
     /// The landmarks of a detected face: a pass on the detection's region, then `refine` passes on the region
