@@ -1,0 +1,24 @@
+{
+  "version": "0.1.0",
+  "format": 1,
+  "rocketbox": {
+    "name": "Microsoft Rocketbox Avatar library, animations",
+    "repository": "microsoft/Microsoft-Rocketbox",
+    "folders": ["all_animations_max_motextr_static", "all_animations_max_motextr_xy", "all_animations_max_motextr_xyz"],
+    "rigs": {"f_": "Female_Adult_01", "m_": "Male_Adult_01"},
+    "licence": "MIT",
+    "licence_file": {
+      "url": "https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/master/LICENSE.md",
+      "sha256": "17474e386e0b9e1a700cc3d06b2b0882a2c376d9c6b49c7f8274409b8f8d2352",
+      "copy": "licences/ROCKETBOX-LICENSE.md",
+      "intermediate": "LICENSE-rocketbox-MIT.md"
+    }
+  },
+  "intermediate": {
+    "format": "rocketbox-clip-v1",
+    "note": "the neutral JSON restatement of the FBX clips made once outside the repositories (ufbx, one file per process); this pack reads only that JSON",
+    "sha256sums": "f4ac565523791a030f66930eac3b57fdedeb9156eca93e1944ceec6a19c4e979",
+    "clips": 471,
+    "frames": 220611
+  }
+}
