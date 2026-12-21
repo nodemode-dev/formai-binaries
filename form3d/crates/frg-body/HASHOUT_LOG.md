@@ -1,0 +1,78 @@
+# HASHOUT_LOG · frg-body
+
+The crate's own context log from form3d 0.5.0 on. Earlier entries (0.3.0, 0.4.0) are in `form3d/HASHOUT_LOG.md` under `crates/frg-body`. Newest entry first.
+
+## Table of contents
+
+- the joins for frg-layers and frg-facesolve
+- the slider table: data, not code
+- the MHR rows: tape transfer from MPFB2
+- the narrow-shoulder limit and the abduction hint
+- adults only
+- MPFB2 joint rotations through the parameter transform
+- the blend
+- patents
+- what is not there yet
+
+## the joins for frg-layers and frg-facesolve
+- refers-to: src/eval.rs :: evaluate_layered, evaluate_moved; src/pack.rs :: seam_map
+- kind: decision
+- logged: v0.5.0 · 2026-12-21
+
+Asked for by the integrator for two finished lanes. frg-layers' proportion layers move joints (`Applied::joints`), but `evaluate_with` adds offsets to the skinned document after the skeleton is built, so a lengthened thigh still bent at the old knee. `evaluate_layered` adds the vertex and joint offsets to the shaped rest body before `standing`, so the rest locals, the inverse binds, the MHR proportion channels and the height pin all see the layered body. `evaluate_with` now calls the same private function with no joint offsets and takes exactly the old path (checked: identical positions on both bases, contrapposto, pinned at 1.7 m). The height pin measuring the layered body is on purpose: a layer that lengthens the legs is part of the body, and the pinned height stays exact. frg-facesolve's `write_morphs` matched rigged vertices to body vertices by position bits; `seam_map` exposes the existing render map read-only (render vertex to body vertex and texture coordinate), in the order `render_mesh` and `rigged` use.
+
+## the slider table: data, not code
+- refers-to: src/sliders.rs; ../../../form3d-bodies/sliders.json
+- kind: decision
+- logged: v0.5.0 · 2026-12-21
+
+The 30 sliders of the clean-room `SLIDERS.md` ship as data in form3d-bodies 0.3.0, read with `SliderTable::from_bytes`, so names and hints can be translated and the mapping retuned without a crate release. A row is a piecewise-linear function of one slider into one target, summed with the other rows; macros start from the model's default. A grouped row (many targets, shared knots) keeps the 19 fitted MHR rows readable (one row per slider instead of up to 45) and is expanded on reading. Sides: a row with a side reads `<id>.left` or `<id>.right`; a row without one reads the mean, so a one-sided edit of a symmetric drive moves it half as much. Stored units are the spec's: -1..1 shown as -100..100, height in centimetres, age in years (`display` converts). Every MPFB2 constant was chosen on our renders of both bases at 173 cm, aiming at the same change on both bases: torso and leg length about 4 cm, arm length about 4 cm, neck 2 cm, shoulder width 4 cm, shoulder slope about 8 degrees, knee offset about 3 cm, foot length 2.5 cm, hand length 1.8 cm, fingers 1 cm. Calibrations measured on the bases: MHR's `scale_*` channels add centimetres to joint translations (`scale_uparms` 10 cm per unit at the elbow; finger `*_length` 1 cm per unit with a negative sign on both sides; `scale_foot_length` is negative for a longer foot), `scale_knee_knock` 0.1 moves the knee out 2.1 cm, `l_clavicle_ry` and `r_clavicle_ry` +0.2 raise the shoulder line 11 degrees; MPFB2's `clavicle_l_rz` +0.2 squares the left shoulder 8 degrees and `clavicle_r_rz` mirrors it. The belly slider first used MPFB2's pregnancy target alone, which read as pregnancy; it now mixes a little of it with waist girth. The height slider also moves MPFB2's height macro by 0.2 each way (taller bodies get relatively longer legs, as MakeHuman's targets give), and pins the height exactly.
+
+## the MHR rows: tape transfer from MPFB2
+- refers-to: ../../../form3d-bodies/sliders.json :: rows with base mhr and drive component
+- kind: decision
+- logged: v0.5.0 · 2026-12-21
+
+MHR's identity is a 45-component PCA with no named meaning, so the soft-tissue sliders (height, age, form, frame, fullness, muscle, chest, bust, waist, hips, belly, thighs, calves, glutes, upper arms, head size, neck girth, face length, jaw) were mapped by transfer, so one set of slider values gives the same kind of body on both bases. For each slider end, the MPFB2 body was measured (frg-measure's 14 tapes plus two face paths, brow to chin and jaw angle to jaw angle, all at 173 cm), each tape's ratio to MPFB2's default was applied to MHR's default tapes, and frg-measure solved MHR's identity to those pins from a prior that already holds the slider's MHR bone rows (noise 0.7 cm, staged, prior sigma 1). The identity at each end, minus zero at the default, is the row; components that never reach 0.02 are left out. Residuals are within 1 cm for most ends; the worst are age 90 (2.3 cm, MHR identity cannot shorten arms), height (2.1 cm, inseam), calves (2.1 cm) and upper arms (2 cm). With 0.4 cm noise the fit drove components to the 3-sigma clamp (calves, muscle) and was dropped. The wrist tape is left out of the transfer: matching it pushed one hand component to the clamp. Forearms have no MHR identity row for the same reason (MHR has no local forearm column); on MHR that slider does nothing yet. The masculine end of `form` also lengthens MHR's arms and legs by bone rows, as MPFB2's male corners do; identity cannot. MHR's face sliders are weak (face length reaches about half of MPFB2's change, jaw little) because the identity is global, as frg-facesolve's log already found. The rows were fitted on LOD 1; LOD 0 shares the identity basis.
+
+## the narrow-shoulder limit and the abduction hint
+- refers-to: src/sliders.rs :: Limit, SliderTable::apply; src/eval.rs :: clearance
+- kind: decision
+- logged: v0.5.0 · 2026-12-21
+
+The spec's asymmetric limit is geometric here: `clearance` is the torso's half-width over the shoulder joints' half-spacing on the standing body (proportion channels applied), divided by the default body's. While `shoulders` is below zero it is raised by bisection (12 steps, never past zero) until clearance is at most 1.15. Measured: MHR at shoulders -1 reaches 1.23 (its channel moves only the sockets) and is held at about -0.70; MPFB2's shoulder target narrows the rib cage with the sockets, so its clearance hardly moves and the limit does not bind. The abduction hint is data rows: arms 3 degrees at frame +1, 8 at fullness +1, 5 at muscle +1; legs 5 at fullness, 2 at muscle, 3 at thighs; never negative. frg-body's own presets keep their measured widening; the hint is for frg-pose's stances.
+
+## adults only
+- refers-to: src/shape.rs :: ADULT_YEARS, age_macro, macro_value, macro_range, check, coefficients
+- kind: decision
+- logged: v0.5.0 · 2026-12-21
+
+The round's rule: nothing below 18 years from any input. MPFB's age axis runs 1 year at 0, 11 at 0.1875, 25 at 0.5 and 90 at 1 (MakeHuman's published scale; our conversion is linear between those points), so 18 years is 0.34375. The floor is applied where the macro is read, so a shape, a solve, a blend or a slider cannot go under it; a direct weight on a child corner component is refused by `check` and ignored by `coefficients`; the slider table refuses an age slider starting below 18. form3d-bodies 0.3.0 drops the baby corners from the data. Child corners stay because an 18 to 24 year old is MakeHuman's blend of its child and young corners. MHR has no age axis; its identity is an adult PCA and heights start at 145 cm through the slider. A raw `Options::height_m` is not floored: an adult proportioned body at any scale is not a minor.
+
+## MPFB2 joint rotations through the parameter transform
+- refers-to: src/eval.rs :: standing, posed_locals
+- kind: decision
+- logged: v0.5.0 · 2026-12-21
+
+The shoulder slope needs a rest rotation of the clavicles on MPFB2, which has no target for it. Rather than a new field on `Shape` (a breaking change for struct literals), the data pack gives MPFB2 a parameter transform with one rotation channel per joint and axis, and frg-body uses any body's transform instead of only MHR's. With a 0.2.0 pack nothing changes (MPFB2 has no transform there); with 0.3.0, `Pose::parameters` also work on MPFB2, a channel the pose lane can use.
+
+## the blend
+- refers-to: src/blend.rs
+- kind: decision
+- logged: v0.5.0 · 2026-12-21
+
+Spec 1.3 describes Creator coefficients blended by region and projected to the global basis; ours have no per-region coefficients, so the projection works on surfaces. Regions come from each vertex's strongest influence (neck and head, arms from the upper arm down, legs from the thigh down, the rest torso), softened by 8 passes of neighbour averaging. A value whose displacement energy is at least 90 % in one region is mixed with that region's weights; the global values are fitted by Gauss-Newton (6 steps, damping 0.02 of each column's diagonal towards the weighted mean, step halving up to 8 times when the cost does not fall). Bodies are compared at the default body's stature with the floor at zero: MPFB2's macros change the stature in native units, and mixing raw positions left the donors themselves 78 mm from the target. Measured with two slider bodies (full and feminine against muscular, masculine, large head): one donor returns itself exactly; 50/50 is within 2.4 mm rms on MPFB2 and 0.15 mm on MHR; head and legs from one, torso and arms from the other, 13 mm rms on MPFB2 (its shape space is mostly global macros) and 3.2 mm on MHR.
+
+## patents
+- refers-to: src/eval.rs, src/blend.rs, src/sliders.rs
+- kind: rationale
+- logged: v0.5.0 · 2026-12-21
+
+Nothing in this version is a skinning, deformer, corrective, relaxation, hair or soft-tissue method: skinning still goes through `frg_drive::lbs` unchanged, `evaluate_layered` only moves the rest body and joints before it, and sliders and blending produce shape values. No patent search was needed under the round's rule; form3d law 9 is not engaged.
+
+## what is not there yet
+- refers-to: crates/frg-body
+- kind: todo
+- logged: v0.5.0 · 2026-12-21
+
+A local MHR forearm and face response (region masks over the identity, or MHR expression shapes as columns); per-region coefficients for MPFB2's blend beyond its regional controls; the four-influence weight reduction and pose limits (frg-pose and frg-weights' lanes); a slider for MPFB2's breast firmness (the table drives cup size, point, and pectorals).

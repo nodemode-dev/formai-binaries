@@ -1,0 +1,38 @@
+# HASHOUT_LOG · frg-measure
+
+The crate's own context log from form3d 0.5.0 on. Earlier entries (0.4.0) are in `form3d/HASHOUT_LOG.md` under `crates/frg-measure`. Newest entry first.
+
+## Table of contents
+
+- the fat adjustment
+- the shoulder height tape
+- the macros the solve moves
+- what is not there yet
+
+## the fat adjustment
+- refers-to: src/fat.rs :: Measurer::fat_axis, fat_score, adjust_fat, mirrored_modes, mirror_map; src/linalg.rs :: cholesky, symmetric_eigen
+- kind: decision
+- logged: v0.5.0 · 2026-12-21
+
+Spec 1.3: change the fat score while height, shoulder height and neck stay fixed, by a minimum-norm update on mirrored modes corrected against re-measured tapes. Our score is not a Creator semantic weight: it is the `fullness` slider's direction over the solve variables, from form3d-bodies' slider table (`SliderTable::direction`), normalised so one unit is the slider's move from 0 to 100, so the score means the same on both bases. Height is held exactly by pinning it (the pin is exact by construction), so only shoulder height and neck are constraint rows. Mirrored modes: the Creator model's channels are named by side; ours are not (MHR's identity is a global PCA), so the symmetric subspace is computed: each variable's column (the exact surface derivative at the current shape), a vertex mirror map (nearest vertex to the reflected position, a 48-cell grid), the Gram matrix G and the mirrored cross matrix B (symmetrised), and the generalised eigenproblem B u = lambda G u by Cholesky of G and cyclic Jacobi; modes with lambda at least 0.9 are kept. The update is the minimum of the prior metric (sigma of each variable) over those modes meeting the score and the held tapes to first order (inversion lemma, a few constraint rows), clamped to the ranges, then three corrections, each re-measuring the tapes and solving again for the remaining misfit. Measured on both default slider bodies at 1.7 m: a score change of plus or minus 0.5 is met to 1e-7, shoulder height and neck stay within 0.0005 cm, and the free tapes move as fat should (waist +4.2 cm, hip +3.9 cm on MPFB2; waist +5.1, hip +4.1 on MHR). MPFB2 kept 44 of its 52 variables' directions as mirrored modes (the one-sided controls make the rest); MHR all 45.
+
+## the shoulder height tape
+- refers-to: data/tapes.json :: shoulder_height
+- kind: decision
+- logged: v0.5.0 · 2026-12-21
+
+The held tape the fat adjustment needs: a drop from the left acromion anchor to the floor, in the frame group, so a solve pins it with height, shoulders and inseam. It adds one reading to `measure`; existing tapes and their order before it are unchanged, the neck and later tapes move down one place in the list.
+
+## the macros the solve moves
+- refers-to: src/solve.rs :: variables
+- kind: decision
+- logged: v0.5.0 · 2026-12-21
+
+Ranges come from `BodyModel::macro_range`, so the age never goes below 18 years. With form3d-bodies 0.3.0 MPFB2 has four more macro axes (height, proportions, cup size, firmness), and the solve moves them like the first four (frame stage, sigma 0.35); at their default 0.5 they add nothing, so a 0.4.0 fit's starting point is unchanged.
+
+## what is not there yet
+- refers-to: crates/frg-measure
+- kind: todo
+- logged: v0.5.0 · 2026-12-21
+
+A fat score for a body that has no slider table (an app can build a `FatAxis` by hand), and the semantic tape kind of spec 1.3 as a general tape (the fat score is the one semantic measure so far).

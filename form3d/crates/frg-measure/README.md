@@ -15,7 +15,7 @@ A tape is defined once, by anatomy (joint roles and fractions between them, dire
 
 Anchors are surface vertices picked near a joint: the vertex within a radius (a fraction of the stature) that lies furthest in a body-frame direction, optionally on the midline. A girth whose definition gives a range of plane positions takes the largest or smallest section over that range on the resolving body (the chest and hip at their fullest, the waist, neck and wrist at their narrowest); the section is the closed loop round the bone or the body axis, and a definition may keep only one limb's triangles (`only`) or leave the arms out (`skip`), so a section never merges with a neighbouring part.
 
-The default set: height, shoulder width (acromion to acromion), inseam, neck, chest, waist, hip, arm length (acromion, elbow, wrist), upper arm, thigh, calf, wrist and head. `resolve_from` takes an app's own definitions in the same format.
+The default set: height, shoulder width (acromion to acromion), inseam, shoulder height (since 0.5.0), neck, chest, waist, hip, arm length (acromion, elbow, wrist), upper arm, thigh, calf, wrist and head. `resolve_from` takes an app's own definitions in the same format.
 
 ## Solve
 
@@ -25,7 +25,11 @@ The default set: height, shoulder width (acromion to acromion), inseam, neck, ch
 
 with D the per-variable prior weights, N the pins' noise and J the exact Jacobian of the tape lengths (the sample points are linear in the shape coefficients, the length of a polyline differentiates segment by segment, and the height pin's scale differentiates through the crown and floor vertices). The solve is staged: the frame (height, shoulders, inseam), then the torso girths, then the limbs, then the extremities, each stage holding its own pins and those before it and moving the variables of its regions and those before it, two steps each, then polish steps with everything. A step that does not lower the objective is retried with growing damping towards the current shape. Variables keep to their ranges. With no soft pins the shape stays at the prior.
 
-Variables: MHR's 45 identity components (each assigned to the frame or to the region it mostly moves); MPFB2's gender, age, muscle and weight macros, its 17 regional controls and the head scale pairs of its face targets.
+Variables: MHR's 45 identity components (each assigned to the frame or to the region it mostly moves); MPFB2's macros (gender, age, muscle and weight, and with form3d-bodies 0.3.0 also height, proportions, cup size and firmness; age never below 18 years), its regional controls and the head scale pairs of its face targets.
+
+## Fat adjustment (0.5.0)
+
+`Measurer::fat_axis(&slider_table)` turns the `fullness` slider of form3d-bodies' `sliders.json` into a linear fat score over the solve variables (one unit is the slider's change from 0 to 100). `adjust_fat(shape, axis, delta, options)` changes that score by `delta` while the height (exactly, by the pin) and the held tapes (shoulder height and neck by default) stay put: a minimum-norm update in the prior metric, restricted to the mirrored modes of the shape space (combinations of the variables whose surface change is its own mirror image, from the generalised eigenproblem of the mirror operator against the column Gram matrix), meeting the score and the held tapes to first order, then corrections against the re-measured tapes. `FatAdjusted` gives the new shape, the score before, asked and reached, and each held tape before and after.
 
 ## Use
 
