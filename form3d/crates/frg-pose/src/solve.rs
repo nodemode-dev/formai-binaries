@@ -103,7 +103,7 @@ fn ankle_targets(skel: &Skeleton, w: &[Frame]) -> Vec<(Limb, Vec3)> {
 /// The two-leg floor solve: the root height at which the straighter leg reaches the floor with its stance bend,
 /// lowered if needed so both can reach with their fitted lengths, then each leg solved to its ankle target (the
 /// ankle at the height where its foot, at the stance's angle, touches the floor) with the foot's angle held.
-fn plant(skel: &Skeleton, locals: &mut [Quat]) -> Vec3 {
+pub(crate) fn plant(skel: &Skeleton, locals: &mut [Quat]) -> Vec3 {
     let w = skel.world(locals, Vec3::ZERO);
     let mut stance_y = f32::NEG_INFINITY;
     let mut reach_y = f32::INFINITY;

@@ -15,6 +15,7 @@ Living context log for `crates/frg-pose`. The reasons, the choices and the todos
 - joint limits: MHR's own, ours for MPFB2
 - the abduction hint
 - the joins with frg-body 0.5.0: the sliders' hint and layered bodies
+- pose libraries: the pack's data, applying a pose, the faces
 - patents and law 9
 - what is not there yet
 
@@ -112,6 +113,19 @@ The body lane computes the stance abduction hint from frame, fullness and muscle
 - logged: v0.7.0 · 2026-12-20
 
 Made on the integration branch once frg-body 0.5.0 sat under this crate. The hint: frg-body's `SliderBody::abduction` is `frg_body::Abduction { arms_deg, legs_deg }`, already degrees and already floored at zero, so `Abduction::from` copies the two fields and an app sets `skeleton.abduction = slider_body.abduction.into()`. Layered bodies: `evaluate` called `BodyModel::evaluate`, so frg-layers' offsets never reached a posed body. `evaluate_layered` takes the vertex and joint offsets (`Applied::offsets`, `Applied::joints`) to `BodyModel::evaluate_layered`; `Skeleton::from_layered` builds the bones, soles and seat from the same layered rest body, so a lengthened leg plants and seats at its new length and the height pin agrees between skeleton and mesh. `from_body` and `evaluate` keep calling `BodyModel::evaluate`, so nothing changes without offsets; the placement after frg-body is shared in `place`. frg-pose takes plain slices rather than frg-layers' types, so it does not depend on frg-layers; crease clearance stays a call the app makes on `Posed::body` (`Crease::clear(model, rest, posed)`).
+
+## pose libraries: the pack's data, applying a pose, the faces
+- refers-to: src/library.rs :: PoseLibrary, PoseSource, full, hand, face, within; src/solve.rs :: plant
+- kind: decision
+- logged: v0.17.0 · 2026-12-21
+
+`PoseLibrary` reads the form3d-poses pack's `poses.json` from bytes (format 1, another refused, every rotation and control checked). Its rotations come baked per base (`targets`), because frg-motion, which retargets, depends on this crate; `PoseSource` reads the pack's neutral poses for `frg_motion::bake_poses`, and `add_target` takes the result for any other skeleton. Applying a pose returns a new `PoseState` made of ordinary deltas, so drags, limits, mirroring, storage and older readers work on it unchanged, and a pose keeps no link to the library; an app that drags an amount slider keeps the state from before the drag and calls again.
+
+`full` stores the pose on the `a_pose` stance whatever the base stood or sat on, because the floor rule belongs to the stance and every library full pose stands or leaps. Rotations blend joint by joint by slerp from the base's solved pose. When the pose plants both feet, `plant` (the stances' own two-leg floor solve) runs on the target skeleton, so other leg lengths still stand; the planted foot is held level, which on one body passed the ankle's limit, and the solve's clamp then lifted that sole by 8 mm. `within` now applies the legs' limits after `plant` and plants again until neither changes anything (at most eight passes): 0.0 mm. A leap's height is `lift` times the skeleton's leg length in the hand-placed offset.
+
+`hand` moves the fingers only, relative to the hand, and mirrors a left pose through the rest frames as `mirror_delta` does. `face` returns control values and a gaze as plain data (`FacePose`), since this crate does not depend on frg-facesolve; an eye pose changes only the brow and lid controls and a mouth pose only the mouth, cheek, chin and jaw ones (`scopes`), so the two combine in either order. `credit.line` is the CC-BY line an app must show.
+
+Checked with form3d-bodies 0.3.0 at 1.75 m on both bases and on heavy 1.55 m bodies, every pose rendered and looked at: soles of poses that plant both feet within 0.1 mm of the floor, amounts 0, 0.5 and 1 over standing, seated and kneeling bases, mirrored full poses within 0.3 mm of the reflected original but one (Scared on MPFB2, 18 mm at a hand whose wrist is at the end of its range). A heavy body's arms can enter its torso: the poses carry no clearance for shape.
 
 ## patents and law 9
 - refers-to: src/**
