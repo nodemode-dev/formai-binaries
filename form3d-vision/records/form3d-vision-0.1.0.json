@@ -1,0 +1,81 @@
+{
+  "schema": 1,
+  "library": "form3d-vision",
+  "version": "0.1.0",
+  "tag": "form3d-vision-0.1.0",
+  "asset": "form3d-vision-0.1.0.tar",
+  "url": "https://github.com/nodemode-dev/formai-binaries/releases/download/form3d-vision-0.1.0/form3d-vision-0.1.0.tar",
+  "sha256": "0db07b24748254571f978795dccd750ad0348279b779bc00e3f14badbbbcde1c",
+  "bytes": 1515520,
+  "files": {
+    "LICENSE": {
+      "sha256": "09f0164ed17629bd4af182c3d6bc7de6122396332347d95f0e727a6eb7b868c5",
+      "bytes": 11347
+    },
+    "NOTICE.md": {
+      "sha256": "2031ddc612d500bfcca9ca1ad05da4ce5c1760c4449d746e222157d86019d857",
+      "bytes": 1881
+    },
+    "README.md": {
+      "sha256": "e730bad1c76d478642056a9ff62145f2ea1b526e0656ea5fa4ad8e26b8aa9d5f",
+      "bytes": 4037
+    },
+    "licences/MediaPipe-LICENSE": {
+      "sha256": "8707eef0533987efc5b155d64761eeb6e20793f50b9bd1a68dad1cf4719d0ed8",
+      "bytes": 12331
+    },
+    "models/face_detection_short_range.tflite": {
+      "sha256": "bbff11cebd1eb27a1e004cae0b0e63ec8c551cbf34a4451148b4908b8db3eca8",
+      "bytes": 229714
+    },
+    "models/face_landmark.tflite": {
+      "sha256": "1055cb9d4a9ca8b8c688902a3a5194311138ba256bcc94e336d8373a5f30c814",
+      "bytes": 1242398
+    },
+    "vision.json": {
+      "sha256": "8dd88dc4b6cad76afb894cf31bf06535f268e4ef9f0577f78d6cce87cdb699fd",
+      "bytes": 1760
+    }
+  },
+  "reader": "form3d frg-photofit (its own TensorFlow Lite reader)",
+  "sources": {
+    "mediapipe": {
+      "name": "MediaPipe 0.10.21 face detection (short range) and face landmark models",
+      "repository": "google-ai-edge/mediapipe",
+      "tag": "v0.10.21",
+      "commit": "cad7f3ab99ebf175947e40c5252c642612aae927",
+      "licence": "Apache-2.0",
+      "pins": "third_party/external_files.bzl at the tag names both models with these SHA-256",
+      "wheel": {
+        "file": "mediapipe-0.10.21-cp312-cp312-manylinux_2_28_x86_64.whl",
+        "url": "https://files.pythonhosted.org/packages/9f/99/5da7ae7f7e25847383bc2fe5a9adc7ce150dd371682f486c0666b407cad7/mediapipe-0.10.21-cp312-cp312-manylinux_2_28_x86_64.whl",
+        "sha256": "956eb1ebc275c629e61b085b2cab89c3a5b9e93bad1bb107348d98dafb5a4bb5",
+        "bytes": 35627340
+      },
+      "models": {
+        "face_detection_short_range.tflite": {
+          "member": "mediapipe/modules/face_detection/face_detection_short_range.tflite",
+          "sha256": "bbff11cebd1eb27a1e004cae0b0e63ec8c551cbf34a4451148b4908b8db3eca8",
+          "bytes": 229714,
+          "asset": "https://storage.googleapis.com/mediapipe-assets/face_detection_short_range.tflite?generation=1677044301978921"
+        },
+        "face_landmark.tflite": {
+          "member": "mediapipe/modules/face_landmark/face_landmark.tflite",
+          "sha256": "1055cb9d4a9ca8b8c688902a3a5194311138ba256bcc94e336d8373a5f30c814",
+          "bytes": 1242398,
+          "asset": "https://storage.googleapis.com/mediapipe-assets/face_landmark.tflite?generation=1676316347980492"
+        }
+      }
+    }
+  },
+  "licences": {
+    "models/*.tflite": "Apache-2.0, Copyright Google LLC, licences/MediaPipe-LICENSE",
+    "README.md, NOTICE.md, vision.json": "Apache-2.0 (LICENSE), Copyright 2026 NodeAgentc, Inc."
+  },
+  "source": {
+    "repository": "nodemode-dev/formai-binaries",
+    "path": "form3d-vision",
+    "commit": "b7294bc1476c9aa0fa6a8edc73adf06f8b3fed9f",
+    "note": "the commit that last changed a packed file when the record was written; a commit signed on merge gets a new hash, the sha256 is what binds the archive"
+  }
+}
