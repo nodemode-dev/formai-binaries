@@ -1,6 +1,6 @@
 import { selectionBounds, strokeReach, visualBounds } from './bounds';
 import { makeCanvas } from './canvas';
-import { childrenOf } from './doc';
+import { childrenOf, clipParts } from './doc';
 import { arrowGeometry, brushGeometry, effectPath, has3d, rasterEffects, rasterEffectsOf, rayTraceImage, strokeOutline, textureArt, textureTile, threeDFaces, TRACE_ID, type RasterFx } from './effects';
 import { emptyRect, inflate, isEmptyRect, pathBounds, toPath2D, tracePath, transformRect, unionRect } from './geometry';
 import { hasLowerings, lowerOther, nodeKind } from './kinds';
@@ -744,7 +744,23 @@ function drawGroupItems(ctx: CanvasRenderingContext2D, n: VNode, rc: RenderConte
   if (geo.length) drawShapeItems(ctx, rc, n, geo, 'nonzero');
 }
 
+/** Rive's clipping: the bottom child is the clip shape and keeps its paint, so its fill is drawn first, the other
+ *  children clipped to its shape over it, and its strokes last, over them. */
+function drawClippedUnder(ctx: CanvasRenderingContext2D, n: VNode, children: VNode[], rc: RenderContext): void {
+  const { shape, clipped } = clipParts({ children, clipUnder: true });
+  const geo = clipGeometry(shape);
+  const only = (strokes: boolean): VNode => ({ ...shape, ap: { ...shape.ap, items: shape.ap.items.filter((i) => (i.kind === 'stroke') === strokes) } }) as VNode;
+  const stroked = shape.ap.items.some((i) => i.kind === 'stroke' && i.visible && i.paint.type !== 'none');
+  renderNode(ctx, stroked ? only(false) : shape, rc);
+  ctx.save();
+  if (geo) ctx.clip(cachedPath(geo.d), geo.rule);
+  drawKids(ctx, n, clipped, rc);
+  ctx.restore();
+  if (stroked) renderNode(ctx, only(true), rc);
+}
+
 function drawClipped(ctx: CanvasRenderingContext2D, n: VNode, children: VNode[], rc: RenderContext): void {
+  if ((n.kind === 'group' || n.kind === 'layer') && n.clipUnder) { drawClippedUnder(ctx, n, children, rc); return; }
   const clipper = children[children.length - 1];
   const geo = clipGeometry(clipper);
   ctx.save();

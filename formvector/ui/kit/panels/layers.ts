@@ -313,7 +313,10 @@ export class LayersPanel {
   private toggleLayerClip(): void {
     const e = this.engine, l = e.doc ? findNode(e.doc, e.activeLayer) : null;
     if (!l || l.kind !== 'layer') return;
-    e.edit(l.clip ? 'Release Layer Clipping Mask' : 'Make Layer Clipping Mask', (d) => updateNode(d, l.id, (x) => ({ ...x, clip: !(x as LayerNode).clip } as VNode)));
+    e.edit(l.clip ? 'Release Layer Clipping Mask' : 'Make Layer Clipping Mask', (d) => updateNode(d, l.id, (x) => {
+      const { clip, clipUnder: _u, ...rest } = x as LayerNode;
+      return (clip ? { ...rest, clip: false } : { ...rest, clip: true, ...(e.clipStyle === 'under' ? { clipUnder: true } : {}) }) as VNode;
+    }));
   }
 
   private deleteSelected(): void {

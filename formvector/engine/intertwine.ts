@@ -1,5 +1,5 @@
 import { geomBounds } from './bounds';
-import { childrenOf, cloneNode, newId } from './doc';
+import { childrenOf, clipIndexOf, cloneNode, newId } from './doc';
 import { flattenSub, isEmptyRect, pathBounds, pointInPolygon, polyToPath, rectsTouch, rectToPath, transformPath } from './geometry';
 import { area, boolean, interiorPoint, regionParts, resolveSelf, strokeToPath, uniteAll } from './kernel';
 import { emptyAppearance } from './paint';
@@ -47,7 +47,7 @@ function computeArea(doc: Doc, n: VNode): PathData {
   }
   if (n.kind === 'text') { const t = textOutline(n); return t && t.length ? resolveSelf(t, 'nonzero') : []; }
   if (n.kind === 'group') {
-    const kids = n.clip && n.children.length > 1 ? [n.children[n.children.length - 1]] : n.children;
+    const kids = n.clip && n.children.length > 1 ? [n.children[clipIndexOf(n)]] : n.children;
     const parts = kids.map((k) => ({ d: memberArea(doc, k), rule: 'nonzero' as FillRule })).filter((x) => x.d.length);
     return parts.length === 1 ? parts[0].d : uniteAll(parts);
   }

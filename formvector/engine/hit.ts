@@ -1,6 +1,6 @@
 import { geomBounds, nodePath, visualBounds } from './bounds';
 import { fxBase, fxNode, hasGeomFx } from './groupfx';
-import { childrenOf } from './doc';
+import { childrenOf, clipIndexOf } from './doc';
 import { context2d } from './canvas';
 import { apply, flatIndex, hasIn, hasOut, inflate, invert, nearestOnPath, pointInPolygon, rectContains, rectsTouch, segments, segBounds, flattenSub } from './geometry';
 import { cornered } from './corners';
@@ -86,10 +86,11 @@ function deepHit(doc: Doc, nodes: VNode[], p: Pt, o: HitOpts, chain: string[]): 
     const ch = n.kind === 'compound' ? null : childrenOf(n);
     if (ch) {
       if ((n.kind === 'group' || n.kind === 'layer') && n.clip && ch.length > 1) {
-        const g = clipGeometry(ch[ch.length - 1]);
+        const shape = ch[clipIndexOf({ children: ch, clipUnder: n.clipUnder })];
+        const g = clipGeometry(shape);
         if (g && !ctx().isPointInPath(cachedPath(g.d), p.x, p.y, g.rule)) {
           const c = ctx(); c.lineWidth = o.tol * 2;
-          if (c.isPointInStroke(cachedPath(g.d), p.x, p.y)) return { id: ch[ch.length - 1].id, chain: [...chain, n.id, ch[ch.length - 1].id], part: 'edge' };
+          if (c.isPointInStroke(cachedPath(g.d), p.x, p.y)) return { id: shape.id, chain: [...chain, n.id, shape.id], part: 'edge' };
           continue;
         }
       }

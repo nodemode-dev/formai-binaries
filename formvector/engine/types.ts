@@ -119,7 +119,7 @@ export interface PerspGrid {
 }
 export interface PerspView { show: boolean; lock: boolean; snap: boolean; plane: PerspPlane | 'none' }
 
-export interface LayerNode extends NodeBase { kind: 'layer'; children: VNode[]; color: string; template?: boolean; printable?: boolean; clip?: boolean; clipBelow?: boolean }
+export interface LayerNode extends NodeBase { kind: 'layer'; children: VNode[]; color: string; template?: boolean; printable?: boolean; clip?: boolean; clipBelow?: boolean; clipUnder?: boolean }
 export type TraceView = 'result' | 'result_outlines' | 'outlines' | 'outlines_source' | 'source';
 export interface TraceInfo { src: ImageNode; opts: Record<string, number | string | boolean>; view: TraceView }
 export interface LivePaint { fills: Array<{ at: Pt; paint: Paint }>; gap: number }
@@ -150,7 +150,7 @@ export interface GraphSpec {
   seriesTypes?: Record<string, GraphSeriesType>; columns?: Record<string, GraphColumnDesign>; markers?: Record<string, string>;
 }
 export interface GraphDesign { id: string; name: string; art: VNode }
-export interface GroupNode extends NodeBase { kind: 'group'; children: VNode[]; clip: boolean; trace?: TraceInfo; livePaint?: LivePaint; dim?: DimensionSpec; intertwine?: IntertwineSpec; shaper?: ShaperSpec; graph?: GraphSpec; graphKey?: string; compoundShape?: boolean }
+export interface GroupNode extends NodeBase { kind: 'group'; children: VNode[]; clip: boolean; clipUnder?: boolean; trace?: TraceInfo; livePaint?: LivePaint; dim?: DimensionSpec; intertwine?: IntertwineSpec; shaper?: ShaperSpec; graph?: GraphSpec; graphKey?: string; compoundShape?: boolean }
 export interface PathNode extends NodeBase { kind: 'path'; d: PathData; rule: FillRule; live?: LiveShape; guide?: boolean }
 export interface CompoundNode extends NodeBase { kind: 'compound'; children: PathNode[]; rule: FillRule }
 export interface StrokeGeom { pts: number[]; size: number; thin?: number; taper?: [number, number]; closed?: boolean }

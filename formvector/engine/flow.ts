@@ -1,5 +1,5 @@
 import { geomBounds, nodePath } from './bounds';
-import { childrenOf, comparePaths, pathOf, updateNodes, walk, type IndexPath } from './doc';
+import { childrenOf, clipIndexOf, comparePaths, pathOf, updateNodes, walk, type IndexPath } from './doc';
 import { apply, flattenSub, invert, isEmptyRect, rectCorners, simplifyPolyline } from './geometry';
 import { DEFAULT_CHAR, layoutText, mergeSpans, sliceSpans } from './text';
 import { refreshDimensions } from './dimension';
@@ -22,7 +22,7 @@ function outlines(doc: Doc, n: VNode): Pt[][] {
   }
   const kids = n.kind === 'group' || n.kind === 'blend' || n.kind === 'repeat' ? childrenOf(n) : null;
   if (kids && !(n.kind === 'group' && n.clip)) return kids.flatMap((c) => outlines(doc, c));
-  if (n.kind === 'group' && n.clip && n.children.length) return outlines(doc, n.children[n.children.length - 1]);
+  if (n.kind === 'group' && n.clip && n.children.length) return outlines(doc, n.children[clipIndexOf(n)]);
   const b = geomBounds(doc, n);
   return isEmptyRect(b) ? [] : [rectCorners(b)];
 }

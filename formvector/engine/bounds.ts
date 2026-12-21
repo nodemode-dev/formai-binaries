@@ -1,4 +1,4 @@
-import { childrenOf } from './doc';
+import { childrenOf, clipIndexOf } from './doc';
 import { has3d, threeDFaces } from './effects';
 import { filterReach } from './filters';
 import { cornered } from './corners';
@@ -44,7 +44,7 @@ function computeGeom(doc: Doc, n: VNode): Rect {
     }
     case 'mesh': return n.points.reduce((r, p) => unionRect(r, { x: p.x, y: p.y, w: 0, h: 0 }), emptyRect());
     case 'group': {
-      if (n.clip && n.children.length) return geomBounds(doc, n.children[n.children.length - 1]);
+      if (n.clip && n.children.length) return geomBounds(doc, n.children[clipIndexOf(n)]);
       const art = liveArt(n);
       return (art?.length ? art : n.children).reduce((r, c) => (c.hidden ? r : unionRect(r, geomBounds(doc, c))), emptyRect());
     }
@@ -96,7 +96,7 @@ export function visualBounds(doc: Doc, n: VNode): Rect {
   const fxn = n.ap.effects.length && !faces ? fxNode(doc, n) : null;
   if (fxn) { r = visualBounds(doc, fxn); visCache.set(n, r); return r; }
   if (faces) r = faces.reduce((acc, f) => unionRect(acc, inflate(visualBounds(doc, f), 1)), emptyRect());
-  else if (n.kind === 'group' && n.clip && n.children.length) r = geomBounds(doc, n.children[n.children.length - 1]);
+  else if (n.kind === 'group' && n.clip && n.children.length) r = n.clipUnder ? visualBounds(doc, n.children[0]) : geomBounds(doc, n.children[n.children.length - 1]);
   else if (ch && n.kind !== 'compound') {
     r = (n.kind === 'group' ? (liveArt(n)?.length ? liveArt(n) as VNode[] : ch) : ch).reduce((acc, c) => (c.hidden ? acc : unionRect(acc, visualBounds(doc, c))), emptyRect());
     if (n.ap.items.length && !isEmptyRect(r)) r = inflate(r, itemsReach(n));
