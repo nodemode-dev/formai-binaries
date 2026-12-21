@@ -134,9 +134,9 @@ impl LookRecord {
     pub fn openpbr_skin(&self) -> OpenPbrSkin {
         let s = &self.skin;
         let spec = s.specular.clamped();
-        let mfp = s.profile().mean_free_path();
-        let radius = mfp.iter().fold(1e-4f32, |m, v| m.max(*v));
         let base = s.base_color();
+        let mfp = s.profile().mean_free_path_for(base);
+        let radius = mfp.iter().fold(1e-4f32, |m, v| m.max(*v));
         let fuzz = (s.modifiers.fuzz * 0.5).clamp(0.0, 1.0);
         OpenPbrSkin {
             base_weight: 1.0,
@@ -148,7 +148,8 @@ impl LookRecord {
             coat_roughness: spec.oil_roughness,
             coat_ior: spec.ior,
             subsurface_weight: 1.0,
-            subsurface_color: crate::profile::subsurface_color(&s.pigment),
+            subsurface_color: base,
+            dermis_color: crate::profile::subsurface_color(&s.pigment),
             subsurface_radius: radius,
             subsurface_radius_scale: mfp.map(|v| v / radius),
             subsurface_scatter_anisotropy: s.subsurface.forward_scatter.clamp(-1.0, 1.0),
@@ -171,7 +172,9 @@ impl LookRecord {
     }
 }
 
-/// OpenPBR surface fields for skin; colours linear sRGB, radius in millimetres.
+/// OpenPBR surface fields for skin; colours linear sRGB, radius in millimetres. `subsurface_color` is the skin's
+/// whole diffuse albedo (the multiple-scattering albedo OpenPBR asks for, equal to `base_color`); `dermis_color` is
+/// only the part that passed through the dermis, for a renderer that draws the epidermis itself.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct OpenPbrSkin {
     pub base_weight: f32,
@@ -184,6 +187,8 @@ pub struct OpenPbrSkin {
     pub coat_ior: f32,
     pub subsurface_weight: f32,
     pub subsurface_color: [f32; 3],
+    #[serde(default)]
+    pub dermis_color: [f32; 3],
     pub subsurface_radius: f32,
     pub subsurface_radius_scale: [f32; 3],
     pub subsurface_scatter_anisotropy: f32,

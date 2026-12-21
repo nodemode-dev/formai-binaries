@@ -6,7 +6,7 @@ Living context log for `crates/frg-look`. In-code comments stay near zero; the r
 
 - the crate as a whole · why a new crate, its name, version and dependencies; no patent area
 - src/spectral.rs · the Wyman fits and the licence check; equal-energy white and the matrices
-- src/pigment.rs · the licence check of the spectra; our hemoglobin bands; melanin and baseline laws; two layers by Kubelka-Munk; the gain and its chroma compression; the defaults
+- src/pigment.rs · the epidermis reflects as a thin forward-scattering layer (P-023); the licence check of the spectra; our hemoglobin bands; melanin and baseline laws; two layers by Kubelka-Munk; the gain and its chroma compression; the defaults
 - src/profile.rs · the profile from our own optics, fitted by six Gaussians; the curvature lookup; mean free path for a path tracer
 - src/specular.rs · two GGX lobes under one Fresnel
 - src/regions.rs · anchors instead of a body; what each modifier does to the pigment
@@ -15,7 +15,7 @@ Living context log for `crates/frg-look`. In-code comments stay near zero; the r
 - src/makeup.rs · a face chart instead of a UV layout; masks as soft shapes; how layers composite
 - src/eye.rs · the schema and what the ranges measure; the iris palette; the polar atlas and its cached bands; sclera vessels; the eye texture
 - src/noise.rs :: bump · fixed for negative arguments
-- src/record.rs · one record for the whole look; bytes and versions; the OpenPBR mapping
+- src/record.rs · the subsurface colour is the whole skin's albedo (S-formshot-011); one record for the whole look; bytes and versions; the OpenPBR mapping
 - examples/bake.rs · the looks pack's generator
 - src/lib.rs · one clippy lint allowed
 
@@ -52,6 +52,15 @@ Spec 6 names the analytic CIE colour matching fits of Wyman, Sloan and Shirley, 
 Spec 6 asks for the equal-energy illuminant. Each tristimulus channel is normalised by its own CMF sum over the 61 samples (400 to 700 nm every 5 nm), so a perfect white reflector under E is exactly XYZ (1, 1, 1) whatever small error the fit has; checked, white comes out (1.0000, 1.0000, 1.0000) in both outputs. The RGB matrices are built from the published primaries and white points (sRGB from IEC 61966-2-1, AP1 and the ACES white from the ACES specification) rather than typed in, and a Bradford adaptation (its published 3 by 3) carries E's white to the space's white, so white stays white. `channel_weights` reduces spectral coefficients to one value per sRGB channel by the positive part of each channel's response, which the diffusion profile needs. 5 nm is fine enough for the smooth melanin laws and for our hemoglobin bands, whose narrowest side is 6.3 nm wide.
 
 ## src/pigment.rs
+
+### the epidermis reflects as a thin forward-scattering layer (P-023)
+- refers-to: src/pigment.rs :: reflectance, epidermis_beam, hg_backward, EPIDERMIS_ANISOTROPY; src/profile.rs :: subsurface_color
+- kind: fix
+- logged: v0.16.0 · 2026-12-21
+
+Dark skin read grey-brown and the epidermis thickness barely acted (P-023). The cause was the epidermis's own reflection: Kubelka-Munk with S = 0.75 sigma_s' treats every layer as diffusive, but the epidermis (35 to 160 um) is thinner than one transport length (1 / sigma_s', about 0.1 to 0.3 mm in the visible), and its real scattering is strongly forward. So KM returned far too much light from the melanin layer itself, and that light has the flat, slightly blue spectrum of sigma_s' / sigma_a (the Rayleigh part of the scattering law lifts blue): at melanin 0.3 the epidermis alone was 0.046 / 0.036 / 0.027 of the 0.11 / 0.07 / 0.05 total, and at 0.5 almost all of it. The same split was the cause of S-formshot-011 (the dermis part alone was handed on as the whole colour, see src/record.rs), so both are fixed together. Now the beam enters at normal incidence (the searchlight geometry Christensen and Burley's albedo scaling assumes, which is how a path tracer reads the colour) and the epidermis's own reflection is single scattering with a Henyey-Greenstein phase function, g = 0.8 (van Gemert, Jacques, Sterenborg and Star, "Skin optics", IEEE TBME 1989, report about 0.8 for the epidermis in the visible): sigma_s = sigma_s' / (1 - g), the share scattered into the back hemisphere at normal incidence B(g) = (1 - g) / 2g ((1 + g) / sqrt(1 + g^2) - 1) (0.051 at 0.8), the light leaving diffusely (a path factor of 2 on the way out), so R_epi = sigma_s B (1 - exp(-3 sigma_a d)) / 3 sigma_a. The light let in is exp(-sigma_a d) minus that; the dermis stays a semi-infinite KM layer and its light leaves through the epidermis by KM's diffuse transmittance with the interreflection, R = R_epi + T_in R_2 T_1 / (1 - R_1 R_2). Still closed form and monotone in every parameter. `subsurface_color` (the dermis part) follows the same split.
+
+Numbers (CIELAB of the linear sRGB colour, D65 white; melanin with eumelanin 0.5 to 0.9 from light to dark): melanin 0.005 L* 77.3 C* 11.1 before, 73.5 and 15.1 after; 0.06 62.0 and 18.5, 58.2 and 25.0; 0.12 51.0 and 18.5, 47.8 and 27.9; 0.2 41.6 and 15.2, 36.2 and 24.4; 0.3 34.5 and 11.6, 27.1 and 17.9; 0.5 26.9 and 8.4, 17.6 and 8.5, hue angle 65 to 51 degrees (redder). Measured skin keeps a chroma of about 15 to 20 down to the darkest groups with a hue near 50 to 60 degrees (individual typology angle studies of skin colour); before, our chroma fell to 8 to 12 from melanin 0.3 on, which is the grey. The darkest end (0.43 to 0.5) is now darker than any measured skin (L* about 18 to 20) and its chroma is still low, because the epidermis's own reflection dominates there; the slider's range is the owner's to narrow if wanted. The parity replay's skin-pigment unit: 13 of 14 compared cases agree in direction, before 9 (thickness 20 um +13.4 % luminance before, +25.9 % after; 200 um -8.9 % and -16.1 %; full melanin red over green -7.0 % and +1.5 %; the one left is the redness at 200 um, clamped to 160, where the thicker layer's own reflection outweighs its melanin). Renders: shots5/engine/S-formshot-011-before.png and -after.png (top row the base colour across eight pigment states, very light to very dark). form3d-looks' baked pigment tables were made with the older reflectance and are re-baked only with a new release of that pack.
 
 ### the licence check of the spectra
 - refers-to: src/pigment.rs :: oxyhemoglobin, deoxyhemoglobin, eumelanin, pheomelanin, baseline, scattering
@@ -252,6 +261,13 @@ One texture per eye for the renderer: the front hemisphere in an azimuthal equid
 `bump` tested `t >= 1` instead of `|t| >= 1`, so a negative argument far from zero returned a huge value (an iris rendered with a white ring inside its collarette showed it). Every earlier caller passed a distance, which is never negative, so their results do not change.
 
 ## src/record.rs
+
+### the subsurface colour is the whole skin's albedo (S-formshot-011)
+- refers-to: src/record.rs :: LookRecord::openpbr_skin, OpenPbrSkin::dermis_color; src/profile.rs :: Profile::mean_free_path_for
+- kind: fix
+- logged: v0.16.0 · 2026-12-21
+
+`openpbr_skin` gave `subsurface_weight` 1 with `subsurface_color` set to the part of the reflectance that passed through the dermis. In OpenPBR a weight-1 subsurface takes the whole diffuse colour from `subsurface_color` (it is the multiple-scattering albedo the renderer inverts into its medium), so FormShot drew the skin far darker and redder than its own base colour: melanin 0.12 gave base (0.303, 0.171, 0.119) and subsurface (0.143, 0.028, 0.000), blue exactly 0 from melanin 0.12 on, near black from 0.3. Now `subsurface_color` is the skin's base colour (the authored albedo carried by the gain, or the pigment colour), so a renderer that takes either gets the same skin; the dermis part stays available as `dermis_color` (new field, serde default, so older serialised values still read) and as `profile::subsurface_color`. The radius follows: `mean_free_path_for` takes the searchlight scaling s(A) at the albedo the renderer is given, so the walk FormShot derives from that albedo spreads as far as our profile (default skin 0.64 mm largest channel, scale 1, 0.80, 0.75; darker skin longer, 1.77 mm at melanin 0.5, because a walk with a low albedo must travel further per step to reach the same mean radius). `mean_free_path` keeps its old meaning (the dermis's own albedo). After (with the pigment fix above): melanin 0.12, eumelanin 0.7, hemoglobin 0.02 gives base and subsurface (0.307, 0.134, 0.072).
 
 ### one record for the whole look
 - refers-to: src/record.rs :: LookRecord, SkinLook, Subsurface

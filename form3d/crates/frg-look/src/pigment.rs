@@ -133,8 +133,31 @@ pub fn km_infinite(k: f32, s: f32) -> f32 {
     a - (a * a - 1.0).max(0.0).sqrt()
 }
 
-/// The diffuse reflectance spectra of the skin, from the epidermis over a semi-infinite dermis by the Kubelka-Munk
-/// layer composition (K = 2 sigma_a, S = 0.75 sigma_s').
+/// The epidermis's scattering anisotropy (Henyey-Greenstein g) for its own reflection.
+pub const EPIDERMIS_ANISOTROPY: f32 = 0.8;
+
+/// The share of a Henyey-Greenstein phase function with anisotropy g that a beam at normal incidence scatters into
+/// the backward hemisphere.
+pub fn hg_backward(g: f32) -> f32 {
+    let g = g.clamp(1e-3, 0.99);
+    (1.0 - g) / (2.0 * g) * ((1.0 + g) / (1.0 + g * g).sqrt() - 1.0)
+}
+
+/// The epidermis's own reflection and the light it lets into the dermis, for a beam at normal incidence: single
+/// scattering with a forward-peaked phase function (the layer is thinner than a transport length), the scattered
+/// light leaving diffusely. Coefficients in mm^-1, thickness in mm.
+pub fn epidermis_beam(absorption: f32, reduced_scattering: f32, d: f32) -> (f32, f32) {
+    let g = EPIDERMIS_ANISOTROPY;
+    let back = reduced_scattering / (1.0 - g) * hg_backward(g);
+    let ext = 3.0 * absorption.max(1e-6);
+    let r = back * (1.0 - (-ext * d).exp()) / ext;
+    let t = ((-absorption * d).exp() - r).max(0.0);
+    (r, t)
+}
+
+/// The diffuse reflectance spectra of the skin for light arriving at normal incidence: the epidermis's own reflection
+/// (`epidermis_beam`), and the light it lets in, returned by a semi-infinite dermis (Kubelka-Munk, K = 2 sigma_a,
+/// S = 0.75 sigma_s') and let out diffusely through the epidermis (Kubelka-Munk, with its interreflection).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Reflectance {
     pub total: Spectrum,
@@ -148,9 +171,10 @@ pub fn reflectance(p: &Pigment) -> Reflectance {
     let mut dermis = [0.0; crate::spectral::SAMPLES];
     let mut trans = [0.0; crate::spectral::SAMPLES];
     for i in 0..crate::spectral::SAMPLES {
+        let (r0, t0) = epidermis_beam(o.epidermis_absorption.0[i], o.epidermis_scattering.0[i], o.epidermis_mm);
         let (r1, t1) = km_layer(2.0 * o.epidermis_absorption.0[i], 0.75 * o.epidermis_scattering.0[i], o.epidermis_mm);
         let r2 = km_infinite(2.0 * o.dermis_absorption.0[i], 0.75 * o.dermis_scattering.0[i]);
-        total[i] = r1 + t1 * t1 * r2 / (1.0 - r1 * r2);
+        total[i] = r0 + t0 * r2 * t1 / (1.0 - r1 * r2);
         dermis[i] = r2;
         trans[i] = t1;
     }
