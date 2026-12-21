@@ -89,28 +89,57 @@ fn solve(l: &[f64], n: usize, b: &mut [f64]) {
 }
 
 impl ShapeWeights {
-    /// One vertex's influences at a shape.
+    /// One vertex's influences at a shape. When no influence reaches the floor, the vertex goes wholly to the
+    /// influence with the largest weight at this shape (since 0.15.0; before, the largest base weight).
     pub fn vertex(&self, v: usize, g: &[f32]) -> Infl {
-        let Some(list) = self.vertices.get(v) else { return Vec::new() };
-        let mut out: Infl = list
-            .iter()
-            .map(|i| (i.joint, i.base + i.slopes.iter().zip(g).map(|(s, x)| s * x).sum::<f32>()))
-            .filter(|(_, w)| w.is_finite() && *w >= self.floor)
-            .collect();
+        self.vertex_or(v, g, None)
+    }
+
+    fn vertex_or(&self, v: usize, g: &[f32], fallback: Option<u16>) -> Infl {
+        let Some(list) = self.vertices.get(v) else { return fallback.map(|j| vec![(j, 1.0)]).unwrap_or_default() };
+        let all: Infl = list.iter().map(|i| (i.joint, i.base + i.slopes.iter().zip(g).map(|(s, x)| s * x).sum::<f32>())).collect();
+        let mut out: Infl = all.iter().copied().filter(|(_, w)| w.is_finite() && *w >= self.floor).collect();
         sort_desc(&mut out);
         out.truncate(self.limit.clamp(1, MAX_INFLUENCES));
         let total: f32 = out.iter().map(|e| e.1).sum();
         if total > 0.0 {
             out.iter_mut().for_each(|e| e.1 /= total);
-        } else if let Some(best) = list.iter().max_by(|a, b| a.base.total_cmp(&b.base).then(b.joint.cmp(&a.joint))) {
-            out = vec![(best.joint, 1.0)];
+        } else if let Some(j) = fallback {
+            out = vec![(j, 1.0)];
+        } else if let Some(best) = all.iter().filter(|e| e.1.is_finite()).max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0))) {
+            out = vec![(best.0, 1.0)];
         }
         out
     }
 
-    /// Every vertex's influences at a shape, `g` in the order of `coordinates` (missing values read as zero).
+    /// Every vertex's influences at a shape, `g` in the order of `coordinates` (missing values read as zero; see
+    /// `evaluate_checked` for the strict form).
     pub fn evaluate(&self, g: &[f32]) -> Vec<Infl> {
         (0..self.vertices.len()).map(|v| self.vertex(v, g)).collect()
+    }
+
+    /// Refuses a coordinate vector that is not one finite value per coordinate.
+    pub fn check_coordinates(&self, g: &[f32]) -> Result<(), String> {
+        if g.len() != self.coordinates.len() {
+            return Err(format!("the weight set takes {} body coordinates, not {}", self.coordinates.len(), g.len()));
+        }
+        if let Some(k) = g.iter().position(|x| !x.is_finite()) {
+            return Err(format!("body coordinate {} ({}) is not a finite number", k, self.coordinates[k]));
+        }
+        Ok(())
+    }
+
+    /// `evaluate` with `check_coordinates` first and, when given, a fallback skin (one list per vertex, strongest
+    /// first, such as the base's own weights): a vertex where no influence reaches the floor goes wholly to its
+    /// fallback skin's first joint.
+    pub fn evaluate_checked(&self, g: &[f32], fallback: Option<&[Infl]>) -> Result<Vec<Infl>, String> {
+        self.check_coordinates(g)?;
+        if let Some(f) = fallback {
+            if f.len() != self.vertices.len() {
+                return Err(format!("the fallback skin has {} vertices and the weight set {}", f.len(), self.vertices.len()));
+            }
+        }
+        Ok((0..self.vertices.len()).map(|v| self.vertex_or(v, g, fallback.and_then(|f| f[v].first().map(|e| e.0)))).collect())
     }
 
     /// The coordinate vector for named values; names it does not know are refused.
@@ -129,6 +158,7 @@ impl ShapeWeights {
         if n != self.vertices.len() {
             return Err(format!("the weight set has {} vertices and the mesh {n}", self.vertices.len()));
         }
+        self.check_coordinates(g)?;
         let sets = self.limit.clamp(1, MAX_INFLUENCES).div_ceil(4);
         let mut skin: Vec<SkinSet> = (0..sets).map(|_| SkinSet { joints: vec![[0; 4]; n], weights: vec![[0.0; 4]; n] }).collect();
         for v in 0..n {

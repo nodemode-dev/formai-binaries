@@ -72,6 +72,10 @@ pub fn sample_poses(doc: &Document, count: usize, degrees: f32, seed: u64) -> Re
 
 fn solve_face(g: &[f64], n: usize, face: &[usize], ridge: f64) -> Option<(Vec<f64>, f64)> {
     let m = face.len();
+    if m == 1 {
+        let c = g[face[0] * n + face[0]];
+        return c.is_finite().then(|| (vec![1.0], c.max(0.0)));
+    }
     let mut a = vec![0.0f64; m * m];
     for (i, fi) in face.iter().enumerate() {
         for (j, fj) in face.iter().enumerate() {
