@@ -294,6 +294,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "frg-pose"
+version = "0.7.0"
+dependencies = [
+ "frg-body",
+ "glam",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "frg-rig"
 version = "0.17.1"
 dependencies = [
