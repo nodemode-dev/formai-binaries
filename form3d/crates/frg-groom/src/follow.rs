@@ -397,12 +397,10 @@ pub(crate) fn grow(groom: &Groom, scalp: &Scalp, opts: &FibreOptions) -> Fibres 
         let mut scale_len = 1.0;
         let mut scale_width = 1.0;
         let d = scalp.density_at(&fo.binding);
-        if d < 0.95 {
-            let keep = smoothstep(0.15, 0.95, d);
+        if d < 0.6 && rng.unit() > d / 0.6 {
             let len = curve::length(&path).max(1e-4);
-            let baby = (BABY_LENGTH * rng.range(0.5, 1.5) / len).min(1.0);
-            scale_len = baby + (1.0 - baby) * keep * keep;
-            scale_width = 0.5 + 0.5 * keep;
+            scale_len = (BABY_LENGTH * rng.range(0.5, 1.5) / len).min(1.0);
+            scale_width = 0.55;
         }
         if rng.unit() < 0.015 * f.flyaways {
             let dir = Vec2::new(rng.signed(), rng.signed()).normalize_or_zero();

@@ -232,11 +232,26 @@ pub fn fibres(groom: &Groom, scalp: Option<&Scalp>, opts: &FibreOptions) -> Fibr
     out
 }
 
-/// The fibres of `groom` grown on `head`'s scalp, then kept out of the head and the upper body: every point after
-/// the root is pushed out of both distance fields to 1.5 mm, keeping each span's length, so interpolated and
-/// clumped fibres rest on the head, shoulders and back as their guides do.
+/// The fibres of `groom` grown on `head`'s scalp, then kept off the eyes and out of the head and the upper body:
+/// points in front of the face between the temples, from 4 mm under the brow line to below the chin, move toward
+/// the nearer temple (a fringe above the brows stays), then every point after the root is pushed out of both
+/// distance fields to 1.5 mm, keeping each span's length, so interpolated and clumped fibres rest on the head,
+/// shoulders and back as their guides do.
 pub fn fibres_on(groom: &Groom, head: &crate::head::Head, opts: &FibreOptions) -> Fibres {
     let mut f = fibres(groom, Some(&head.scalp), opts);
+    let a = &head.anchors;
+    let half_width = head.skin.iter().map(|p| p.x.abs()).fold(0.0f32, f32::max).max(0.05);
+    let temple = 0.6 * half_width + 0.25 * (a.eye[0][0] - a.eye[1][0]).abs();
+    let front = 0.5 * (a.eye[0][2] + a.eye[1][2]) - 0.025;
+    let brow = 0.5 * (a.brow[0][1] + a.brow[1][1]) - 0.004;
+    for p in f.points.iter_mut() {
+        if p[2] < front || p[1] > brow || p[1] < a.chin[1] - 0.03 || p[0].abs() >= temple {
+            continue;
+        }
+        let depth = ((p[2] - front) / 0.02).clamp(0.0, 1.0) * ((brow - p[1]) / 0.015).clamp(0.0, 1.0);
+        let side = if p[0] >= 0.0 { 1.0 } else { -1.0 };
+        p[0] += (side * temple - p[0]) * depth;
+    }
     f.refit(&crate::edit::Context { field: Some(&head.field), body: Some(&head.body), capsules: &[] });
     f
 }

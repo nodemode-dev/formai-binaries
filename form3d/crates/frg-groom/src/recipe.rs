@@ -174,7 +174,7 @@ pub struct Whorl {
 }
 
 fn d_whorl() -> Option<Whorl> {
-    Some(Whorl { azimuth: 165.0, elevation: 58.0, radius: 0.035, strength: 0.7, anticlockwise: false })
+    Some(Whorl { azimuth: 165.0, elevation: 58.0, radius: 0.03, strength: 0.45, anticlockwise: false })
 }
 
 /// A hairstyle as a recipe: the procedural cut, then edit records replayed in order. It grows the same on any
@@ -302,7 +302,8 @@ impl<'a> Grower<'a> {
                     let turn = if w.anticlockwise { -1.0 } else { 1.0 };
                     let swirl = up.cross(d).normalize_or_zero() * turn;
                     let k = w.strength.clamp(0.0, 1.0) * (-(dist / w.radius.max(1e-3)).powi(2)).exp();
-                    v = v * (1.0 - 0.6 * k) + (swirl * 1.6 + d.normalize_or_zero() * 0.2) * (k * v.length().max(0.5));
+                    let swirl = swirl - n * swirl.dot(n);
+                    v = v * (1.0 - 0.6 * k) + swirl * (1.6 * k * v.length().max(0.5));
                 }
             }
         }

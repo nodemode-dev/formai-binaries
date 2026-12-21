@@ -176,7 +176,7 @@ fn fs_hair(in: HairOut) -> @location(0) vec4<f32> {
     let occ = mix(1.0, ambient(in.world), hair.shade.y);
     let root = 0.7 + 0.3 * smoothstep(0.0, 0.12, along);
     c += albedo * environment(vec3<f32>(0.0, 1.0, 0.0)) * frame.sky.w * 0.45 * occ;
-    c = c * root * (0.62 + 0.38 * occ) * in.shade;
+    c = c * root * (0.75 + 0.25 * occ) * in.shade;
     alpha = min(alpha, 1.0);
     return vec4<f32>(present(tonemap(c)) * alpha, alpha);
 }
