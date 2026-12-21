@@ -103,6 +103,9 @@ pub struct Skeleton {
     pub clearance: [f32; 2],
     /// Points on each sole (left, right) as (joint, offset in that joint's frame), for the floor contact.
     pub soles: [Vec<(usize, Vec3)>; 2],
+    /// Since 0.15.0, from `from_body`: every rest vertex within 25 mm of each sole with its skin influences as
+    /// (joint, weight, offset in that joint's frame), so `sole_low` follows the skinned mesh; empty from `new`.
+    pub sole_skin: [Vec<Vec<(usize, f32, Vec3)>>; 2],
     /// Each limb's hinge axis (elbow, knee) in the lower joint's frame, in `Limb::ALL` order: bending the lower
     /// segment by a positive angle about it flexes the limb.
     pub hinges: [Option<Vec3>; 4],
@@ -181,6 +184,7 @@ impl Skeleton {
             mirror,
             clearance: [0.0; 2],
             soles: [Vec::new(), Vec::new()],
+            sole_skin: [Vec::new(), Vec::new()],
             hinges: [None; 4],
             seat: 0.0,
             crown: Vec3::ZERO,
@@ -266,6 +270,18 @@ impl Skeleton {
             if !soles.is_empty() {
                 skel.soles[k] = soles;
             }
+            skel.sole_skin[k] = near
+                .iter()
+                .map(|&v| {
+                    let infl = model.influences_of(v);
+                    let total: f32 = infl.iter().filter(|(j, _)| *j < w.len()).map(|x| x.1).sum::<f32>().max(1e-12);
+                    infl.into_iter()
+                        .filter(|(j, _)| *j < w.len())
+                        .map(|(j, wt)| (j, wt / total, w[j].r.inverse() * (positions[v] - w[j].p) / w[j].s.max(1e-6)))
+                        .collect()
+                })
+                .filter(|x: &Vec<(usize, f32, Vec3)>| !x.is_empty())
+                .collect();
         }
         let mut depth = Vec::new();
         for (thigh, shin) in [("thigh_l", "shin_l"), ("thigh_r", "shin_r")] {
@@ -438,6 +454,12 @@ impl Skeleton {
 
     /// The lowest point of a sole at a pose (side 0 left, 1 right), if the skeleton has one.
     pub fn sole_low(&self, side: usize, w: &[Frame]) -> Option<Vec3> {
+        if !self.sole_skin[side].is_empty() {
+            return self.sole_skin[side]
+                .iter()
+                .map(|infl| infl.iter().map(|(j, wt, o)| (w[*j].p + w[*j].r * (*o * w[*j].s)) * *wt).sum::<Vec3>())
+                .min_by(|a, b| a.y.total_cmp(&b.y));
+        }
         self.soles[side].iter().map(|(j, o)| w[*j].p + w[*j].r * (*o * w[*j].s)).min_by(|a, b| a.y.total_cmp(&b.y))
     }
 }

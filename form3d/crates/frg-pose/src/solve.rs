@@ -126,7 +126,27 @@ fn plant(skel: &Skeleton, locals: &mut [Quat]) -> Vec3 {
     for (limb, target) in ankle_targets(skel, &w) {
         ik::two_link(skel, locals, root, limb, target, None, true);
     }
+    foot_lock(skel, locals, root);
     root
+}
+
+pub const FOOT_LOCK_M: f32 = 0.0002;
+
+/// Levels the two soles: while their lowest points differ by `FOOT_LOCK_M` or more (a foot the reach cap or the
+/// sole sampling left low), the lower leg's ankle is raised by the gap with the foot's angle held. At most three
+/// passes; a leg that cannot reach keeps what it has.
+fn foot_lock(skel: &Skeleton, locals: &mut [Quat], root: Vec3) {
+    for _ in 0..3 {
+        let w = skel.world(locals, root);
+        let (Some(l), Some(r)) = (skel.sole_low(0, &w), skel.sole_low(1, &w)) else { return };
+        let gap = l.y - r.y;
+        if gap.abs() < FOOT_LOCK_M {
+            return;
+        }
+        let limb = if gap < 0.0 { Limb::LegLeft } else { Limb::LegRight };
+        let Some([_, _, c]) = skel.chain(limb) else { return };
+        ik::two_link(skel, locals, root, limb, w[c].p + Vec3::Y * gap.abs(), None, true);
+    }
 }
 
 /// Sits the hips on a seat: the root height that puts the hip joints the seat depth above the seat, then each leg
