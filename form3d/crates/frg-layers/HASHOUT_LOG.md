@@ -11,6 +11,7 @@ Living context log for `form3d/crates/frg-layers/`. In-code comments stay near z
 - src/contour.rs · the 2 cm cubic profile
 - src/relief.rs · arm sections, shin, back, foot: shapes and constants
 - src/patch.rs · material coordinates; the apex; the dome and its direction
+- src/crease.rs · patent check; the method; the plane; only what the pose adds; measured
 - what is not there yet
 
 ## the crate
@@ -138,6 +139,48 @@ The centre is found on the current shape, so it follows a reshaped body, then ex
 - logged: v0.6.0 · 2026-12-20
 
 Falloff (1 - r^2)^3 over the patch radius (default 85 mm breast, 115 mm glute, 30 to 200), the radius stretched above the centre and shrunk below by 0.35 times `upper_pole`. Projection uses its square root, (1 - r^2)^1.5, still flat at the edge but rounder in the middle, and pushes along each vertex normal steered 75 % toward the patch's mean normal; pushing along each normal alone made a cone on an already curved breast. Lift is +Y, spread is away from the midline, and `fold_mm` deepens a band 0.9 radius below the centre along the normal. Breasts weight chest, abdomen and clavicle skin facing front on the default body; glutes weight pelvis, abdomen and that side's thigh skin facing back.
+
+## src/crease.rs
+
+### patent check
+- refers-to: src/crease.rs; PLAN_full_scope.md section 6; form3d CLAUDE.md law 9
+- kind: decision
+- logged: v0.6.0 · 2026-12-20
+
+Searched Google Patents and the USPTO on 20 December 2026 (EST) for granted claims on skin contact and collision deformation of characters before writing this. Found, with what each claims and how this method differs:
+- US 8,154,544 B1, Pixar, "User specified contact deformations for computer graphics", priority 2007-08-03, Google's anticipated expiry 2031-01-05 (in force). Both independent claims need a primary deformation of the intersecting part that roughly follows the collider's shape and a received secondary deformation specification applied to a second portion of the object (claim 22: at locations derived from two collision points, on skin not in contact); claim 1 also has the positions interpolated between control knots. Here: no secondary deformation, bulge or response specification of any kind, only skin that has crossed the plane moves; there is no collider object whose shape is followed, the plane is computed from two bone axes per pose; nothing is keyed or interpolated between knots.
+- US 10,803,660, "Real-time collision deformation", priority 2018-06-29 (in force; the assignee is not on the copy read). All independent claims need an inflated outer boundary of a collision object and a ray from an internal element such as a bone to the vertex's reference position, intersected with that boundary to set the deformed position. Here: no collision object or inflated surface and no ray; the move is along the one plane normal, by a ramp of the signed distance.
+- US 7,545,379 B2, DreamWorks Animation, filed 2005-10-28, Google's anticipated expiry 2026-08-10. Claims move intersecting points, then pump volume back from polygon areas and distances to a centre, then smooth the region, per key frame. Here: no volume preservation and no smoothing step.
+- US 7,307,633 B2, Pixar, expired 2023-10-24: precomputed skin impulse responses and a subset of collision points. Not used.
+Published sources the method stands on: contact at creases as a skinning problem (Vaillant, Barthe, Guennebaud, Cani, Rohmer, Wyvill, Gourmel, Paulin, "Implicit Skinning: Real-Time Skin Deformation with Contact Modeling", ACM TOG 32(4), SIGGRAPH 2013), closest points of two segments (the standard clamped segment-segment distance), and a C1 quadratic-then-linear penalty ramp. Nothing here touches skinning: the clearance is a displacement added to the skinned positions after frg-body's evaluation; no LBS, dual quaternion or delta mush code is added or changed, so law 9 is not engaged. This is an engineering record, not legal clearance.
+
+### the method
+- refers-to: src/crease.rs :: Crease::clear, ramp, Clearance::apply
+- kind: decision
+- logged: v0.6.0 · 2026-12-20
+
+Three creases: the thighs (left thigh skin against right thigh skin), and each armpit (that upper arm's skin against abdomen and chest skin). For each, a plane between the two sides in the pose; every vertex of either side with signed distance s on its own side of the plane moves along the plane normal toward its side by ramp(T - s), where T = min(margin, s at rest) and ramp is 0 below 0, x^2 / 2b up to the band b, and x - b/2 beyond; the move is scaled by the vertex's membership in its side, by a window that keeps it to skin lying beside the other side's axis (its parameter on that axis in 0 to 1, eased over 0.15), and by the crease's strength. Defaults: margin 6 mm (0 to 30), band 4 mm (1 to 30), strengths 1. Normals are recomputed after.
+
+### the plane
+- refers-to: src/crease.rs :: plane, quantile
+- kind: decision
+- logged: v0.6.0 · 2026-12-20
+
+The plane's normal joins the closest points of the two axes (thigh to thigh; upper arm to the torso line from the abdomen root to the neck). It sits between them in proportion to how far each side's skin reaches toward the other near those points (the 90th percentile of the strong members within 20 % of the axis length), so a thick torso and a thin arm meet where their surfaces would, not at the midpoint of the bones.
+
+### only what the pose adds
+- refers-to: src/crease.rs :: Crease::clear; src/stack.rs :: Layers::evaluate
+- kind: decision
+- logged: v0.6.0 · 2026-12-20
+
+Heavy bodies touch at the inner thighs at rest, and the rest body is the shape the user made. So each vertex's limit is the lesser of the margin and where it sat against the rest plane of the same body (same shape and layers, bind pose); only crossing the pose adds is cleared and the rest body comes back exactly (measured: 0 vertices moved in the bind pose on both bases). `Layers::evaluate` builds that rest evaluation itself when a crease is given.
+
+### measured
+- refers-to: src/crease.rs
+- kind: rationale
+- logged: v0.6.0 · 2026-12-20
+
+At 1.72 m, counting skin at membership 0.9 or more that lies beside the other side and across the plane: MHR relaxed, 58 vertices up to 38.8 mm deep at the left armpit, after 0 (largest move 42.8 mm); MHR contrapposto thighs, 5 up to 10.8 mm, after 0; MHR stride right armpit 75 up to 49.6 mm, after 3 up to 0.4 mm; MPFB2 relaxed armpits 18 up to 13.7 mm, after 0; MPFB2 squat armpits 14 up to 17.3 mm, after 0. Renders of both bases in relaxed, contrapposto and squat showed no tear or fold at the edge of the moved skin.
 
 ## what is not there yet
 

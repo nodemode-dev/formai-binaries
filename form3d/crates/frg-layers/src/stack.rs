@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::body::Body;
 use crate::contour::Contour;
+use crate::crease::{Clearance, Crease};
 use crate::patch::{Breasts, Glutes, Material};
 use crate::proportions::Proportions;
 use crate::relief::{ArmSection, BackSurface, FootProfile, ShinRelief};
@@ -73,11 +74,12 @@ impl Applied {
     }
 }
 
-/// A body evaluated with its layers.
+/// A body evaluated with its layers and, when asked, crease clearance.
 #[derive(Debug, Clone, Default)]
 pub struct Layered {
     pub body: Evaluated,
     pub applied: Applied,
+    pub clearance: Option<Clearance>,
 }
 
 impl Layers {
@@ -141,11 +143,21 @@ impl Layers {
         })
     }
 
-    /// The body with its layers: `apply`, then `BodyModel::evaluate_with` on the offsets.
-    pub fn evaluate(&self, model: &BodyModel, shape: &Shape, pose: &Pose, opts: &Options) -> Result<Layered, String> {
+    /// The body with its layers: `apply`, then `BodyModel::evaluate_with` on the offsets, then crease clearance
+    /// against the same body at rest when `crease` is given.
+    pub fn evaluate(&self, model: &BodyModel, shape: &Shape, pose: &Pose, opts: &Options, crease: Option<&Crease>) -> Result<Layered, String> {
         let applied = self.apply(model, shape, opts)?;
-        let body = model.evaluate_with(shape, pose, opts, &applied.offsets)?;
-        Ok(Layered { body, applied })
+        let mut body = model.evaluate_with(shape, pose, opts, &applied.offsets)?;
+        let clearance = match crease {
+            Some(c) => {
+                let rest = model.evaluate_with(shape, &Pose::default(), opts, &applied.offsets)?;
+                let clearance = c.clear(model, &rest, &body)?;
+                clearance.apply(model, &mut body);
+                Some(clearance)
+            }
+            None => None,
+        };
+        Ok(Layered { body, applied, clearance })
     }
 }
 
