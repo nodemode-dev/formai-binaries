@@ -1,5 +1,11 @@
 # formvector changes
 
+## v0.3.5 · 2026-12-21
+
+- A Rive-style clipping mask for hosts that set `engine.clipStyle = 'under'`: the bottom object clips the objects above it, its fill draws under them and its stroke over them, and it keeps its paint, so Release gives every object back whole. Make Clipping Mask (Ctrl+7) and the Layers panel's clipping mask button both make it, so the two no longer disagree.
+- `clipUnder` on clip groups and clipping layers, and `clipIndexOf` and `clipParts` to find the clipper of either kind. Rendering, bounds, hit testing, outlines, SVG export and group effects all follow it.
+- The default `'top'` keeps the Illustrator clipping mask FormPath has always had.
+
 ## v0.3.4 · 2026-12-20
 
 The first release after v0.3.2: v0.3.3's changes below were merged but never published, so v0.3.4 carries them too.
