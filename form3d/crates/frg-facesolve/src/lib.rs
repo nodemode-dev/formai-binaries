@@ -22,7 +22,10 @@ pub use fairing::{FairOptions, Fairing};
 pub use head::{basis, landmarks, Basis, Head, Landmark};
 pub use linalg::{Cholesky, Lu};
 pub use marker::{drag_delta, MarkerSolve, LAMBDA, SPEED};
-pub use precision::{wendland, Handle, Precision, LENGTH_LIMIT_M, MAX_HANDLES, OFFSET_LIMIT_M, RADIUS_M, RADIUS_RANGE_M};
+pub use precision::{
+    mask_factor, wendland, Handle, HandleRecord, Precision, PrecisionRecord, HANDLE_MASK_MIN, LENGTH_LIMIT_M, MAX_HANDLES, OFFSET_LIMIT_M, RADIUS_M,
+    RADIUS_RANGE_M, RECORD_FORMAT,
+};
 
 use frg_body::BodyModel;
 use glam::Vec3;

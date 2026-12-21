@@ -1,4 +1,5 @@
 use glam::Vec3;
+use serde::{Deserialize, Serialize};
 
 use crate::linalg::Lu;
 
@@ -7,6 +8,34 @@ pub const RADIUS_M: f32 = 0.022;
 pub const RADIUS_RANGE_M: [f32; 2] = [0.004, 0.09];
 pub const OFFSET_LIMIT_M: f32 = 0.02;
 pub const LENGTH_LIMIT_M: f32 = 0.025;
+pub const HANDLE_MASK_MIN: f32 = 0.9;
+pub const RECORD_FORMAT: u32 = 1;
+
+/// One handle of a precision record, in millimetres.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct HandleRecord {
+    pub vertex: u32,
+    pub offset_mm: [f32; 3],
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub radius_mm: Option<f32>,
+}
+
+/// The precision layer as a versioned record, UTF-8 JSON: `format` (1), `strength` (0 to 1) and the handles.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PrecisionRecord {
+    pub format: u32,
+    pub strength: f32,
+    pub handles: Vec<HandleRecord>,
+}
+
+/// The mask factor of a vertex: 1 from `HANDLE_MASK_MIN` up, falling linearly to 0 at mask 0.
+pub fn mask_factor(m: f32) -> f32 {
+    if m.is_finite() && m > 0.0 {
+        (m / HANDLE_MASK_MIN).min(1.0)
+    } else {
+        0.0
+    }
+}
 
 /// Wendland's compactly supported C2 kernel, (1 - d)^4 (4 d + 1) for d < 1, else 0.
 pub fn wendland(d: f32) -> f32 {
@@ -62,6 +91,62 @@ impl Precision {
         Ok(self.handles.len() - 1)
     }
 
+    /// `add`, refusing a vertex outside `mask` or whose head mask is below `HANDLE_MASK_MIN`, where the layer is
+    /// faded and the handle could not land on its offset.
+    pub fn add_masked(&mut self, vertex: u32, radius: f32, offset: Vec3, mask: &[f32]) -> Result<usize, String> {
+        let m = *mask.get(vertex as usize).ok_or_else(|| format!("vertex {vertex} is not on the head"))?;
+        if m.is_nan() || m < HANDLE_MASK_MIN {
+            return Err(format!("vertex {vertex} is outside the editable face (mask {m:.2}, needs {HANDLE_MASK_MIN})"));
+        }
+        if !(offset.is_finite() && radius.is_finite()) {
+            return Err(format!("the handle on vertex {vertex} is not a finite offset and radius"));
+        }
+        self.add(vertex, radius, offset)
+    }
+
+    /// The layer as a record: offsets and radii in millimetres.
+    pub fn to_record(&self) -> PrecisionRecord {
+        let mm = 1000.0 / self.units_per_metre;
+        PrecisionRecord {
+            format: RECORD_FORMAT,
+            strength: self.strength.clamp(0.0, 1.0),
+            handles: self
+                .handles
+                .iter()
+                .map(|h| HandleRecord { vertex: h.vertex, offset_mm: (h.offset * mm).to_array(), radius_mm: Some(h.radius * mm) })
+                .collect(),
+        }
+    }
+
+    pub fn to_bytes(&self) -> Vec<u8> {
+        serde_json::to_vec(&self.to_record()).unwrap_or_default()
+    }
+
+    /// A layer from a record, checked against the head `mask`: a format other than 1 is refused; handles that are
+    /// off the head, below the mask threshold, repeated or not finite are skipped and named in the second value.
+    /// A missing radius takes the default. Factor the layout before `displacement`.
+    pub fn from_record(record: &PrecisionRecord, units_per_metre: f32, mask: &[f32]) -> Result<(Precision, Vec<String>), String> {
+        if record.format != RECORD_FORMAT {
+            return Err(format!("precision record format {} is not supported (this build reads format {RECORD_FORMAT})", record.format));
+        }
+        let mut p = Precision::new(units_per_metre);
+        p.strength = if record.strength.is_finite() { record.strength.clamp(0.0, 1.0) } else { 0.0 };
+        let mut skipped = Vec::new();
+        let u = units_per_metre / 1000.0;
+        for h in &record.handles {
+            let r = h.radius_mm.map(|r| r * u).unwrap_or(p.default_radius());
+            if let Err(e) = p.add_masked(h.vertex, r, Vec3::from_array(h.offset_mm) * u, mask) {
+                skipped.push(e);
+            }
+        }
+        Ok((p, skipped))
+    }
+
+    pub fn from_bytes(bytes: &[u8], units_per_metre: f32, mask: &[f32]) -> Result<(Precision, Vec<String>), String> {
+        let record: PrecisionRecord = serde_json::from_slice(bytes).map_err(|e| format!("precision record: {e}"))?;
+        Precision::from_record(&record, units_per_metre, mask)
+    }
+
     /// Moves a handle's target offset; the layout's factor is kept.
     pub fn set_offset(&mut self, handle: usize, offset: Vec3) -> Result<(), String> {
         let o = self.limit(offset);
@@ -97,7 +182,8 @@ impl Precision {
     }
 
     /// The layer's displacement of every vertex of `positions`: the interpolant's sum of kernels, each vertex's
-    /// length clamped, scaled by the strength and by the head mask.
+    /// length clamped, scaled by the strength and by `mask_factor` of the head mask (full from 0.9 up, so a handle
+    /// added through `add_masked` lands exactly on its offset).
     pub fn displacement(&self, positions: &[Vec3], mask: &[f32]) -> Result<Vec<Vec3>, String> {
         let n = self.handles.len();
         let mut out = vec![Vec3::ZERO; positions.len()];
@@ -115,7 +201,7 @@ impl Precision {
         let cap = LENGTH_LIMIT_M * self.units_per_metre;
         let reach = self.handles.iter().map(|h| h.radius).fold(0.0f32, f32::max);
         for (v, p) in positions.iter().enumerate() {
-            let m = mask.get(v).copied().unwrap_or(0.0);
+            let m = mask_factor(mask.get(v).copied().unwrap_or(0.0));
             if m <= 0.0 || !self.centres.iter().any(|q| q.distance_squared(*p) < reach * reach) {
                 continue;
             }

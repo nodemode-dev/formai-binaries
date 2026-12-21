@@ -2,7 +2,18 @@
 
 Living context log for `crates/frg-facesolve/`. The crate's 0.4.0 reasons (markers, the marker solve, the precision layer, the first fairing) are in form3d's own `HASHOUT_LOG.md`; this file holds what came after. Newest entry first.
 
-## src/rig.rs, src/controls.rs, data/
+## src/precision.rs
+
+### the mask factor, masked handles and the precision record (P-001 to P-004, P-025)
+- refers-to: src/precision.rs :: mask_factor, Precision::add_masked, Precision::displacement, PrecisionRecord, Precision::from_record
+- kind: fix
+- logged: v0.15.0 · 2026-12-21
+
+Round 4's replay of the reference's precision layer (parity unit edit-layers) agreed to float precision on the kernel and the joint solve, and differed in four ways. Root cause of the first two: `displacement` scaled every vertex by its head mask, and `add` took a handle anywhere, so a handle on a vertex with mask 0.95 landed on 95 % of its offset, which broke the layer's own promise that each handle lands exactly. Now the scale is `mask_factor`: 1 from mask 0.9 up, falling linearly to 0 at mask 0 (the neck transition still fades the layer), and `add_masked` refuses a handle whose vertex is below 0.9, so every accepted handle lands exactly. `add` keeps its old behaviour for callers that place handles themselves (law 7). The reference divides by max(0.9, mask) in the value it returns (0.5 mask gives 1.11 times the field), which only makes sense with a later multiply by the mask in its own pipeline; ours is the final displacement, so on partly masked vertices the replay still differs by design (case 3 layers 1 and 3, 4 vertices each). Replay: 23 of 30 layers before, 26 after (case 9 layers 0 and 1 and case 10 layer 0 now pass).
+
+The record: form3d now owns the layer as `PrecisionRecord`, our own JSON shape (`format`, `strength`, `handles` with `vertex`, `offset_mm`, `radius_mm`), read against the mask: a format other than 1 is an error, bad handles are skipped and named for the app to show. Vertex ids are JSON numbers, so the key checks a string-keyed document needs do not arise.
+
+Kept on purpose (P-003): the default radius 22 mm and the length cap 25 mm are our own constants, chosen against MHR's and MPFB2's heads in 0.4.0; the reference's are 23 mm and 24 mm (case 3 layer 4 and case 6 still differ by those). P-025: the README now has a table of defaults, units and ranges for apps porting settings.
 
 ### morph targets through frg-body's seam map
 - refers-to: src/rig.rs :: FaceRig::write_morphs; ../frg-body/src/pack.rs :: BodyModel::seam_map

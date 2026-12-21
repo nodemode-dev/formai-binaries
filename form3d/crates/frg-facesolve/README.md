@@ -16,7 +16,19 @@ Face solving on a `frg-body` head: markers on each base's head, marker sculpting
 
 ## Precision layer
 
-`Precision` holds up to 256 handles, each a head vertex with a kernel radius (default 22 mm, 4 to 90 mm) and an offset (at most 20 mm per axis). They are solved together as one interpolation with Wendland's C2 kernel, (1 - d)^4 (4 d + 1): the kernel matrix K_ij = phi_j(|x_i - x_j| / r_j) is factored by LU with row pivoting once per layout, and each drag step solves three right-hand sides. Every vertex moves by the sum of the kernels' weights, its length capped at 25 mm, scaled by the layer's strength and the head mask. Each handle lands exactly on its offset.
+`Precision` holds up to 256 handles, each a head vertex with a kernel radius (default 22 mm, 4 to 90 mm) and an offset (at most 20 mm per axis). They are solved together as one interpolation with Wendland's C2 kernel, (1 - d)^4 (4 d + 1): the kernel matrix K_ij = phi_j(|x_i - x_j| / r_j) is factored by LU with row pivoting once per layout, and each drag step solves three right-hand sides. Every vertex moves by the sum of the kernels' weights, its length capped at 25 mm, scaled by the layer's strength and the mask factor (since 0.15.0: 1 where the head mask is 0.9 or more, falling linearly to 0 at mask 0; before, the mask itself). `add_masked` (0.15.0) refuses a handle whose vertex has a head mask below 0.9, so each handle lands exactly on its offset.
+
+Since 0.15.0 the layer has a versioned record, `PrecisionRecord` (UTF-8 JSON: `format` 1, `strength` 0 to 1, `handles` with `vertex`, `offset_mm` and an optional `radius_mm`), written by `to_record` or `to_bytes` and read by `from_record` or `from_bytes` against the head mask: another format is refused, and handles off the head, below the mask threshold, repeated or not finite are skipped and named.
+
+Defaults and units, for an app porting settings from another tool:
+
+| Field | Unit | Default | Range | Note |
+| --- | --- | --- | --- | --- |
+| offset per axis | mm in the record, model units in `add` | none | -20 to 20 | clamped per axis |
+| radius | mm in the record, model units in `add` | 22 | 4 to 90 | clamped; our own default |
+| displacement length | mm | | at most 25 | our own cap |
+| strength | fraction | 1 | 0 to 1 | not a percentage |
+| head mask threshold | fraction | | 0.9 | handles below it are refused |
 
 ## Fairing
 
