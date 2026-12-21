@@ -4,6 +4,7 @@ pub enum Convention {
     Mixamo,
     Xsens,
     Cmu,
+    Mhr,
 }
 
 fn strip_namespace(name: &str) -> &str {
@@ -12,6 +13,10 @@ fn strip_namespace(name: &str) -> &str {
 
 pub fn detect(names: &[String]) -> Convention {
     let lower: Vec<String> = names.iter().map(|n| n.to_ascii_lowercase()).collect();
+    let bare = |needle: &str| lower.iter().any(|n| strip_namespace(n) == needle);
+    if bare("c_spine0") || (bare("l_uparm") && bare("l_lowleg")) {
+        return Convention::Mhr;
+    }
     if lower.iter().any(|n| n.starts_with("mixamorig")) || lower.iter().any(|n| strip_namespace(n).ends_with("upleg")) {
         return Convention::Mixamo;
     }
@@ -153,9 +158,46 @@ fn cmu_slot(name: &str) -> Option<String> {
     Some(format!("{side}{slot}"))
 }
 
+fn mhr_slot(name: &str) -> Option<String> {
+    let central = match name {
+        "root" => "hips",
+        "c_spine0" => "spine",
+        "c_spine2" => "chest",
+        "c_spine3" => "upperChest",
+        "c_neck" => "neck",
+        "c_head" => "head",
+        "c_jaw" => "jaw",
+        _ => "",
+    };
+    if !central.is_empty() {
+        return Some(central.to_string());
+    }
+    let (side, rest) = if let Some(r) = name.strip_prefix("l_") {
+        ("left", r)
+    } else {
+        ("right", name.strip_prefix("r_")?)
+    };
+    let slot = match rest {
+        "clavicle" => "Shoulder",
+        "uparm" => "UpperArm",
+        "lowarm" => "LowerArm",
+        "wrist" => "Hand",
+        "upleg" => "UpperLeg",
+        "lowleg" => "LowerLeg",
+        "foot" => "Foot",
+        "ball" => "Toes",
+        "eye" => "Eye",
+        _ => return finger(rest, true).map(|f| format!("{side}{f}")),
+    };
+    Some(format!("{side}{slot}"))
+}
+
 pub fn canonical(name: &str, conv: Convention) -> Option<String> {
     if conv == Convention::Cmu {
         return cmu_slot(&strip_namespace(name).to_ascii_lowercase());
+    }
+    if conv == Convention::Mhr {
+        return mhr_slot(&strip_namespace(name).to_ascii_lowercase());
     }
     let (side, rest) = split_side(name);
     let base = clean(&rest);
