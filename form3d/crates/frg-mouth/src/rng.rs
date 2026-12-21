@@ -67,3 +67,18 @@ pub fn fbm(seed: u64, x: f32, y: f32, octaves: u32) -> f32 {
     }
     sum / norm
 }
+
+/// Distance to the nearest jittered cell point, in cell units (0 at a point, about 0.5 to 1 between points).
+pub fn cells(seed: u64, x: f32, y: f32) -> f32 {
+    let (ix, iy) = (x.floor() as i64, y.floor() as i64);
+    let mut best = f32::INFINITY;
+    for dy in -1..=1 {
+        for dx in -1..=1 {
+            let (cx, cy) = (ix + dx, iy + dy);
+            let px = cx as f32 + hash(seed, cx, cy);
+            let py = cy as f32 + hash(seed ^ 0x5851_F42D_4C95_7F2D, cx, cy);
+            best = best.min(((x - px).powi(2) + (y - py).powi(2)).sqrt());
+        }
+    }
+    best
+}

@@ -1,12 +1,14 @@
 //! The mouth of a frg-body head: procedural teeth with a continuous gingival cuff, the exact occlusion contact
-//! between the arches, per-vertex crown shadow and tints, and a tongue fitted between the lingual crown support
-//! lines.
+//! between the arches, per-vertex crown shadow and tints, a tongue fitted between the lingual crown support lines,
+//! and the lip strips (height, pigment, roughness, wetness) with a lip contour fitted from a traced outline.
 
 #![forbid(unsafe_code)]
 
 mod bvh;
+mod contour;
 mod crown;
 mod gum;
+mod lips;
 mod mesh;
 mod occlusion;
 mod rng;
@@ -15,8 +17,10 @@ mod teeth;
 mod tint;
 mod tongue;
 
+pub use contour::{LipContour, LipFit, LipTrace};
 pub use crown::{fdi, parse_fdi, template, templates, Template, ToothKind};
 pub use gum::GumParams;
+pub use lips::{lip_maps, LipMaps, LipParams, Strip};
 pub use mesh::Mesh;
 pub use occlusion::{close_on_hinge, contact, contact_meshes, hinge, Contact, HingeClosure, Occlusion};
 pub use rng::Rng;

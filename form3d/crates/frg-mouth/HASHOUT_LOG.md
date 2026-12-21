@@ -20,7 +20,9 @@ frg-mouth/
     ├── bvh.rs          a bounding volume hierarchy for the shadow rays
     ├── shadow.rs       the per-vertex crown shadow from neighbouring teeth
     ├── tint.rs         tooth, gum and tongue vertex colours
-    └── rng.rs          SplitMix64, lattice hash, value noise and its fractal sum
+    ├── rng.rs          SplitMix64, lattice hash, value noise, its fractal sum, cell distance
+    ├── lips.rs         the two lip strips as RGBA8
+    └── contour.rs      the lip contour, its strip coordinates and the fit to a traced outline
 ```
 
 ## Table of contents
@@ -34,6 +36,8 @@ frg-mouth/
 - src/shadow.rs, src/bvh.rs · the crown shadow
 - src/tint.rs · the tints
 - src/rng.rs · determinism
+- src/lips.rs · the strips and their channels; the furrows; chapping
+- src/contour.rs · the contour model; strip coordinates; the fit
 
 ## the crate as a whole
 
@@ -177,4 +181,50 @@ Vertex colours as sRGB bytes with alpha, worked in linear light and encoded once
 - kind: rationale
 - logged: v0.9.0 · 2026-12-20
 
-SplitMix64 for sequences and a SplitMix finaliser over the seed and lattice coordinates for hashes, both plain integer arithmetic, so the same seed gives the same bytes on every target, wasm32 included. Value noise with a quintic fade, summed in octaves for the fractal noise. No wall clock anywhere.
+SplitMix64 for sequences and a SplitMix finaliser over the seed and lattice coordinates for hashes, both plain integer arithmetic, so the same seed gives the same bytes on every target, wasm32 included. Value noise with a quintic fade, summed in octaves for the fractal noise; `cells` is the distance to the nearest jittered lattice point, for the lips' dry flakes. No wall clock anywhere.
+
+## src/lips.rs
+
+### the strips and their channels
+- refers-to: src/lips.rs :: lip_maps, LipMaps, LipParams, Strip
+- kind: decision
+- logged: v0.9.0 · 2026-12-20
+
+The spec's two neutral-space strips, upper (rim to opening) and lower (opening to rim), RGBA8 with R height (128 level), G pigment variation (128 the base), B roughness, A wetness; row 0 is v = 0, column 0 is the right mouth corner. Both strips are worked in one coordinate, the distance from the opening (0) to the rim (1), so the two lips match where they meet. Noise is evaluated in millimetres of a typical lip (50 by 9 mm) so features keep their size whatever the pixel count. Pigment: value-noise mottle, a paler roll at the rim (`border_light`), a deeper tone at the opening (`inner_dark`), darker in the furrows. Roughness: a base, drier toward the rim (`dryness`), rougher in furrows and flakes, smoother where wet. Wetness: a band at the opening whose edge wanders (`wet_extent`, eased over 0.35 to 1.15 of it), plus a film (`gloss`). Checked: the same parameters give the same bytes twice; the wet band falls from 179 at the opening to 13 by the middle of each strip; 512 by 128 in about 90 ms.
+
+### the furrows
+- refers-to: src/lips.rs :: furrows, Furrow
+- kind: decision
+- logged: v0.9.0 · 2026-12-20
+
+Lip lines run from the opening toward the rim, roughly across the lip. `furrows` main lines across the width, spacing jittered by `irregularity`, each with its own length (from `furrow_length`), start near the opening, depth, Gaussian width, slant, bend, a small sine wiggle, depth varying along its length by value noise, and with probability `branching` a fork at 30 to 60 % of its length; then 1.5 times as many fine, short, shallow lines anywhere. Each line fades in at its start and out over its last 35 %, and all fade toward the corners. A first version without the bend, wiggle, along-line depth and fine lines read as a barcode on our preview renders.
+
+### chapping
+- refers-to: src/lips.rs :: strip
+- kind: decision
+- logged: v0.9.0 · 2026-12-20
+
+Dry flakes where a low-frequency patch noise allows: near the jittered cell points of a domain-warped cell field (warped by value noise so flakes are irregular, not discs), raised slightly, rougher and dry, away from the opening. Off at the default.
+
+## src/contour.rs
+
+### the contour model
+- refers-to: src/contour.rs :: LipContour
+- kind: decision
+- logged: v0.9.0 · 2026-12-20
+
+Our own model, eleven numbers in a frontal plane (millimetres): centre and roll, the corners at plus and minus `half_width`; the upper rim rises to the bow peaks `upper` above the corner line at `bow` of the half-width, dips `notch` at the midline (a squared-bump fall, flat at the peaks and the notch), and falls to the corners as upper times (1 - s^2) to the `upper_fullness`; the lower rim is lower times (1 - x^2) to the `lower_fullness`; the opening line bows by `opening` times (1 - x^2). Every curve is a function of x, which holds for lips seen from the front, and `clamp` keeps the curves ordered (notch at most 0.8 of the peak, the opening between the rims).
+
+### strip coordinates
+- refers-to: src/contour.rs :: strip_coords, strip_point
+- kind: decision
+- logged: v0.9.0 · 2026-12-20
+
+u is the normalised x from the right corner to the left; v is the fraction of the way between rim and opening along the vertical, upper rim to opening on the upper strip and opening to lower rim on the lower, so the strips join along the opening line and the corners pinch both. `strip_point` is the inverse; a round trip returns u and v to within 5e-8. A renderer maps a lip vertex by taking its rest position into the lip frame and asking `strip_coords`.
+
+### the fit
+- refers-to: src/contour.rs :: LipContour::fit, guess, LipTrace, LipFit
+- kind: decision
+- logged: v0.9.0 · 2026-12-20
+
+Damped Gauss-Newton (Levenberg-Marquardt) on the point-to-curve offsets: every traced rim point is matched to its closest point on the current outer rim (96 samples a side, cosine-spaced so the corners are dense) and every opening point to the opening line, each evaluation, with central-difference derivatives (steps 0.01 mm, 0.001 for shape exponents, fractions and roll), the damping scaled to the normal matrix's diagonal, divided by 3 on success and multiplied by 4 on failure, parameters clamped after each step, stopping when the cost falls by less than 1e-10 relatively. The start is `guess`: corners at the trace's extreme points, heights from the highest and lowest. Checked on a synthetic trace (a known contour, 120 rim and 21 opening points, each jittered by up to 0.15 mm): recovered every parameter to within the noise (half-width 25.497 against 25.5, notch 2.084 against 2.1, opening -0.913 against -0.9), RMS 0.081 mm, 6 iterations. Without opening points the opening stays where it starts, as it should: the rim does not constrain it.
