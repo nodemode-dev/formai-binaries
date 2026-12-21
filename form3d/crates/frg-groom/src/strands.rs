@@ -5,9 +5,10 @@ use crate::fibre::Fibres;
 use crate::head::Head;
 use crate::scalp::Binding;
 
+const TAPER_FROM: f32 = 0.5;
+
 /// Short hairs (brows, lashes) as fibres for a strand renderer: each hair resampled along its spline to `samples`
-/// points, its root radius tapering to a fine point (1 - 0.85 t^1.6, the coarse terminal hairs of brows and
-/// lashes thin over their whole length), one colour per hair.
+/// points, its root radius held over the first half and tapering to 15 % at the tip, one colour per hair.
 pub(crate) fn short_fibres(hairs: &[Vec<[f32; 3]>], radius: &[f32], colour: &[[f32; 3]], samples: usize) -> Fibres {
     let samples = samples.max(4);
     let mut out = Fibres { samples, ..Default::default() };
@@ -22,7 +23,8 @@ pub(crate) fn short_fibres(hairs: &[Vec<[f32; 3]>], radius: &[f32], colour: &[[f
         for (k, p) in smooth.iter().enumerate() {
             let t = k as f32 / (samples - 1) as f32;
             out.points.push(p.to_array());
-            out.radius.push(r * (1.0 - 0.85 * t.powf(1.6)));
+            let tip = ((t - TAPER_FROM) / (1.0 - TAPER_FROM)).clamp(0.0, 1.0);
+            out.radius.push(r * (1.0 - 0.85 * tip * tip));
             out.colour.push(c);
         }
         out.root_uv.push([0.0, 0.0]);

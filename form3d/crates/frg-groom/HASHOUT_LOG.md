@@ -27,7 +27,7 @@ frg-groom/
 
 ## Table of contents
 
-- form3d 0.16.0, hair rebuilt · fields signed by winding, the head and the body apart; a gathered strand's band is a station; pushing out until clear; hair beside the face, slicked hair down the back; why; follow.rs; coil.rs; rope, plies and plaits; recipe.rs whorl, braids and the face; strands.rs, brows and lashes; rider.rs; the parity items P-018 to P-024; compatibility; what was checked
+- form3d 0.16.0, hair rebuilt · fields signed by winding, the head and the body apart; a gathered strand's band is a station; pushing out until clear; hair beside the face, slicked hair down the back; brows and lashes that read at a distance; why; follow.rs; coil.rs; rope, plies and plaits; recipe.rs whorl, braids and the face; strands.rs, brows and lashes; rider.rs; the parity items P-018 to P-024; compatibility; what was checked
 - the crate as a whole · why a new crate, its name and version; what it depends on; units and frames; determinism
 - src/head.rs · anchors from frg-facesolve's markers; the hairline; the skin it grows on; the two fields from the closed body; the capsules
 - src/scalp.rs · bindings; root sampling; Horn's fit
@@ -71,6 +71,13 @@ Two passes against the head and body fields left strand points a few millimetres
 - logged: v0.16.0 · 2026-12-21
 
 Long layers on MPFB2 showed strands hanging in front of the face in the side view: hair moved to the temple kept its depth, so from the side it hung before the cheek. Points moved out to the temple, and hair beside the face out to 1.4 temple widths, also move back toward 2.5 cm behind the eyes (as much as they moved sideways), and the strand is pushed out of the head again after. Points only part way to the temple keep their depth, or they were pulled into the forehead and stacked there. `Flow::Back` combed every point back, so on the back of the head the two sides met at the middle and parted there (slicked back split at the back); it now turns to straight down where the scalp faces back (fully once the normal points 0.6 backward).
+
+### brows and lashes that read at a distance
+- refers-to: src/strands.rs :: short_fibres, TAPER_FROM; src/brow.rs :: BROW_RADIUS; src/lash.rs :: LASH_RADIUS
+- kind: decision
+- logged: v0.16.0 · 2026-12-21
+
+At portrait distance (0.75 m, 900 pixels) brow hairs at their true thickness cover a fifth of a pixel each, and the natural brow darkened the skin by only a quarter: it read grey and the lashes were faint. Measured on MPFB2 with form3d-view: the brow's darkest twentieth of pixels went from (132, 113, 99) to (81, 71, 61) with the changes below, against skin at (196, 165, 143). The taper now holds the root radius over the first half of the hair and narrows to 15 % at the tip (terminal hairs thin near the tip, not along their length); brow strands are drawn 1.25 times the style's root width in radius (was 0.7) and lash strands 0.9 times the lash thickness (was 0.65). This is a little thicker than real hair and stands in for the skin under and around brows and lashes that real ones shade; close up they are still single tapered hairs.
 
 ### why
 - refers-to: src/follow.rs, src/coil.rs, src/strands.rs, src/rider.rs; Cargo.toml :: version

@@ -204,6 +204,7 @@ fn profile(v: [f32; 3], s: f32) -> f32 {
 }
 
 const HAIR_POINTS: usize = 6;
+const BROW_RADIUS: f32 = 0.00125;
 
 impl BrowStyle {
     fn centre(&self, s: f32) -> Vec2 {
@@ -249,9 +250,9 @@ impl BrowStyle {
                 for _ in 1..HAIR_POINTS {
                     p += dir * (length / (HAIR_POINTS - 1) as f32);
                     dir = (dir - normal * (self.bend * 0.35)).try_normalize().unwrap_or(dir);
-                    let d = head.field.distance(p);
+                    let d = head.whole.distance(p);
                     if d < 0.0002 {
-                        p += head.field.gradient(p) * (0.0002 - d);
+                        p += head.whole.gradient(p) * (0.0002 - d);
                     }
                     hair.push(p);
                 }
@@ -261,7 +262,7 @@ impl BrowStyle {
                 out.hairs.push(hair.iter().map(|q| q.to_array()).collect());
                 out.sides.push(side as u8);
                 out.bindings.push(binding);
-                out.radius.push(0.0007 * self.width * (1.0 + 0.2 * jitter * rng.signed()));
+                out.radius.push(BROW_RADIUS * self.width * (1.0 + 0.2 * jitter * rng.signed()));
                 out.colours.push(colour.map(|c| c * (1.0 + 0.15 * rng.signed())));
             }
         }

@@ -77,6 +77,7 @@ impl Lashes {
 }
 
 const LASH_POINTS: usize = 7;
+const LASH_RADIUS: f32 = 0.0009;
 
 fn profile(v: [f32; 3], s: f32) -> f32 {
     if s < 0.5 {
@@ -283,7 +284,7 @@ impl LashStyle {
         }
         for l in lashes {
             out.hairs.push(l.iter().map(|q| q.to_array()).collect());
-            out.radius.push(0.00065 * self.thickness * rng.range(0.8, 1.1));
+            out.radius.push(LASH_RADIUS * self.thickness * rng.range(0.8, 1.1));
             out.colours.push(colour.map(|c| c * (1.0 + 0.1 * rng.signed())));
         }
     }
