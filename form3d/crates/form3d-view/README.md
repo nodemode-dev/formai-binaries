@@ -11,6 +11,10 @@ The Form family's real-time 3D viewport as a library: pure Rust over wgpu 30 (Vu
 | `Scene`, `MeshData`, `Material` | meshes with positions, normals, UVs and indices, a transform, a physically based material (base colour, metallic, roughness, reflectance, emission, a UV checker); visibility, pickability, selection and hover |
 | `Scene::add_skinned`, `Scene::pose` | a mesh of a form3d `frg_core::Document`, deformed by `frg_drive::preview::evaluate` (linear, dual quaternion, the painted blend, direct delta mush) with joint locals and morph weights, or with the weights the document's drivers give through `frg_drive::apply`. No skinning code lives here (CLAUDE.md law 9, FormRig's law 13) |
 | `Scene::add_strands` | hair guides or any polylines, drawn as line strips shaded from root to tip |
+| `Scene::set_colors` | per-vertex colours (linear RGBA) multiplying an object's base colour, for frg-mouth's tints and any painted mesh |
+| `Shading`, `Scene::set_shading` | the skin preview (`SkinShading::from_look`: frg-look's curvature lookup and two specular lobes; `skin_vertices` gives per-vertex albedo, oil, wetness, fuzz and shimmer from the regional modifiers and makeup), the eye preview (`EyeShading::from_look`: frg-look's eye texture read from the eyeball's own frame, the iris seen through a refracting cornea computed in the shader), the toon look (`ToonShading`: flat bands, a rim, frg-toon's silhouette and crease outlines for the current view) |
+| `Fibres`, `Scene::add_fibres` | hair fibres (`Fibres::from_groom` takes frg-groom's) drawn as camera-facing strips with their taper and colours, under a triangle budget that thins them evenly |
+| `Viewport::studio`, `StudioLights` | studio light preview in world space: softboxes and key disks as area lights, flags that block them, with or without the style's rig |
 | `Camera` | orbit, pan, zoom, frame a box, a turntable, a fly mode (look and move), perspective or orthographic, and the ray through a pixel |
 | `Style`, `Studio`, `Light`, `Rgb` | every colour the view uses, passed in from the app's theme tokens (`Rgb::hex("#1e1f22")`): background, grid minor and major lines, the X and Z axes, selection and hover outlines, the key, fill and rim lights, the sky, horizon and ground of the environment term, exposure. The defaults are the dark fallback |
 | `Viewport` | the renderer: GGX lighting from the three-light studio rig (following the camera by default) plus a sky and ground environment term, ACES-fit tone mapping, 4x multisampling where the adapter allows, a ground grid with its axes, outline and rim highlight for the selection and the hovered object, strands |
@@ -19,7 +23,7 @@ The Form family's real-time 3D viewport as a library: pure Rust over wgpu 30 (Vu
 | `Viewport::render_view`, `encode` | draws into any texture view the app owns |
 | `Viewport::pick` | a one-pixel depth pass under a pick matrix gives the object id and the distance along the ray; the triangle is the ray hit on that object nearest that distance. Returns the object, the triangle, the world point and the distance |
 
-Meshes upload when their revision changes, and a changed shape with the same vertex and index counts is written into the existing buffers, so posing does not reallocate.
+Each `Scene` has its own identity, so one `Viewport` can draw several scenes in turn without mixing their GPU copies. Meshes upload when their revision changes, and a changed shape with the same vertex and index counts is written into the existing buffers, so posing does not reallocate.
 
 ## How the frames reach the window
 

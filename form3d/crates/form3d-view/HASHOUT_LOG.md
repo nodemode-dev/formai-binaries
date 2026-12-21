@@ -5,6 +5,14 @@ Context log for what form3d 0.14.0 and later add to `crates/form3d-view`. The re
 ## Table of contents
 
 - src/scene.rs, src/render.rs · per-vertex colour and one viewport across scenes
+- Cargo.toml, README.md · the crate's version and what it now does
+
+## Cargo.toml, README.md · the crate's version and what it now does
+- refers-to: Cargo.toml :: package.version, dependencies; README.md :: What it does
+- kind: decision
+- logged: v0.14.0 · 2026-12-20
+
+form3d's own crates carry the pack version they last changed in, so form3d-view moves from 0.2.0 to 0.14.0. Its library now depends on frg-look (skin and eye previews), frg-toon (outlines) and frg-groom (fibres), all workspace crates with no new crates.io package, so `pack.py` and the notices are unchanged; frg-groom brings frg-body and frg-facesolve into the viewport's build, which the apps that draw hair link anyway. Every addition is additive (law 7): new types, new `Scene` methods, new fields only on `Object` and `Strands` (which apps cannot build themselves) and a new public field on `Viewport`; `MeshData`, `Material`, `Style` and `Studio` are unchanged, and the studio example renders and picks as before. The standard shading path is the same code; only the three new modes and the area lights (none unless set) take other branches.
 - src/look.rs, src/shaders/mesh.wgsl · skin, eye and toon shading previews
 - the rendering patent check
 - src/ribbon.rs, src/shaders/ribbons.wgsl · hair fibres as camera-facing strips

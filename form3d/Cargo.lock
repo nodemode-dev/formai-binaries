@@ -181,7 +181,7 @@ dependencies = [
 
 [[package]]
 name = "form3d-view"
-version = "0.2.0"
+version = "0.14.0"
 dependencies = [
  "frg-body",
  "frg-core",
