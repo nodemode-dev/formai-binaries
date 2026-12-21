@@ -12,6 +12,8 @@ Stylised (toon) characters: the illustrated head generator and outline extractio
 
 All lengths in `HeadParams` are in head heights except `height_m`.
 
+The eyeball caps are part of `mesh` (region `Eye`), exactly at each `ToonEye::center` and `radius`: draw the whole mesh coloured by region, or `mesh.only(&[Region::Skin, Region::Neck])` with eyeballs of your own at the `ToonEye`s, never both (two balls on one sphere depth-fight). The ball's front sits `eyes.inset` head heights behind the skin at the opening's centre, and outside the opening the skin stays in front of it.
+
 ## Outlines
 
 `Topology::new(positions, indices, regions)` welds the mesh (texture seams become one vertex) and collects its edges once. For any pose of the same mesh and a `View` (perspective eye or orthographic direction):
