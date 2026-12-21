@@ -4,6 +4,7 @@ The crate's own context log from form3d 0.5.0 on. Earlier entries (0.3.0, 0.4.0)
 
 ## Table of contents
 
+- MHR pose correctives are off by default (patents)
 - a digest of the body file (0.16.0)
 - the joins for frg-layers and frg-facesolve
 - the slider table: data, not code
@@ -14,6 +15,21 @@ The crate's own context log from form3d 0.5.0 on. Earlier entries (0.3.0, 0.4.0)
 - the blend
 - patents
 - what is not there yet
+
+## MHR pose correctives are off by default (patents)
+- refers-to: src/eval.rs :: Options, Options::with_correctives, CORRECTIVES_WARNING, BodyModel::has_correctives, BodyModel::correctives
+- kind: decision
+- logged: v0.17.0 · 2026-12-21
+
+The owner's decision of 21 December 2026 (option a), until counsel has reviewed: MHR's pose corrective network (`BodyModel::correctives`: each joint's rotation relative to rest through a sparse first layer, ReLU and sparse vertex deltas added to the rest shape before skinning) may fall under the SMPL patents US 10,395,411 B2 and US 11,017,577 B2, both active to 2036, which may cover linear or learned pose-corrective shapes driven by joint rotations. This is a precaution, not a legal opinion: we did not compare the claims with the network and we do not claim it is clear of them; the option is off so that nothing ships using it without a person asking. The network itself is MHR's own published data (Apache-2.0, in the form3d-bodies pack); we did not write or change it.
+
+What changed. `Options::correctives` defaults to false (`Default` and the serde default, so an options record saved without the field reads as off; before 0.17.0 it read as on). The field keeps its type and name, so every struct literal and every function signature is unchanged (law 7); this is a behaviour change in a default and the CHANGELOG says so. `Options::with_correctives(bool)` is the explicit switch, `BodyModel::has_correctives()` tells an app whether the model has a network (MPFB2 does not, so the setting is shown only for MHR), and `CORRECTIVES_WARNING` is the exact text an app shows once per session when a person turns the option on: "MHR pose correctives may be covered by third-party patents. Turn them on only if you have the right to use them."
+
+Other crates. A search of every crate for anything that applies the network found one path only: `BodyModel::evaluate_moved` when `opts.correctives` is set. frg-pose's `evaluate` and `evaluate_layered` take the flag from their caller (signatures kept) and build their `Options` with the caller's value; frg-pose's `Skeleton::from_body`, frg-facesolve's `rest_rotations` and the slider height pass already used false. frg-facesolve's `FaceRig::evaluate`, frg-mouth and frg-layers pass the caller's `Options` through; form3d-export's clip sampling passes false. No crate in the workspace sets the flag to true by itself, and the one example that built options with `..Default::default()` (form3d-view `studio`) now gets none. frg-drive's `correctives` (user-authored morph correctives for an artist's rig, `generate`, `remove_corrective`) are a different feature: a morph the user sculpts, not MHR's network; they are not changed here and their patent position is outside this decision.
+
+Checked on the form3d-bodies 0.3.0 MHR LOD 1 body with a scratch program outside the repository (an elbow bend of 100 degrees and a shoulder raise of 80 degrees, unpinned and at 1.78 m): with the default options the posed mesh equals the same evaluation with correctives off bit for bit; with the opt-in the posed mesh equals form3d 0.15.0's default evaluation bit for bit. Hash lines are in the lane's notes.
+
+Left as it is: the network's data stays in the F3BODY file, so a body file still carries it; whether a later pack should omit it is for the owner and counsel. MPFB2 bodies were never affected. An app that kept its own saved `Options` with `correctives: true` keeps that opt-in.
 
 ## a digest of the body file
 - refers-to: src/pack.rs :: digest, BodyModel::digest
@@ -92,7 +108,7 @@ Spec 1.3 describes Creator coefficients blended by region and projected to the g
 - kind: rationale
 - logged: v0.5.0 · 2026-12-21
 
-Nothing in this version is a skinning, deformer, corrective, relaxation, hair or soft-tissue method: skinning still goes through `frg_drive::lbs` unchanged, `evaluate_layered` only moves the rest body and joints before it, and sliders and blending produce shape values. No patent search was needed under the round's rule; form3d law 9 is not engaged.
+Nothing in this version is a skinning, deformer, corrective, relaxation, hair or soft-tissue method: skinning still goes through `frg_drive::lbs` unchanged, `evaluate_layered` only moves the rest body and joints before it, and sliders and blending produce shape values. No patent search was needed under the round's rule; form3d law 9 is not engaged. (0.17.0: MHR's own pose corrective network, which this crate only evaluates, is now off by default for a patent reason; see the first entry.)
 
 ## what is not there yet
 - refers-to: crates/frg-body

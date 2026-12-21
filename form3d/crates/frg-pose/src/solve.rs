@@ -347,7 +347,8 @@ impl Solved {
 }
 
 /// Evaluates a frg-body body at a solved pose: frg-body with grounding off (the skeleton's height pin and
-/// `correctives`), then the whole result moved by the placement; for `Ground::Lowest` the lowest vertex is put on
+/// `correctives`, which an app passes as true only when a person turned MHR's pose correctives on: no crate here
+/// does), then the whole result moved by the placement; for `Ground::Lowest` the lowest vertex is put on
 /// y = 0 first. Joint and root matrices move with the mesh.
 pub fn evaluate(model: &BodyModel, shape: &Shape, skel: &Skeleton, solved: &Solved, correctives: bool) -> Result<Posed, String> {
     let opts = Options { height_m: skel.height_m, correctives, ground: false, plant_feet: false };

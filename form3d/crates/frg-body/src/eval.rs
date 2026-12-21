@@ -9,14 +9,15 @@ use crate::shape::{Rest, Shape};
 const PLANT_LIMIT: f32 = 0.26;
 
 /// How a body is evaluated. `height_m` pins the rest height (floor to crown) exactly; without it the model's own
-/// size is kept. `correctives` runs MHR's pose corrective network (an app skips it while a slider drags and runs it
-/// on release). `ground` puts the lowest vertex of the posed body on y = 0; `plant_feet` also rolls the whole body
-/// about the pelvis so both soles touch the floor in the asymmetric presets.
+/// size is kept. `correctives` runs MHR's pose corrective network and is off unless an app turns it on (since
+/// 0.17.0; the method may be covered by third-party patents, see `CORRECTIVES_WARNING`); a record saved without
+/// the field reads as off. `ground` puts the lowest vertex of the posed body on y = 0; `plant_feet` also rolls the
+/// whole body about the pelvis so both soles touch the floor in the asymmetric presets.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Options {
     #[serde(default)]
     pub height_m: Option<f32>,
-    #[serde(default = "yes")]
+    #[serde(default)]
     pub correctives: bool,
     #[serde(default = "yes")]
     pub ground: bool,
@@ -28,9 +29,20 @@ fn yes() -> bool {
     true
 }
 
+/// The text an app shows once per session when a person turns MHR's pose correctives on.
+pub const CORRECTIVES_WARNING: &str = "MHR pose correctives may be covered by third-party patents. Turn them on only if you have the right to use them.";
+
 impl Default for Options {
     fn default() -> Self {
-        Options { height_m: None, correctives: true, ground: true, plant_feet: true }
+        Options { height_m: None, correctives: false, ground: true, plant_feet: true }
+    }
+}
+
+impl Options {
+    /// These options with MHR's pose correctives switched on or off. An app calls it with `true` only after a
+    /// person chose the setting and was shown `CORRECTIVES_WARNING`.
+    pub fn with_correctives(self, on: bool) -> Options {
+        Options { correctives: on, ..self }
     }
 }
 
@@ -193,8 +205,15 @@ impl BodyModel {
         Some(out)
     }
 
-    /// Evaluates a body: shape blend, skeleton from shape, pose (parameters, preset, rotations), pose correctives,
-    /// linear blend skinning through frg-drive, normals, the height pin, grounding and planting.
+    /// Whether this model carries MHR's pose corrective network, so an app can show the opt-in only where it
+    /// does something (MPFB2 has none).
+    pub fn has_correctives(&self) -> bool {
+        self.w1.is_some()
+    }
+
+    /// Evaluates a body: shape blend, skeleton from shape, pose (parameters, preset, rotations), pose correctives
+    /// when `Options::correctives` is on (off by default), linear blend skinning through frg-drive, normals, the
+    /// height pin, grounding and planting.
     pub fn evaluate(&self, shape: &Shape, pose: &Pose, opts: &Options) -> Result<Evaluated, String> {
         self.evaluate_with(shape, pose, opts, &[])
     }

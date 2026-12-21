@@ -219,8 +219,8 @@ impl FaceRig {
     }
 
     /// Evaluates the body with the face: the jaw edit on the neutral face, the expression carried through it, the
-    /// face layer, then the body's own pose, pose correctives (which see the eye and jaw joint rotations), skinning,
-    /// height pin and grounding.
+    /// face layer, then the body's own pose, pose correctives when `opts.correctives` is on (off by default; they
+    /// see the eye and jaw joint rotations), skinning, height pin and grounding.
     pub fn evaluate(&self, model: &BodyModel, shape: &Shape, pose: &Pose, opts: &Options, input: &FaceInput, layer: Option<&[Vec3]>) -> Result<Evaluated, String> {
         let (neutral, offsets) = self.offsets(model, shape, input, layer)?;
         let pose = self.pose(model, pose, input);
