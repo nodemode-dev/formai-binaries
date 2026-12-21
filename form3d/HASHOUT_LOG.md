@@ -13,6 +13,7 @@ form3d/
 │   ├── frg-body/         form3d's own parametric body over the form3d-bodies data pack: src/, README.md, HASHOUT_LOG.md
 │   ├── frg-measure/      form3d's own tape measures and pinned-measurement solve: src/, data/tapes.json, README.md, HASHOUT_LOG.md
 │   ├── frg-facesolve/    form3d's own face solving (markers, marker sculpt, precision layer, fairing): src/, README.md
+│   ├── frg-layers/       form3d's own edit layers and crease clearance: src/, README.md, HASHOUT_LOG.md
 │   └── form3d-view/      form3d's own wgpu viewport: src/, src/shaders/*.wgsl, examples/studio.rs, README.md
 ├── pack.py               the archive, the record, SHA256SUMS, release notes
 ├── records/              form3d-<version>.json
@@ -27,6 +28,7 @@ form3d/
 - crates/frg-body/HASHOUT_LOG.md · 0.5.0 on: the joins for frg-layers and frg-facesolve; the slider table as data; the MHR rows by tape transfer from MPFB2; the narrow-shoulder limit and the abduction hint; adults only; MPFB2 joint rotations through the parameter transform; the blend; patents (none engaged); what is not there yet
 - crates/frg-measure · why a new crate, and what it builds on; tapes by anatomy, resolved into fixed samples; the solve; what is not there yet
 - crates/frg-measure/HASHOUT_LOG.md · 0.5.0 on: the fat adjustment; the shoulder height tape; the macros the solve moves; what is not there yet
+- crates/frg-layers · why a new crate; segments from roles and skin weights; bind space through evaluate_with and the fixed order; joint moves through evaluate_layered; millimetres at the pinned height; proportions with carry; contours; arm, shin, back and foot; patches in material coordinates; crease clearance with its patent check; the F3LAYR record (its own `crates/frg-layers/HASHOUT_LOG.md`)
 - crates/frg-facesolve · why a new crate; the face basis: each base's own targets, not ICT-FaceKit's identity modes; markers by profile and probes; the marker solve; the precision layer and fairing; what is not there yet
 - crates/form3d-view · the example's measured body and sculpted face; the example's bodies; which presentation path and why; wgpu 30 and its features; skinning only through frg-drive; the shading; picking; uniforms and uploads; what is not there yet
 - Cargo.toml · wgpu in the table; the pack's version in workspace metadata
