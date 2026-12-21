@@ -264,6 +264,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "frg-layers"
+version = "0.6.0"
+dependencies = [
+ "frg-body",
+ "glam",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "frg-measure"
 version = "0.5.0"
 dependencies = [

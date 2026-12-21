@@ -29,6 +29,7 @@ frg-morph = { path = "crates/frg-morph" }
 frg-body = { path = "crates/frg-body" }
 frg-measure = { path = "crates/frg-measure" }
 frg-facesolve = { path = "crates/frg-facesolve" }
+frg-layers = { path = "crates/frg-layers" }
 form3d-view = { path = "crates/form3d-view" }
 glam = "0.34"
 serde = { version = "1", features = ["derive"] }
