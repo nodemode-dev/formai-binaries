@@ -6,6 +6,7 @@
 #![allow(clippy::needless_range_loop)]
 
 pub mod detail;
+pub mod eye;
 pub mod image;
 mod linalg;
 pub mod makeup;

@@ -168,9 +168,9 @@ pub fn smoothstep(a: f32, b: f32, x: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
-/// A compact bump, (1 - t^2)^2 for t < 1, else 0.
+/// A compact bump, (1 - t^2)^2 for |t| < 1, else 0.
 pub fn bump(t: f32) -> f32 {
-    if t >= 1.0 {
+    if t.abs() >= 1.0 {
         0.0
     } else {
         let s = 1.0 - t * t;

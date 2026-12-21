@@ -13,6 +13,8 @@ Living context log for `crates/frg-look`. In-code comments stay near zero; the r
 - src/detail.rs · a skin sample on a torus; pores, furrows, flakes and micro relief; cavity and roughness; detail from a photo
 - src/noise.rs, src/image.rs · seeded noise that wraps before it hashes; a small float image
 - src/makeup.rs · a face chart instead of a UV layout; masks as soft shapes; how layers composite
+- src/eye.rs · the schema and what the ranges measure; the iris palette; the polar atlas and its cached bands; sclera vessels; the eye texture
+- src/noise.rs :: bump · fixed for negative arguments
 - src/lib.rs · one clippy lint allowed
 
 ## the crate as a whole
@@ -185,7 +187,7 @@ Generators return float images (rows top to bottom, channels interleaved) and le
 - kind: decision
 - logged: v0.11.0 · 2026-12-20
 
-MHR and MPFB2 have different UV layouts, and an app's sculpted head may have none, so masks do not live in any mesh's UVs. They live on a face chart: a 2D frame between the eyes, x towards the subject's left, y up, one unit a ninth of ten of the eye spacing (eyes at x = 0.45 and -0.45), covering x -1.2 to 1.2 and y -1.75 to 0.65. `FaceFrame::from_eyes` builds it from the two eye centres and the body's up; any point maps to the chart by frontal projection, and `vertex_masks` fades a mask on surfaces turning away from the face's front, so a cheek mask stops before the ear. An app that wants textures samples the chart through its own UVs. `FaceChart` holds where the features sit (our default layout), and `FaceChart::fitted` moves it to a face's measured eye, nose tip, mouth, mouth corner and chin; on the MPFB2 default head (frg-facesolve's markers) those land at nose -0.46, mouth -0.89, mouth corner 0.33 and chin -1.29, a more compact face than the default layout, which the fit follows.
+MHR and MPFB2 have different UV layouts, and an app's sculpted head may have none, so masks do not live in any mesh's UVs. They live on a face chart: a 2D frame between the eyes, x towards the subject's left, y up, one unit the eye spacing divided by 0.9 (eyes at x = 0.45 and -0.45), covering x -1.2 to 1.2 and y -1.75 to 0.65. `FaceFrame::from_eyes` builds it from the two eye centres and the body's up; any point maps to the chart by frontal projection, and `vertex_masks` fades a mask on surfaces turning away from the face's front, so a cheek mask stops before the ear. An app that wants textures samples the chart through its own UVs. `FaceChart` holds where the features sit (our default layout), and `FaceChart::fitted` moves it to a face's measured eye, nose tip, mouth, mouth corner and chin; on the MPFB2 default head (frg-facesolve's markers) those land at nose -0.46, mouth -0.89, mouth corner 0.33 and chin -1.29, a more compact face than the default layout, which the fit follows.
 
 ### masks as soft shapes
 - refers-to: src/makeup.rs :: Shape, Op, MaskRecipe, preset, Kind
@@ -200,6 +202,52 @@ A mask is a recipe, not pixels: soft ellipses, tapered strokes along polylines a
 - logged: v0.11.0 · 2026-12-20
 
 Layers apply in order, each with coverage opacity times mask: normal blend lerps the albedo towards the product's colour (foundation, concealer, liners, lipstick), multiply tints it (blush, bronzer, contour, eyeshadow), so a tint keeps the skin's variation underneath. A layer may set roughness (lerped), add gloss (the oil lobe weight, taken as the maximum so a gloss over a matte lip still shines) and shimmer (for the renderer's flake or sheen term). The per-kind behaviour in `Layer::of` is our default; every field stays editable.
+
+## src/eye.rs
+
+### the schema and what the ranges measure
+- refers-to: src/eye.rs :: Iris, Pupil, Cornea, Sclera, EyeLook, EyeLook::clamped, PUPIL_RATIO
+- kind: decision
+- logged: v0.11.0 · 2026-12-20
+
+Spec 4.6's fields and ranges, every value clamped on use: limbal ring size 0.6 to 0.85 and softness 0.02 to 0.15, saturation 0 to 4, pupil dilation 0.85 to 1.2, cornea size 0.145 to 0.185 and limbus softness 0.03 to 0.15, sclera transmission spread 0.03 to 0.2, vascularity 0 to 2 and coverage 0.1 to 0.4; the iris colours are (u, v) on the palette. The spec gives ranges, not units, so we fixed what each measures. Cornea size is the limbus radius on the eye texture, whose radius 0.5 is 90 degrees off the optical axis; a real limbus sits about 29 degrees off axis (asin of 5.85 mm over a 12 mm eyeball radius), which is 0.161, inside the spec's range, so the default is 0.162. Limbal ring size is where the ring starts as a fraction of the iris radius. The pupil's radius is 0.34 of the iris radius at dilation 1 (our constant). Transmission spread is carried for the renderer (FormShot's subsurface) and not used in the texture. Defaults are ours.
+
+### the iris palette
+- refers-to: src/eye.rs :: palette, palette_image, PALETTE_KEYS
+- kind: decision
+- logged: v0.11.0 · 2026-12-20
+
+Spec 4.6: brightness rises vertically and hue runs slate blue, sage, hazel to warm brown horizontally. Four key colours of ours at mid brightness (sRGB 86 110 142, 106 126 96, 138 108 58, 96 56 30), interpolated in linear light along u; v runs from 0.16 of the key (dark) to a lightened key mixed 22 % towards a pale grey (light), with a 0.9 power, so a light blue goes pale rather than saturated.
+
+### the polar atlas and its cached bands
+- refers-to: src/eye.rs :: IrisBands, iris_atlas, style
+- kind: decision
+- logged: v0.11.0 · 2026-12-20
+
+Spec 4.6: a polar atlas from the pupil margin to the limbus, periodic value noise in turns and radius that wraps before it hashes (no seam: the first and last columns of a baked atlas differ no more than any two neighbours, measured 0.79 against 0.91 mean absolute 8-bit difference), fibre phase that bends round the crypts, and octave bands cached separately. `IrisBands` holds the structure, which depends only on the seed and the pattern id: crypts (lens-shaped pits on a periodic cell grid, most likely in the middle of the iris), three fibre bands (40, 80 and 160 cycles round, each one octave), contraction furrows (broken concentric arcs in the outer 45 %), speckles, angular sectors and the collarette's wavy radius. Fibres bend round crypts by an angular push that the crypt pass accumulates per texel (strongest just outside a crypt, zero inside), plus a slight twist. `iris_atlas` then shades colour from the bands without regenerating them: primary and secondary palette colours mixed radially (inside the collarette, by blend and softness), by sectors, or as speckles; fibre lightness, crypt and furrow shadow (shadow detail), a light collarette ridge, a dark pupillary ruff, and saturation scaled about luminance; relief goes to alpha. The pattern id picks one of four styles of ours (fine, crypt-rich, smooth, furrowed) and reseeds. Checked by eye on four looks at 1024 by 128 and on the eye textures.
+
+### sclera vessels
+- refers-to: src/eye.rs :: sclera_texture, draw_segment
+- kind: decision
+- logged: v0.11.0 · 2026-12-20
+
+Spec 4.6: vessels as drifting, branching paths with a defocused deep layer. Each vessel starts at the far edge of the front hemisphere and walks inwards with a tangential drift that is a damped random walk relative to the inward step (so paths meander rather than run straight; the first version drifted per unit of angle and drew straight radial scratches, seen on the render), branching with probability 0.05 per step up to three levels at 0.68 of the width, thinning by 1 % per step and fading as it nears its stop. Coverage sets how far towards the limbus they reach and how many there are (10 + 40 x coverage); vascularity sets their opacity. A second set, wider and purple-red, is drawn into its own layer and blurred (0.6 % of the texture) and darkens the base multiplicatively: the deep layer. The base is the sclera tint, warmer towards the periphery and pinker at the corners. Seeded, no wall clock.
+
+### the eye texture
+- refers-to: src/eye.rs :: eye_texture
+- kind: decision
+- logged: v0.11.0 · 2026-12-20
+
+One texture per eye for the renderer: the front hemisphere in an azimuthal equidistant projection about the corneal apex, the sclera with vessels, the limbus blended over the limbus softness, the iris sampled from the atlas (angle across, radius from the pupil margin down, clamped rather than wrapped vertically), darkened by the limbal ring, and the pupil with its feather; the iris relief in alpha for a bump or parallax input. The cornea itself (refraction, IOR about 1.376) is geometry and material in the renderer, as the FormShot addendum says.
+
+## src/noise.rs :: bump
+
+### fixed for negative arguments
+- refers-to: src/noise.rs :: bump
+- kind: fix
+- logged: v0.11.0 · 2026-12-20
+
+`bump` tested `t >= 1` instead of `|t| >= 1`, so a negative argument far from zero returned a huge value (an iris rendered with a white ring inside its collarette showed it). Every earlier caller passed a distance, which is never negative, so their results do not change.
 
 ## src/lib.rs
 
