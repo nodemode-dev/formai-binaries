@@ -10,6 +10,7 @@ publish.workspace = true
 [dependencies]
 frg-body.workspace = true
 frg-core.workspace = true
+frg-groom.workspace = true
 frg-look.workspace = true
 frg-measure.workspace = true
 frg-motion.workspace = true

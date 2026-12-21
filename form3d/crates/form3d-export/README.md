@@ -26,6 +26,10 @@ Exports of a form3d character as bytes. Library code only: every writer returns 
 
 `Curves` holds `Curve`s, each a polyline from root to tip with a radius and colour per point, the root's texture coordinate, a lock id and a guide flag (`Curve::tapered` builds the fibre taper). `alembic(&curves)` writes an Ogawa Alembic archive with an Xform holding one `AbcGeom_Curve_v2` of linear curves: `P`, `nVertices`, `width` (diameters), `uv` per curve, bounds, and `radius`, `color`, `offsets`, `lock_id`, `guide` and `root_uv` as arbitrary geometry parameters. Static groom, one sample.
 
+## Hair from frg-groom
+
+`curves_from_fibres(name, &fibres, head.origin)` and `curves_from_guides(&groom, head.origin)` turn frg-groom's fibres and guides (head frame) into `Curves` in the body's frame for `alembic`. `add_hair(&mut character, head_joint, head.origin, head_centre, Some(&fibres), Some(&brows.ribbons), Some(&lashes))` adds game-ready hair as rigid parts on the head joint: one card per lock (`lock_cards`, with our strand alpha texture `card_texture`), the brow ribbons with vertex alpha, the lash cards with their coverage map.
+
 ## Surfaces
 
 `Surface::skin(&LookRecord)` maps frg-look's skin onto glTF PBR with `KHR_materials_ior`, `KHR_materials_clearcoat` (the oil lobe) and `KHR_materials_sheen` (fuzz), the subsurface colour and radii in the material's extras; `Surface::eye` carries frg-look's eye texture as a PNG; `Surface::tinted` takes its colour from vertex colours; `Surface::plain` is a colour and a roughness.

@@ -30,6 +30,7 @@ pub struct Surface {
     pub vertex_colors: bool,
     pub double_sided: bool,
     pub blend: bool,
+    pub alpha_cutoff: Option<f32>,
     pub extras: Value,
 }
 
@@ -49,6 +50,7 @@ impl Surface {
             vertex_colors: false,
             double_sided: false,
             blend: false,
+            alpha_cutoff: None,
             extras: Value::Null,
         }
     }
@@ -120,7 +122,10 @@ impl Surface {
         if self.double_sided {
             m["doubleSided"] = json!(true);
         }
-        if self.blend {
+        if let Some(cut) = self.alpha_cutoff {
+            m["alphaMode"] = json!("MASK");
+            m["alphaCutoff"] = json!(finite(cut).clamp(0.0, 1.0));
+        } else if self.blend {
             m["alphaMode"] = json!("BLEND");
         }
         let mut ext = serde_json::Map::new();
