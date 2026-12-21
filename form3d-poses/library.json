@@ -1,0 +1,40 @@
+{
+  "version": "0.1.0",
+  "format": 1,
+  "reader": { "form3d": "0.17.0", "crate": "frg-pose", "format": 1 },
+  "credit": {
+    "title": "Ellie Pose Library v2.0.0",
+    "author": "Blender Studio",
+    "licence": "CC-BY",
+    "source": "https://studio.blender.org/projects/sprite-fright/ellie/",
+    "changes": "Poses only, read from the rig's deform bones and retargeted onto the Form family's adult bodies by NodeAgentc, Inc.; no mesh, texture or proportions of the character.",
+    "line": "Poses: Ellie Pose Library v2.0.0 by Blender Studio (studio.blender.org), copyright Blender Foundation, CC-BY; retargeted onto our bodies by NodeAgentc, Inc."
+  },
+  "reviewed": {
+    "full_cheerful": { "mouth": { "cheek_lift": 0.5, "jaw_open": 0.4, "mouth_corner_up_l": 0.5, "mouth_corner_up_r": 0.7, "mouth_stretch": 0.25, "upper_lip_up": 0.2, "mouth_shift_right": 0.1 } },
+    "full_waving": { "mouth": { "cheek_lift": 0.45, "jaw_open": 0.4, "mouth_corner_up_l": 0.65, "mouth_corner_up_r": 0.5, "mouth_stretch": 0.15, "upper_lip_up": 0.1, "mouth_shift_left": 0.1 } },
+    "eyes_scared": { "eyes": { "brow_inner_up": 0.8, "brow_outer_up": 0.2, "lid_widen": 0.8 } },
+    "face_scared": { "eyes": { "brow_inner_up": 0.8, "brow_outer_up": 0.2, "lid_widen": 0.8 }, "mouth": { "jaw_open": 0.45, "mouth_corner_down": 0.4, "mouth_stretch": 0.5, "lower_lip_down": 0.15 } },
+    "face_excited": { "mouth": { "cheek_lift": 0.45, "jaw_open": 0.4, "mouth_corner_up_l": 0.5, "mouth_corner_up_r": 0.65, "mouth_stretch": 0.15, "upper_lip_up": 0.15, "mouth_shift_right": 0.12 } },
+    "face_squint": { "mouth": { "cheek_lift": 0.6, "nose_scrunch": 0.55, "lip_pucker_l": 0.35, "mouth_corner_down_r": 0.35, "mouth_stretch_r": 0.25, "mouth_shift_right": 0.3 } },
+    "face_suspicious": { "mouth": { "cheek_lift_r": 0.45, "nose_scrunch_r": 0.35, "lip_pucker_l": 0.45, "lip_pucker_r": 0.2, "mouth_corner_up_r": 0.15, "mouth_shift_right": 0.35 } },
+    "face_whistle": { "mouth": { "lip_pucker": 0.8, "lip_funnel_high": 0.35, "lip_funnel_low": 0.35, "jaw_open": 0.08 } },
+    "mouth_aa": { "mouth": { "jaw_open": 0.6, "lower_lip_down": 0.15, "upper_lip_up": 0.1 } },
+    "mouth_ee": { "mouth": { "jaw_open": 0.08, "mouth_stretch": 0.45, "lower_lip_down": 0.35, "upper_lip_up": 0.12 } },
+    "mouth_eh": { "mouth": { "jaw_open": 0.32, "mouth_stretch": 0.2, "lower_lip_down": 0.12 } },
+    "mouth_oo": { "mouth": { "jaw_open": 0.4, "lip_pucker": 0.65, "lip_funnel_high": 0.4, "lip_funnel_low": 0.4 } },
+    "mouth_uu": { "mouth": { "jaw_open": 0.2, "lip_pucker": 0.8, "lip_funnel_high": 0.25, "lip_funnel_low": 0.25 } },
+    "mouth_smile_closed_2": { "mouth": { "mouth_corner_up": 0.5, "cheek_lift": 0.15 } },
+    "mouth_smile_open": { "mouth": { "cheek_lift": 0.4, "jaw_open": 0.38, "mouth_corner_up": 0.65, "mouth_stretch": 0.25, "upper_lip_up": 0.2 } },
+    "mouth_squeeze": { "mouth": { "upper_lip_up": 0.3, "lower_lip_down": 0.4, "mouth_stretch_l": 0.35, "mouth_stretch_r": 0.55, "mouth_corner_down": 0.2 } }
+  },
+  "source": {
+    "name": "Ellie Pose Library",
+    "version": "2.0.0",
+    "author": "Blender Studio",
+    "licence": "CC-BY",
+    "listing": "https://www.blender.org/download/demo-files/",
+    "zip": { "name": "ellie-pose-library-v2.0.0.zip", "sha256": "547a997488b91683df68eb2925423fcfbbb1b6e3e7bedd0d4cd4f67d23090231" },
+    "blend": { "path": "asset-demo-bundle-4.0-ellie-animation/ellie_animation/ellie_animation.blend", "sha256": "f0a1cad1bc4d7e273d37d1e2877b233a07b600302df0605784c6b5bd4387cf0a" }
+  }
+}
