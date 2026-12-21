@@ -33,6 +33,7 @@ frg-groom/
 - src/pigment.rs · the absorption coefficients and where they come from
 - src/brow.rs · the brow chart; hairs and their binding; ribbons
 - src/lash.rs · lid lines from the opening or a fitted curve; cards; coverage maps
+- src/mesh.rs · our mesh-to-groom method; its settings; what it was checked on
 - what is not there yet
 
 ## the crate as a whole
@@ -292,6 +293,29 @@ A strip of quads along each lid line, five rows from the margin outward, leaning
 - logged: v0.10.0 · 2026-12-21
 
 Spec 4.5: coverage maps generated per style with a seed and two profiles. Each lash is a tapered stroke drawn with an antialiased disc from its root on the band's lid edge to its tip, its length 65 to 100 % of the band, leaning outward toward the outer corner, and every few lashes (3 to 7 by the clump value) pulled toward a shared clump tip. The map is RGBA8: the lash colour from the pigment in RGB, coverage in A. 512 by 128 by default; coverage 7 to 17 % across the library.
+
+## src/mesh.rs
+
+### our mesh-to-groom method
+- refers-to: src/mesh.rs :: mesh_to_groom
+- kind: decision
+- logged: v0.10.0 · 2026-12-21
+
+Spec 5.4 says the reference app converts hair cards or a blockout mesh with a C++ WebAssembly library (AnyHair, Apache-2.0); the brief asks for our own method, and nothing of AnyHair was read or used. Ours: weld the mesh, split it into connected parts, and call a part a card if it has open edges and a blockout if it is closed. On each part, the geodesic distance (Dijkstra over edges) from its root: for a card, its vertices within 8 % of the part's head-distance range of the scalp; for a blockout, the parting line (centre, or 2.5 cm to one side, on the top) or the crown. The flow is the surface gradient of that distance per triangle (the standard linear-triangle gradient), averaged to the vertices by area and smoothed over the vertex graph 0 to 12 times (`precision` 1 to 0). Strands start at random points of each card's root band (the first 15 % of its distance) or wherever a blockout lies within 5 cm of scalp that grows hair, and step 4 mm along the interpolated flow, projected back onto the part (closest point through a triangle grid), until the distance stops growing or they leave the part. A blockout's strands are carried in toward the head by the volume loft (a random layer per strand between the shell and the clearance), a card's are offset up to 5 mm off the card. Each strand is joined to the nearest scalp root, pushed off the head by the clearance and resampled; guides are the strands with the farthest-spread roots (farthest-point), resampled to 24 stations and bound to the scalp. The mesh is turned so its front axis faces +z first.
+
+### its settings
+- refers-to: src/mesh.rs :: MeshOptions
+- kind: rationale
+- logged: v0.10.0 · 2026-12-21
+
+As spec 5.4 lists them: front axis, parting mode, strand count, points per curve, flow precision, root and tip radius, volume loft, head clearance, and the finish (followers: children, density, radius scale, clump, flyaways), plus the guide count and a seed.
+
+### what it was checked on
+- refers-to: src/mesh.rs
+- kind: rationale
+- logged: v0.10.0 · 2026-12-21
+
+On both heads, in a scratch program not committed: 147 cards of 16 mm built from a long wavy library groom gave 3,000 curves and 200 guides whose middle stations lie on average 11 mm (MHR) and 16 mm (MPFB2) from the nearest source guide, in about 2 s; a closed ellipsoid shell over the head with a centre parting gave 3,000 curves and 260 guides of 3 to 37 cm following the shell, in about 3 s. Rendered and looked at.
 
 ## what is not there yet
 - refers-to: frg-groom

@@ -1,6 +1,7 @@
 //! Hair grooming for the Form family: guides bound to a scalp, followers made from them, every grooming edit as a
-//! replayable record, hairstyle recipes that grow on any MHR or MPFB2 head, brows as strand ribbons and lashes as
-//! cards with coverage maps. Bytes in, values out: no I/O, deterministic from seeds.
+//! replayable record, hairstyle recipes that grow on any MHR or MPFB2 head, mesh-to-groom from hair cards or a
+//! blockout, brows as strand ribbons and lashes as cards with coverage maps. Bytes in, values out: no I/O,
+//! deterministic from seeds.
 #![forbid(unsafe_code)]
 
 mod brow;
@@ -11,6 +12,7 @@ mod field;
 mod groom;
 mod head;
 mod lash;
+mod mesh;
 mod pigment;
 mod recipe;
 mod rng;
@@ -29,6 +31,7 @@ pub use field::{Capsule, Field};
 pub use groom::{Brush, Curl, Followers, Groom, Guide, LockGroup, Section, Selection, Side, Sweep, Tint, View, Zone, WIDTH};
 pub use head::{chart_centre, hairline_density, Anchors, Head};
 pub use lash::{lids, LashStyle, Lashes, Lids};
+pub use mesh::{mesh_to_groom, Converted, MeshOptions, PartKind, Parting};
 pub use pigment::{Pigment, GREY};
 pub use recipe::{Flow, Fringe, Hem, Lengths, Part, Recipe, Texture, Updo};
 pub use rng::{hash, Rng};
