@@ -14,6 +14,7 @@ const LOCAL_SHARE: f32 = 0.9;
 const RIDGE: f64 = 0.02;
 const STEPS: usize = 6;
 const BACKTRACK: usize = 8;
+const OFFSET_FLOOR_MM: f32 = 0.05;
 
 /// How much of one donor goes into each region. Each region's weights are normalised over the donors.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -37,11 +38,18 @@ impl RegionWeights {
 /// A blended shape and how closely it reproduces the region-mixed donors: the root mean square and the largest
 /// distance per mesh vertex, in millimetres at the default body's stature, between the blended rest body and the
 /// mixed target.
+///
+/// Since 0.15.0 also the rest-space offsets per mesh vertex and per joint (the model's own units) that close the
+/// rest of the gap, for `evaluate_layered`: shape values that act across the whole body (MHR's identity
+/// components) cannot change one region alone, so with the offsets a region blend leaves the other regions where
+/// they were and reaches its donors inside the region. Empty when the shape alone meets the target.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Blended {
     pub shape: Shape,
     pub rms_mm: f32,
     pub max_mm: f32,
+    pub offsets: Vec<Vec3>,
+    pub joints: Vec<Vec3>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -139,6 +147,13 @@ impl BodyModel {
 
     fn field(&self, shape: &Shape, height: f32) -> Vec<Vec3> {
         self.normalised(shape, height).0
+    }
+
+    fn normalised_joints(&self, shape: &Shape, height: f32) -> (Vec<Vec3>, f32) {
+        let rest = self.rest(shape);
+        let (floor, extent) = self.stature(&rest.positions);
+        let s = height / extent;
+        (rest.joints.iter().map(|p| Vec3::new(p.x, p.y - floor, p.z) * s).collect(), s)
     }
 
     fn energy_region(&self, comps: &[usize], masks: &[[f32; 4]]) -> Option<usize> {
@@ -391,11 +406,27 @@ impl BodyModel {
             sum += (e as f64).powi(2);
             worst = worst.max(e);
         }
+        let (offsets, joints) = if worst > OFFSET_FLOOR_MM {
+            let (_, scale) = self.normalised(&shape, height);
+            let offsets: Vec<Vec3> = target.iter().zip(&got).map(|(t, g)| (*t - *g) / scale).collect();
+            let donor_joints: Vec<Vec<Vec3>> = donors.iter().map(|(s, _)| self.normalised_joints(s, height).0).collect();
+            let (now_joints, _) = self.normalised_joints(&shape, height);
+            let joints: Vec<Vec3> = (0..now_joints.len())
+                .map(|j| {
+                    let r = by_joint.get(j).copied().unwrap_or(1).min(3);
+                    let t: Vec3 = (0..d).map(|k| donor_joints[k][j] * weights[k][r]).sum();
+                    (t - now_joints[j]) / scale
+                })
+                .collect();
+            (offsets, joints)
+        } else {
+            (Vec::new(), Vec::new())
+        };
         let mut shape = shape;
         drop_defaults(&mut shape.controls);
         drop_defaults(&mut shape.components);
         drop_defaults(&mut shape.parameters);
-        Ok(Blended { shape, rms_mm: (sum / m.max(1) as f64).sqrt() as f32, max_mm: worst })
+        Ok(Blended { shape, rms_mm: (sum / m.max(1) as f64).sqrt() as f32, max_mm: worst, offsets, joints })
     }
 }
 

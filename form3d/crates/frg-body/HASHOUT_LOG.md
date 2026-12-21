@@ -57,6 +57,15 @@ The round's rule: nothing below 18 years from any input. MPFB's age axis runs 1 
 The shoulder slope needs a rest rotation of the clavicles on MPFB2, which has no target for it. Rather than a new field on `Shape` (a breaking change for struct literals), the data pack gives MPFB2 a parameter transform with one rotation channel per joint and axis, and frg-body uses any body's transform instead of only MHR's. With a 0.2.0 pack nothing changes (MPFB2 has no transform there); with 0.3.0, `Pose::parameters` also work on MPFB2, a channel the pose lane can use.
 
 ## the blend
+
+### rest offsets close what the global values cannot (P-015)
+- refers-to: src/blend.rs :: Blended::offsets, Blended::joints, BodyModel::blend, normalised_joints, OFFSET_FLOOR_MM
+- kind: fix
+- logged: v0.15.0 · 2026-12-21
+
+Round 4's replay (unit region-blend, MHR, a donor with five identity components moved) found that an arms blend at 1.0 moved the arms 0.84 of the donor's 1.8 mm while the torso moved 2.4 mm, and a head blend moved the head 0.21 mm and the rest 0.24 mm. Root cause: MHR's 45 identity components each act across the whole body, so no setting of them changes one region alone; the least-squares fit can only trade the region against the rest. The fit stays as it was (the shape is still the best the model's own values can do), and `blend` now also returns the remainder as rest-space offsets: per mesh vertex, the region-masked target minus the fitted body, both at the default stature, divided by the fitted body's scale into model units; per joint, the same with each joint's region weights (from `region_of_joint`), so a region that grows moves its pivots too and skinning bends at the right place. `evaluate_layered(shape, pose, options, offsets, joints)` applies them (the path frg-layers already uses). Additive: two new fields; `shape`, `rms_mm` and `max_mm` mean what they did; both lists are empty when the shape meets the target within 0.05 mm (MPFB2's regional controls usually do). Replay with the offsets applied: 41 of 51 before, 51 of 51 after; at ratio 1.0 the arms blend now moves the arms 1.73 of 1.8 mm and every other region at most 0.27 mm (before 2.4 mm); the head blend moves the head 0.12 mm (to the donor's 0.13) and the rest at most 0.05 mm; whole-body blends are unchanged. An app must store the offsets with the blended shape (a shape alone does not carry them): a join for FormCharacter and FormSculpt. No new method (a residual layer), so the patent entry is unaffected.
+
+### the fit
 - refers-to: src/blend.rs
 - kind: decision
 - logged: v0.5.0 · 2026-12-21
