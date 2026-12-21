@@ -1,0 +1,48 @@
+{
+  "version": "0.1.0",
+  "format": 1,
+  "cell_mm": 3.0,
+  "bodyparts3d": {
+    "name": "BodyParts3D 4.0, part_of build-up, OBJ, 99 % reduction",
+    "publisher": "Database Center for Life Science (DBCLS)",
+    "licence": "CC-BY-4.0",
+    "credit": "BodyParts3D, \u00a9 The Database Center for Life Science licensed under CC Attribution 4.0 International",
+    "licence_page": "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html",
+    "file": "partof_BP3D_4.0_obj_99.zip",
+    "url": "https://dbarchive.biosciencedbc.jp/data/bodyparts3d/LATEST/partof_BP3D_4.0_obj_99.zip",
+    "sha256": "1fba9424c85fafa28ccebf939fd4a6b36cce216f51ae5936f790b0419cccee11",
+    "bytes": 64785437,
+    "folder": "partof_BP3D_4.0_obj_99",
+    "bones": {
+      "FJ3200": "frontal",
+      "FJ3274": "parietal_l",
+      "FJ3380": "parietal_r",
+      "FJ3309": "occipital",
+      "FJ3281": "temporal_l",
+      "FJ3386": "temporal_r",
+      "FJ3394": "sphenoid",
+      "FJ3199": "ethmoid",
+      "FJ3272": "nasal_l",
+      "FJ3378": "nasal_r",
+      "FJ3265": "lacrimal_l",
+      "FJ3371": "lacrimal_r",
+      "FJ3287": "zygomatic_l",
+      "FJ3392": "zygomatic_r",
+      "FJ3269": "maxilla_l",
+      "FJ3375": "maxilla_r",
+      "FJ3273": "palatine_l",
+      "FJ3379": "palatine_r",
+      "FJ3395": "vomer",
+      "FJ3263": "inferior_concha_l",
+      "FJ3369": "inferior_concha_r",
+      "FJ3289": "mandible"
+    }
+  },
+  "cc_by_4_0": {
+    "repository": "spdx/license-list-data",
+    "commit": "8ef412df51e71cd92dafdf837676973375627222",
+    "url": "https://raw.githubusercontent.com/spdx/license-list-data/8ef412df51e71cd92dafdf837676973375627222/text/CC-BY-4.0.txt",
+    "sha256": "d557539df68e771cc1eedcc91d13f70fca930e508d11eedcafa4b15db49e3744",
+    "copy": "licences/CC-BY-4.0.txt"
+  }
+}

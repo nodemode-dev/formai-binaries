@@ -1,0 +1,22 @@
+{
+  "frame": "millimetres, x to the subject's left, y up, z to the front (BodyParts3D x, z, -y)",
+  "depth_source": "rounded mean facial soft-tissue depths of adults from the published craniofacial depth literature (Stephan and Simpson 2008 meta-analysis, and the tables it pools), chosen by us per point",
+  "landmarks": [
+    {"name": "vertex", "marker": "head_top", "point": [0.0, 1636.0, 75.0], "depth_mm": 5.5},
+    {"name": "glabella", "marker": "forehead", "point": [0.0, 1549.0, 177.0], "depth_mm": 5.5},
+    {"name": "nasion", "marker": "nose_bridge", "point": [0.0, 1536.0, 161.5], "depth_mm": 6.5},
+    {"name": "anterior_nasal_spine", "marker": "nose_base", "point": [0.0, 1482.0, 170.0], "depth_mm": 14.0},
+    {"name": "prosthion", "marker": "lip_upper", "point": [0.0, 1470.0, 179.0], "depth_mm": 13.0},
+    {"name": "infradentale", "marker": "lip_lower", "point": [0.0, 1447.5, 172.0], "depth_mm": 14.0},
+    {"name": "pogonion", "marker": "chin", "point": [0.0, 1430.0, 172.5], "depth_mm": 11.0},
+    {"name": "supraorbital_l", "marker": "brow_l", "point": [24.0, 1554.0, 174.5], "depth_mm": 6.0},
+    {"name": "supraorbital_r", "marker": "brow_r", "point": [-24.0, 1554.0, 174.5], "depth_mm": 6.0},
+    {"name": "malar_l", "marker": "cheek_l", "point": [38.5, 1497.5, 159.5], "depth_mm": 11.0},
+    {"name": "malar_r", "marker": "cheek_r", "point": [-38.5, 1497.5, 159.5], "depth_mm": 11.0},
+    {"name": "gonion_l", "marker": "jaw_l", "point": [42.0, 1448.0, 111.5], "depth_mm": 13.0},
+    {"name": "gonion_r", "marker": "jaw_r", "point": [-42.0, 1448.0, 111.5], "depth_mm": 13.0},
+    {"name": "opisthocranion", "marker": "head_back", "point": [0.0, 1563.5, -16.5], "depth_mm": 6.0},
+    {"name": "euryon_l", "marker": "head_side_l", "point": [75.5, 1563.0, 64.0], "depth_mm": 5.0},
+    {"name": "euryon_r", "marker": "head_side_r", "point": [-75.5, 1563.0, 64.0], "depth_mm": 5.0}
+  ]
+}
