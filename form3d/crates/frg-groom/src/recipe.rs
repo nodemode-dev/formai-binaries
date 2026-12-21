@@ -15,6 +15,8 @@ const BODY_SKIN: f32 = 0.004;
 const FACE_AVOID: f32 = 1.3;
 const TAIL_BAND: f32 = 0.011;
 const TAIL_FAN: f32 = 0.03;
+const PUSH_PASSES: usize = 8;
+const CHEEK_REACH: f32 = 1.4;
 
 fn one() -> f32 {
     1.0
@@ -252,7 +254,7 @@ impl<'a> Grower<'a> {
     }
 
     fn surface_normal(&self, p: Vec3) -> Vec3 {
-        self.head.field.gradient(p)
+        self.head.whole.gradient(p)
     }
 
     fn in_fringe(&self, az: f32, el: f32, hairline_el: f32) -> bool {
@@ -264,7 +266,10 @@ impl<'a> Grower<'a> {
         let radial = Vec3::new(p.x - self.centre.x, 0.0, p.z - self.centre.z).normalize_or_zero();
         let base = match r.flow {
             Flow::Down => Vec3::new(0.0, -1.0, -0.25) + radial * (1.5 * n.y.max(0.0)),
-            Flow::Back => Vec3::new(0.0, -0.35, -1.0) + Vec3::Y * (1.6 * n.z.max(0.0)),
+            Flow::Back => {
+                let behind = ((-n.z - 0.1) / 0.5).clamp(0.0, 1.0);
+                (Vec3::new(0.0, -0.35, -1.0) + Vec3::Y * (1.6 * n.z.max(0.0))) * (1.0 - behind) + Vec3::NEG_Y * behind
+            }
             Flow::Forward => Vec3::new(0.0, -0.3, 1.0) + Vec3::Y * (1.6 * (-n.z).max(0.0)),
             Flow::Up => Vec3::new(0.0, 1.0, 0.15) + radial * (0.6 * (1.0 - n.y.max(0.0))),
             Flow::Out => n,
@@ -320,15 +325,18 @@ impl<'a> Grower<'a> {
     }
 
     fn push_out(&self, mut q: Vec3, clearance: f32) -> Vec3 {
-        for _ in 0..2 {
-            let d = self.head.field.distance(q);
+        let skin = BODY_SKIN + self.recipe.texture.radius.max(0.0);
+        for _ in 0..PUSH_PASSES {
+            let d = self.head.whole.distance(q);
             if d < clearance {
-                q += self.head.field.gradient(q) * (clearance - d);
+                q += self.head.whole.gradient(q) * (clearance - d);
             }
-            let skin = BODY_SKIN + self.recipe.texture.radius.max(0.0);
             let d = self.head.body.distance(q);
             if d < skin {
                 q += self.head.body.gradient(q) * (skin - d);
+            }
+            if self.head.whole.distance(q) >= clearance - 2e-4 && self.head.body.distance(q) >= skin - 2e-4 {
+                break;
             }
         }
         q
@@ -347,13 +355,13 @@ impl<'a> Grower<'a> {
         for k in 0..steps {
             let s = k as f32 * ds;
             let n = self.surface_normal(p);
-            let near = (-self.head.field.distance(p).max(0.0) / 0.03).exp();
+            let near = (-self.head.whole.distance(p).max(0.0) / 0.03).exp();
             let pull = self.comb(p, n, fringe) * (0.9 * near) + Vec3::NEG_Y * (r.gravity * (s / 0.06).min(1.0) * (1.0 - 0.6 * lift));
             t = (t + pull * (ds / 0.012)).try_normalize().unwrap_or(t);
             let clearance = 0.0012 + (full + r.texture.radius.max(0.0)) * ((s / 0.02).min(1.0));
             let mut q = self.push_out(p + t * ds, clearance);
             if !fringe {
-                q = self.off_face(q);
+                q = self.push_out(self.off_face(q), clearance);
             }
             t = (q - p).try_normalize().unwrap_or(t);
             p = q;
@@ -367,18 +375,21 @@ impl<'a> Grower<'a> {
 
     /// Keeps hair that is not a fringe out of the space in front of the face, between the temples from the brow
     /// line to below the chin: such a point is moved sideways to the nearer temple, so a deep side part sweeps
-    /// across the forehead and falls beside the face, not over the eyes.
+    /// across the forehead and falls beside the face, not over the eyes; it and hair beside the face out to 1.4
+    /// temple widths also move back toward 2.5 cm behind the eyes, so seen from the side no hair hangs before the face.
     fn off_face(&self, q: Vec3) -> Vec3 {
         let a = &self.head.anchors;
         let temple = 0.6 * self.half_width + 0.5 * (a.eye[0][0] - a.eye[1][0]).abs() * 0.5;
         let front = 0.5 * (a.eye[0][2] + a.eye[1][2]) - 0.025;
-        if q.z < front || q.y > self.brow_y + 0.006 || q.y < self.chin_y - 0.03 || q.x.abs() >= temple {
+        if q.z < front || q.y > self.brow_y + 0.006 || q.y < self.chin_y - 0.03 || q.x.abs() >= CHEEK_REACH * temple {
             return q;
         }
         let depth = ((q.z - front) / 0.02).clamp(0.0, 1.0) * (((self.brow_y + 0.006) - q.y) / 0.015).clamp(0.0, 1.0);
+        let beside = ((CHEEK_REACH * temple - q.x.abs()) / ((CHEEK_REACH - 1.0) * temple)).clamp(0.0, 1.0);
         let side = if q.x >= 0.0 { 1.0 } else { -1.0 };
-        let x = q.x + (side * temple - q.x) * depth;
-        Vec3::new(x, q.y, q.z)
+        let x = if q.x.abs() < temple { q.x + (side * temple - q.x) * depth } else { q.x };
+        let aside = ((x.abs() / temple - 0.8) / 0.2).clamp(0.0, 1.0);
+        Vec3::new(x, q.y, q.z - (q.z - front) * depth * beside * aside)
     }
 
     fn anchor(&self, azimuth: f32, elevation: f32) -> Vec3 {
@@ -389,14 +400,15 @@ impl<'a> Grower<'a> {
 
     fn surface_along(&self, dir: Vec3) -> Vec3 {
         let mut r = 0.3f32;
-        while r > 0.01 && self.head.field.distance(self.centre + dir * r) > 0.0 {
+        while r > 0.01 && self.head.whole.distance(self.centre + dir * r) > 0.0 {
             r -= 0.001;
         }
         self.centre + dir * r
     }
 
-    /// The strand of an updo and its hold: the length up to the band for a ponytail, all of it for a bun.
-    fn updo(&self, p0: Vec3, n0: Vec3, updo: &Updo) -> (Vec<Vec3>, f32) {
+    /// The strand of an updo, its hold (the length up to the band for a ponytail, all of it for a bun) and where
+    /// its band is.
+    fn updo(&self, p0: Vec3, n0: Vec3, updo: &Updo) -> (Vec<Vec3>, f32, Option<Vec3>) {
         if let Updo::Braids { azimuth, elevation, tail, width, .. } = *updo {
             let side = if p0.x >= 0.0 { 1.0 } else { -1.0 };
             let tied = Updo::Ponytail { azimuth: azimuth * side, elevation, tail, lift: -0.3 };
@@ -405,7 +417,7 @@ impl<'a> Grower<'a> {
         self.gathered(p0, n0, updo, 1.0, 1.0)
     }
 
-    fn gathered(&self, p0: Vec3, n0: Vec3, updo: &Updo, band_scale: f32, fan_scale: f32) -> (Vec<Vec3>, f32) {
+    fn gathered(&self, p0: Vec3, n0: Vec3, updo: &Updo, band_scale: f32, fan_scale: f32) -> (Vec<Vec3>, f32, Option<Vec3>) {
         let (az, el, tail) = match *updo {
             Updo::Ponytail { azimuth, elevation, tail, .. } | Updo::Bun { azimuth, elevation, tail, .. } | Updo::Braids { azimuth, elevation, tail, .. } => (azimuth, elevation, tail),
         };
@@ -465,8 +477,38 @@ impl<'a> Grower<'a> {
             }
             Updo::Braids { .. } => 1.0,
         };
-        (out, hold)
+        (out, hold, Some(band))
     }
+}
+
+/// A gathered strand's stations with one exactly at its band, which the hold then reaches. The way to the band and
+/// the tail are thinned on their own, so the turn at the band is kept: thinned as one path, a strand that doubles
+/// back there (hair from the crown down to a lower band, then out and down) lost the start of its tail and its
+/// stations ran in a straight line through the head; and stations spread over the whole strand straddled the band,
+/// so the tail turned about a point short of it.
+fn tied(path: &[Vec3], band: Vec3) -> (Vec<Vec3>, f32) {
+    let kb = (0..path.len()).min_by(|a, b| path[*a].distance_squared(band).total_cmp(&path[*b].distance_squared(band))).unwrap_or(0);
+    let n = SAMPLES - 1;
+    if kb == 0 || kb + 1 >= path.len() {
+        let pts = curve::resample(&advancing(path, 0.5 * STEP), SAMPLES);
+        return (pts, 0.0);
+    }
+    let mut to_band = advancing(&path[..=kb], 0.5 * STEP);
+    match to_band.len() {
+        0 | 1 => to_band.push(path[kb]),
+        m => to_band[m - 1] = path[kb],
+    }
+    let tail = advancing(&path[kb..], 0.5 * STEP);
+    let (a, b) = (curve::length(&to_band), curve::length(&tail));
+    if to_band.len() < 2 || tail.len() < 2 || a + b <= 0.0 {
+        return (curve::resample(&advancing(path, 0.5 * STEP), SAMPLES), 0.0);
+    }
+    let k = ((a / (a + b)) * n as f32).round().clamp(1.0, (n - 3) as f32) as usize;
+    let mut pts = curve::resample(&to_band, k + 1);
+    pts.extend(curve::resample(&tail, n - k + 1).into_iter().skip(1));
+    let cum = curve::arc_lengths(&pts);
+    let hold = (cum[k] / cum[n].max(1e-9) + 1e-4).min(1.0);
+    (pts, hold)
 }
 
 /// The points of `path` that each lie at least `step` from the last one kept and do not turn back on it, so a
@@ -518,15 +560,18 @@ impl Recipe {
             let (az, el) = scalp.chart(p0);
             let mut rng = Rng::derive(self.seed, i as u64);
             let fringe = g.in_fringe(az, el, hairline_el);
-            let (path, hold) = match &self.updo {
+            let (path, hold, band) = match &self.updo {
                 Some(u) => g.updo(p0, n0, u),
                 None => {
                     let len = self.lengths.at(az, el) * (1.0 + 0.05 * rng.signed());
                     let len = if fringe { len.max(0.03) } else { len };
-                    (g.strand(p0, n0, len.max(0.001), el, fringe), self.hold)
+                    (g.strand(p0, n0, len.max(0.001), el, fringe), self.hold, None)
                 }
             };
-            let pts = curve::resample(&advancing(&path, 0.5 * STEP), SAMPLES);
+            let (pts, hold) = match band {
+                Some(band) if hold < 1.0 => tied(&path, band),
+                _ => (curve::resample(&advancing(&path, 0.5 * STEP), SAMPLES), hold),
+            };
             let mut guide = Guide::new(*b, &pts, i as u32, hold.max(self.hold));
             if let Some(Updo::Braids { width, period, .. }) = self.updo {
                 let a = az.abs().to_degrees();

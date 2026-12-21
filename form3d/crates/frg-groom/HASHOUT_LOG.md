@@ -27,7 +27,7 @@ frg-groom/
 
 ## Table of contents
 
-- form3d 0.16.0, hair rebuilt · why; follow.rs; coil.rs; rope, plies and plaits; recipe.rs whorl, braids and the face; strands.rs, brows and lashes; rider.rs; the parity items P-018 to P-024; compatibility; what was checked
+- form3d 0.16.0, hair rebuilt · fields signed by winding, the head and the body apart; a gathered strand's band is a station; pushing out until clear; hair beside the face, slicked hair down the back; why; follow.rs; coil.rs; rope, plies and plaits; recipe.rs whorl, braids and the face; strands.rs, brows and lashes; rider.rs; the parity items P-018 to P-024; compatibility; what was checked
 - the crate as a whole · why a new crate, its name and version; what it depends on; units and frames; determinism
 - src/head.rs · anchors from frg-facesolve's markers; the hairline; the skin it grows on; the two fields from the closed body; the capsules
 - src/scalp.rs · bindings; root sampling; Horn's fit
@@ -43,6 +43,34 @@ frg-groom/
 - what is not there yet
 
 ## form3d 0.16.0, hair rebuilt
+
+### fields signed by winding; the head and the body apart
+- refers-to: src/field.rs :: Field::in_box_closed, row_winding; src/head.rs :: Head::field, Head::body, Head::whole, only, from_body
+- kind: fix
+- logged: v0.16.0 · 2026-12-21
+
+Found while chasing frg-hairsim's stretch (its log has the measurements). The sign of a cell was the facing of its nearest triangle; where MHR's relaxed arm sinks into the torso, or deeper inside than the triangles near the box reached, that triangle faced the wrong way and 4 to 6 cm inside the shoulder read 40 to 60 mm outside, so braids were grown through the shoulder. `Field::in_box_closed` takes the whole closed mesh as well and signs each cell by the winding number along its grid row: every triangle crossed by a row's line adds one where it faces back along the row and takes one where it faces forward, counted up to the cell; a row whose crossings do not sum to zero (a hole, or a line through an edge) keeps the old rule. Distances still come from the closest point transform. `in_box` is `in_box_closed` with the same triangles. Second, the two fields each held the other's part, which hair dynamics carries differently (the head field with the head, the body field in the world): the body field kept the head where it was at rest and the head field the shoulders. `Head::field` is now the head alone and `Head::body` the body without the head (the skin at least half weighted to the head joint and below it in the skeleton is the head): each is the closed body's field over its own triangles, set outside wherever the field of everything is nearer to the other part. The old whole field near the head stays as `Head::whole`, which growing, fitting, brows and `Context::of` use, so grooms grow as before apart from the sign fix. `Head` is an output struct (only `from_body` builds it), so the new field is additive. Building the four fields takes about 1.6 s per head here (0.8 s before).
+
+### a gathered strand's band is a station
+- refers-to: src/recipe.rs :: tied, Grower::updo, Grower::gathered, Recipe::grow
+- kind: fix
+- logged: v0.16.0 · 2026-12-21
+
+A ponytail or braid strand was thinned as one path and resampled at equal arc length: thinning drops points that turn back, so where hair from the crown comes down to a lower band and then goes out and down, the start of the tail was dropped and its stations ran straight through the head (33 mm inside it); and the band fell between stations, so the tail turned about a point short of it. `tied` thins the way to the band and the tail apart, puts a station exactly at the band (stations shared in proportion to the two lengths, at least one before it and three after) and gives the guide a hold that reaches it.
+
+### pushing out until clear
+- refers-to: src/recipe.rs :: Grower::push_out, PUSH_PASSES
+- kind: fix
+- logged: v0.16.0 · 2026-12-21
+
+Two passes against the head and body fields left strand points a few millimetres inside the body where the two pushes fought (the shoulder under a braid); up to eight passes now, stopping when both clearances hold.
+
+### hair beside the face, not before it; slicked hair down the back
+- refers-to: src/recipe.rs :: Grower::off_face, Grower::comb (Flow::Back), CHEEK_REACH; src/fibre.rs :: fibres_on, CHEEK_REACH
+- kind: fix
+- logged: v0.16.0 · 2026-12-21
+
+Long layers on MPFB2 showed strands hanging in front of the face in the side view: hair moved to the temple kept its depth, so from the side it hung before the cheek. Points moved out to the temple, and hair beside the face out to 1.4 temple widths, also move back toward 2.5 cm behind the eyes (as much as they moved sideways), and the strand is pushed out of the head again after. Points only part way to the temple keep their depth, or they were pulled into the forehead and stacked there. `Flow::Back` combed every point back, so on the back of the head the two sides met at the middle and parted there (slicked back split at the back); it now turns to straight down where the scalp faces back (fully once the normal points 0.6 backward).
 
 ### why
 - refers-to: src/follow.rs, src/coil.rs, src/strands.rs, src/rider.rs; Cargo.toml :: version

@@ -57,9 +57,12 @@ impl Anchors {
 }
 
 /// A head ready for grooming, in its head frame (metres, origin at the head joint of the body it came from, the
-/// body's axes: +y up, +z front, +x the body's left): the head skin, the scalp with its hairline density, two
-/// distance fields of the whole closed body (a fine one round the head, a coarser one over the neck, shoulders,
-/// chest and back), body capsules (neck, chest, shoulders, upper arms) and the face anchors.
+/// body's axes: +y up, +z front, +x the body's left): the head skin, the scalp with its hairline density, distance
+/// fields of the closed body (`field` the head itself, the skin that moves with the head joint, over a fine grid
+/// round it; `body` the rest of the body, neck, shoulders, chest and back, over a coarser grid, with the head taken
+/// out; `whole` everything round the head on the fine grid, which growing and fitting use), body capsules (neck,
+/// chest, shoulders, upper arms) and the face anchors. Hair dynamics carries `field` with the head and keeps `body`
+/// in the world, so neither holds a copy of the other that stays behind when the head turns.
 #[derive(Debug, Clone)]
 pub struct Head {
     pub origin: Vec3,
@@ -71,6 +74,18 @@ pub struct Head {
     pub body: Field,
     pub capsules: Vec<Capsule>,
     pub anchors: Anchors,
+    pub whole: Field,
+}
+
+/// `own`, a field of part of a closed body, outside wherever `whole` (the same grid over the whole body) is nearer
+/// to the rest of the body than to that part, so the rest reads as empty space.
+fn only(mut own: Field, whole: &Field) -> Field {
+    for (v, w) in own.values.iter_mut().zip(&whole.values) {
+        if w.abs() + 1e-6 < v.abs() {
+            *v = v.abs();
+        }
+    }
+    own
 }
 
 fn lerp_table(table: &[(f32, f32)], x: f32) -> f32 {
@@ -254,9 +269,18 @@ impl Head {
         };
         let skin_lo = skin.iter().fold(Vec3::splat(f32::INFINITY), |m, p| m.min(*p)) - Vec3::splat(FIELD_MARGIN);
         let skin_hi = skin.iter().fold(Vec3::splat(f32::NEG_INFINITY), |m, p| m.max(*p)) + Vec3::splat(FIELD_MARGIN);
-        let field = Field::in_box(&all, &near(skin_lo, skin_hi), FIELD_CELL, skin_lo, skin_hi)?;
+        let closed = model.triangles();
+        let moves: Vec<bool> = (0..model.vertex_count()).map(|v| model.influences_of(v).iter().filter(|(j, _)| model.descends_from(*j, head_joint)).map(|(_, w)| *w).sum::<f32>() >= 0.5).collect();
+        let of_head = |t: &[u32; 3]| t.iter().all(|v| moves[*v as usize]);
+        let near_head = near(skin_lo, skin_hi);
+        let head_tris: Vec<[u32; 3]> = near_head.iter().copied().filter(|t| of_head(t)).collect();
+        let whole = Field::in_box_closed(&all, &near_head, closed, FIELD_CELL, skin_lo, skin_hi)?;
+        let field = if head_tris.is_empty() { whole.clone() } else { only(Field::in_box_closed(&all, &head_tris, closed, FIELD_CELL, skin_lo, skin_hi)?, &whole) };
         let (lo, hi) = (Vec3::from(BODY_BOX[0]), Vec3::from(BODY_BOX[1]));
-        let body_field = Field::in_box(&all, &near(lo, hi), BODY_CELL, lo, hi)?;
+        let near_body = near(lo, hi);
+        let rest_tris: Vec<[u32; 3]> = near_body.iter().copied().filter(|t| !of_head(t)).collect();
+        let body_whole = Field::in_box_closed(&all, &near_body, closed, BODY_CELL, lo, hi)?;
+        let body_field = if rest_tris.is_empty() { body_whole } else { only(Field::in_box_closed(&all, &rest_tris, closed, BODY_CELL, lo, hi)?, &body_whole) };
         let role = |name: &str| model.role(name).and_then(|r| r.first().copied());
         let strongest: Vec<usize> = (0..model.vertex_count()).map(|v| model.influences_of(v).first().map_or(usize::MAX, |i| i.0)).collect();
         let radius = |a: Vec3, b: Vec3, joints: &[usize], fallback: f32| -> f32 {
@@ -288,7 +312,7 @@ impl Head {
                 add(pu, pl, 0.95 * radius(pu, pl, &[u], 0.045));
             }
         }
-        Ok(Head { origin, skin, skin_triangles, vertices, scalp, field, body: body_field, capsules, anchors })
+        Ok(Head { origin, skin, skin_triangles, vertices, scalp, field, body: body_field, capsules, anchors, whole })
     }
 
     /// Where this head went in another evaluation of the same body model (a pose or a shape): the rotation and

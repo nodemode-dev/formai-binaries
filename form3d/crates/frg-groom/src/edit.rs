@@ -33,7 +33,7 @@ pub struct Context<'a> {
 
 impl<'a> Context<'a> {
     pub fn of(head: &'a Head) -> Context<'a> {
-        Context { field: Some(&head.field), body: Some(&head.body), capsules: &head.capsules }
+        Context { field: Some(&head.whole), body: Some(&head.body), capsules: &head.capsules }
     }
 
     pub fn none() -> Context<'static> {

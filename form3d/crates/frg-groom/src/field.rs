@@ -5,7 +5,9 @@ use crate::scalp::{closest_on_triangle, vertex_normals};
 
 /// A signed distance field on a regular grid (metres, negative inside), sampled trilinearly. Built from a mesh by
 /// exact distances near the surface, then two raster sweeps that pass each cell's closest triangle to its
-/// neighbours (a closest point transform); the sign is the side of the closest point's interpolated normal.
+/// neighbours (a closest point transform); the sign counts the surfaces a grid row crosses before the cell, each
+/// by its facing (a winding number along the row), and falls back to the side of the closest point's interpolated
+/// normal on a row whose crossings do not close.
 #[derive(Debug, Clone)]
 pub struct Field {
     pub origin: Vec3,
@@ -52,6 +54,13 @@ impl Field {
     /// The field of a closed mesh over the box from `lo` to `hi` only (a region of a larger body); pass the
     /// triangles near the box, as far out as any distance inside it needs to be right.
     pub fn in_box(positions: &[Vec3], triangles: &[[u32; 3]], cell: f32, lo: Vec3, hi: Vec3) -> Result<Field, String> {
+        Field::in_box_closed(positions, triangles, triangles, cell, lo, hi)
+    }
+
+    /// As `in_box`, with `closed` the whole closed mesh `triangles` was taken from: inside and outside are then
+    /// counted along each grid row through every surface of it, so a deep or overlapped place (an arm sunk into
+    /// the torso, the middle of the chest) is not called outside by the facing of a nearer surface.
+    pub fn in_box_closed(positions: &[Vec3], triangles: &[[u32; 3]], closed: &[[u32; 3]], cell: f32, lo: Vec3, hi: Vec3) -> Result<Field, String> {
         if triangles.is_empty() || cell <= 0.0 {
             return Err("a field needs triangles and a positive cell size".into());
         }
@@ -121,8 +130,15 @@ impl Field {
                 }
             }
         }
+        let winding = row_winding(positions, closed, cell, lo, dims);
         let mut values = vec![0.0f32; count];
         for x in 0..count {
+            if let Some(inside) = winding[x] {
+                values[x] = if inside { -dist[x] } else { dist[x] };
+                if dist[x].is_finite() {
+                    continue;
+                }
+            }
             let i = x % dims[0];
             let j = (x / dims[0]) % dims[1];
             let k = x / (dims[0] * dims[1]);
@@ -177,4 +193,57 @@ impl Field {
         );
         g.try_normalize().unwrap_or(Vec3::Y)
     }
+}
+
+fn row_winding(positions: &[Vec3], triangles: &[[u32; 3]], cell: f32, lo: Vec3, dims: [usize; 3]) -> Vec<Option<bool>> {
+    let rows = dims[1] * dims[2];
+    let mut hits: Vec<Vec<(f32, i32)>> = vec![Vec::new(); rows];
+    for tri in triangles {
+        let [a, b, c] = tri.map(|v| positions[v as usize]);
+        let n = (b - a).cross(c - a);
+        if n.x.abs() < 1e-14 {
+            continue;
+        }
+        let s = if n.x < 0.0 { 1 } else { -1 };
+        let edge = |p: Vec3, q: Vec3, y: f32, z: f32| (q.y - p.y) * (z - p.z) - (q.z - p.z) * (y - p.y);
+        let span = |k: usize| {
+            let (mn, mx) = (a[k].min(b[k]).min(c[k]), a[k].max(b[k]).max(c[k]));
+            let from = ((mn - lo[k]) / cell).ceil().max(0.0) as usize;
+            let to = (((mx - lo[k]) / cell).floor().max(-1.0) + 1.0) as usize;
+            from..to.min(dims[k])
+        };
+        for k in span(2) {
+            let z = lo.z + k as f32 * cell;
+            for j in span(1) {
+                let y = lo.y + j as f32 * cell;
+                let (e0, e1, e2) = (edge(b, c, y, z), edge(c, a, y, z), edge(a, b, y, z));
+                let all_pos = e0 >= 0.0 && e1 >= 0.0 && e2 >= 0.0;
+                let all_neg = e0 <= 0.0 && e1 <= 0.0 && e2 <= 0.0;
+                let total = e0 + e1 + e2;
+                if !(all_pos || all_neg) || total.abs() < 1e-20 {
+                    continue;
+                }
+                let x = (a.x * e0 + b.x * e1 + c.x * e2) / total;
+                hits[k * dims[1] + j].push((x, s));
+            }
+        }
+    }
+    let mut out = vec![None; rows * dims[0]];
+    for (r, row) in hits.iter_mut().enumerate() {
+        if row.iter().map(|h| h.1).sum::<i32>() != 0 {
+            continue;
+        }
+        row.sort_by(|p, q| p.0.total_cmp(&q.0));
+        let mut w = 0;
+        let mut next = 0;
+        for i in 0..dims[0] {
+            let x = lo.x + i as f32 * cell;
+            while next < row.len() && row[next].0 < x {
+                w += row[next].1;
+                next += 1;
+            }
+            out[r * dims[0] + i] = Some(w > 0);
+        }
+    }
+    out
 }

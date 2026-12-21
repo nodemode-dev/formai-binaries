@@ -6,6 +6,8 @@ use crate::pigment::GREY;
 use crate::rng::{hash, Rng};
 use crate::scalp::{closest_on_triangle, Scalp};
 
+const CHEEK_REACH: f32 = 1.4;
+
 /// How fibres are generated: points per fibre, the share of each guide's followers made (a level of detail,
 /// 0 to 1), and whether the guides themselves are added as fibres.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -234,7 +236,9 @@ pub fn fibres(groom: &Groom, scalp: Option<&Scalp>, opts: &FibreOptions) -> Fibr
 
 /// The fibres of `groom` grown on `head`'s scalp, then kept off the eyes and out of the head and the upper body:
 /// points in front of the face between the temples, from 4 mm under the brow line to below the chin, move toward
-/// the nearer temple (a fringe above the brows stays), then every point after the root is pushed out of both
+/// the nearer temple (a fringe above the brows stays) and back to 2.5 cm behind the eyes, as do points beside the
+/// face out to 1.4 temple widths, so hair falls beside the face and not before it seen from the side; then every
+/// point after the root is pushed out of both
 /// distance fields to 1.5 mm, keeping each span's length, so interpolated and clumped fibres rest on the head,
 /// shoulders and back as their guides do.
 pub fn fibres_on(groom: &Groom, head: &crate::head::Head, opts: &FibreOptions) -> Fibres {
@@ -245,13 +249,18 @@ pub fn fibres_on(groom: &Groom, head: &crate::head::Head, opts: &FibreOptions) -
     let front = 0.5 * (a.eye[0][2] + a.eye[1][2]) - 0.025;
     let brow = 0.5 * (a.brow[0][1] + a.brow[1][1]) - 0.004;
     for p in f.points.iter_mut() {
-        if p[2] < front || p[1] > brow || p[1] < a.chin[1] - 0.03 || p[0].abs() >= temple {
+        if p[2] < front || p[1] > brow || p[1] < a.chin[1] - 0.03 || p[0].abs() >= CHEEK_REACH * temple {
             continue;
         }
         let depth = ((p[2] - front) / 0.005).clamp(0.0, 1.0) * ((brow - p[1]) / 0.008).clamp(0.0, 1.0);
-        let side = if p[0] >= 0.0 { 1.0 } else { -1.0 };
-        p[0] += (side * temple - p[0]) * depth;
+        let beside = ((CHEEK_REACH * temple - p[0].abs()) / ((CHEEK_REACH - 1.0) * temple)).clamp(0.0, 1.0);
+        if p[0].abs() < temple {
+            let side = if p[0] >= 0.0 { 1.0 } else { -1.0 };
+            p[0] += (side * temple - p[0]) * depth;
+        }
+        let aside = ((p[0].abs() / temple - 0.8) / 0.2).clamp(0.0, 1.0);
+        p[2] -= (p[2] - front) * depth * beside * aside;
     }
-    f.refit(&crate::edit::Context { field: Some(&head.field), body: Some(&head.body), capsules: &[] });
+    f.refit(&crate::edit::Context { field: Some(&head.whole), body: Some(&head.body), capsules: &[] });
     f
 }
