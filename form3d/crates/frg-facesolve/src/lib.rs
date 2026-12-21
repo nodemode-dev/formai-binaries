@@ -4,6 +4,7 @@
 //! face, eye joints and the eye motion channels.
 
 mod controls;
+mod eyelids;
 mod fair;
 mod fairing;
 mod head;
@@ -14,6 +15,7 @@ mod precision;
 mod rig;
 
 pub use controls::{capture_schemes, controls, from_capture, mirror_control, pose, pose_names, Control};
+pub use eyelids::{EyeOpening, EyeSeat, BAND_SHRINK, LID_CLEARANCE_MM};
 pub use jaw::{JawEdit, JawMotion, JawRig, JAW_LIMITS};
 pub use rig::{FaceInput, FaceRig};
 
