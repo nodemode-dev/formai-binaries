@@ -50,6 +50,7 @@ TEXT = ("README.md", "NOTICE.md", "LICENSE", "gnm.json")
 RELEASES = "https://github.com/nodemode-dev/formai-binaries/releases/download"
 CHECKED = ("version", "asset", "sha256", "files")
 LANDMARKS = "gnm/shape/data/landmarks/head_sparse_68.txt"
+TONGUE = "licences/Medina-tongue-MIT.txt"
 DECODERS = ("gnm/shape/data/semantic_sampler/identity_decoder_model.npz", "gnm/shape/data/semantic_sampler/expression_decoder_model.npz")
 
 sys.path.insert(0, str(HERE))
@@ -156,7 +157,8 @@ def notes(version: str, asset: str, digest: str, models: list[str]) -> str:
         "",
         "Google's GNM Head v4.0 for form3d's `frg-gnm`, as F3GNM files: " + ", ".join(f"`gnm/{m}.f3gnm`" for m in models) + ".",
         "The weights, the landmark set and the semantic sampler decoders are Apache-2.0 (Google LLC), converted here without",
-        "quantization; the licence and the statement of changes are in `NOTICE.md` and `licences/GNM-LICENSE.txt`.",
+        "quantization; the tongue was adapted by Google from tongue meshes Copyright (c) 2022 Salvador Medina (MIT). The",
+        "licences and the statement of changes are in `NOTICE.md` and `licences/`.",
         "",
         f"An app downloads `{RELEASES}/form3d-gnm-{version}/{asset}`,",
         f"checks its SHA-256 against the record it carries (`{digest}`), unpacks the folder",
@@ -185,6 +187,8 @@ def main() -> int:
     licence = spec["code"]["licence_file"]
     if files.get(licence["copy"]) != got[f"code:{licence['path']}"].read_bytes():
         raise SystemExit(f"form3d-gnm cannot be packed: {licence['copy']} is not the GNM repository's {licence['path']}")
+    if b"Copyright (c) 2022 Salvador Medina" not in files.get(TONGUE, b""):
+        raise SystemExit(f"form3d-gnm cannot be packed: {TONGUE} does not carry the tongue meshes' MIT licence")
     models = {}
     for name, row in sorted(spec["models"].items()):
         source = {
@@ -219,7 +223,7 @@ def main() -> int:
             "weights": {k: spec["weights"][k] for k in ("name", "repository", "revision", "licence")} | {"files": {n: {"url": r["url"], "sha256": r["sha256"]} for n, r in spec["weights"]["files"].items()}},
             "code": {k: spec["code"][k] for k in ("name", "repository", "commit", "licence")} | {"files": {n: {"url": r["url"], "sha256": r["sha256"]} for n, r in spec["code"]["files"].items()}},
         },
-        "licences": {"gnm/*.f3gnm": "Apache-2.0 (Google LLC), NOTICE.md and licences/GNM-LICENSE.txt", "README.md, NOTICE.md, gnm.json": "Apache-2.0 (LICENSE), Copyright 2026 NodeAgentc, Inc."},
+        "licences": {"gnm/*.f3gnm": "Apache-2.0 (Copyright 2026 Google LLC), NOTICE.md and licences/GNM-LICENSE.txt", "gnm/*.f3gnm, the tongue": "MIT (Copyright (c) 2022 Salvador Medina, tongue animation meshes adapted by Google), licences/Medina-tongue-MIT.txt", "README.md, NOTICE.md, gnm.json": "Apache-2.0 (LICENSE), Copyright 2026 NodeAgentc, Inc."},
         "source": {
             "repository": "nodemode-dev/formai-binaries",
             "path": FOLDER,

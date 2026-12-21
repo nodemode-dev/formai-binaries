@@ -271,7 +271,9 @@ def convert(weights: Path, landmark_file: Path, name: str, source: dict, identit
     duv = [quvs[8 * k + 2 * c + a] for k in range(q) for c in (0, 1, 2) for a in (0, 1)] + [quvs[8 * k + 2 * c + a] for k in range(q) for c in (2, 3, 0) for a in (0, 1)]
     if list(tuvs) != duv:
         raise SystemExit(f"{weights.name}: the triangle texture coordinates do not follow the quad corners")
-    pose = npz.values("pose_correctives_regressor")
+    nonzero = sum(1 for x in npz.values("pose_correctives_regressor") if x != 0.0)
+    if nonzero:
+        raise SystemExit(f"{weights.name}: {nonzero} pose corrective values are not zero; leaving them out would change the model and applying them is claimed by live patents (frg-gnm's HASHOUT log), so this needs the owner's decision")
     joint_names = npz.strings("joint_names")
     parents = list(npz.values("joint_parent_indices", (j,)))
     mirror = npz.values("mirror_indices", (v,))
@@ -295,7 +297,7 @@ def convert(weights: Path, landmark_file: Path, name: str, source: dict, identit
         "groups": npz.strings("vertex_group_names"),
         "rotation_frame": "world_aligned",
         "landmarks": {"head_sparse_68": lm_count},
-        "pose_correctives": {"published_nonzero": sum(1 for x in pose if x != 0.0), "carried": False},
+        "pose_correctives": {"published_nonzero": nonzero, "carried": False},
         "left_out": LEFT_OUT,
         "source": source,
     }

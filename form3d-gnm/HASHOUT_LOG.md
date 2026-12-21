@@ -10,18 +10,25 @@ form3d-gnm/
 ├── convert.py           upstream files to F3GNM, standard library only
 ├── pack.py              fetch, check, convert, pack, record
 ├── records/             form3d-gnm-<version>.json
-├── licences/            the GNM repository's licence file, byte for byte
+├── licences/            the GNM repository's licence file, byte for byte, and the tongue meshes' MIT licence
 ├── LICENSE, NOTICE.md, README.md, CHANGELOG.md, HASHOUT_LOG.md
 ```
 
 ## Table of contents
 
-- the pack as a whole · why a separate data pack; the sources and their licence; patents
-- convert.py · no quantization; sparse runs and signed zeros; derived triangles; what is refused
+- the pack as a whole · the tongue's MIT licensor and adults (0.1.1); why a separate data pack; the sources and their licence; patents
+- convert.py · no quantization; sparse runs and signed zeros; derived triangles; a regressor that is not zero stops it (0.1.1); what is refused
 - pack.py · text from git, data from checked upstream files; Hugging Face and GitHub addresses
 - gnm.json · pinned revision and commit, not latest
 
 ## the pack as a whole
+
+### the tongue's MIT licensor; adults (0.1.1)
+- refers-to: NOTICE.md; licences/Medina-tongue-MIT.txt; pack.py :: TONGUE, the record's licences
+- kind: fix
+- logged: v0.1.1 · 2026-12-21
+
+An independent review read GNM's LICENSE file to its end: after the Apache-2.0 text, "Third-Party Component Licenses" says the tongue animation meshes were adapted from work by Salvador Medina under the MIT License. 0.1.0 carried that file whole, so the text did travel, but nothing we wrote named him. Now NOTICE names him beside Google, the MIT text is a file of its own (its words checked against the upstream file), the record's licences have a row for the tongue, the release notes say it, and `pack.py` refuses to pack without it. The same review asked about ages: the technical report gives no youngest age, and GNM's own evaluation cards (`gmr_head_v4_0.md`, `glr_head_v4_0.md`, `openxr_expression_mapper.md` at the pinned commit) group subjects as 13-19, 20-35, 36-55 and 56+, so the space includes teenagers' faces. The data stays whole (frg-gnm must evaluate GNM exactly); the limit is in frg-gnm, and NOTICE and README say so. 0.1.0 was never published; 0.1.1 is the first release.
 
 ### why a separate data pack
 - refers-to: README.md; ../form3d/crates/frg-gnm
@@ -66,6 +73,13 @@ Each component keeps the runs of vertices it moves. The first conversion kept ev
 - logged: v0.1.0 · 2026-12-21
 
 GNM publishes both quads and triangles. Found on the data: the triangles are every quad's corners (0, 1, 2), then every quad's (2, 3, 0), and the triangle texture coordinates follow the same rule. The converter checks both equalities on every file and stops if a later file breaks them, so frg-gnm derives exactly GNM's triangles.
+
+### a pose corrective regressor that is not zero stops the conversion (0.1.1)
+- refers-to: convert.py :: convert
+- kind: fix
+- logged: v0.1.1 · 2026-12-21
+
+The converter counted the regressor's non-zero values into META and went on. Both v4.0 files have none, but a later release with real values would have lost them silently. Dropping them changes the model and applying them is what the patents claim, so that is the owner's decision: the converter now stops and says so.
 
 ### what is refused
 - refers-to: convert.py :: convert, Npy

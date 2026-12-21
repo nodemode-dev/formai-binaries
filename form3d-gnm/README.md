@@ -1,6 +1,6 @@
 # form3d-gnm
 
-Google's GNM Head v4.0 for the Form apps: a high-fidelity statistical 3D model of the human head (skin, eyeballs, teeth, gums and tongue) with identity and expression bases, four joints, texture coordinates, mesh components, vertex groups, landmarks and the semantic samplers, converted into F3GNM files for form3d's `frg-gnm` (form3d 0.17.0 or later). The weights and the code they come with are Apache-2.0 (Google LLC). It is data, not code, and it does not go inside the form3d source archive or inside any app's installer: an app downloads it when the user wants a GNM head, checks it against the SHA-256 record it carries, and by installing it the user receives the files under their licence (`NOTICE.md`).
+Google's GNM Head v4.0 for the Form apps: a high-fidelity statistical 3D model of the human head (skin, eyeballs, teeth, gums and tongue) with identity and expression bases, four joints, texture coordinates, mesh components, vertex groups, landmarks and the semantic samplers, converted into F3GNM files for form3d's `frg-gnm` (form3d 0.17.0 or later). The weights and the code they come with are Apache-2.0 (Google LLC); the tongue was adapted by Google from Salvador Medina's MIT-licensed tongue meshes. It is data, not code, and it does not go inside the form3d source archive or inside any app's installer: an app downloads it when the user wants a GNM head, checks it against the SHA-256 record it carries, and by installing it the user receives the files under their licences (`NOTICE.md`).
 
 Git holds only text: the converter, the pack script, the list of upstream files with their SHA-256 (`gnm.json`), the licence and the notice. The archive lives on the [releases](https://github.com/nodemode-dev/formai-binaries/releases) page under the tag `form3d-gnm-<version>`. A published tag is never replaced.
 
@@ -22,6 +22,7 @@ form3d-gnm-<version>/
   NOTICE.md                   the licence, the attribution and every change made to the upstream data
   LICENSE                     Apache-2.0, for the pack's own text
   licences/GNM-LICENSE.txt    the GNM repository's licence file, byte for byte
+  licences/Medina-tongue-MIT.txt   the MIT licence of the tongue meshes Google adapted (Salvador Medina)
   gnm.json                    the upstream files the data came from, with their SHA-256
   README.md
 ```
@@ -52,7 +53,11 @@ Little-endian: `F3GNM\0`, a format number (1), a section table, then 4-byte alig
 
 ## Not carried
 
-GNM's pose corrective regressor (zero in v4.0, and its method is claimed by live patents; frg-gnm's HASHOUT log), the triangle arrays (derived from the quads by GNM's split, checked equal), GNM's prediction models and the LiteRT expression mapper. GNM's model card notes that its data uses binary gender labels and four broad demographic groups, which do not represent every identity or population; the identity sampler's classes are those labels.
+GNM's pose corrective regressor (zero in v4.0, and its method is claimed by live patents; frg-gnm's HASHOUT log; the converter stops if a later release has a value that is not zero), the triangle arrays (derived from the quads by GNM's split, checked equal), GNM's prediction models and the LiteRT expression mapper. GNM's model card notes that its data uses binary gender labels and four broad demographic groups, which do not represent every identity or population; the identity sampler's classes are those labels.
+
+## Adults only
+
+GNM states no youngest age for the people it learned from, and its predictors' evaluation cards group subjects from 13 years up. form3d makes no person under 18, so `frg-gnm` evaluates only identities with adult facial proportions and has no age control; its README gives the range. The data here is the whole published basis; a program that reads it without `frg-gnm` must hold its own limit.
 
 ## The record
 

@@ -3,7 +3,7 @@
 form3d-gnm
 Copyright 2026 NodeAgentc, Inc.
 
-This archive holds Google's GNM Head v4.0 for form3d's `frg-gnm`, converted from Google's published files. The text files of the pack (`README.md`, `NOTICE.md`, `gnm.json`) and the conversion tool that made the data (`convert.py` in nodemode-dev/formai-binaries) are licensed under the Apache License, Version 2.0 (`LICENSE`). Installing this pack is optional: an app downloads it when the user asks for a GNM head, and the files come to the user under the licence below.
+This archive holds Google's GNM Head v4.0 for form3d's `frg-gnm`, converted from Google's published files. The text files of the pack (`README.md`, `NOTICE.md`, `gnm.json`) and the conversion tool that made the data (`convert.py` in nodemode-dev/formai-binaries) are licensed under the Apache License, Version 2.0 (`LICENSE`). Installing this pack is optional: an app downloads it when the user asks for a GNM head, and the files come to the user under the licences below.
 
 ## GNM Head v4.0
 
@@ -16,6 +16,12 @@ This archive holds Google's GNM Head v4.0 for form3d's `frg-gnm`, converted from
     Copyright 2026 Google LLC
     Licensed under the Apache License, Version 2.0 (licences/GNM-LICENSE.txt, the LICENSE file of the GNM repository).
 
+The tongue in both files (its mesh and the expression components that move it) was adapted by Google from tongue animation meshes by Salvador Medina, as the "Third-Party Component Licenses" part of the GNM repository's LICENSE file states:
+
+    Tongue animation meshes
+    Copyright (c) 2022 Salvador Medina
+    Licensed under the MIT License (licences/Medina-tongue-MIT.txt, the full text; also at the end of licences/GNM-LICENSE.txt).
+
 Neither upstream source carries a NOTICE file. Please cite the technical report when you use the model: S. Ploumpis et al., "GNM Head: A Generative aNthropometric Model of the human head", 2026, arXiv:2607.23687.
 
 Changes made by NodeAgentc, Inc. (Apache-2.0, section 4(b)):
@@ -27,7 +33,7 @@ Changes made by NodeAgentc, Inc. (Apache-2.0, section 4(b)):
 - the landmark text and the two decoders (kernels, biases, activations, latent and condition sizes) are stored in binary sections of the files; the decoders only in `gnm-head.f3gnm`, the variant they were trained for;
 - added by NodeAgentc, Inc.: the META section (names, counts, the source with its hashes, and what was left out).
 
-The model was learned from Google's database of 3D scans. Its model card notes that the training data uses binary gender categories and four broad demographic groups that do not represent every gender identity or the full diversity of the world's population.
+The model was learned from Google's database of 3D scans. Its model card notes that the training data uses binary gender categories and four broad demographic groups that do not represent every gender identity or the full diversity of the world's population. GNM publishes no youngest age for its scans, and its predictors' evaluation cards group subjects from 13 years up, so its identity space can reach faces that do not read as adult. form3d makes no person under 18: `frg-gnm` keeps every identity it evaluates within a stated range of adult facial proportions and offers no age control (its README, "Adults only"). A program that reads these files itself must hold its own limit.
 
 ## Not used
 
