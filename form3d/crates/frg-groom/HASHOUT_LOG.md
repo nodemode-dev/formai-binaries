@@ -31,6 +31,8 @@ frg-groom/
 - src/edit.rs · records rather than commands; units of the records; each edit's meaning; refit
 - src/fibre.rs · followers in the guide's frame; curl (the GroomLab-style lock curl and its licence check); taper and colour
 - src/pigment.rs · the absorption coefficients and where they come from
+- src/brow.rs · the brow chart; hairs and their binding; ribbons
+- src/lash.rs · lid lines from the opening or a fitted curve; cards; coverage maps
 - what is not there yet
 
 ## the crate as a whole
@@ -244,6 +246,52 @@ Spec 5.1's taper: radius = width times radius scale times thickness times (1 - 0
 - logged: v0.10.0 · 2026-12-21
 
 Fibre colour from melanin amount, redness and dye (spec 4.5 for lashes, used for all hair). The absorption per unit concentration of eumelanin (0.419, 0.697, 1.37) and pheomelanin (0.187, 0.4, 1.05) are the published values of d'Eon, Francois, Hill, Letteri and Aubry, "An Energy-Conserving Hair Reflectance Model" (EGSR 2011), used the same way in PBRT's hair model: measured physical constants, not code. Our mapping: total concentration 8 m^2 for melanin m, split by redness; the dye adds -1.6 a ln(dye colour). The preview colour is the transmittance through a depth of 1.6 times 0.92, tuned so 0.25 reads blond, 0.55 brown and 0.9 near black; a renderer takes `concentrations()` and `absorption()` instead.
+
+## src/brow.rs
+
+### the brow chart
+- refers-to: src/brow.rs :: BrowStyle
+- kind: decision
+- logged: v0.10.0 · 2026-12-21
+
+Spec 4.5: brows are individual hairs from guide fields per side in a neutral skin millimetre frame. Our chart per side: u lateral (millimetres from the eye marker's vertical line, mirrored for the right), v up from the brow marker's height. A style is three points (inner end, arch peak, tail) joined by a centripetal Catmull-Rom spline, a thickness at each (the last fifth tapering further), hairs per square millimetre, hair length and angle at the inner end, body and tail, lift off the skin, bend back to it and jitter. Upper rows lie flatter and lower rows rise more (14 degrees per unit across), the herringbone of a real brow. Constants of the 12 library styles are ours, read off renders on both heads; about 200 to 560 hairs per brow.
+
+### hairs and their binding
+- refers-to: src/brow.rs :: Frontal, BrowStyle::grow
+- kind: decision
+- logged: v0.10.0 · 2026-12-21
+
+Spec 4.5: bound orthographically to the forehead triangles. `Frontal` finds the frontmost head skin triangle under a head-frame (x, y) looking down -z, prefiltered to the brow's box, and gives the point, its triangle and barycentric weights (the binding) and the skin normal. Each hair leaves the skin along the chart angle in the skin's tangent plane, lifted, and bends back toward the skin, kept 0.2 mm off it by the head field; checked on all 12 styles on both heads with no hair point inside the skin.
+
+### ribbons
+- refers-to: src/brow.rs :: Ribbons
+- kind: rationale
+- logged: v0.10.0 · 2026-12-21
+
+Each hair is a strip facing the skin normal (so it reads from the front), width tapering as 1 - t^1.5 to nothing at the tip, alpha from 0.95 at the root to 0.35 at the tip as vertex alpha, the pigment's colour as vertex colour. Lash cards use the same type.
+
+## src/lash.rs
+
+### lid lines from the opening or a fitted curve
+- refers-to: src/lash.rs :: lids
+- kind: decision
+- logged: v0.10.0 · 2026-12-21
+
+Spec 4.5: lash cards from the head. The two bases differ: MPFB2's skin opens into the eye socket (about 30 mm deep), MHR's is closed over the eyes. A depth map of the head skin from the front (0.5 mm cells, 44 by 30 mm round the eye marker) marks cells more than 6 mm behind the window's median depth; the opening is the connected region of such cells nearest the eye marker, accepted only if it does not reach the window's edge and spans 0.3 to 0.75 of the distance between the eyes (an earlier test without these took the sloping sides of the face for a 152 mm lid). Its top and bottom edges column by column are the lid margins. Where there is no opening, an almond curve about the eye marker sized from the distance between the eyes (half-width 0.22, upper height 0.07, lower 0.055, a slight outer lift) is laid on the skin. Both are smoothed and resampled to 24 points from the inner corner. Results: MPFB2 from its opening, 22 mm wide (the corners are shallower than the depth test); MHR from the curve, 28 mm.
+
+### cards
+- refers-to: src/lash.rs :: LashStyle::card
+- kind: decision
+- logged: v0.10.0 · 2026-12-21
+
+A strip of quads along each lid line, five rows from the margin outward, leaning a little outward toward the outer corner and curling up (down for the lower lid) by the style's curl profile; its height at each point is the style's length profile there. Texture coordinates: u along the lid, v from root to tip, upper lashes in the top half of the map and lower lashes in the bottom half.
+
+### coverage maps
+- refers-to: src/lash.rs :: LashStyle::coverage
+- kind: decision
+- logged: v0.10.0 · 2026-12-21
+
+Spec 4.5: coverage maps generated per style with a seed and two profiles. Each lash is a tapered stroke drawn with an antialiased disc from its root on the band's lid edge to its tip, its length 65 to 100 % of the band, leaning outward toward the outer corner, and every few lashes (3 to 7 by the clump value) pulled toward a shared clump tip. The map is RGBA8: the lash colour from the pigment in RGB, coverage in A. 512 by 128 by default; coverage 7 to 17 % across the library.
 
 ## what is not there yet
 - refers-to: frg-groom
