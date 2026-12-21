@@ -229,7 +229,9 @@ form3d-vision packs), and `frg-motion`, clips, retargeting with full-body IK
 and a procedural idle (since 0.13.0, with the Rocketbox clips in the
 form3d-motion pack), and `form3d-export`, rigged, animation and game GLB, OBJ,
 CSV and Alembic hair exports, with skin, eye, toon, hair and studio light
-previews in `form3d-view` (since 0.14.0). It holds no
+previews in `form3d-view` (since 0.14.0), with MHR's opening mouth, external
+loads on body tissue and Alembic grooms in the public groom attribute
+convention added and round 4's engine parity fixes made in 0.15.0. It holds no
 C code and no build script; only `form3d-view` does I/O, to the GPU. It is source, not a build,
 and it is published like formvector: the tag `form3d-<version>` carries
 `form3d-<version>.tar`, uncompressed (one top folder `form3d-<version>/` with

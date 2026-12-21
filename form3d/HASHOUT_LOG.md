@@ -59,6 +59,21 @@ form3d/
 - crates/form3d-view · the example's measured body and sculpted face; the example's bodies; which presentation path and why; wgpu 30 and its features; skinning only through frg-drive; the shading; picking; uniforms and uploads; what is not there yet
 - crates/form3d-view/HASHOUT_LOG.md (new, 0.14.0 on) · the version and dependencies; the rendering patent check (US 7,536,047 B2, US 8,515,157 B2, US 9,142,055 B1, US 12,033,274 B2); per-vertex colour and the scene-keyed cache; skin, eye and toon shading; fibres as strips; toon outlines; studio lights
 - crates/form3d-export · why a new crate and its name; the GLB container; the character as skeleton and parts; the rigged GLB (palettes, morphs, the pose, inverse binds, readers of application attributes); the animation GLB; the game skeleton and its names; OBJ and CSV; hair curves and the Alembic writer; the groom join (curves, lock cards, brows, lashes); materials and PNG; the mouth; patents (its own `crates/form3d-export/HASHOUT_LOG.md`)
+- crates/frg-facesolve/HASHOUT_LOG.md · 0.15.0: the mask factor, masked handles and the precision record (P-001 to P-004, P-025)
+- crates/frg-weights/HASHOUT_LOG.md · 0.15.0: the fallback joint and coordinate checks (P-005, P-006); one-influence faces need no factorisation (P-007)
+- crates/frg-pose/HASHOUT_LOG.md · 0.15.0: live mirrored edits and the near Euler branch (P-008, P-009); skinned sole points and the foot lock (P-010)
+- crates/frg-layers/HASHOUT_LOG.md · 0.15.0: contact by skin overlap at sampled stations, capped moves (P-011), with a renewed patent search
+- crates/frg-body/HASHOUT_LOG.md · 0.15.0: rest offsets close what the global values cannot (P-015)
+- crates/frg-motion/HASHOUT_LOG.md · 0.15.0: ground checks and the planted variant (P-012, P-013)
+- crates/frg-measure/HASHOUT_LOG.md · 0.15.0: variables at their limits during the solve (P-014)
+- crates/frg-face/HASHOUT_LOG.md · 0.15.0: lid_relax fades out in a blink (P-017)
+- crates/frg-tissue/HASHOUT_LOG.md · 0.15.0: sanity limits on a registration (P-027); an external load input, one way, and the garment-fit patent US 11,675,935 B2
+- crates/frg-photofit/HASHOUT_LOG.md · 0.15.0: the pose fit refuses a head behind the camera (P-027)
+- crates/frg-mouth/HASHOUT_LOG.md · 0.15.0: MHR's mouth opens (the band and the bag); teeth seated inside the skin of every expression; no lingual relief (P-026)
+- crates/frg-dna/HASHOUT_LOG.md · 0.15.0: the export's wording
+- crates/form3d-export/HASHOUT_LOG.md · 0.15.0: the groom attribute convention (P-022)
+- crates/form3d-view/HASHOUT_LOG.md · 0.15.0: square corners and a lift in pixels (S-formshot-009)
+- crates/frg-hairsim/HASHOUT_LOG.md · 0.15.0: porting settings (P-025)
 - Cargo.toml · wgpu in the table; the pack's version in workspace metadata
 - Cargo.lock · wgpu's packages added, FormRig's pins kept; versions pinned to FormRig's
 - pack.py · widened for wgpu; what it refuses; a reproducible archive from a commit
