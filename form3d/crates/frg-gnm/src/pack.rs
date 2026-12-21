@@ -3,6 +3,9 @@ use std::collections::BTreeMap;
 use glam::{DMat3, DVec3};
 use serde::Deserialize;
 
+use crate::adult::AdultPoints;
+use crate::mesh::GROUP_THRESHOLD;
+
 pub const MAGIC: &[u8; 6] = b"F3GNM\0";
 pub const FORMAT: u16 = 1;
 
@@ -10,21 +13,34 @@ pub const FORMAT: u16 = 1;
 /// runs cover, in order, in metres.
 #[derive(Debug, Clone, Default)]
 pub struct Component {
-    pub runs: Vec<(u32, u32)>,
-    pub deltas: Vec<[f32; 3]>,
+    pub(crate) runs: Vec<(u32, u32)>,
+    pub(crate) deltas: Vec<[f32; 3]>,
 }
 
 impl Component {
-    /// Adds `weight` times this component into `out` (one entry per vertex).
+    /// Adds `weight` times this component into `out` (one entry per vertex; vertices past its end are skipped).
     pub fn add_to(&self, out: &mut [DVec3], weight: f64) {
         let mut k = 0usize;
         for (first, count) in &self.runs {
-            for v in *first..*first + *count {
-                let d = self.deltas[k];
-                out[v as usize] += DVec3::new(d[0] as f64, d[1] as f64, d[2] as f64) * weight;
-                k += 1;
+            let (at, n) = (*first as usize, *count as usize);
+            let run = self.deltas.get(k..k + n).unwrap_or(&[]);
+            for (o, d) in out.iter_mut().skip(at).zip(run) {
+                *o += DVec3::new(d[0] as f64, d[1] as f64, d[2] as f64) * weight;
             }
+            k += n;
         }
+    }
+
+    /// The delta at one vertex, if the component moves it.
+    pub fn at(&self, vertex: u32) -> Option<[f32; 3]> {
+        let mut k = 0usize;
+        for (first, count) in &self.runs {
+            if vertex >= *first && vertex - *first < *count {
+                return self.deltas.get(k + (vertex - *first) as usize).copied();
+            }
+            k += *count as usize;
+        }
+        None
     }
 
     /// Every (vertex, delta) pair the component holds, in vertex order.
@@ -45,21 +61,26 @@ impl Component {
 /// Rows of a sparse matrix over the vertices: per row, its vertices and values.
 #[derive(Debug, Clone, Default)]
 pub struct Rows {
-    pub starts: Vec<u32>,
-    pub index: Vec<u32>,
-    pub values: Vec<f32>,
+    pub(crate) starts: Vec<u32>,
+    pub(crate) index: Vec<u32>,
+    pub(crate) values: Vec<f32>,
 }
 
 impl Rows {
+    /// A row's (vertex, value) pairs; empty for a row there is not.
     pub fn row(&self, r: usize) -> impl Iterator<Item = (u32, f32)> + '_ {
-        let (a, b) = (self.starts[r] as usize, self.starts[r + 1] as usize);
-        self.index[a..b].iter().copied().zip(self.values[a..b].iter().copied())
+        let span = self.starts.get(r).zip(self.starts.get(r + 1)).map_or(0..0, |(a, b)| *a as usize..*b as usize);
+        let (index, values) = (self.index.get(span.clone()).unwrap_or(&[]), self.values.get(span).unwrap_or(&[]));
+        index.iter().copied().zip(values.iter().copied())
     }
 
     pub fn rows(&self) -> usize {
         self.starts.len().saturating_sub(1)
     }
 }
+
+// The decoder below is a Rust port of the dense decoder in GNM's semantic_sampler.py, Copyright 2026 Google LLC,
+// Apache-2.0, changed (rewritten in Rust, lengths checked); see NOTICE.md.
 
 /// A dense layer of a semantic sampler decoder: `inputs` by `outputs` kernel (row-major, input rows), bias, and
 /// whether a ReLU follows.
@@ -94,7 +115,7 @@ impl Decoder {
                 if *xi == 0.0 {
                     continue;
                 }
-                let row = &layer.kernel[i * layer.outputs..(i + 1) * layer.outputs];
+                let row = layer.kernel.chunks_exact(layer.outputs.max(1)).nth(i).ok_or("the decoder's layers do not chain")?;
                 for (o, k) in y.iter_mut().zip(row) {
                     *o += xi * k;
                 }
@@ -167,6 +188,11 @@ pub struct GnmModel {
     pub(crate) identity_decoder: Option<Decoder>,
     pub(crate) expression_decoder: Option<Decoder>,
     pub(crate) group_index: BTreeMap<String, usize>,
+    pub(crate) adult: AdultPoints,
+}
+
+fn product(factors: &[usize]) -> Result<usize, String> {
+    factors.iter().try_fold(1usize, |a, b| a.checked_mul(*b)).ok_or_else(|| "F3GNM count overflows".into())
 }
 
 struct Reader<'a> {
@@ -240,17 +266,17 @@ fn basis(data: &[u8], what: &'static str, vertices: usize, expected: usize) -> R
     if n != expected {
         return Err(format!("F3GNM {what} has {n} components, META names {expected}"));
     }
-    let mut out = Vec::with_capacity(n);
+    let mut out = Vec::new();
     for _ in 0..n {
         let runs = r.u32()? as usize;
         let count = r.u32()? as usize;
-        let pairs = r.u32s(runs * 2)?;
+        let pairs = r.u32s(product(&[runs, 2])?)?;
         let runs: Vec<(u32, u32)> = pairs.as_chunks::<2>().0.iter().map(|p| (p[0], p[1])).collect();
-        let covered: usize = runs.iter().map(|(_, c)| *c as usize).sum();
-        if covered != count || runs.iter().any(|(f, c)| (*f as usize).saturating_add(*c as usize) > vertices) {
+        let covered = runs.iter().try_fold(0usize, |a, (_, c)| a.checked_add(*c as usize));
+        if covered != Some(count) || runs.iter().any(|(f, c)| (*f as usize).saturating_add(*c as usize) > vertices) {
             return Err(format!("F3GNM {what} has a run outside the mesh"));
         }
-        let values = r.f32s(count * 3)?;
+        let values = r.f32s(product(&[count, 3])?)?;
         out.push(Component { runs, deltas: values.as_chunks::<3>().0.to_vec() });
     }
     r.done()?;
@@ -278,8 +304,8 @@ fn decoder(data: &[u8], what: &'static str, outputs: usize) -> Result<Decoder, S
     let latent = r.u32()? as usize;
     let condition = r.u32()? as usize;
     let count = r.u32()? as usize;
-    let mut width = latent + condition;
-    let mut layers = Vec::with_capacity(count);
+    let mut width = latent.checked_add(condition).ok_or("F3GNM count overflows")?;
+    let mut layers = Vec::new();
     for _ in 0..count {
         let inputs = r.u32()? as usize;
         let out = r.u32()? as usize;
@@ -287,7 +313,7 @@ fn decoder(data: &[u8], what: &'static str, outputs: usize) -> Result<Decoder, S
         if inputs != width || act > 1 {
             return Err(format!("F3GNM {what} has a layer that does not chain"));
         }
-        let kernel = r.f32s(inputs * out)?;
+        let kernel = r.f32s(product(&[inputs, out])?)?;
         let bias = r.f32s(out)?;
         layers.push(Layer { inputs, outputs: out, relu: act == 1, kernel, bias });
         width = out;
@@ -313,16 +339,16 @@ impl GnmModel {
         }
         let (v, j, q) = (meta.vertices, meta.joints.len(), meta.quads);
         let (ni, ne, ng) = (meta.identity_names.len(), meta.expression_names.len(), meta.groups.len());
-        let f = |tag: &[u8; 4], what: &'static str, n: usize| -> Result<Vec<f32>, String> {
+        let f = |tag: &[u8; 4], what: &'static str, size: &[usize]| -> Result<Vec<f32>, String> {
             let mut r = Reader { data: get(tag)?, at: 0, what };
-            let out = r.f32s(n)?;
+            let out = r.f32s(product(size)?)?;
             r.done()?;
             Ok(out)
         };
         let vec3 = |x: &[f32]| x.as_chunks::<3>().0.iter().map(|c| DVec3::new(c[0] as f64, c[1] as f64, c[2] as f64)).collect::<Vec<_>>();
-        let template = vec3(&f(b"TMPL", "TMPL", v * 3)?);
-        let joint_template = vec3(&f(b"JTMP", "JTMP", j * 3)?);
-        let bone: Vec<DMat3> = f(b"BONE", "BONE", j * 9)?.as_chunks::<9>().0.iter().map(|m| DMat3::from_cols_array(&[m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]].map(|x| x as f64))).collect();
+        let template = vec3(&f(b"TMPL", "TMPL", &[v, 3])?);
+        let joint_template = vec3(&f(b"JTMP", "JTMP", &[j, 3])?);
+        let bone: Vec<DMat3> = f(b"BONE", "BONE", &[j, 9])?.as_chunks::<9>().0.iter().map(|m| DMat3::from_cols_array(&[m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]].map(|x| x as f64))).collect();
         let mut pr = Reader { data: get(b"JPAR")?, at: 0, what: "JPAR" };
         let par = pr.i32s(j)?;
         pr.done()?;
@@ -338,9 +364,9 @@ impl GnmModel {
             return Err("F3GNM META joints and JPAR disagree".into());
         }
         let identity = basis(get(b"IDVB")?, "IDVB", v, ni)?;
-        let joint_identity: Vec<[f32; 3]> = f(b"IDJB", "IDJB", ni * j * 3)?.as_chunks::<3>().0.to_vec();
+        let joint_identity: Vec<[f32; 3]> = f(b"IDJB", "IDJB", &[ni, j, 3])?.as_chunks::<3>().0.to_vec();
         let expression = basis(get(b"EXPB")?, "EXPB", v, ne)?;
-        let skin_dense = f(b"SKIN", "SKIN", j * v)?;
+        let skin_dense = f(b"SKIN", "SKIN", &[j, v])?;
         let mut skin: Vec<Vec<(u16, f32)>> = vec![Vec::new(); v];
         for jj in 0..j {
             for (vv, slot) in skin.iter_mut().enumerate() {
@@ -352,12 +378,12 @@ impl GnmModel {
         }
         let regressor = rows(get(b"JREG")?, "JREG", j, v)?;
         let mut qr = Reader { data: get(b"QUAD")?, at: 0, what: "QUAD" };
-        let quads: Vec<[u32; 4]> = qr.u32s(q * 4)?.as_chunks::<4>().0.to_vec();
+        let quads: Vec<[u32; 4]> = qr.u32s(product(&[q, 4])?)?.as_chunks::<4>().0.to_vec();
         qr.done()?;
         if quads.iter().flatten().any(|x| *x as usize >= v) {
             return Err("F3GNM quads name a vertex outside the mesh".into());
         }
-        let quad_uvs: Vec<[[f32; 2]; 4]> = f(b"QUVS", "QUVS", q * 8)?.as_chunks::<8>().0.iter().map(|c| [[c[0], c[1]], [c[2], c[3]], [c[4], c[5]], [c[6], c[7]]]).collect();
+        let quad_uvs: Vec<[[f32; 2]; 4]> = f(b"QUVS", "QUVS", &[q, 8])?.as_chunks::<8>().0.iter().map(|c| [[c[0], c[1]], [c[2], c[3]], [c[4], c[5]], [c[6], c[7]]]).collect();
         let group_rows = rows(get(b"GRPS")?, "GRPS", ng, v)?;
         let mut mr = Reader { data: get(b"MIRR")?, at: 0, what: "MIRR" };
         let mirror = mr.u32s(v)?;
@@ -374,10 +400,13 @@ impl GnmModel {
         if li.iter().any(|x| *x as usize >= v) {
             return Err("F3GNM landmarks name a vertex outside the mesh".into());
         }
-        let landmarks68 = (0..count).map(|k| [(li[3 * k], lw[3 * k]), (li[3 * k + 1], lw[3 * k + 1]), (li[3 * k + 2], lw[3 * k + 2])]).collect();
+        let landmarks68: Vec<[(u32, f32); 3]> = (0..count).map(|k| [(li[3 * k], lw[3 * k]), (li[3 * k + 1], lw[3 * k + 1]), (li[3 * k + 2], lw[3 * k + 2])]).collect();
         let identity_decoder = s.get(b"DECI").map(|d| decoder(d, "DECI", ni)).transpose()?;
         let expression_decoder = s.get(b"DECE").map(|d| decoder(d, "DECE", ne)).transpose()?;
-        let group_index = meta.groups.iter().enumerate().map(|(k, n)| (n.clone(), k)).collect();
+        let group_index: BTreeMap<String, usize> = meta.groups.iter().enumerate().map(|(k, n)| (n.clone(), k)).collect();
+        let outer = *group_index.get("skin_exterior").ok_or("F3GNM has no skin_exterior group")?;
+        let crown = group_rows.row(outer).filter(|(_, w)| *w > GROUP_THRESHOLD).map(|(x, _)| x).max_by(|a, b| template[*a as usize].y.total_cmp(&template[*b as usize].y)).ok_or("F3GNM's skin_exterior group is empty")?;
+        let adult = AdultPoints::new(&template, &identity, &landmarks68, crown)?;
         Ok(GnmModel {
             name: meta.name,
             variant: meta.variant,
@@ -406,6 +435,7 @@ impl GnmModel {
             identity_decoder,
             expression_decoder,
             group_index,
+            adult,
         })
     }
 
@@ -462,14 +492,18 @@ impl GnmModel {
         self.expression.get(k)
     }
 
-    /// The skinning influences of one vertex: (joint, weight) with every non-zero weight.
+    /// The skinning influences of one vertex: (joint, weight) with every non-zero weight; none for a vertex the model
+    /// does not have.
     pub fn influences(&self, vertex: usize) -> &[(u16, f32)] {
-        &self.skin[vertex]
+        self.skin.get(vertex).map_or(&[], |s| s.as_slice())
     }
 
-    /// The skinning weight of every vertex for one joint.
+    /// The skinning weight of every vertex for one joint; empty for a joint the model does not have.
     pub fn skin_weights(&self, joint: usize) -> &[f32] {
         let v = self.vertex_count();
+        if joint >= self.joint_count() {
+            return &[];
+        }
         &self.skin_dense[joint * v..(joint + 1) * v]
     }
 

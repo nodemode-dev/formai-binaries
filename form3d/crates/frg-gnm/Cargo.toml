@@ -11,6 +11,7 @@ publish.workspace = true
 frg-body.workspace = true
 frg-face.workspace = true
 frg-facesolve.workspace = true
+frg-mouth.workspace = true
 glam.workspace = true
 serde.workspace = true
 serde_json.workspace = true

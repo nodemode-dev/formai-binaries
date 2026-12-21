@@ -27,4 +27,8 @@ The GNM repository carries no NOTICE file. What was ported, rewritten in Rust by
 - `src/pack.rs` and `src/sampler.rs`: the dense ReLU decoder of `gnm/shape/semantic_sampler.py`, its class labels and the blend of class weights; the latent draw is our own seeded generator.
 - `src/openxr.rs`: the regularised least-squares conversion of `gnm/shape/conversion/openxr/openxr_to_pca/expression_basis_conversion.py` and the group selection of `openxr_to_pca_converter.py`, computed in double precision from sparse bases.
 
-The model data (GNM Head v4.0 weights, the head_sparse_68 landmarks and the sampler decoders, Apache-2.0, Google LLC) is not in this crate: it ships in the form3d-gnm data pack with its own notice.
+The model data (GNM Head v4.0 weights, the head_sparse_68 landmarks and the sampler decoders, Apache-2.0, Google LLC) is not in this crate: it ships in the form3d-gnm data pack with its own notice. That model's tongue, which `src/mouth.rs` draws, was adapted by Google from tongue animation meshes by Salvador Medina, which the GNM repository's LICENSE file licenses under the MIT License:
+
+    Copyright (c) 2022 Salvador Medina
+
+The full MIT text travels with the data (`licences/Medina-tongue-MIT.txt` in form3d-gnm). An app that offers the GNM head names both in its About panel: "GNM Head, Copyright 2026 Google LLC, Apache-2.0; tongue adapted from meshes Copyright (c) 2022 Salvador Medina, MIT".

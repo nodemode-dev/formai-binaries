@@ -1,6 +1,6 @@
 # frg-gnm
 
-Google's GNM Head v4.0 (Apache-2.0, Google LLC) in form3d: a high-fidelity statistical model of the human head with skin, eyeballs, teeth, gums and tongue. The crate reads the F3GNM files of the form3d-gnm data pack, evaluates identity, expression, joint rotations and translation exactly as GNM's own reference does, and joins a GNM head onto an MHR or MPFB2 body from `frg-body`. Library code only: bytes in, values out, no I/O, no clock, no threads, so it builds and runs on `wasm32-unknown-unknown`. Its code includes parts ported from GNM's Python code (Apache-2.0; `NOTICE`). Apache-2.0, Copyright 2026 NodeAgentc, Inc.
+Google's GNM Head v4.0 (Apache-2.0, Google LLC) in form3d: a high-fidelity statistical model of the human head with skin, eyeballs, teeth, gums and tongue. The crate reads the F3GNM files of the form3d-gnm data pack, evaluates identity, expression, joint rotations and translation exactly as GNM's own reference does, and joins a GNM head onto an MHR or MPFB2 body from `frg-body`. Library code only: bytes in, values out, no I/O, no clock, no threads, so it builds and runs on `wasm32-unknown-unknown`. Its code includes parts ported from GNM's Python code (Apache-2.0; `NOTICE.md`), and the model's tongue was adapted by Google from Salvador Medina's MIT-licensed meshes. Apache-2.0, Copyright 2026 NodeAgentc, Inc.
 
 ## Data
 
@@ -10,7 +10,15 @@ The model is not inside the crate: an app downloads the form3d-gnm pack (`formai
 
 `GnmModel::evaluate(&Params)`: the template plus the identity and expression bases, the bind-pose joints from the joint identity basis, forward kinematics from axis-angle rotations (Rodrigues' formula with GNM's 1e-8 floor; the root's translation added), and GNM's linear blend skinning. `Evaluated` holds the posed vertices, area-weighted normals, the bind pose, the bind-pose joints and each joint's world transform. `evaluate_with` adds rest-space offsets (a sculpted layer) before skinning. GNM's pose corrective regressor is not applied and not carried: it is zero in v4.0 and the method is claimed by live patents (`HASHOUT_LOG.md`).
 
-Checked against GNM's own NumPy backend at commit 84f17b6 on 24 random parameter sets per variant (identity and expression drawn from a unit normal, every joint turned up to 0.35 rad on each axis, translation up to 15 cm): the largest vertex difference is 3.0e-8 m and the largest landmark difference 4.4e-8 m, float rounding.
+Checked against GNM's own NumPy backend at commit 84f17b6 on 24 random parameter sets per variant (identity and expression drawn from a unit normal, every joint turned up to 0.35 rad on each axis, translation up to 15 cm): the largest vertex difference is 3.0e-8 m and the largest landmark difference 4.4e-8 m, float rounding. (Five of those 48 random identities lie outside the adult range below and are refused now.)
+
+## Adults only
+
+form3d makes no person under 18. GNM publishes no youngest age for the people it learned from and measures itself on subjects from 13 years up, so its identity space reaches faces that are not adult. This crate keeps every head to adult proportions:
+
+- The range: six facial proportions that growth changes (the eye line's height and the face's height over the head's, the face's height, the eye's width, the nose's length and projection over the face's width; `ADULT_MEASURES`). None may lie more than 2 spreads (standard deviations of GNM's identity space) toward a child's from GNM's mean face, and their average no more than 0.75. `adult_score` gives the numbers.
+- `evaluate` and `evaluate_with` refuse an identity outside it. `adult_identity` brings one inside: every coefficient to -3..3, then the whole identity toward the mean face only as far as needed. Pass sliders and stored identities through it before evaluating; sculpting (`GnmFace::identity`), the identity sampler and frg-photofit's `fit_gnm` already do.
+- There is no age control, and an app must not add or label one, nor describe a GNM head as a minor. Proportions cannot part a 16 year old from an 18 year old: names, texts and textures around the head are the app's to keep adult.
 
 ## What else it gives
 
@@ -23,9 +31,10 @@ Checked against GNM's own NumPy backend at commit 84f17b6 on 24 random parameter
 | `landmarks`, `landmark_weights` | GNM's head_sparse_68 landmarks (68 barycentric points) |
 | `mirror_indices` | the vertex on the other side, as GNM publishes it |
 | `expression_names`, `is_openxr`, `OpenXrToHead` | the 68 OpenXR names directly on the OpenXR head, and GNM's least-squares conversion from them to the full head's 383 coefficients (equal to GNM's converter to 1e-4 mm on 20 random weight sets) |
-| `IdentitySampler`, `ExpressionSampler`, `Normal` | GNM's semantic sampler decoders (identity from gender and ethnicity classes or blends, expression from 20 classes or blends) with a seeded latent draw (equal to GNM's decoders to 5e-6 on the same latents) |
+| `IdentitySampler`, `ExpressionSampler`, `Normal` | GNM's semantic sampler decoders (identity from gender and ethnicity classes or blends, expression from 20 classes or blends) with a seeded latent draw (equal to GNM's decoders to 5e-6 on the same latents; about 1 identity in 36 is drawn toward the mean to stay in the adult range) |
 | `markers`, `face`, `GnmFace` | our 23 face markers on GNM and a `frg_facesolve::Face` (face mask, markers, GNM's 170 head identity components as the basis) for marker sculpting and the precision layer; `GnmFace::identity` places the solved coefficients |
-| `GnmRig` | frg-facesolve's 72 named face controls through form3d's table onto the OpenXR expressions (66 drive GNM; nostril flare and narrow and the nasolabial fold have no OpenXR shape), the OpenXR names directly, the gaze on GNM's eye joints, the eye motion generator's channels |
+| `GnmRig` | frg-facesolve's 72 named face controls through form3d's table onto the OpenXR expressions (66 drive GNM; nostril flare and narrow and the nasolabial fold have no OpenXR shape: a pose that asks for them applies without them, and `undriven` names what it lost, as with `smile` and `anger`), the OpenXR names directly, the gaze on GNM's eye joints, the eye motion generator's channels |
+| `GnmMouth`, `TeethSource` | GNM's own teeth with their gums and its tongue, drawn in place of frg-mouth's procedural dentition when the head is GNM: `meshes(&positions)` as frg-mouth meshes, `tints(..)` their vertex colours from frg-mouth's looks |
 | `GnmHead`, `AttachOptions`, `Joined` | a GNM head joined onto an MHR or MPFB2 body's neck (below) |
 
 ## A GNM head on a body
@@ -35,7 +44,7 @@ Checked against GNM's own NumPy backend at commit 84f17b6 on 24 random parameter
 ```rust
 let gnm = frg_gnm::GnmModel::from_bytes(&gnm_bytes)?;
 let body_model = frg_body::BodyModel::from_bytes(&body_bytes)?;
-let params = frg_gnm::Params { identity, ..Default::default() };
+let params = frg_gnm::Params { identity: gnm.adult_identity(&sliders), ..Default::default() };
 let head = frg_gnm::GnmHead::fit(&body_model, &shape, &options, &gnm, &params, &Default::default())?;
 let rig = frg_gnm::GnmRig::head(&gnm, &openxr_gnm)?;
 let face = rig.params(&params.identity, &face_input)?;           // controls, gaze

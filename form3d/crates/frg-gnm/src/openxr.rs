@@ -4,6 +4,9 @@ use frg_facesolve::Cholesky;
 
 use crate::pack::GnmModel;
 
+// The conversion in this file is a Rust port of GNM's conversion/openxr/openxr_to_pca, Copyright 2026 Google LLC,
+// Apache-2.0, changed (rewritten in Rust, double precision, sparse bases); see NOTICE.md.
+
 /// GNM's regularisation for the OpenXR to full-head conversion.
 pub const OPENXR_LAMBDA: f64 = 1e-4;
 

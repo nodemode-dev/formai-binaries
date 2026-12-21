@@ -45,17 +45,7 @@ frg-mouth/
 - src/follow.rs · the mouth follows the face controls (S-formrig-012); patents (0.16.0)
 - src/opening.rs · MHR's mouth opens: the band where the lips part and the mouth bag (0.15.0)
 - src/place.rs · teeth seated inside the skin of every expression (0.15.0); no lingual relief (P-026); the face rig's jaw drives the lower arch; the mouth frame in a head; the jaw and the ride; the first lip contour; why frg-body and frg-facesolve
-- src/gnm.rs · GNM's own teeth when the head is GNM (0.17.0)
 - the crate as a whole · what is not there yet
-
-## src/gnm.rs
-
-### GNM's own teeth when the head is GNM
-- refers-to: src/gnm.rs :: TeethSource, GnmMouth, GnmPart; ../frg-gnm
-- kind: decision
-- logged: v0.17.0 · 2026-12-21
-
-GNM's head comes with its own upper and lower teeth and gums and its tongue, statistical models of real dentitions (80 teeth identity components) moved by its expression basis: `jaw_drop` at 0.9 takes the lower arch 14 mm down and leaves the upper still, the tongue shapes move the tongue. Placing the procedural dentition in a GNM head would mean a second jaw model fighting GNM's, so when the head is GNM the app draws GNM's own parts: `TeethSource::for_head(true)` says which, `GnmMouth` cuts the three components out of GNM's mesh (each with its own compact vertex list and the GNM vertex behind each) and gives frg-mouth meshes at any GNM positions (an evaluation, or a joined head's GNM vertices) and vertex colours from frg-mouth's own `TeethLook`, `GumLook` and `TongueLook` (enamel on GNM's `teeth` group, warming toward the gum by height in the arch, gums and tongue in the same tones as the procedural ones). Nothing is placed or skinned here: the parts ride GNM's evaluation and, joined to a body, the body's head joint (frg-gnm's `GnmHead`). The procedural dentition, its occlusion and `Placement` are unchanged for MHR and MPFB2. Rendered with the jaw open and with the tongue out (`/home/claude/shots5/gnm/face_jaw_teeth_tongue_openxr.png`). Additive (law 7); frg-mouth now depends on frg-gnm (frg-gnm depends on neither frg-mouth nor frg-photofit).
 
 ## the crate as a whole
 

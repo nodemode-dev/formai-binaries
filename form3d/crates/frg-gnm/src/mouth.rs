@@ -1,9 +1,8 @@
-use frg_gnm::GnmModel;
+use frg_mouth::{GumLook, Mesh, TeethLook, TongueLook};
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
-use crate::mesh::Mesh;
-use crate::tint::{GumLook, TeethLook, TongueLook};
+use crate::pack::GnmModel;
 
 /// Whose teeth a head shows: frg-mouth's procedural dentition (MHR and MPFB2 heads), or the GNM head's own teeth,
 /// gums and tongue, which its expression basis and joints already move.
@@ -35,7 +34,8 @@ pub struct GnmPart {
 /// GNM's mouth: the upper and lower teeth with their gums and the tongue, as GNM's own mesh components (Apache-2.0,
 /// from the form3d-gnm pack), drawn in place of the procedural dentition when the head is GNM. The parts ride
 /// GNM's evaluation: its expression basis opens the jaw with the lower teeth and moves the tongue, and a joined
-/// head (`frg_gnm::GnmHead`) carries them on the body's head joint.
+/// head (`GnmHead`) carries them on the body's head joint. GNM's tongue is adapted from Salvador Medina's MIT-licensed
+/// tongue meshes (the pack's NOTICE).
 #[derive(Debug, Clone)]
 pub struct GnmMouth {
     pub upper: GnmPart,
@@ -81,15 +81,25 @@ impl GnmMouth {
     }
 
     /// The three parts as frg-mouth meshes at GNM positions (a GNM evaluation, or a joined head's positions mapped
-    /// back to GNM vertices), in the positions' units.
-    pub fn meshes(&self, positions: &[[f32; 3]]) -> [Mesh; 3] {
-        [Self::mesh(&self.upper, positions), Self::mesh(&self.lower, positions), Self::mesh(&self.tongue, positions)]
+    /// back to GNM vertices; one position per GNM vertex), in the positions' units.
+    pub fn meshes(&self, positions: &[[f32; 3]]) -> Result<[Mesh; 3], String> {
+        self.covers(positions)?;
+        Ok([Self::mesh(&self.upper, positions), Self::mesh(&self.lower, positions), Self::mesh(&self.tongue, positions)])
+    }
+
+    fn covers(&self, positions: &[[f32; 3]]) -> Result<(), String> {
+        let last = [&self.upper, &self.lower, &self.tongue].iter().flat_map(|p| &p.vertices).max().map_or(0, |v| *v as usize + 1);
+        if positions.len() < last || self.teeth.len() < last {
+            return Err(format!("{} positions for a GNM mouth on {} vertices", positions.len(), self.teeth.len()));
+        }
+        Ok(())
     }
 
     /// Vertex colours for the three parts (sRGB bytes with alpha 1), from frg-mouth's looks: enamel on GNM's teeth
     /// group warming toward the gum by height, the gums and the tongue in frg-mouth's tones.
-    pub fn tints(&self, positions: &[[f32; 3]], look: &TeethLook, gum: &GumLook, tongue: &TongueLook) -> [Vec<[u8; 4]>; 3] {
-        let l = look.lightness.clamp(0.0, 1.0);
+    pub fn tints(&self, positions: &[[f32; 3]], look: &TeethLook, gum: &GumLook, tongue: &TongueLook) -> Result<[Vec<[u8; 4]>; 3], String> {
+        self.covers(positions)?;
+        let l =look.lightness.clamp(0.0, 1.0);
         let gain = 0.4 + 0.6 * l;
         let white = Vec3::new(0.86, 0.84, 0.79).lerp(Vec3::new(0.82, 0.64, 0.42), look.yellow.clamp(0.0, 1.0) * 0.6) * gain;
         let neck = Vec3::new(0.72, 0.52, 0.30) * gain;
@@ -113,6 +123,6 @@ impl GnmMouth {
         let tl = 0.45 + 0.55 * tongue.lightness.clamp(0.0, 1.0);
         let base = Vec3::new(0.66, 0.26, 0.27).lerp(Vec3::new(0.70, 0.13, 0.16), tongue.redness.clamp(0.0, 1.0) * 0.6) * tl;
         let t = vec![[encode(base.x), encode(base.y), encode(base.z), 255]; self.tongue.vertices.len()];
-        [arch(&self.upper, true), arch(&self.lower, false), t]
+        Ok([arch(&self.upper, true), arch(&self.lower, false), t])
     }
 }

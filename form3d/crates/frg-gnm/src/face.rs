@@ -12,7 +12,9 @@ use crate::openxr::OpenXrToHead;
 use crate::pack::GnmModel;
 
 const CONTROLS: &str = include_str!("../data/controls.json");
-/// The identity coefficient limit for marker sculpting (GNM's typical range is -3 to 3).
+const MARKER_COUNT: usize = 23;
+/// The furthest any identity coefficient goes in a slider, a sculpt or a fit (GNM's typical range is -3 to 3). Inside
+/// it `GnmModel::adult_identity` also keeps the head's proportions adult.
 pub const IDENTITY_LIMIT: f32 = 3.0;
 /// Height above the neck cut, in metres, where the face mask starts to rise, and over which it reaches 1.
 pub const MASK_START_M: f64 = 0.012;
@@ -24,9 +26,13 @@ struct ControlFile {
     unmapped: Vec<String>,
 }
 
+fn read_table() -> Result<ControlFile, String> {
+    serde_json::from_str(CONTROLS).map_err(|e| format!("frg-gnm's control table cannot be read: {e}"))
+}
+
 fn table() -> &'static ControlFile {
     static TABLE: OnceLock<ControlFile> = OnceLock::new();
-    TABLE.get_or_init(|| serde_json::from_str(CONTROLS).unwrap_or(ControlFile { controls: BTreeMap::new(), unmapped: Vec::new() }))
+    TABLE.get_or_init(|| read_table().unwrap_or(ControlFile { controls: BTreeMap::new(), unmapped: Vec::new() }))
 }
 
 /// Each frg-facesolve face control as weights on the OpenXR-named GNM expressions (form3d's table).
@@ -59,7 +65,7 @@ impl GnmModel {
         let p = self.template();
         let at = |v: u32| Vec3::from(p[v as usize]);
         let skin: Vec<(u32, Vec3)> = self.group_vertices(&["skin_exterior"])?.into_iter().map(|v| (v, at(v))).collect();
-        let lm: Vec<Vec3> = self.landmarks(&p).into_iter().map(Vec3::from).collect();
+        let lm: Vec<Vec3> = self.landmarks(&p)?.into_iter().map(Vec3::from).collect();
         if lm.len() != 68 {
             return Err("GNM's head_sparse_68 landmarks are missing".into());
         }
@@ -111,6 +117,9 @@ impl GnmModel {
             push(format!("{name}_l"), v, &mut out);
             push(format!("{name}_r"), self.mirror[v as usize], &mut out);
         }
+        if out.len() != MARKER_COUNT {
+            return Err(format!("{} of the {MARKER_COUNT} face markers have a vertex of their own on this GNM head", out.len()));
+        }
         Ok(out)
     }
 
@@ -156,15 +165,16 @@ pub struct GnmFace {
 }
 
 impl GnmFace {
-    /// GNM identity coefficients with the marker solve's coefficients added to `base` (missing values are zero).
-    pub fn identity(&self, base: &[f32], coefficients: &[f32], dim: usize) -> Vec<f32> {
-        let mut out: Vec<f32> = (0..dim).map(|k| base.get(k).copied().unwrap_or(0.0)).collect();
+    /// GNM identity coefficients with the marker solve's coefficients added to `base` (missing values are zero),
+    /// brought inside the adult range (`GnmModel::adult_identity`).
+    pub fn identity(&self, model: &GnmModel, base: &[f32], coefficients: &[f32]) -> Vec<f32> {
+        let mut out: Vec<f32> = (0..model.identity_dim()).map(|k| base.get(k).copied().unwrap_or(0.0)).collect();
         for (k, c) in self.identity.iter().zip(coefficients) {
-            if *k < dim {
-                out[*k] += *c;
+            if let Some(o) = out.get_mut(*k) {
+                *o += *c;
             }
         }
-        out
+        model.adult_identity(&out)
     }
 
     /// The marker solve's starting coefficients for GNM identity coefficients.
@@ -206,6 +216,7 @@ impl GnmRig {
     }
 
     fn build(model: &GnmModel, names: &[String], convert: Option<OpenXrToHead>) -> Result<GnmRig, String> {
+        read_table()?;
         let by_name: BTreeMap<&str, usize> = names.iter().enumerate().map(|(k, n)| (n.as_str(), k)).collect();
         let mut controls = Vec::new();
         let mut index = BTreeMap::new();
@@ -224,9 +235,7 @@ impl GnmRig {
         self.controls.iter().filter(|(_, t)| !t.is_empty()).map(|(id, _)| id.as_str()).collect()
     }
 
-    /// OpenXR weights (in the OpenXR head's order) of control values: opposed pairs net out, each control is
-    /// clamped to 0..1 and adds its terms. An unknown id, or a non-zero control this rig cannot drive, is an error.
-    pub fn openxr_weights(&self, controls: &BTreeMap<String, f32>) -> Result<Vec<f32>, String> {
+    fn values(&self, controls: &BTreeMap<String, f32>) -> Result<Vec<f32>, String> {
         let mut values = vec![0.0f32; self.controls.len()];
         for (id, v) in controls {
             let k = *self.index.get(id).ok_or_else(|| format!("no face control {id}"))?;
@@ -239,20 +248,30 @@ impl GnmRig {
             values[*a] = net.max(0.0);
             values[*b] = (-net).max(0.0);
         }
+        for v in values.iter_mut() {
+            *v = v.clamp(0.0, 1.0);
+        }
+        Ok(values)
+    }
+
+    /// OpenXR weights (in the OpenXR head's order) of control values: opposed pairs net out, each control is
+    /// clamped to 0..1 and adds its terms. A control this rig cannot drive adds nothing (`undriven` names them), so
+    /// every built-in pose of frg-facesolve applies with what GNM has; an unknown id is an error.
+    pub fn openxr_weights(&self, controls: &BTreeMap<String, f32>) -> Result<Vec<f32>, String> {
         let mut out = vec![0.0f32; self.names.len()];
-        for (k, v) in values.iter().enumerate() {
-            let v = v.clamp(0.0, 1.0);
-            if v == 0.0 {
-                continue;
-            }
-            if self.controls[k].1.is_empty() {
-                return Err(format!("GNM has no expression for {}", self.controls[k].0));
-            }
-            for (e, w) in &self.controls[k].1 {
+        for (v, (_, terms)) in self.values(controls)?.iter().zip(&self.controls) {
+            for (e, w) in terms {
                 out[*e] += v * w;
             }
         }
         Ok(out)
+    }
+
+    /// The controls in `controls` that ask for something this rig cannot drive (their value is not zero once opposed
+    /// pairs net out), which `openxr_weights`, `expression` and `params` leave out: what an app tells the user a pose
+    /// lost. frg-facesolve's `smile` loses `fold_deepen`, `anger` loses `nostril_flare`.
+    pub fn undriven(&self, controls: &BTreeMap<String, f32>) -> Result<Vec<&str>, String> {
+        Ok(self.values(controls)?.iter().zip(&self.controls).filter(|(v, (_, terms))| **v > 0.0 && terms.is_empty()).map(|(_, (id, _))| id.as_str()).collect())
     }
 
     /// The model's expression coefficients for OpenXR weights in the OpenXR order.
@@ -274,7 +293,8 @@ impl GnmRig {
         Ok(self.from_openxr(&v))
     }
 
-    /// The model's expression coefficients for control values.
+    /// The model's expression coefficients for control values (controls the rig cannot drive are left out:
+    /// `undriven`).
     pub fn expression(&self, controls: &BTreeMap<String, f32>) -> Result<Vec<f32>, String> {
         Ok(self.from_openxr(&self.openxr_weights(controls)?))
     }
@@ -296,8 +316,8 @@ impl GnmRig {
         out
     }
 
-    /// GNM parameters for a face input: the controls through the rig, the gaze on the eye joints, and `identity`.
-    /// A jaw edit in millimetres or a jaw joint angle is refused (GNM opens its jaw through `jaw_open`).
+    /// GNM parameters for a face input: the controls through the rig (those it cannot drive left out: `undriven`), the
+    /// gaze on the eye joints, and `identity`. A jaw edit in millimetres or a jaw joint angle is refused (GNM opens its jaw through `jaw_open`).
     pub fn params(&self, identity: &[f32], input: &FaceInput) -> Result<Params, String> {
         if !input.jaw.is_zero() || input.jaw_joint_deg != 0.0 {
             return Err("GNM has no jaw joint: open and move its jaw with the jaw controls".into());

@@ -48,6 +48,16 @@ impl Default for AttachOptions {
     }
 }
 
+impl AttachOptions {
+    fn check(&self) -> Result<(), String> {
+        let good = |x: f64, zero: bool| x.is_finite() && (x > 0.0 || (zero && x == 0.0));
+        if good(self.band_m, false) && good(self.seam_m, true) && good(self.remove_radius_m, false) && self.cut_m.is_finite() && self.scale.is_none_or(|s| good(s, false)) {
+            return Ok(());
+        }
+        Err("a GNM head needs a band, a removal radius and a scale above zero, a seam of zero or more and a finite cut height".into())
+    }
+}
+
 /// Where a vertex of a joined mesh comes from.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub enum Source {
@@ -112,6 +122,7 @@ pub struct GnmHead {
     gnm_loop: Vec<u32>,
     parts: Vec<u8>,
     body_vertices: usize,
+    still: [usize; 2],
 }
 
 /// The eigenvector of the largest eigenvalue of a symmetric 4 by 4 matrix, by cyclic Jacobi rotations.
@@ -158,7 +169,7 @@ fn top_eigenvector(mut a: [[f64; 4]; 4]) -> [f64; 4] {
 }
 
 /// The similarity that best maps `src` onto `dst` (least squares): Horn's closed form, the rotation as the
-/// quaternion of the largest eigenvalue of his 4 by 4 matrix (by shifted power iteration), the scale as the ratio
+/// quaternion of the largest eigenvalue of his 4 by 4 matrix (by cyclic Jacobi rotations), the scale as the ratio
 /// of the rotated cross term to the source spread unless it is fixed.
 fn similarity(src: &[DVec3], dst: &[DVec3], fixed: Option<f64>) -> (f64, DQuat, DVec3, f64) {
     let n = src.len() as f64;
@@ -375,6 +386,8 @@ impl GnmHead {
     /// Fits a GNM head with `params` (its identity and the expression it is fitted at; rotations are ignored) onto a
     /// body of `model` with `shape` at its rest pose under `options` (height pin and grounding as the app evaluates).
     pub fn fit(model: &BodyModel, shape: &Shape, options: &Options, gnm: &GnmModel, params: &Params, opts: &AttachOptions) -> Result<GnmHead, String> {
+        opts.check()?;
+        let still = [gnm.joint("neck").ok_or("GNM has no neck joint")?, gnm.joint("head").ok_or("GNM has no head joint")?];
         let rest = model.evaluate(shape, &Pose::default(), options)?;
         let head_joint = *model.role("head").and_then(|r| r.first()).ok_or_else(|| format!("{} has no head joint", model.name))?;
         let body_marks = landmarks(model, &Head::new(model)?)?;
@@ -534,6 +547,7 @@ impl GnmHead {
             gnm_loop: gc_cut.boundary,
             parts,
             body_vertices: body.len(),
+            still,
         };
         head.strip = head.zip(&frame, &body_loop2);
         Ok(head)
@@ -625,8 +639,14 @@ impl GnmHead {
     /// identity (any expression and eye rotations; neck and head rotations zero) into one mesh: the head rides the
     /// body's head joint, the band follows the body's skinned neck surface and the seam loops meet exactly.
     pub fn evaluate(&self, body: &frg_body::Evaluated, gnm: &Evaluated) -> Result<Joined, String> {
-        if body.positions.len() != self.body_vertices {
+        if body.positions.len() != self.body_vertices || body.normals.len() != self.body_vertices {
             return Err("the body evaluation is not of the fitted model".into());
+        }
+        for j in self.still {
+            let (Some(m), Some(at)) = (gnm.transforms.get(j), gnm.joints.get(j)) else { return Err("the GNM evaluation is not of the fitted model".into()) };
+            if !m.abs_diff_eq(Mat4::from_translation(Vec3::from(*at)), 1e-5) {
+                return Err("evaluate GNM with its neck and head rotations and its translation at zero: the body's head joint carries the head".into());
+            }
         }
         let follow = body.joints.get(self.head_joint).ok_or("the body evaluation has no head joint")?.as_dmat4() * self.rest_head.inverse();
         let bp: Vec<DVec3> = body.positions.iter().map(|p| v3(*p)).collect();

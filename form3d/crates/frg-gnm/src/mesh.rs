@@ -4,6 +4,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::pack::GnmModel;
 
+// The group expressions and the UDIM tile table in this file are a Rust port of GNM's gnm_common.py and gnm_udim.py,
+// Copyright 2026 Google LLC, Apache-2.0, changed (rewritten in Rust); see NOTICE.md.
+
 /// GNM's threshold for a vertex to count as inside a vertex group.
 pub const GROUP_THRESHOLD: f32 = 1e-4;
 
@@ -157,8 +160,11 @@ impl GnmModel {
         Ok(self.triangle_uvs().into_iter().zip(self.triangle_tiles()?).map(|(u, t)| u.map(|c| offset(c, t))).collect())
     }
 
-    /// The mesh split at texture seams (UDIM coordinates), for positions and normals from an evaluation.
+    /// The mesh split at texture seams (UDIM coordinates), for positions and normals from an evaluation (one of each
+    /// per GNM vertex).
     pub fn render_mesh(&self, positions: &[[f32; 3]], normals: &[[f32; 3]]) -> Result<RenderMesh, String> {
+        self.covers(positions.len())?;
+        self.covers(normals.len())?;
         let tris = self.triangles();
         let uvs = self.triangle_uvs_udim()?;
         let mut key: BTreeMap<(u32, u32, u32), u32> = BTreeMap::new();
@@ -166,7 +172,7 @@ impl GnmModel {
         for (t, u) in tris.iter().zip(&uvs) {
             for c in 0..3 {
                 let v = t[c];
-                let k = (v, u[c][0].to_bits(), u[c][1].to_bits());
+                let k = (v, (u[c][0] + 0.0).to_bits(), (u[c][1] + 0.0).to_bits());
                 let at = *key.entry(k).or_insert_with(|| {
                     out.positions.push(positions[v as usize]);
                     out.normals.push(normals[v as usize]);

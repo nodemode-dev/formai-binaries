@@ -5,6 +5,10 @@ use crate::pack::GnmModel;
 
 const EPSILON: f64 = 1e-8;
 
+// The evaluation in this file is a Rust port of GNM's gnm_common.py, gnm_xnp.py, gnm_numpy.py and gnm_landmarks.py,
+// Copyright 2026 Google LLC, Apache-2.0, changed (rewritten in Rust, double precision, no pose correctives, the adult
+// range check); see NOTICE.md.
+
 /// GNM's parameters: identity and expression coefficients (missing values are zero), one axis-angle rotation in
 /// radians per joint in the world-aligned frame (neck, head, left eye, right eye; missing joints are zero), and the
 /// root translation in metres.
@@ -58,11 +62,18 @@ impl GnmModel {
         if !finite {
             return Err("a GNM parameter is not finite".into());
         }
-        Ok(())
+        self.check_adult(&p.identity)
+    }
+
+    pub(crate) fn covers(&self, positions: usize) -> Result<(), String> {
+        if positions == self.vertex_count() {
+            return Ok(());
+        }
+        Err(format!("{positions} vertex values for GNM's {} vertices", self.vertex_count()))
     }
 
     /// The bind-pose vertices: template plus the identity and expression bases at the coefficients given.
-    pub fn bind_pose(&self, identity: &[f32], expression: &[f32]) -> Vec<DVec3> {
+    pub(crate) fn bind_pose(&self, identity: &[f32], expression: &[f32]) -> Vec<DVec3> {
         let mut out = self.template.clone();
         for (c, w) in self.identity.iter().zip(identity) {
             if *w != 0.0 {
@@ -78,7 +89,7 @@ impl GnmModel {
     }
 
     /// The bind-pose joints: template joints plus the joint identity basis at the coefficients given.
-    pub fn joints_bind(&self, identity: &[f32]) -> Vec<DVec3> {
+    pub(crate) fn joints_bind(&self, identity: &[f32]) -> Vec<DVec3> {
         let j = self.joint_count();
         let mut out = self.joint_template.clone();
         for (k, w) in identity.iter().enumerate().take(self.identity_dim()) {
@@ -96,7 +107,7 @@ impl GnmModel {
     /// Each joint's posed world transform, by forward kinematics over the bind-pose joints: the root's local
     /// translation is its position plus `translation`, every other joint's is its offset from its parent, and its
     /// local rotation is its axis-angle rotation.
-    pub fn joint_transforms(&self, joints: &[DVec3], rotations: &[[f32; 3]], translation: [f32; 3]) -> Vec<DMat4> {
+    pub(crate) fn joint_transforms(&self, joints: &[DVec3], rotations: &[[f32; 3]], translation: [f32; 3]) -> Vec<DMat4> {
         let mut out: Vec<DMat4> = Vec::with_capacity(joints.len());
         for (k, p) in joints.iter().enumerate() {
             let r = rotations.get(k).map_or(DMat3::IDENTITY, |r| axis_angle([r[0] as f64, r[1] as f64, r[2] as f64]));
@@ -111,7 +122,7 @@ impl GnmModel {
     }
 
     /// GNM's linear blend skinning of bind-pose vertices by posed joint transforms.
-    pub fn skin_vertices(&self, bind: &[DVec3], joints: &[DVec3], transforms: &[DMat4]) -> Vec<DVec3> {
+    pub(crate) fn skin_vertices(&self, bind: &[DVec3], joints: &[DVec3], transforms: &[DMat4]) -> Vec<DVec3> {
         let frames: Vec<(DMat3, DVec3)> = transforms
             .iter()
             .zip(joints)
@@ -137,6 +148,8 @@ impl GnmModel {
 
     /// Evaluates GNM exactly as its reference implementation does: bind pose, bind-pose joints, forward kinematics,
     /// linear blend skinning. No pose correctives (form3d-gnm does not carry them; frg-gnm's HASHOUT log says why).
+    /// An identity outside the adult proportions (`check_adult`) is an error: bring sliders and stored identities
+    /// inside with `adult_identity` first.
     pub fn evaluate(&self, p: &Params) -> Result<Evaluated, String> {
         self.evaluate_with(p, &[])
     }
@@ -154,7 +167,7 @@ impl GnmModel {
         let posed = self.skin_vertices(&bind, &joints, &transforms);
         let positions: Vec<[f32; 3]> = posed.iter().map(|v| v.as_vec3().to_array()).collect();
         Ok(Evaluated {
-            normals: self.normals(&positions),
+            normals: self.normals(&positions)?,
             positions,
             bind: bind.iter().map(|v| v.as_vec3().to_array()).collect(),
             joints: joints.iter().map(|v| v.as_vec3().to_array()).collect(),
@@ -163,8 +176,9 @@ impl GnmModel {
     }
 
     /// Area-weighted unit vertex normals over the triangles, as GNM computes them (a vertex no triangle uses gets
-    /// zero).
-    pub fn normals(&self, positions: &[[f32; 3]]) -> Vec<[f32; 3]> {
+    /// zero). `positions` must hold one per GNM vertex.
+    pub fn normals(&self, positions: &[[f32; 3]]) -> Result<Vec<[f32; 3]>, String> {
+        self.covers(positions.len())?;
         let mut acc = vec![Vec3::ZERO; positions.len()];
         for t in self.triangles() {
             let (a, b, c) = (Vec3::from(positions[t[0] as usize]), Vec3::from(positions[t[1] as usize]), Vec3::from(positions[t[2] as usize]));
@@ -173,15 +187,18 @@ impl GnmModel {
                 acc[v as usize] += n;
             }
         }
-        acc.into_iter().map(|n| (n / n.length().max(1e-8)).to_array()).collect()
+        Ok(acc.into_iter().map(|n| (n / n.length().max(1e-8)).to_array()).collect())
     }
 
     /// The head_sparse_68 landmarks of a set of vertex positions: each a barycentric mix of three vertices.
-    pub fn landmarks(&self, positions: &[[f32; 3]]) -> Vec<[f32; 3]> {
-        self.landmarks68
+    /// `positions` must hold one per GNM vertex.
+    pub fn landmarks(&self, positions: &[[f32; 3]]) -> Result<Vec<[f32; 3]>, String> {
+        self.covers(positions.len())?;
+        Ok(self
+            .landmarks68
             .iter()
             .map(|row| row.iter().fold(Vec3::ZERO, |s, (v, w)| s + Vec3::from(positions[*v as usize]) * *w).to_array())
-            .collect()
+            .collect())
     }
 
     /// The landmark definitions: per landmark, three (vertex, weight) pairs.

@@ -7,6 +7,8 @@ Living context log for `crates/frg-gnm/`. In-code comments stay near zero; the r
 ```text
 crates/frg-gnm/
 ├── src/lib.rs        the public surface
+├── src/adult.rs      the adult range of an identity: six proportions, the check, the pull toward the mean
+├── src/mouth.rs      GNM's own teeth, gums and tongue as frg-mouth meshes with its tints
 ├── src/pack.rs       the F3GNM reader, sparse components, the sampler decoders
 ├── src/eval.rs       bind pose, joints, forward kinematics, skinning, normals, landmarks
 ├── src/mesh.rs       triangles, texture coordinates, UDIM tiles, vertex groups, components, the render mesh
@@ -21,6 +23,9 @@ crates/frg-gnm/
 
 ## Table of contents
 
+- src/adult.rs · adults only: what is known of the ages, the six proportions, the limits, where it is held
+- the crate as a whole · inputs that do not fit are errors (review); the mouth lives here, not in frg-mouth
+- src/mouth.rs · GNM's own teeth when the head is GNM
 - patents · the pose correctives regressor: not applied, not carried
 - src/eval.rs · exactly the reference; how it was checked; what the v4.0 weights do not use
 - src/pack.rs · F3GNM, read whole, no quantization
@@ -30,6 +35,50 @@ crates/frg-gnm/
 - src/face.rs · the markers; the face mask; the basis; the rig table
 - src/attach.rs · the placement; the cut; the band; the seam; posing; the constants
 - what is not there yet
+
+## src/adult.rs
+
+### adults only
+- refers-to: src/adult.rs :: ADULT_MEASURES, ADULT_MEASURE_LIMIT, ADULT_SCORE_LIMIT, GnmModel::adult_score, check_adult, adult_identity, toward_adult; src/eval.rs :: GnmModel::check; src/sampler.rs :: IdentitySampler::decode; src/face.rs :: GnmFace::identity; ../frg-photofit/src/gnm.rs :: fit_gnm
+- kind: decision
+- logged: v0.17.0 · 2026-12-21
+
+The round's rule: no body, preset or slider may produce a person under 18 (frg-body's log, "adults only", holds it for MHR and MPFB2 by an age floor). GNM has no age axis to floor. What is known: the model card and README say nothing of ages; the technical report (arXiv:2607.23687) gives about 5,000 captured people and shows their ages only as a figure, with no youngest age in the text; and GNM's own evaluation cards at the pinned commit group held-out subjects as 13-19, 20-35, 36-55 and 56+. So teenagers are part of what the model is measured on, and its identity space, a Gaussian over proportions, runs on past them: with every coefficient inside the published range of -3 to 3, the worst corner puts the eye line, the face's share of the head and the nose's length 7 to 14 spreads toward a child's. A coefficient limit alone is no protection.
+
+So the limit is on what a face looks like. Growth from child to adult lengthens and deepens the face under a skull that is nearly full size early: a child's eyes sit lower on the head and are wider for the face, the face is short against the head and against its own width, the nose short and flat. `ADULT_MEASURES` is six such proportions on GNM's own landmarks and highest skin vertex, each with its value on GNM's mean face and its spread, one standard deviation of the identity space (from the basis, checked on 4,000 unit-normal identities). Published means for scale (Romanian children, Ogodescu et al., IJERPH 2021, PMC8156684): face height over width 0.75 at 3.5 to 6 years, 0.79 to 0.81 at 10 to 13, 0.81 at 13 to 14.5, against about 0.87 for adults, and nose length over width 0.30 at 3.5 to 5 and 0.35 at 11.5 to 14.5 against about 0.38 (the two adult figures are common anthropometry, not that paper's, and its landmarks are not quite GNM's, so read these as sizes, not limits): as shares of our spreads, a 4 year old is 2.4 and 3 away in those two and a 12 year old about 1.3 and 1.1. An identity is in range when no proportion is more than 2 spreads toward a child's and their mean is at most 0.75. Growth moves them together and adults vary them apart, which is why the mean carries most of the weight: an ordinary adult with large eyes or a short nose passes, a face with a 12 year old's means in all of them does not. GNM's own sampler gives a mean above 0.75 in 111 of 4,000 draws.
+
+Held everywhere an identity enters: `evaluate` and `evaluate_with` refuse one outside (so nothing downstream, joined heads included, can draw it), `adult_identity` brings one inside (coefficients to -3..3, then the whole identity drawn along the line to the mean by the smallest amount that passes, found by bisection), and `GnmFace::identity` (sculpting), `IdentitySampler` and frg-photofit's `fit_gnm` go through it, the fit after every step. The sampler skips the -3..3 step, because the decoder's own coefficients reach 9 and clamping them would change two draws in three. The unchecked steps of the evaluation (`bind_pose`, `joints_bind`, `joint_transforms`, `skin_vertices`) are no longer public. There is no age control, no class or parameter that lowers age, and none may be added.
+
+Checked: the corner of the coefficient box in the child's direction, the steepest direction, six random identities pushed 3.5 spreads along it and the two nearest sampler draws, all after `adult_identity`, rendered front and three-quarter beside the mean face: every one reads as an adult (shots5/gnm/adult-range-extremes.png; from left: the mean, the corner, the steepest direction, the steepest direction the other way; then the six; then the two draws). No proportion there is more than 1.8 spreads from the mean toward a child's. All 4,000 sampler draws evaluate. Limits, honestly: a 16 year old and an 18 year old overlap in every proportion, so no measure of shape can part them; this keeps heads to proportions adults have, and the app's wording and textures must do the rest. A fixed layer sculpted on top (`evaluate_with`'s offsets, at most 20 mm) is not measured, as on the other bases. The spreads and limits are ours and can be tightened; loosening them is the owner's decision.
+
+## the crate as a whole
+
+### inputs that do not fit are errors (review)
+- refers-to: src/eval.rs :: covers, normals, landmarks; src/mesh.rs :: render_mesh; src/geom.rs :: neck_plane; src/pack.rs :: product, Component, Rows; src/attach.rs :: AttachOptions::check, GnmHead::evaluate; src/face.rs :: undriven, markers, read_table; src/mouth.rs :: covers
+- kind: fix
+- logged: v0.17.0 · 2026-12-21
+
+From an independent review. Functions that index arrays the caller supplies (`normals`, `landmarks`, `render_mesh`, `neck_plane`, `GnmMouth::meshes` and `tints`, `fit_gnm`'s points) panicked on a short one; they return errors now, and accessors asked for a vertex or joint there is not give an empty slice. `Component` and `Rows` keep their arrays to themselves, so only the checked reader can make one. The reader multiplies counts read from a file with overflow checks and no longer reserves memory by them, which matters on wasm32. `AttachOptions` with a zero band, a negative radius or a zero scale is refused instead of giving positions that are not numbers. `GnmHead::evaluate` refuses a GNM evaluation whose neck, head or translation moved, which would have turned the head twice. `markers` fails if two markers fall on one vertex, and the rig fails if its control table cannot be read, where both used to go on with less.
+
+Built-in poses: `smile` carries `fold_deepen` and `anger` carries `nostril_flare`, which GNM's OpenXR set has no shape for, and the rig refused the whole pose. It now applies what exists and `GnmRig::undriven` names what a set of controls lost, so an app can say so; an unknown control name is still an error. All 18 poses apply on both heads. The evaluation itself did not change: of the 24 parameter sets per variant that were compared with GNM's own code, those inside the adult range (21 and 22) evaluate bit for bit as they did then.
+
+The files that carry ported code say so at the top (`eval.rs`, `mesh.rs`, `openxr.rs`, `sampler.rs`, and `pack.rs` at the decoder), with Google's copyright and that they were changed, beside the list in NOTICE.md.
+
+### the mouth lives here, not in frg-mouth
+- refers-to: src/mouth.rs; Cargo.toml
+- kind: decision
+- logged: v0.17.0 · 2026-12-21
+
+`GnmMouth` was first written in frg-mouth, which made frg-mouth depend on this crate, so form3d-export and every app that draws teeth built the GNM reader for an optional head. It only needs frg-mouth's mesh and tint types, so it moved here and the arrow turned round: frg-gnm depends on frg-mouth, and frg-mouth is as it was. frg-photofit still depends on this crate for `fit_gnm`; only apps that fit photographs link it.
+
+## src/mouth.rs
+
+### GNM's own teeth when the head is GNM
+- refers-to: src/mouth.rs :: TeethSource, GnmMouth, GnmPart
+- kind: decision
+- logged: v0.17.0 · 2026-12-21
+
+GNM's head comes with its own upper and lower teeth and gums and its tongue, statistical models of real dentitions (80 teeth identity components) moved by its expression basis: `jaw_drop` at 0.9 takes the lower arch 14 mm down and leaves the upper still, the tongue shapes move the tongue. Placing the procedural dentition in a GNM head would mean a second jaw model fighting GNM's, so when the head is GNM the app draws GNM's own parts: `TeethSource::for_head(true)` says which, `GnmMouth` cuts the three components out of GNM's mesh (each with its own compact vertex list and the GNM vertex behind each) and gives frg-mouth meshes at any GNM positions (an evaluation, or a joined head's GNM vertices) and vertex colours from frg-mouth's own `TeethLook`, `GumLook` and `TongueLook` (enamel on GNM's `teeth` group, warming toward the gum by height in the arch, gums and tongue in the same tones as the procedural ones). Nothing is placed or skinned here: the parts ride GNM's evaluation and, joined to a body, the body's head joint (`GnmHead`). Rendered with the jaw open and with the tongue out (shots5/gnm/face_jaw_teeth_tongue_openxr.png). The tongue is adapted from Salvador Medina's MIT-licensed meshes (NOTICE.md).
 
 ## patents
 
@@ -122,7 +171,7 @@ The marker solve's basis is GNM's 170 head identity components (`head_000` on; 1
 - kind: decision
 - logged: v0.17.0 · 2026-12-21
 
-Our 72 controls drive MHR's expression shapes, whose names are the XR_ANDROID_face_tracking set in camel case; GNM's OpenXR head names the same set in snake case. The table is ours, one row per control, generated once from frg-facesolve's `controls.json` by that renaming and checked by hand: 66 controls map one to one; the four `lip_close_*` controls (MHR's `lipsToward_LT` and siblings) share OpenXR's single `lips_toward` at 0.25 each; nostril flare, nostril narrow and the nasolabial fold have no OpenXR shape and are reported by `unmapped_controls` (a non-zero value on them is an error, as on a base without the shape). Sides checked on the data: `eyes_closed_l` acts at x = +0.034, `mouth_left` moves +x 17 mm, so `_l` is the character's left as in frg-facesolve. The five tongue shapes are reached by their OpenXR names directly. Opposed pairs and the eye channel table are frg-facesolve's (read through `opposed_controls` and `eye_channel_controls`, added there for this). On the full head the OpenXR weights go through `OpenXrToHead`; measured for the built-in poses, the full head differs from the OpenXR head by 0.5 to 1.2 mm rms on the skin (at most 9.4 mm, at the lip corners in the smile). The gaze turns GNM's eye joints (yaw about +y, pitch about -x, in the head's rest frame): asked yaw 20 and pitch 10 degrees, the left pupil points at 20.1 and 9.7. `jaw_open` (`jaw_drop` 0.9) moves the lower teeth 15.5 mm (14.1 down) and the upper teeth 0.00 mm. frg-facesolve's millimetre jaw edits need a jaw joint GNM does not have, so `GnmRig::params` refuses a non-zero one.
+Our 72 controls drive MHR's expression shapes, whose names are the XR_ANDROID_face_tracking set in camel case; GNM's OpenXR head names the same set in snake case. The table is ours, one row per control, generated once from frg-facesolve's `controls.json` by that renaming and checked by hand: 66 controls map one to one; the four `lip_close_*` controls (MHR's `lipsToward_LT` and siblings) share OpenXR's single `lips_toward` at 0.25 each; nostril flare, nostril narrow and the nasolabial fold have no OpenXR shape and are reported by `unmapped_controls` (a value on them is left out and named by `undriven`; see "inputs that do not fit" above). Sides checked on the data: `eyes_closed_l` acts at x = +0.034, `mouth_left` moves +x 17 mm, so `_l` is the character's left as in frg-facesolve. The five tongue shapes are reached by their OpenXR names directly. Opposed pairs and the eye channel table are frg-facesolve's (read through `opposed_controls` and `eye_channel_controls`, added there for this). On the full head the OpenXR weights go through `OpenXrToHead`; measured for the built-in poses, the full head differs from the OpenXR head by 0.5 to 1.2 mm rms on the skin (at most 9.4 mm, at the lip corners in the smile). The gaze turns GNM's eye joints (yaw about +y, pitch about -x, in the head's rest frame): asked yaw 20 and pitch 10 degrees, the left pupil points at 20.1 and 9.7. `jaw_open` (`jaw_drop` 0.9) moves the lower teeth 15.5 mm (14.1 down) and the upper teeth 0.00 mm. frg-facesolve's millimetre jaw edits need a jaw joint GNM does not have, so `GnmRig::params` refuses a non-zero one.
 
 ## src/attach.rs
 

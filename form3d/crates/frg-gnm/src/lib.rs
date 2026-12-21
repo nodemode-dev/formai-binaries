@@ -6,20 +6,24 @@
 
 #![forbid(unsafe_code)]
 
+mod adult;
 mod attach;
 mod eval;
 mod face;
 mod geom;
 mod mesh;
+mod mouth;
 mod openxr;
 mod pack;
 mod sampler;
 
+pub use adult::{AdultMeasure, AdultScore, ADULT_MEASURES, ADULT_MEASURE_LIMIT, ADULT_SCORE_LIMIT};
 pub use attach::{AttachOptions, GnmHead, Joined, Source, PART_BODY, PART_SKIN};
 pub use eval::{axis_angle, Evaluated, Params};
 pub use face::{control_openxr, unmapped_controls, GnmFace, GnmRig, IDENTITY_LIMIT, MASK_BAND_M, MASK_START_M};
 pub use geom::{boundary_loops, neck_plane};
 pub use mesh::{RenderMesh, GROUP_THRESHOLD, UDIM_TILES};
+pub use mouth::{GnmMouth, GnmPart, TeethSource};
 pub use openxr::{OpenXrToHead, OPENXR_GROUPS, OPENXR_LAMBDA};
 pub use pack::{Component, Decoder, GnmModel, Layer, Rows, FORMAT, MAGIC};
 pub use sampler::{ExpressionSampler, IdentitySampler, Normal, ETHNICITIES, EXPRESSIONS, GENDERS};

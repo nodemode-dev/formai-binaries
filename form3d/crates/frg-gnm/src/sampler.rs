@@ -2,6 +2,9 @@ use std::collections::BTreeMap;
 
 use crate::pack::{Decoder, GnmModel};
 
+// The decoders' use in this file is a Rust port of GNM's semantic_sampler.py, Copyright 2026 Google LLC, Apache-2.0,
+// changed (rewritten in Rust, a seeded latent draw of our own, the adult range); see NOTICE.md.
+
 /// The identity sampler's gender classes, in the decoder's condition order.
 pub const GENDERS: [&str; 2] = ["female", "male"];
 /// The identity sampler's ethnicity classes, in the decoder's condition order (GNM's own labels).
@@ -75,10 +78,13 @@ fn normalised(weights: &BTreeMap<String, f32>, names: &[&str], what: &str) -> Re
 
 /// GNM's semantic identity sampler (a conditional decoder, Apache-2.0) on the full head: identity coefficients
 /// from a gender and an ethnicity class, or from blends of them. The decoder is GNM's; the latent draw is ours
-/// (seeded), so a seed gives the same identity everywhere but not the same as GNM's NumPy generator.
+/// (seeded), so a seed gives the same identity everywhere but not the same as GNM's NumPy generator. The decoder has
+/// no age condition and form3d offers none; an identity whose proportions leave the adult range (`GnmModel::
+/// check_adult`, about 1 in 36) is drawn toward the mean face until they are back in it, the rest are the decoder's.
 #[derive(Debug, Clone, Copy)]
 pub struct IdentitySampler<'a> {
-    pub decoder: &'a Decoder,
+    decoder: &'a Decoder,
+    model: &'a GnmModel,
 }
 
 impl<'a> IdentitySampler<'a> {
@@ -87,7 +93,7 @@ impl<'a> IdentitySampler<'a> {
         if decoder.condition != GENDERS.len() + ETHNICITIES.len() {
             return Err("the identity sampler's condition is not gender and ethnicity".into());
         }
-        Ok(IdentitySampler { decoder })
+        Ok(IdentitySampler { decoder, model })
     }
 
     /// The identity for an explicit latent vector and class weights (each list normalised as GNM does).
@@ -99,7 +105,7 @@ impl<'a> IdentitySampler<'a> {
         for (k, w) in normalised(ethnicity, &ETHNICITIES, "ethnicity")? {
             condition[GENDERS.len() + k] += w;
         }
-        self.decoder.predict(latent, &condition)
+        Ok(self.model.toward_adult(self.decoder.predict(latent, &condition)?))
     }
 
     /// One identity of a gender and an ethnicity class, from a seeded latent draw.

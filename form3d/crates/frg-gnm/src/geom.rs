@@ -50,7 +50,9 @@ pub fn loop_plane(points: &[DVec3]) -> (DVec3, DVec3) {
 }
 
 /// The neck cut of a GNM head: the plane of the skin's open bottom loop, its normal turned toward the head.
+/// `positions` must hold one per GNM vertex.
 pub fn neck_plane(model: &GnmModel, positions: &[[f32; 3]]) -> Result<(DVec3, DVec3), String> {
+    model.covers(positions.len())?;
     let skin = model.group_triangles(&["skin"])?;
     let loops = boundary_loops(&skin);
     let bottom = loops.iter().max_by_key(|l| l.len()).ok_or("the GNM skin has no open boundary")?;
