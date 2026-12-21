@@ -9,6 +9,9 @@ Living context log for `crates/frg-look`. In-code comments stay near zero; the r
 - src/pigment.rs · the licence check of the spectra; our hemoglobin bands; melanin and baseline laws; two layers by Kubelka-Munk; the gain and its chroma compression; the defaults
 - src/profile.rs · the profile from our own optics, fitted by six Gaussians; the curvature lookup; mean free path for a path tracer
 - src/specular.rs · two GGX lobes under one Fresnel
+- src/regions.rs · anchors instead of a body; what each modifier does to the pigment
+- src/detail.rs · a skin sample on a torus; pores, furrows, flakes and micro relief; cavity and roughness; detail from a photo
+- src/noise.rs, src/image.rs · seeded noise that wraps before it hashes; a small float image
 - src/lib.rs · one clippy lint allowed
 
 ## the crate as a whole
@@ -111,6 +114,68 @@ Spec 6 and the FormShot addendum: convert the six-Gaussian widths to per-channel
 - logged: v0.11.0 · 2026-12-20
 
 Spec 6: a broad skin lobe and a narrow oil lobe sharing one Fresnel from an IOR of 1.25 to 1.65 (default 1.42). The microfacet terms are the published ones form3d-view already uses: GGX (Walter et al. 2007) with alpha = roughness squared, height-correlated Smith visibility (Heitz 2014), Schlick's Fresnel with F0 from the IOR. The lobes are mixed by the oil weight inside one Fresnel factor, which is what "shared Fresnel" means. Our defaults: broad roughness 0.52, oil roughness 0.22, oil weight 0.2; at normal view the specular albedo is about 0.026 (F0 0.030) and it rises to about 0.11 at grazing. `directional_albedo` integrates the lobe over the hemisphere (64 by 64, uniform in cos theta) so a diffuse layer can take one minus it. The mapping to FormShot's OpenPBR fields (broad lobe on `specular_*`, oil on `coat_*` with the same IOR) is in the look record.
+
+## src/regions.rs
+
+### anchors instead of a body
+- refers-to: src/regions.rs :: Anchor, Anchors, Role, evaluate, evaluate_all
+- kind: decision
+- logged: v0.11.0 · 2026-12-20
+
+Regional modifiers need to know where the cheeks, the nose and the elbows are, but frg-look depends on no body crate (see the crate entry). So a region is an anchor: a role, a point in metres and a radius, with a compact (1 - t^2)^2 falloff, plus the body's up and front directions for sun exposure. An app builds the anchors from what it has: on a frg-body body, frg-facesolve's markers give cheek_l and cheek_r, nose_tip, forehead, chin, lip_upper, ear_l and ear_r, and eye_l and eye_r moved down a fifth of the eye spacing give the under-eyes; frg-body's joints give the elbows (lowerarm_*), knees (calf_* on MPFB2) and knuckles (middle_01_*). That mapping, with radii in eye spacings (cheeks 0.75, nose 0.45, forehead 0.9, chin 0.5, upper lip 0.35, ears 0.4, under-eyes 0.32) and joint radii 5, 7 and 4 cm, was checked in scratch on the MPFB2 head and body (rendered and looked at) and is written into the integrator notes for FormCharacter; it is not in the crate.
+
+### what each modifier does to the pigment
+- refers-to: src/regions.rs :: Modifiers, evaluate
+- kind: decision
+- logged: v0.11.0 · 2026-12-20
+
+Every modifier acts on the physical pigment, not on a colour, so it reads right on any skin tone: flush raises blood (x 1 + 1.6 s) and oxygenation on the cheeks, less on the nose and ears; joint redness raises blood (x 1 + 1.2 s) and melanin a little over the elbows, knees and knuckles; under-eye raises blood, lowers oxygenation (the bluish cast of deoxygenated blood), adds a little melanin and thins the epidermis by up to 30 um; mottling modulates blood by 3-octave value noise in space at a scale in metres (3.5 cm by default); sun raises melanin (x 1 + 0.8 s), epidermis (+25 um) and the eumelanin share on surfaces that face up (65 %) or front (35 %); patches are cellular spots in space (one candidate per cell of 9 mm by default, kept with the density probability, radius 18 to 45 % of a cell) that raise melanin up to x 3.5 and shift towards pheomelanin, stronger where the sun reaches. T-zone oil (forehead, nose, chin), sweat (everywhere a little, most on the forehead, upper lip and nose) and fuzz (more on the cheeks, forehead and upper lip) are outputs beside the pigment for the specular and sheen. All constants are ours, chosen on renders of the MPFB2 head and body at default and at full strength. The result is clamped into the pigment ranges.
+
+## src/detail.rs
+
+### a skin sample on a torus
+- refers-to: src/detail.rs :: TileParams, tile, SkinTile, TILE_MM_RANGE
+- kind: decision
+- logged: v0.11.0 · 2026-12-20
+
+Spec 6: a tileable skin sample with a tile width of 40 to 210 mm. Everything is generated on the torus of the tile, so the sample repeats without a seam: lattice and cell coordinates wrap before they are hashed, every directional wave has a whole number of cycles across the tile, and every blur wraps. Checked by eye on a 2 by 2 repeat of the height field: no seam. Height is in millimetres, so the normal map's slope is physical for the tile's size; the normal map is tangent space with x right and y up (an app that wants y down flips green). Defaults are ours: a 40 mm tile at 512 px (0.078 mm per pixel), 110 pores per square cm of 0.11 mm and 0.05 mm deep, furrows 0.75 mm apart and 0.06 mm wide.
+
+### pores, furrows, flakes and micro relief
+- refers-to: src/detail.rs :: pore_field, line_field, dry_field, pore_set, line_set
+- kind: decision
+- logged: v0.11.0 · 2026-12-20
+
+Pores: one candidate per cell of a periodic jittered grid whose spacing follows the density (85 % kept), each an elliptical pit (elongation 1 to 1.8 along a flow angle with up to 17 degrees of jitter, size 0.6 to 1.4 times the pore size, depth with size). Furrows: the first version was two families of warped straight lines at 65 degrees and read as a woven fabric when rendered; skin's furrows form a polygonal network, so the dominant term is now the edges of a periodic cellular field (Worley 1996, F2 - F1, cells about 1.1 furrow spacings, each cell's edges with their own depth), warped by low-frequency periodic noise, with the two directional families kept underneath at 0.6 and 0.4 and broken up along their length. Dryness: raised cell edges and per-cell lift of a finer cellular field (0.32 mm), which also roughens. Micro: 3 octaves of periodic value noise at about 0.2 mm. The pore and line sets are the same fields on their own, so an app can layer them over another sample.
+
+### cavity and roughness
+- refers-to: src/detail.rs :: tile
+- kind: decision
+- logged: v0.11.0 · 2026-12-20
+
+Cavity is how far a texel sits below its neighbourhood: the height minus a wrapped Gaussian blur of radius `cavity_radius_mm` (0.35), divided by 80 % of the pore depth, 1 on open skin and 0 deep in a pit. Roughness is stored as a modulation round 0.5 (dry edges up to +0.35, cavities +0.1) for the renderer to add to the lobe's roughness.
+
+### detail from a photo
+- refers-to: src/detail.rs :: extract, PhotoParams, PhotoDetail
+- kind: decision
+- logged: v0.11.0 · 2026-12-20
+
+Spec 6's detail extraction from a front reference, given as pixels (8-bit sRGB, 3 or 4 channels), so the crate does no file I/O. The log of linear luminance minus the log of its Gaussian low-pass (sigma a 48th of the short side unless given) is multiplicative shading cancelled; normalised by its mean absolute deviation and clamped at 4, it becomes a relative height (dark read as deep, the usual assumption for skin pores and lines under frontal light), scaled to `depth_mm` (0.06) at a deviation of 3. The albedo is the linear colour divided by the low-pass shading relative to its mean. Checked in scratch on a synthetic photo made from a known tile, lit at an angle and multiplied by a strong left-to-right shading ramp: the recovered height correlates 0.905 with the true height and the albedo is flat across the ramp except for the last few pixels at the clamped edge.
+
+## src/noise.rs, src/image.rs
+
+### seeded noise that wraps before it hashes
+- refers-to: src/noise.rs :: hash, Rng, value2, fbm2, value3, fbm3, cells2, cells3
+- kind: decision
+- logged: v0.11.0 · 2026-12-20
+
+Determinism (form3d's rule: seeded, no wall clock) and seamless tiles from one small module. The integer hash uses Wellons's lowbias32 constants (published as public domain); the generator is splitmix64 (Steele, Lea and Flood 2014). Value noise uses the quintic fade and hashes lattice coordinates after wrapping them by the period, so a period of whole cells gives a field with no seam (spec 4.6 says the same for the iris: wrap before hash); each fbm octave doubles both frequency and period. Cellular noise is Worley's, one jittered point per cell, F1, F2 and the nearest cell's hash.
+
+### a small float image
+- refers-to: src/image.rs :: Image, normals_from_height
+- kind: rationale
+- logged: v0.11.0 · 2026-12-20
+
+Generators return float images (rows top to bottom, channels interleaved) and leave encoding to the caller: the crate writes no files (law 4), and the pack's bake example writes PNGs. The blur is separable and either wraps (tiles) or clamps (photos).
 
 ## src/lib.rs
 
