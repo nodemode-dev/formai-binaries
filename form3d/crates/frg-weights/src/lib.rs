@@ -3,6 +3,7 @@ mod edit;
 mod infl;
 mod layers;
 mod ops;
+mod reduce;
 mod shaped;
 mod sparse;
 mod sym;
@@ -13,6 +14,10 @@ mod xfer;
 
 pub mod shape {
     pub use crate::shaped::{FitOptions, FitReport, ShapeInfluence, ShapeWeights, FORMAT, MAGIC, MAX_INFLUENCES};
+}
+
+pub mod four {
+    pub use crate::reduce::{error_of, reduce, reduce_vertex, sample_poses, ReduceOptions, Reduced};
 }
 
 pub mod blend {
