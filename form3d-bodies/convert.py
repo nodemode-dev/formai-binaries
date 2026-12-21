@@ -69,9 +69,38 @@ MPFB_UNITS = 0.1
 MPFB_DATA = "src/mpfb/data"
 MPFB_RACES = ("african", "asian", "caucasian")
 MPFB_GENDERS = ("female", "male")
-MPFB_AGES = ("baby", "child", "young", "old")
+MPFB_AGES = ("child", "young", "old")
 MPFB_MUSCLE = ("minmuscle", "averagemuscle", "maxmuscle")
 MPFB_WEIGHT = ("minweight", "averageweight", "maxweight")
+MPFB_HEIGHT = ("minheight", "maxheight")
+MPFB_PROPORTIONS = ("uncommonproportions", "idealproportions")
+MPFB_CUP = ("mincup", "averagecup", "maxcup")
+MPFB_FIRMNESS = ("minfirmness", "averagefirmness", "maxfirmness")
+MPFB_NEW_AXES = ("height", "proportions", "cupsize", "firmness")
+MPFB_ENDS = {"trans": ("down", "up"), "volume-vert": ("down", "up")}
+MPFB_CONTROLS_03 = (
+    ("torso_depth", "Torso", "torso/torso-scale-depth"),
+    ("torso_width", "Torso", "torso/torso-scale-horiz"),
+    ("torso_length", "Torso", "torso/measure-napetowaist-dist"),
+    ("pectorals", "Torso", "torso/torso-muscle-pectoral"),
+    ("hip_width", "Torso", "hip/hip-scale-horiz"),
+    ("breast_spacing", "Torso", "breast/breast-dist"),
+    ("breast_point", "Torso", "breast/breast-point"),
+    ("breast_height", "Torso", "breast/breast-trans"),
+    ("breast_fullness", "Torso", "breast/breast-volume-vert"),
+    ("forearm_girth_l", "Arms", "arms/l-lowerarm-fat"),
+    ("forearm_girth_r", "Arms", "arms/r-lowerarm-fat"),
+    ("wrist_girth", "Arms", "hands/measure-wrist-circ"),
+    ("hand_scale_l", "Arms", "hands/l-hand-scale"),
+    ("hand_scale_r", "Arms", "hands/r-hand-scale"),
+    ("finger_length_l", "Arms", "hands/l-hand-fingers-length"),
+    ("finger_length_r", "Arms", "hands/r-hand-fingers-length"),
+    ("knee_alignment_l", "Legs", "legs/l-leg-valgus"),
+    ("knee_alignment_r", "Legs", "legs/r-leg-valgus"),
+    ("ankle_girth", "Legs", "feet/measure-ankle-circ"),
+    ("foot_length_l", "Legs", "feet/l-foot-scale-depth"),
+    ("foot_length_r", "Legs", "feet/r-foot-scale-depth"),
+)
 MPFB_CONTROLS = (
     ("shoulders", "Torso", "torso/measure-shoulder-dist"),
     ("bust", "Torso", "torso/measure-bust-circ"),
@@ -520,18 +549,46 @@ def read_target(path: Path) -> dict[int, tuple[float, float, float]]:
 def macro_axes(path: Path) -> dict[str, list[list]]:
     spec = json.loads(path.read_text(encoding="utf-8"))["macrotargets"]
     axes = {}
-    for axis in ("gender", "age", "muscle", "weight"):
+    for axis in ("gender", "age", "muscle", "weight") + MPFB_NEW_AXES:
         parts = spec[axis]["parts"]
         points = [[parts[0]["low"], 0.0]] + [[p["high"], min(1.0, round(p["highest"], 4))] for p in parts]
-        axes[axis] = points
+        axes[axis] = [[label, 0.5 if label == "" or abs(at - 0.5) < 0.001 else at] for label, at in points]
     return axes
+
+
+def ends(stem: str) -> tuple[str, str]:
+    for tail, pair in MPFB_ENDS.items():
+        if stem.endswith("-" + tail):
+            return pair
+    return ("decr", "incr")
+
+
+def corner_families() -> list[tuple[str, str, list[dict[str, str]]]]:
+    out = []
+    for g in MPFB_GENDERS:
+        for a in MPFB_AGES:
+            for m in MPFB_MUSCLE:
+                for w in MPFB_WEIGHT:
+                    base = {"gender": g, "age": a, "muscle": m, "weight": w}
+                    for h in MPFB_HEIGHT:
+                        out.append(("height", f"macrodetails/height/{g}-{a}-{m}-{w}-{h}", [base | {"height": h}]))
+                    for p in MPFB_PROPORTIONS:
+                        out.append(("proportions", f"macrodetails/proportions/{g}-{a}-{m}-{w}-{p}", [base | {"proportions": p}]))
+                    if g != "female":
+                        continue
+                    for c in MPFB_CUP:
+                        for f in MPFB_FIRMNESS:
+                            if c != "averagecup" or f != "averagefirmness":
+                                out.append(("breast", f"breast/{g}-{a}-{m}-{w}-{c}-{f}", [base | {"cupsize": c, "firmness": f}]))
+    return out
 
 
 def mpfb2_files() -> list[str]:
     targets = [f"macrodetails/{r}-{g}-{a}" for g in MPFB_GENDERS for a in MPFB_AGES for r in MPFB_RACES]
     targets += [f"macrodetails/universal-{g}-{a}-{m}-{w}" for g in MPFB_GENDERS for a in MPFB_AGES for m in MPFB_MUSCLE for w in MPFB_WEIGHT]
-    targets += [f"{stem}-{side}" for _, _, stem in MPFB_CONTROLS for side in ("decr", "incr")]
+    targets += [f"{stem}-{side}" for _, _, stem in MPFB_CONTROLS + MPFB_CONTROLS_03 for side in ends(stem)]
     targets += [f"{folder}/{name}" for folder, names in MPFB_FACE for name in names]
+    targets += [rel for _, rel, _ in corner_families()]
     files =["3dobjs/base.obj", MPFB_RIG, MPFB_WEIGHTS, "targets/macrodetails/macro.json"] + [f"targets/{t}.target.gz" for t in targets]
     return sorted(f"{MPFB_DATA}/{f}" for f in files)
 
@@ -619,14 +676,19 @@ def convert_mpfb2(root: Path) -> bytes:
                     name = f"universal-{gender}-{age}-{muscle}-{weight}"
                     add(name, "macro", target(f"macrodetails/{name}"), corner={"gender": gender, "age": age, "muscle": muscle, "weight": weight})
     controls = []
-    for control, group, stem in MPFB_CONTROLS:
+    for control, group, stem in MPFB_CONTROLS + MPFB_CONTROLS_03:
         folder, base_name = stem.split("/")
-        for side in ("decr", "incr"):
+        low, high = ends(stem)
+        for side in (low, high):
             add(f"{base_name}-{side}", "target", target(f"{folder}/{base_name}-{side}"))
-        controls.append({"name": control, "group": group, "negative": f"{base_name}-decr", "positive": f"{base_name}-incr", "range": [-1.0, 1.0]})
+        controls.append({"name": control, "group": group, "negative": f"{base_name}-{low}", "positive": f"{base_name}-{high}", "range": [-1.0, 1.0]})
     for folder, stems in MPFB_FACE:
         for stem in stems:
             add(stem, "face", target(f"{folder}/{stem}"), region=folder)
+    for _, rel, corners in corner_families():
+        add(rel.rsplit("/", 1)[1], "macro", target(rel), corner=corners[0])
+    rotations = [f"{n}_{axis}" for n in names for axis in ("rx", "ry", "rz")]
+    transform = csr(len(names) * 7, len(rotations), [(j * 7 + 3 + a, j * 3 + a, 1.0) for j in range(len(names)) for a in range(3)])
 
     tris, quads, uv_tris, uv_quads = array.array("I"), array.array("I"), array.array("I"), array.array("I")
     for face in body:
@@ -646,8 +708,8 @@ def convert_mpfb2(root: Path) -> bytes:
         "influences": k, "index_bytes": index_bytes,
         "joints": names, "parents": parents, "roles": MPFB_ROLES, "feet": MPFB_FEET,
         "components": components, "controls": controls,
-        "macro": {"axes": macro_axes(data / "targets/macrodetails/macro.json"), "default": {"gender": 0.5, "age": 0.5, "muscle": 0.5, "weight": 0.5}},
-        "parameters": [],
+        "macro": {"axes": macro_axes(data / "targets/macrodetails/macro.json"), "default": {axis: 0.5 for axis in ("gender", "age", "muscle", "weight") + MPFB_NEW_AXES}},
+        "parameters": rotations, "pose_parameters": [True] * len(rotations), "scale_parameters": [False] * len(rotations),
         "source": {"name": "MPFB2 (MakeHuman) base mesh hm08, game engine rig and weights, shape targets", "licence": "CC0-1.0",
                    "copyright": "Released as CC0 by Data Collection AB, Joel Palmius and Jonas Hauquier", "files": [f"{MPFB_DATA}/3dobjs/base.obj", f"{MPFB_DATA}/{MPFB_RIG}", f"{MPFB_DATA}/{MPFB_WEIGHTS}", f"{MPFB_DATA}/targets"]},
     }
@@ -665,6 +727,7 @@ def convert_mpfb2(root: Path) -> bytes:
         (b"JPAR", le(array.array("i", parents))),
         (b"JREG", regressor(rows_reg)),
         (b"SHAP", bytes(shap)),
+        (b"PXFM", transform),
         (b"CRWN", le(array.array("I", crown(base, len(mesh))))),
     ])
 
