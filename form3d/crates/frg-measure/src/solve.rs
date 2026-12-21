@@ -98,12 +98,12 @@ pub struct Measurer<'a> {
     pub variables: Vec<Variable>,
 }
 
-struct Frame {
-    positions: Vec<Vec3>,
-    floor: u32,
-    crown: u32,
-    scale: f32,
-    extent: f32,
+pub(crate) struct Frame {
+    pub positions: Vec<Vec3>,
+    pub floor: u32,
+    pub crown: u32,
+    pub scale: f32,
+    pub extent: f32,
 }
 
 fn region_of(model: &BodyModel) -> Vec<usize> {
@@ -165,9 +165,7 @@ fn variables(model: &BodyModel) -> Vec<Variable> {
         }
         BodyKind::Mpfb => {
             for axis in &model.axes {
-                let lo = axis.points.first().map_or(0.0, |p| p.1);
-                let hi = axis.points.last().map_or(1.0, |p| p.1);
-                out.push(Variable { name: axis.name.clone(), kind: VarKind::Macro, stage: 0, range: [lo, hi], sigma: MACRO_SIGMA });
+                out.push(Variable { name: axis.name.clone(), kind: VarKind::Macro, stage: 0, range: model.macro_range(&axis.name), sigma: MACRO_SIGMA });
             }
             for (k, control) in model.controls.iter().enumerate() {
                 let stage = match control.group.as_str() {
@@ -197,7 +195,7 @@ impl<'a> Measurer<'a> {
         Measurer { model, tapes, variables: variables(model) }
     }
 
-    fn frame(&self, shape: &Shape, height_m: Option<f32>) -> Result<Frame, String> {
+    pub(crate) fn frame(&self, shape: &Shape, height_m: Option<f32>) -> Result<Frame, String> {
         let positions = self.model.rest_standing(shape)?;
         let floor = (0..positions.len()).min_by(|a, b| positions[*a].y.total_cmp(&positions[*b].y)).unwrap_or(0) as u32;
         let crown = self.model.crown().iter().copied().max_by(|a, b| positions[*a as usize].y.total_cmp(&positions[*b as usize].y)).unwrap_or(0);
@@ -210,7 +208,7 @@ impl<'a> Measurer<'a> {
         Ok(Frame { positions, floor, crown, scale, extent })
     }
 
-    fn read(&self, f: &Frame, t: &Tape, pinned: bool) -> (f32, Vec<(u32, Vec3)>) {
+    pub(crate) fn read(&self, f: &Frame, t: &Tape, pinned: bool) -> (f32, Vec<(u32, Vec3)>) {
         let (l, grad) = tape::length(t, &f.positions, f.floor, f.crown);
         let mut g: Vec<(u32, Vec3)> = grad.into_iter().map(|(v, x)| (v, x * f.scale * 100.0)).collect();
         if pinned {
@@ -241,7 +239,7 @@ impl<'a> Measurer<'a> {
             .collect())
     }
 
-    fn value(&self, shape: &Shape, v: &Variable) -> f32 {
+    pub(crate) fn value(&self, shape: &Shape, v: &Variable) -> f32 {
         match &v.kind {
             VarKind::Component(_) => shape.components.get(&v.name).copied().unwrap_or(0.0),
             VarKind::Control(_) => shape.controls.get(&v.name).copied().unwrap_or(0.0),
@@ -249,7 +247,7 @@ impl<'a> Measurer<'a> {
         }
     }
 
-    fn with(&self, base: &Shape, x: &[f32]) -> Shape {
+    pub(crate) fn with(&self, base: &Shape, x: &[f32]) -> Shape {
         let mut s = base.clone();
         for (v, value) in self.variables.iter().zip(x) {
             let map = match v.kind {
@@ -262,7 +260,7 @@ impl<'a> Measurer<'a> {
         s
     }
 
-    fn column(&self, shape: &Shape, v: &Variable, all: usize, x: f32) -> Vec<Vec3> {
+    pub(crate) fn column(&self, shape: &Shape, v: &Variable, all: usize, x: f32) -> Vec<Vec3> {
         let mut field = vec![Vec3::ZERO; all];
         let find = |name: &str| self.model.components.iter().position(|c| c.name == name);
         match &v.kind {

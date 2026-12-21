@@ -11,6 +11,7 @@
     {"name": "height", "label": "Height", "group": "frame", "kind": "stature"},
     {"name": "shoulder_width", "label": "Shoulder width", "group": "frame", "kind": "path", "through": ["acromion_l", "acromion_r"]},
     {"name": "inseam", "label": "Inseam", "group": "frame", "kind": "drop", "from": "crotch"},
+    {"name": "shoulder_height", "label": "Shoulder height", "group": "frame", "kind": "drop", "from": "acromion_l"},
     {"name": "neck", "label": "Neck girth", "group": "torso", "kind": "girth", "axis": ["neck", "head"], "at": [0.15, 0.55], "pick": "min"},
     {"name": "chest", "label": "Chest girth", "group": "torso", "kind": "girth", "level": ["pelvis", "neck"], "at": [0.5, 0.7], "pick": "max", "skip": ["upperarm_l", "upperarm_r"]},
     {"name": "waist", "label": "Waist girth", "group": "torso", "kind": "girth", "level": ["pelvis", "neck"], "at": [0.2, 0.5], "pick": "min", "skip": ["upperarm_l", "upperarm_r"]},
