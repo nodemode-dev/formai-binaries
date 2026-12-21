@@ -231,6 +231,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "frg-dna"
+version = "0.12.0"
+dependencies = [
+ "glam",
+]
+
+[[package]]
 name = "frg-drive"
 version = "0.17.1"
 dependencies = [
