@@ -16,7 +16,7 @@ pub mod rigged;
 pub mod surface;
 pub mod text;
 
-pub use alembic::alembic;
+pub use alembic::{alembic, alembic_groom, GroomUnits, GROOM_VERSION};
 pub use curves::{Curve, Curves};
 pub use anim::{animation, sample_clip, ClipFrames};
 pub use character::{rigid, Character, Joint, Part};

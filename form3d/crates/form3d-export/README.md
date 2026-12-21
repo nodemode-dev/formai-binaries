@@ -26,6 +26,8 @@ Exports of a form3d character as bytes. Library code only: every writer returns 
 
 `Curves` holds `Curve`s, each a polyline from root to tip with a radius and colour per point, the root's texture coordinate, a lock id and a guide flag (`Curve::tapered` builds the fibre taper). `alembic(&curves)` writes an Ogawa Alembic archive with an Xform holding one `AbcGeom_Curve_v2` of linear curves: `P`, `nVertices`, `width` (diameters), `uv` per curve, bounds, and `radius`, `color`, `offsets`, `lock_id`, `guide` and `root_uv` as arbitrary geometry parameters. Static groom, one sample.
 
+`alembic_groom(&curves, GroomUnits::default())` (0.15.0) writes the same groom in the public groom attribute convention that game-engine groom importers read: guide curves and strands as two curve objects (`<name>Guides`, `<name>Strands`), the constant `groom_version_major` and `groom_version_minor` (1 and 5), per curve `groom_guide`, `groom_group_id` (the lock id), `groom_id` and `groom_root_uv`, per point `groom_color` and `groom_width` (the diameter), in centimetres with Z up by default (`GroomUnits { units_per_metre, z_up }`).
+
 ## Hair from frg-groom
 
 `curves_from_fibres(name, &fibres, head.origin)` and `curves_from_guides(&groom, head.origin)` turn frg-groom's fibres and guides (head frame) into `Curves` in the body's frame for `alembic`. `add_hair(&mut character, head_joint, head.origin, head_centre, Some(&fibres), Some(&brows.ribbons), Some(&lashes))` adds game-ready hair as rigid parts on the head joint: one card per lock (`lock_cards`, with our strand alpha texture `card_texture`), the brow ribbons with vertex alpha, the lash cards with their coverage map.
