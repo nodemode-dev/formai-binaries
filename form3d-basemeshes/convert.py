@@ -15,7 +15,7 @@ everything else is moved so its own origin is at 0. No scale is changed.
 F3BASE (format 1), little-endian: the magic b"F3BASE\\0\\0", u32 format, u32 length of the META JSON, the JSON padded
 with spaces so that the data after it starts at a multiple of 4, then the data. An array in META is
 {"at": byte offset in the data, "n": number of items}, starting at a multiple of 4. META holds id, name, category,
-style, sex, description, authors, height, parts and, on the four sculpting bodies, joints (see joints.json).
+style, sex, description, authors, height, parts and, on the two realistic bodies, joints (see joints.json).
 Each part has
   name, side ("l", "r" or null), role, vertices, faces, corners, levels (0 when the cage is all there is)
   positions   n = vertices, f32[3]
@@ -40,6 +40,7 @@ import hashlib
 import json
 import re
 import struct
+import sys
 import tempfile
 import zipfile
 from pathlib import Path
@@ -47,6 +48,9 @@ from pathlib import Path
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import refused  # noqa: E402
+
 MAGIC = b"F3BASE\0\0"
 FORMAT = 1
 
@@ -315,7 +319,7 @@ def convert_part(ob, entry: dict, anchor: np.ndarray, blob: Blob, bpy) -> tuple[
         blocks = keys.key_blocks
         base = pull(blocks[0].data, "co", 3, np.float32).astype(np.float64)
         row["keys"] = []
-        left = {b.name for b in blocks[1:]} - set(entry["keys"]) - set(entry["dropped_keys"])
+        left = {b.name for b in blocks[1:]} - set(entry["keys"]) - set(refused.KEYS)
         if left or set(entry["keys"]) - {b.name for b in blocks}:
             raise SystemExit(f"{ob.name}: its shape keys are not the ones basemeshes.json names: {sorted(left)}")
         for source, key in entry["keys"].items():
@@ -475,6 +479,8 @@ def main() -> None:
 
     spec = json.loads((HERE / "basemeshes.json").read_text(encoding="utf-8"))
     joints = json.loads((HERE / "joints.json").read_text(encoding="utf-8"))["topologies"]
+    if wrong := refused.problems(spec["entries"]):
+        raise SystemExit("\n".join(wrong))
     archive = args.bundle.read_bytes()
     if sha(archive) != spec["bundle"]["sha256"]:
         raise SystemExit(f"{args.bundle}: its SHA-256 is not the one basemeshes.json pins")

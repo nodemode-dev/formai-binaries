@@ -6,7 +6,8 @@ Living context log for `form3d-basemeshes/`. Code comments stay near zero; the r
 
 ```text
 form3d-basemeshes/
-├── basemeshes.json      the version, the format, the pinned bundle and converted data, the 25 entries
+├── basemeshes.json      the version, the format, the pinned bundle and converted data, the 20 entries
+├── refused.py           the figures that could read as minors, refused by both scripts
 ├── convert.py           the bundle to F3BASE, GLB, OBJ and the index, inside Blender's Python module
 ├── joints.json          joints and markers of the two sculpting topologies, as cage vertices
 ├── pack.py              check, pack, record; --check, --check --text-only, --verify
@@ -29,21 +30,23 @@ form3d-basemeshes/
 - kind: decision
 - logged: v0.1.0 · 2026-12-21
 
-As form3d-bodies and form3d-motion: 56 MB of meshes must not ride in the form3d source archive, and `frg-basemesh` takes bytes and does no I/O. The tag `form3d-basemeshes-*` matches neither form3d's `form3d-[0-9]*` nor any other pack's trigger.
+As form3d-bodies and form3d-motion: 46 MB of meshes must not ride in the form3d source archive, and `frg-basemesh` takes bytes and does no I/O. The tag `form3d-basemeshes-*` matches neither form3d's `form3d-[0-9]*` nor any other pack's trigger.
 
 ### the licence
 - refers-to: NOTICE.md; convert.py :: main
 - kind: decision
 - logged: v0.1.0 · 2026-12-21
 
-The owner supplied the bundle. The evidence for CC0 is in the file itself: all 25 assets carry `license` CC0 in their asset metadata, with authors, and the embedded README text says that all provided assets are public domain under CC0. The converter checks each asset's licence and author against `basemeshes.json` and stops on a difference. The file also has a leftover text block naming the Rain rig as CC-BY 4.0; the rig is not in the file, but the stylized female is described as based on Rain, so NOTICE.md repeats that credit as well. The stylized male is described as based on Snow, credited too.
+The owner supplied the bundle. The evidence for CC0 is in the file itself: all 25 assets carry `license` CC0 in their asset metadata, with authors, and the embedded README text says that all provided assets are public domain under CC0. The converter checks each asset's licence and author against `basemeshes.json` and stops on a difference. The file also has a leftover text block naming the Rain rig as CC-BY 4.0; the rig is not in the file and the bodies based on Rain and Snow are not in the pack, but NOTICE.md repeats that credit.
 
 ### no one under 18
-- refers-to: basemeshes.json :: head-generic
+- refers-to: refused.py; convert.py :: main; pack.py :: text_problems
 - kind: decision
 - logged: v0.1.0 · 2026-12-21
 
-The generic head's shape keys `Real_Kid` and `Toon_Anime_Kid` depict children and are dropped. `Toon_FEMALE` was looked at rendered: large eyes, a small jaw and a round skull read as a child on a head with no body, so it is dropped as well. The converter stops on a shape key that `basemeshes.json` neither keeps nor drops. `frg-basemesh` clamps weights to 0 to 1 and scales their sum to at most 1, so the kept keys cannot be pushed past their authored shapes. The stylized female body and the stylized head have large eyes and heads by style; the body's proportions are a grown woman's. They stay, with the owner told.
+The standing rule is that nothing may read as a person under 18, and a doubt is enough to leave a figure out: grown proportions below a young face do not settle it. Every face was looked at rendered. Left out: the stylized female body and the stylized head (their faces read as children's), the stylized male body and both stylized primitive bodies (the same large eyes, ears and head), and of the generic head's shape keys `Real_Kid` and `Toon_Anime_Kid` (children), `Toon_FEMALE` and `Toon_MALE` (large eyes, small jaw), `Toon Animal` and `Suzanne` (no people, but a quarter to a half of them on a human face gives large eyes and a small jaw). Kept: the two realistic keys and `Ork`, also looked at in blends. The stylized eye, hand, foot and teeth show no person.
+
+`refused.py` holds the names in code, not in `basemeshes.json`, so adding an entry back is not enough: both scripts stop on them, on any stylized body or head, and the converter on a shape key nobody has judged. `frg-basemesh` clamps weights to 0 to 1 and scales their sum to at most 1, so the kept keys cannot be pushed past their authored shapes.
 
 ### why the release goes through a draft
 - refers-to: ../.github/workflows/form3d-basemeshes.yml; pack.py :: verify
@@ -94,7 +97,7 @@ Blender smooths texture coordinates inside a subdivided face. We carry the cage'
 - kind: decision
 - logged: v0.1.0 · 2026-12-21
 
-The owner asked for proper 3D files. Every entry's cage ships as GLB and OBJ (26 MB). The finest levels as GLB would be well over 100 MB for a default download, so `frg-basemesh` gives `form3d-export` what it needs to write them on demand.
+The owner asked for proper 3D files. Every entry's cage ships as GLB and OBJ (19 MB). The finest levels as GLB would be well over 100 MB for a default download, so `frg-basemesh` gives `form3d-export` what it needs to write them on demand.
 
 ## joints.json
 
@@ -103,21 +106,21 @@ The owner asked for proper 3D files. Every entry's cage ships as GLB and OBJ (26
 - kind: decision
 - logged: v0.1.0 · 2026-12-21
 
-The authors' face sets meet at edge loops around the elbows, wrists, knees, ankles, every finger joint and the base of the neck, on the same vertex numbers for the female and the male of each style. The mean of such a loop is the centre of the limb there, and a table of vertices keeps working after a sculpt, which registering another skeleton once would not. Each joint is a weighted sum of loop means, the weights summing to one.
+The authors' face sets meet at edge loops around the elbows, wrists, knees, ankles, every finger joint and the base of the neck, on the same vertex numbers for the female and the male. The mean of such a loop is the centre of the limb there, and a table of vertices keeps working after a sculpt, which registering another skeleton once would not. Each joint is a weighted sum of loop means, the weights summing to one.
 
 ### the offsets
 - refers-to: joints.json
 - kind: decision
 - logged: v0.1.0 · 2026-12-21
 
-Where the loop is not at the joint: the finger's base loop is at the web, so the knuckle is half a segment further back (1.5 base, -0.5 next); the thumb's metacarpal is halfway from its knuckle to the wrist; the realistic shoulder is 12 percent further from the elbow than its loop, which gives an upper arm of 0.28 m on the 1.64 m body; the stylized shoulder lies between the two loops around the deltoid; the hip is halfway between the groin loop and its side of the waist loop; the spine divides the way from the hips to the neck; the head joint is just under the ears. The eyes are the middles of the eye parts. The jaw sits between the ears.
+Where the loop is not at the joint: the finger's base loop is at the web, so the knuckle is half a segment further back (1.5 base, -0.5 next); the thumb's metacarpal is halfway from its knuckle to the wrist; the shoulder is 12 percent further from the elbow than its loop, which gives an upper arm of 0.28 m on the 1.64 m body; the hip is halfway between the groin loop and its side of the waist loop; the spine divides the way from the hips to the neck; the head joint is just under the ears. The eyes are the middles of the eye parts. The jaw sits between the ears.
 
 ### how it was checked
 - refers-to: joints.json
 - kind: decision
 - logged: v0.1.0 · 2026-12-21
 
-Rendered inside all four bodies from the front and the side with close-ups of hands, feet and heads (`/home/claude/shots5/basemeshes/*-skeleton*.png`): every joint is inside its limb, the finger joints at their creases. Left and right mirror within 2 mm on the realistic bodies (scans, slightly uneven) and exactly on the stylized ones. `frg-rig` builds its humanoid from the 31 markers without a missing one. Its own `guess` on the same meshes lands 60 to 300 mm away from these at the arm and hand markers on three of the four bodies, so an app should set these markers instead.
+Rendered inside both bodies from the front and the side with close-ups of hands, feet and heads (`/home/claude/shots5/basemeshes/*-skeleton*.png`): every joint is inside its limb, the finger joints at their creases. Left and right mirror within 2 mm (scans, slightly uneven). `frg-rig` builds its humanoid from the 31 markers without a missing one. Its own `guess` on the same meshes lands up to 100 mm away from these at the arm and hand markers on the female and up to 220 mm on the male, so an app should set these markers instead.
 
 ## pack.py
 

@@ -28,15 +28,10 @@ form3d-basemeshes-<version>/
 | --- | --- | --- | --- |
 | `body-female-realistic` | 3 | 11,678 | 678,528 (3) |
 | `body-male-realistic` | 3 | 11,678 | 678,528 (3) |
-| `body-female-stylized` | 3 | 14,164 | the cage |
-| `body-male-stylized` | 3 | 14,164 | the cage |
 | `body-female-primitive-realistic` | 50 | 4,604 | 73,408 (2) |
 | `body-male-primitive-realistic` | 49 | 4,504 | 71,808 (2) |
-| `body-female-primitive-stylized` | 51 | 4,344 | 69,232 (2) |
-| `body-male-primitive-stylized` | 49 | 4,010 | 63,896 (2) |
 | `head-sculpting-realistic` | 5 | 5,188 | 15,098 (1) |
 | `head-animation-realistic` | 5 | 5,122 | 14,836 (1) |
-| `head-stylized` | 3 | 5,798 | the cage |
 | `head-planar` | 1 | 316 | 323,584 (5) |
 | `head-primitive` | 11 | 1,552 | 24,576 (2) |
 | `head-generic` | 1 | 316 | 1,264 (1) |
@@ -54,9 +49,13 @@ form3d-basemeshes-<version>/
 
 ## Space and size
 
-Metres, Y up, facing +Z, the character's left at +X, as every form3d body. Bodies and the skeleton stand on y = 0 (soles reach up to 7 mm below it, as authored) and are centred on x = 0; every other entry has its own origin. Nothing was scaled: the realistic female is 1.64 m, the realistic male 1.69 m, the stylized female 1.62 m, the stylized male 1.80 m, the skeleton 1.76 m. Everyone depicted is an adult; the two shape keys of the generic head that depict children, and a toon one that reads as young, are not in the pack.
+Metres, Y up, facing +Z, the character's left at +X, as every form3d body. Bodies and the skeleton stand on y = 0 (soles reach up to 7 mm below it, as authored) and are centred on x = 0; every other entry has its own origin. Nothing was scaled: the realistic female is 1.64 m, the realistic male 1.69 m, the skeleton 1.76 m.
 
-The two realistic bodies share one topology (the same faces over the same vertex numbers), and so do the two stylized bodies.
+The two realistic bodies share one topology: the same faces over the same vertex numbers.
+
+## What is left out
+
+Every person here is an adult. Figures that could read as minors are left out: the bundle's stylized bodies (sculpted and primitive) and its stylized head, and six shape keys of the generic head, two that depict children and four that read as young or blend into a young face. `refused.py` names them; the converter and the pack script stop if one comes back.
 
 ## The finest level as GLB or OBJ
 
@@ -68,14 +67,15 @@ F3BASE (format 1), little-endian: the magic `F3BASE\0\0`, a format number that `
 
 ## Joints
 
-The realistic and stylized bodies carry 55 joints under FormRig's joint names (hips, spine, neck, head, eyes, jaw, arms, all five fingers, legs, toes) and a position for each of `frg-rig`'s 31 humanoid markers. Each is a weighted mean of cage vertices (`joints.json`: mostly the edge loops where the authors' face sets meet), so it follows the body when the cage is sculpted; the eyes are the middles of the eye parts. They are a starting point for a rig, not measured anatomy.
+The two realistic bodies carry 55 joints under FormRig's joint names (hips, spine, neck, head, eyes, jaw, arms, all five fingers, legs, toes) and a position for each of `frg-rig`'s 31 humanoid markers. Each is a weighted mean of cage vertices (`joints.json`: mostly the edge loops where the authors' face sets meet), so it follows the body when the cage is sculpted; the eyes are the middles of the eye parts. They are a starting point for a rig, not measured anatomy.
 
 ## Layout
 
 | Path | What it is |
 | --- | --- |
 | `convert.py` | reads the bundle with Blender's Python module (an offline tool; nothing of it ships) and writes the data; its docstring is the format |
-| `joints.json` | the joints and markers of the two topologies |
+| `joints.json` | the joints and markers of the realistic bodies' topology |
+| `refused.py` | the bundle's figures that could read as minors, which the scripts refuse |
 | `pack.py` | checks the converted data against `basemeshes.json`, packs the archive and writes the record; checks a built archive for a release |
 | `basemeshes.json` | the version, the format, the pinned bundle and converted data, and the entries |
 | `records/form3d-basemeshes-<version>.json` | the record of each version |
