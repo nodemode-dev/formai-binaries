@@ -15,16 +15,18 @@ struct MeshOut {
     @location(0) world: vec3<f32>,
     @location(1) normal: vec3<f32>,
     @location(2) uv: vec2<f32>,
+    @location(3) color: vec4<f32>,
 };
 
 @vertex
-fn vs_mesh(@location(0) p: vec3<f32>, @location(1) n: vec3<f32>, @location(2) uv: vec2<f32>) -> MeshOut {
+fn vs_mesh(@location(0) p: vec3<f32>, @location(1) n: vec3<f32>, @location(2) uv: vec2<f32>, @location(3) color: vec4<f32>) -> MeshOut {
     var out: MeshOut;
     let w = object.model * vec4<f32>(p, 1.0);
     out.clip = frame.view_proj * w;
     out.world = w.xyz;
     out.normal = (object.normal * vec4<f32>(n, 0.0)).xyz;
     out.uv = uv;
+    out.color = color;
     return out;
 }
 
@@ -80,7 +82,7 @@ fn fs_mesh(in: MeshOut, @builtin(front_facing) front: bool) -> @location(0) vec4
         n = -n;
     }
     let v = view_dir(in.world);
-    var base = object.base.rgb;
+    var base = object.base.rgb * in.color.rgb;
     let check = object.surface.w;
     if (check > 0.0) {
         base = base * mix(1.0, mix(0.35, 1.0, checker(in.uv)), check);

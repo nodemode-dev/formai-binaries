@@ -54,6 +54,7 @@ struct GpuMesh {
     positions: wgpu::Buffer,
     normals: wgpu::Buffer,
     uvs: wgpu::Buffer,
+    colors: wgpu::Buffer,
     index: wgpu::Buffer,
 }
 
@@ -119,6 +120,7 @@ pub struct Viewport {
     object_bind: wgpu::BindGroup,
     meshes: HashMap<ObjectId, GpuMesh>,
     lines: HashMap<StrandsId, GpuLines>,
+    scene: u64,
     targets: Option<Targets>,
     offscreen: Option<Offscreen>,
     pick_target: PickTarget,
@@ -169,6 +171,7 @@ fn texture(gpu: &Gpu, label: &str, size: (u32, u32), format: wgpu::TextureFormat
 const POSITION: [wgpu::VertexAttribute; 1] = [wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x3, offset: 0, shader_location: 0 }];
 const NORMAL: [wgpu::VertexAttribute; 1] = [wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x3, offset: 0, shader_location: 1 }];
 const UV: [wgpu::VertexAttribute; 1] = [wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x2, offset: 0, shader_location: 2 }];
+const COLOR: [wgpu::VertexAttribute; 1] = [wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x4, offset: 0, shader_location: 3 }];
 const LINE: [wgpu::VertexAttribute; 2] = [
     wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x3, offset: 0, shader_location: 0 },
     wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x4, offset: 12, shader_location: 1 },
@@ -179,6 +182,7 @@ fn layouts(with_uv: bool) -> Vec<Option<wgpu::VertexBufferLayout<'static>>> {
     let mut out = vec![one(12, &POSITION), one(12, &NORMAL)];
     if with_uv {
         out.push(one(8, &UV));
+        out.push(one(16, &COLOR));
     }
     out
 }
@@ -315,6 +319,7 @@ impl Viewport {
             object_bind,
             meshes: HashMap::new(),
             lines: HashMap::new(),
+            scene: 0,
             targets: None,
             offscreen: None,
             pick_target,
@@ -402,8 +407,12 @@ impl Viewport {
         self.targets = Some(Targets { key, color, depth });
     }
 
-    fn upload_mesh(gpu: &Gpu, mesh: &MeshData, revision: u64, old: Option<GpuMesh>) -> GpuMesh {
+    fn upload_mesh(gpu: &Gpu, mesh: &MeshData, colors: Option<&[[f32; 4]]>, revision: u64, old: Option<GpuMesh>) -> GpuMesh {
         let uvs: Vec<[f32; 2]> = if mesh.uvs.len() == mesh.positions.len() { mesh.uvs.clone() } else { vec![[0.0; 2]; mesh.positions.len()] };
+        let colors: Vec<[f32; 4]> = match colors {
+            Some(c) if c.len() == mesh.positions.len() => c.to_vec(),
+            _ => vec![[1.0; 4]; mesh.positions.len()],
+        };
         let vertex = wgpu::BufferUsages::VERTEX;
         if let Some(g) = old.filter(|g| g.vertices == mesh.positions.len() && g.indices == mesh.indices.len()) {
             let q = gpu.queue();
@@ -411,6 +420,7 @@ impl Viewport {
                 q.write_buffer(&g.positions, 0, &floats(&mesh.positions));
                 q.write_buffer(&g.normals, 0, &floats(&mesh.normals));
                 q.write_buffer(&g.uvs, 0, &floats(&uvs));
+                q.write_buffer(&g.colors, 0, &floats(&colors));
             }
             if !mesh.indices.is_empty() {
                 q.write_buffer(&g.index, 0, &words(&mesh.indices));
@@ -424,18 +434,24 @@ impl Viewport {
             positions: data_buffer(gpu, "form3d-view positions", &floats(&mesh.positions), vertex),
             normals: data_buffer(gpu, "form3d-view normals", &floats(&mesh.normals), vertex),
             uvs: data_buffer(gpu, "form3d-view uvs", &floats(&uvs), vertex),
+            colors: data_buffer(gpu, "form3d-view colours", &floats(&colors), vertex),
             index: data_buffer(gpu, "form3d-view indices", &words(&mesh.indices), wgpu::BufferUsages::INDEX),
         }
     }
 
     fn sync(&mut self, gpu: &Gpu, scene: &Scene) {
+        if self.scene != scene.uid() {
+            self.scene = scene.uid();
+            self.meshes.clear();
+            self.lines.clear();
+        }
         self.meshes.retain(|id, _| scene.object(*id).is_some());
         for (id, object) in scene.objects() {
             if self.meshes.get(&id).is_some_and(|g| g.revision == object.revision) {
                 continue;
             }
             let old = self.meshes.remove(&id);
-            self.meshes.insert(id, Viewport::upload_mesh(gpu, &object.mesh, object.revision, old));
+            self.meshes.insert(id, Viewport::upload_mesh(gpu, &object.mesh, object.colors.as_ref().map(|c| c.as_slice()), object.revision, old));
         }
         let live: Vec<StrandsId> = scene.strands().map(|(id, _)| id).collect();
         self.lines.retain(|id, _| live.contains(id));
@@ -537,6 +553,7 @@ impl Viewport {
         pass.set_vertex_buffer(1, g.normals.slice(..));
         if with_uv {
             pass.set_vertex_buffer(2, g.uvs.slice(..));
+            pass.set_vertex_buffer(3, g.colors.slice(..));
         }
         pass.set_index_buffer(g.index.slice(..), wgpu::IndexFormat::Uint32);
         pass.draw_indexed(0..g.indices as u32, 0, 0..1);

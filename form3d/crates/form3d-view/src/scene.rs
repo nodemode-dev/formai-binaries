@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 use frg_core::Document;
@@ -76,6 +77,8 @@ pub struct Object {
     pub visible: bool,
     pub pickable: bool,
     pub skin: Option<SkinBinding>,
+    /// Linear RGBA per vertex, multiplying the material's base colour (alpha unused); None is white.
+    pub colors: Option<Arc<Vec<[f32; 4]>>>,
     pub(crate) revision: u64,
 }
 
@@ -97,8 +100,16 @@ pub struct Strands {
     pub(crate) revision: u64,
 }
 
-/// What the viewport draws: objects, strands, the selection and the hovered object.
-#[derive(Clone, Debug, Default)]
+static SCENES: AtomicU64 = AtomicU64::new(1);
+
+fn scene_uid() -> u64 {
+    SCENES.fetch_add(1, Ordering::Relaxed)
+}
+
+/// What the viewport draws: objects, strands, the selection and the hovered object. Every scene, a clone
+/// included, has its own identity, so a viewport used with several scenes never draws one scene's GPU copies for
+/// another's objects.
+#[derive(Debug)]
 pub struct Scene {
     objects: BTreeMap<ObjectId, Object>,
     strands: BTreeMap<StrandsId, Strands>,
@@ -106,11 +117,43 @@ pub struct Scene {
     hover: Option<ObjectId>,
     next: u32,
     clock: u64,
+    uid: u64,
+}
+
+impl Default for Scene {
+    fn default() -> Self {
+        Scene { objects: BTreeMap::new(), strands: BTreeMap::new(), selection: Vec::new(), hover: None, next: 0, clock: 0, uid: scene_uid() }
+    }
+}
+
+impl Clone for Scene {
+    fn clone(&self) -> Self {
+        Scene { objects: self.objects.clone(), strands: self.strands.clone(), selection: self.selection.clone(), hover: self.hover, next: self.next, clock: self.clock, uid: scene_uid() }
+    }
 }
 
 impl Scene {
     pub fn new() -> Scene {
         Scene::default()
+    }
+
+    /// This scene's identity, unique in the process.
+    pub fn uid(&self) -> u64 {
+        self.uid
+    }
+
+    /// Sets an object's per-vertex colours (linear RGBA, one per vertex) or clears them.
+    pub fn set_colors(&mut self, id: ObjectId, colors: Option<Vec<[f32; 4]>>) -> Result<()> {
+        let revision = self.tick();
+        let object = self.objects.get_mut(&id).ok_or_else(|| Error::Scene(format!("there is no object {id}")))?;
+        if let Some(c) = &colors {
+            if c.len() != object.mesh.positions.len() {
+                return Err(Error::Scene(format!("{} colours for an object of {} vertices", c.len(), object.mesh.positions.len())));
+            }
+        }
+        object.colors = colors.map(Arc::new);
+        object.revision = revision;
+        Ok(())
     }
 
     fn tick(&mut self) -> u64 {
@@ -130,7 +173,7 @@ impl Scene {
             mesh.compute_normals();
         }
         let (id, revision) = (self.id(), self.tick());
-        let object = Object { name: name.into(), mesh: Arc::new(mesh), transform: Mat4::IDENTITY, material, visible: true, pickable: true, skin: None, revision };
+        let object = Object { name: name.into(), mesh: Arc::new(mesh), transform: Mat4::IDENTITY, material, visible: true, pickable: true, skin: None, colors: None, revision };
         self.objects.insert(id, object);
         Ok(id)
     }
@@ -189,6 +232,9 @@ impl Scene {
         let mut mesh = mesh;
         if mesh.normals.len() != mesh.positions.len() {
             mesh.compute_normals();
+        }
+        if object.colors.as_ref().is_some_and(|c| c.len() != mesh.positions.len()) {
+            object.colors = None;
         }
         object.mesh = Arc::new(mesh);
         object.skin = None;
