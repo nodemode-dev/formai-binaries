@@ -65,6 +65,13 @@ The shoulder slope needs a rest rotation of the clavicles on MPFB2, which has no
 
 Round 4's replay (unit region-blend, MHR, a donor with five identity components moved) found that an arms blend at 1.0 moved the arms 0.84 of the donor's 1.8 mm while the torso moved 2.4 mm, and a head blend moved the head 0.21 mm and the rest 0.24 mm. Root cause: MHR's 45 identity components each act across the whole body, so no setting of them changes one region alone; the least-squares fit can only trade the region against the rest. The fit stays as it was (the shape is still the best the model's own values can do), and `blend` now also returns the remainder as rest-space offsets: per mesh vertex, the region-masked target minus the fitted body, both at the default stature, divided by the fitted body's scale into model units; per joint, the same with each joint's region weights (from `region_of_joint`), so a region that grows moves its pivots too and skinning bends at the right place. `evaluate_layered(shape, pose, options, offsets, joints)` applies them (the path frg-layers already uses). Additive: two new fields; `shape`, `rms_mm` and `max_mm` mean what they did; both lists are empty when the shape meets the target within 0.05 mm (MPFB2's regional controls usually do). Replay with the offsets applied: 41 of 51 before, 51 of 51 after; at ratio 1.0 the arms blend now moves the arms 1.73 of 1.8 mm and every other region at most 0.27 mm (before 2.4 mm); the head blend moves the head 0.12 mm (to the donor's 0.13) and the rest at most 0.05 mm; whole-body blends are unchanged. An app must store the offsets with the blended shape (a shape alone does not carry them): a join for FormCharacter and FormSculpt. No new method (a residual layer), so the patent entry is unaffected.
 
+### clippy at the pinned toolchain
+- refers-to: src/pack.rs :: Block::add_to, Reader::u32s, Reader::f32s, Reader::block, BodyModel::from_bytes
+- kind: fix
+- logged: v0.15.0 · 2026-12-21
+
+The integrator ran `cargo clippy -- -D warnings` (Rust 1.99.1, `rust-toolchain.toml`) on every crate 0.15.0 changed. Clippy 1.99's `chunks_exact_to_as_chunks` names the sixteen `chunks_exact(n)` reads of the F3BODY pack; they are `as_chunks::<n>()` now (stable since 1.88, the workspace's `rust-version`), which gives the same whole chunks and drops the same remainder, as arrays, so the byte reads take `from_le_bytes(*c)` without the fallible conversion and vectors come from `Vec3::from_array`. Same values from the same bytes. CI does not run clippy; the release does.
+
 ### the fit
 - refers-to: src/blend.rs
 - kind: decision

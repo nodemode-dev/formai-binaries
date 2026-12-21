@@ -69,7 +69,7 @@ impl MeshData {
 
     pub fn check(&self) -> Result<()> {
         let n = self.positions.len();
-        if self.indices.len() % 3 != 0 {
+        if !self.indices.len().is_multiple_of(3) {
             return Err(Error::Scene(format!("{} indices is not a whole number of triangles", self.indices.len())));
         }
         if let Some(bad) = self.indices.iter().find(|i| **i as usize >= n) {
@@ -87,7 +87,7 @@ impl MeshData {
     /// Area-weighted smooth normals.
     pub fn compute_normals(&mut self) {
         let mut acc = vec![Vec3::ZERO; self.positions.len()];
-        for t in self.indices.chunks_exact(3) {
+        for t in self.indices.as_chunks::<3>().0 {
             let [a, b, c] = [t[0] as usize, t[1] as usize, t[2] as usize];
             let (Some(pa), Some(pb), Some(pc)) = (self.positions.get(a), self.positions.get(b), self.positions.get(c)) else { continue };
             let n = (Vec3::from(*pb) - Vec3::from(*pa)).cross(Vec3::from(*pc) - Vec3::from(*pa));

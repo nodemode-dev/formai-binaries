@@ -206,10 +206,10 @@ impl Precision {
                 continue;
             }
             let mut d = Vec3::ZERO;
-            for j in 0..n {
-                let w = wendland(p.distance(self.centres[j]) / self.handles[j].radius);
+            for ((q, h), cj) in self.centres.iter().zip(&self.handles).zip(&c) {
+                let w = wendland(p.distance(*q) / h.radius);
                 if w > 0.0 {
-                    d += c[j] * w;
+                    d += *cj * w;
                 }
             }
             out[v] = d.clamp_length_max(cap) * self.strength.clamp(0.0, 1.0) * m;

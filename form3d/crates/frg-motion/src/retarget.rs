@@ -382,7 +382,7 @@ fn retarget_with(clip: &Clip, source_map: &NameMap, target: &Skeleton, target_ma
     if source_height <= 1e-4 || target_height <= 1e-4 {
         return Err("a pelvis does not stand above its ankles in the bind".into());
     }
-    if !(cw[tp].p.y > 1e-4) {
+    if cw[tp].p.y.is_nan() || cw[tp].p.y <= 1e-4 {
         return Err("the target's pelvis is not above the ground (y = 0) at rest; a frg-pose skeleton stands on the floor".into());
     }
     let scale = target_height / source_height;

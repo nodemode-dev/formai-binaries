@@ -41,7 +41,7 @@ pub(crate) fn triangle(mesh: &MeshData, model: &Mat4, ray: &Ray, distance: f32) 
     let point = ray.origin + ray.direction * distance;
     let mut best_hit: Option<(f32, u32)> = None;
     let mut best_near: Option<(f32, u32)> = None;
-    for (i, t) in mesh.indices.chunks_exact(3).enumerate() {
+    for (i, t) in mesh.indices.as_chunks::<3>().0.iter().enumerate() {
         let (Some(a), Some(b), Some(c)) = (world.get(t[0] as usize), world.get(t[1] as usize), world.get(t[2] as usize)) else { continue };
         if let Some(d) = hit(ray, *a, *b, *c) {
             let gap = (d - distance).abs();

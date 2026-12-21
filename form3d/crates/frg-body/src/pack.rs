@@ -103,11 +103,11 @@ impl Block {
         }
         let f = weight * self.scale;
         if self.indices.is_empty() {
-            for (o, d) in out.iter_mut().zip(self.deltas.chunks_exact(3)) {
+            for (o, d) in out.iter_mut().zip(self.deltas.as_chunks::<3>().0) {
                 *o += Vec3::new(d[0] as f32, d[1] as f32, d[2] as f32) * f;
             }
         } else {
-            for (i, d) in self.indices.iter().zip(self.deltas.chunks_exact(3)) {
+            for (i, d) in self.indices.iter().zip(self.deltas.as_chunks::<3>().0) {
                 if let Some(o) = out.get_mut(*i as usize) {
                     *o += Vec3::new(d[0] as f32, d[1] as f32, d[2] as f32) * f;
                 }
@@ -201,11 +201,11 @@ impl<'a> Reader<'a> {
     }
 
     fn u32s(&mut self, n: usize) -> Result<Vec<u32>, String> {
-        Ok(self.take(n * 4)?.chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect())
+        Ok(self.take(n * 4)?.as_chunks::<4>().0.iter().map(|c| u32::from_le_bytes(*c)).collect())
     }
 
     fn f32s(&mut self, n: usize) -> Result<Vec<f32>, String> {
-        Ok(self.take(n * 4)?.chunks_exact(4).map(|c| f32::from_le_bytes(c.try_into().unwrap())).collect())
+        Ok(self.take(n * 4)?.as_chunks::<4>().0.iter().map(|c| f32::from_le_bytes(*c)).collect())
     }
 
     fn block(&mut self, vertices: usize, index_bytes: usize) -> Result<Block, String> {
@@ -215,12 +215,12 @@ impl<'a> Reader<'a> {
             Vec::new()
         } else if index_bytes == 2 {
             let raw = self.take(k * 2)?;
-            raw.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]]) as u32).collect()
+            raw.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c) as u32).collect()
         } else {
             self.u32s(k)?
         };
         self.align();
-        let deltas = self.take(k * 6)?.chunks_exact(2).map(|c| i16::from_le_bytes([c[0], c[1]])).collect();
+        let deltas = self.take(k * 6)?.as_chunks::<2>().0.iter().map(|c| i16::from_le_bytes(*c)).collect();
         self.align();
         if indices.iter().any(|i| *i as usize >= vertices) {
             return Err("a shape block points outside the vertices".into());
@@ -324,7 +324,7 @@ impl BodyModel {
             parents.push(if *p < 0 { None } else { Some(*p as usize) });
         }
         let read = |tag: &[u8; 4]| -> Result<Reader, String> { Ok(Reader { bytes: need(tag)?, at: 0 }) };
-        let base: Vec<Vec3> = read(b"BASE")?.f32s(v * 3)?.chunks_exact(3).map(Vec3::from_slice).collect();
+        let base: Vec<Vec3> = read(b"BASE")?.f32s(v * 3)?.as_chunks::<3>().0.iter().map(|c| Vec3::from_array(*c)).collect();
         let tris = |tag: &[u8; 4], n: usize| -> Result<Vec<u32>, String> { if n == 0 { Ok(Vec::new()) } else { read(tag)?.u32s(n) } };
         let t = tris(b"TRIS", meta.triangles * 3)?;
         let q = tris(b"QUAD", meta.quads * 4)?;
@@ -333,10 +333,10 @@ impl BodyModel {
         if t.iter().chain(&q).any(|i| *i as usize >= m) || ut.iter().chain(&uq).any(|i| *i as usize >= meta.uvs) {
             return Err("F3BODY faces point outside the mesh".into());
         }
-        let uv: Vec<[f32; 2]> = read(b"UVXY")?.f32s(meta.uvs * 2)?.chunks_exact(2).map(|c| [c[0], c[1]]).collect();
-        let mut triangles: Vec<[u32; 3]> = t.chunks_exact(3).map(|c| [c[0], c[1], c[2]]).collect();
-        let mut uv_triangles: Vec<[u32; 3]> = ut.chunks_exact(3).map(|c| [c[0], c[1], c[2]]).collect();
-        for (quad, uvq) in q.chunks_exact(4).zip(uq.chunks_exact(4)) {
+        let uv: Vec<[f32; 2]> = read(b"UVXY")?.f32s(meta.uvs * 2)?.as_chunks::<2>().0.to_vec();
+        let mut triangles: Vec<[u32; 3]> = t.as_chunks::<3>().0.to_vec();
+        let mut uv_triangles: Vec<[u32; 3]> = ut.as_chunks::<3>().0.to_vec();
+        for (quad, uvq) in q.as_chunks::<4>().0.iter().zip(uq.as_chunks::<4>().0) {
             let quad = [quad[0], quad[1], quad[2], quad[3]];
             let pair = triangulate(&base, quad);
             for tri in pair {
@@ -349,19 +349,19 @@ impl BodyModel {
         let mut skin = read(b"SKIN")?;
         let raw_j = skin.take(m * k * 2)?;
         let raw_w = skin.take(m * k * 2)?;
-        let skin_joints: Vec<u16> = raw_j.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+        let skin_joints: Vec<u16> = raw_j.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect();
         if skin_joints.iter().any(|x| *x as usize >= j) {
             return Err("F3BODY skin names a joint it does not have".into());
         }
-        let mut skin_weights: Vec<f32> = raw_w.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]]) as f32 / 65535.0).collect();
+        let mut skin_weights: Vec<f32> = raw_w.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c) as f32 / 65535.0).collect();
         for w in skin_weights.chunks_exact_mut(k) {
             let total: f32 = w.iter().sum();
             if total > 0.0 {
                 w.iter_mut().for_each(|x| *x /= total);
             }
         }
-        let rest_position: Vec<Vec3> = read(b"JPOS")?.f32s(j * 3)?.chunks_exact(3).map(Vec3::from_slice).collect();
-        let rest_rotation: Vec<Quat> = read(b"JROT")?.f32s(j * 4)?.chunks_exact(4).map(|c| Quat::from_xyzw(c[0], c[1], c[2], c[3]).normalize()).collect();
+        let rest_position: Vec<Vec3> = read(b"JPOS")?.f32s(j * 3)?.as_chunks::<3>().0.iter().map(|c| Vec3::from_array(*c)).collect();
+        let rest_rotation: Vec<Quat> = read(b"JROT")?.f32s(j * 4)?.as_chunks::<4>().0.iter().map(|c| Quat::from_xyzw(c[0], c[1], c[2], c[3]).normalize()).collect();
         let mut reg = read(b"JREG")?;
         let starts = reg.u32s(j + 1)?;
         let n = *starts.last().unwrap_or(&0) as usize;

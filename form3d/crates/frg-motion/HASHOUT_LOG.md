@@ -73,6 +73,15 @@ Spec 2.5, our way. Calibration: the target is posed into the source's bind postu
 P-013, root cause: `retarget` checked only that each pelvis stands above its own ankles in the bind, so a target skeleton standing below the floor (round 4's case 14: the target pelvis at -1.05 m) gave a pose with the feet 1.9 m under the floor and no error. Now a target whose rest pelvis is not above y = 0 is refused (a frg-pose skeleton stands on the floor by contract), and so is a source frame whose pelvis is not above the source's bind ankle height (the body would be planted through the floor; the frame is named). The reference's own message is about the pelvis and the ground too; ours are our words.
 
 P-012 is a policy difference, not a bug: our stance pass holds a foot only where contact detection finds a plant, so a moving source leg moves the target's; the reference pins both ankles to their rest positions on every frame. Both are wanted: motion follows its source, a held pose or a pose preview should stand. `retarget` is unchanged and `retarget_planted` (new, additive; no field was added to `Options`, which FormRig builds as a literal) treats every frame as a contact for both feet, holding each ankle at the target's rest ankle position at the height where the sole touches the floor. Replay (unit retargeting-and-stance): `retarget` 14 of 15 before, 15 of 15 after (case 14 now refused like the reference), largest ankle distance from rest 39.5 cm (following the source on purpose); `retarget_planted` 15 of 15, largest ankle distance from rest 7.3 cm (a lifted pelvis that the legs cannot reach lowers the body rather than stretch). Case 15 (a non-standard hierarchy) stays not comparable: ours retargets any hierarchy through its name maps. Same methods as the patent entry above; nothing new to search.
+
+### clippy at the pinned toolchain
+- refers-to: src/retarget.rs :: retarget_with
+- kind: fix
+- logged: v0.15.0 · 2026-12-21
+
+The integrator ran `cargo clippy -- -D warnings` (Rust 1.99.1, `rust-toolchain.toml`) on every crate 0.15.0 changed. The ground check was written `!(y > 1e-4)` so that a NaN pelvis height is refused too; clippy's `neg_cmp_op_on_partial_ord` refuses that form, so it reads `y.is_nan() || y <= 1e-4`, the same answer for every value. CI does not run clippy; the release does.
+
+### contacts and holds
 - refers-to: src/retarget.rs :: Contacts, spans, retarget
 - kind: decision
 - logged: v0.13.0 · 2026-12-20

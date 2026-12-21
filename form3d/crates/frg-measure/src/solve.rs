@@ -354,7 +354,8 @@ impl<'a> Measurer<'a> {
             }
             let shape = self.with(prior, &x);
             let f = self.frame(&shape, height_m)?;
-            let mut rows: Vec<(f32, Vec<(u32, Vec3)>, f32)> = Vec::with_capacity(active.len());
+            type Row = (f32, Vec<(u32, Vec3)>, f32);
+            let mut rows: Vec<Row> = Vec::with_capacity(active.len());
             for k in &active {
                 let (i, target) = soft[*k];
                 let (m, g) = self.read(&f, &self.tapes[i], height_m.is_some());

@@ -15,6 +15,13 @@ The record: form3d now owns the layer as `PrecisionRecord`, our own JSON shape (
 
 Kept on purpose (P-003): the default radius 22 mm and the length cap 25 mm are our own constants, chosen against MHR's and MPFB2's heads in 0.4.0; the reference's are 23 mm and 24 mm (case 3 layer 4 and case 6 still differ by those). P-025: the README now has a table of defaults, units and ranges for apps porting settings.
 
+### clippy at the pinned toolchain
+- refers-to: src/precision.rs :: Precision::displacement; src/marker.rs :: drag_delta, stage
+- kind: fix
+- logged: v0.15.0 · 2026-12-21
+
+The integrator ran `cargo clippy -- -D warnings` (Rust 1.99.1, `rust-toolchain.toml`) on every crate 0.15.0 changed. `displacement` sums the kernels over centres, handles and coefficients zipped together instead of by index; the pinned-row columns of the marker solve are built for the three axes at once with `std::array::from_fn`, in the same order; `drag_delta` keeps its eight arguments under an allow, because a new signature would break the apps that call it (law 7). Same results. CI does not run clippy; the release does.
+
 ### morph targets through frg-body's seam map
 - refers-to: src/rig.rs :: FaceRig::write_morphs; ../frg-body/src/pack.rs :: BodyModel::seam_map
 - kind: decision

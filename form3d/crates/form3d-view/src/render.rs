@@ -801,6 +801,7 @@ impl Viewport {
     }
 
     /// Records the frame into `encoder`, drawing into `target` (a `format` texture of `width` by `height`).
+    #[allow(clippy::too_many_arguments)]
     pub fn encode(&mut self, gpu: &Gpu, encoder: &mut wgpu::CommandEncoder, target: &wgpu::TextureView, format: wgpu::TextureFormat, width: u32, height: u32, scene: &Scene, camera: &Camera) {
         let (width, height) = (width.max(1), height.max(1));
         let samples = self.samples_for(gpu, format);
@@ -871,6 +872,7 @@ impl Viewport {
     }
 
     /// Draws into any texture view the app owns and submits.
+    #[allow(clippy::too_many_arguments)]
     pub fn render_view(&mut self, gpu: &Gpu, target: &wgpu::TextureView, format: wgpu::TextureFormat, width: u32, height: u32, scene: &Scene, camera: &Camera) {
         let mut encoder = gpu.device().create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("form3d-view") });
         self.encode(gpu, &mut encoder, target, format, width, height, scene, camera);
@@ -933,6 +935,7 @@ impl Viewport {
 
     /// The object and triangle under pixel `(x, y)` of a `width` by `height` view, origin top left, from a
     /// one-pixel depth pass; None over empty space or an object that is not pickable.
+    #[allow(clippy::too_many_arguments)]
     pub fn pick(&mut self, gpu: &Gpu, scene: &Scene, camera: &Camera, x: f32, y: f32, width: u32, height: u32) -> Result<Option<Pick>> {
         let (w, h) = (width.max(1) as f32, height.max(1) as f32);
         if !(0.0..w).contains(&x) || !(0.0..h).contains(&y) {
