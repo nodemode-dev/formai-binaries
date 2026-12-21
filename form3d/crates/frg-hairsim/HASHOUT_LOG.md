@@ -16,7 +16,7 @@ frg-hairsim/
 
 ## Table of contents
 
-- form3d 0.16.0 · stretch held in fast swings; colliders that move; the patent record for the changes; what was measured
+- form3d 0.16.0 · the dynamics limits met (second pass), its patent record and measurements; stretch held in fast swings; colliders that move; the patent record for the changes; what was measured
 - the crate as a whole · why a new crate; what it depends on
 - patents · what was searched, what is in force, the method chosen and why it is clearly different
 - src/sim.rs · the head frame and inertia; the forces and their constants; the implicit step; contact; hair-to-hair contact; hold, mass ramp, pin and balance; the clippy allowance
@@ -26,6 +26,36 @@ frg-hairsim/
 - what is not there yet
 
 ## form3d 0.16.0
+
+### the round's dynamics limits met: what was wrong and what changed (second pass)
+- refers-to: src/sim.rs :: touching, Sim::advance, K_CONTACT, GUARD_DEPTH, CONTACT_PASSES; ../frg-groom/src/field.rs :: Field::in_box_closed, row_winding; ../frg-groom/src/head.rs :: Head::field, Head::body, Head::whole; ../frg-groom/src/recipe.rs :: tied
+- kind: fix
+- logged: v0.16.0 · 2026-12-21
+
+The first pass left the bar failing: MHR high ponytail 5.7 % at rest and 31 to 64 % in motion, MHR long straight 46 % in the 60 degree swing, MHR long curls 43 % on the nod, MPFB2 long straight 14 to 20 % in the fast turn, and the two braids 108 % at rest. A scratch program (not committed) found the worst span of every run, its step, its station's distances to each collider, and ran each case with colliders, hair-to-hair contact or gravity switched off. The causes, in order of size:
+
+1. The upper-body field was inside out under the shoulders. Its sign was the facing of the nearest triangle, and where MHR's relaxed arm sinks into the torso, or deeper than the triangles near the box reached, the nearest surface faced the wrong way: 4 to 6 cm inside the shoulder read 40 to 60 mm outside. Braids authored over the shoulder sat inside the body, and a strand crossing that sheet was thrown 2 cm in a step. frg-groom now signs both fields by counting the body's surfaces along each grid row, each by its facing (a winding number; a row whose crossings do not close keeps the old rule), from the whole closed mesh.
+2. The body field held a copy of the head at rest, and the head field the shoulders. Particles below 2 cm under the head joint met the body field, whose face stays where it was while the head turns; MPFB2's mouth and chin are 3 to 5 cm under its head joint, so hair in front of a turned face hit the face of the unturned head (the MPFB2 fast-turn and nod cases). frg-groom now gives `Head::field` the head alone and `Head::body` the body without the head (each the closed body's field, called outside wherever the other part is nearer), and keeps the old whole field as `Head::whole` for growing. `touching` uses each field wherever its grid holds the point, with no height split.
+3. The ponytail's band was not a station. Stations spread at equal arc length over the whole strand straddled the band, so the tail turned about a point short of it; and the strand was thinned as one path, which dropped the start of the tail where hair from the crown doubles back at the band, so its stations ran in a straight line through the head (rest stations 33 mm inside it, pushed out by the contact every step). frg-groom now gives a gathered strand a station exactly at its band, with the hold reaching it, and thins the way to the band and the tail apart.
+4. The velocity guard. It set a particle's normal velocity after the solve, where the springs could not answer it in that step: a tip striking the head at 3 m/s was stopped while its neighbour went on (44 to 52 % on an afro tip in the 60 degree swing), and a station authored a few millimetres inside a rough collider was pushed out every step (the braids at rest). Contact now does that work inside the solve: the penalty spring is 1e6 per unit mass (was 4e4, which let a 3 m/s tip sink 15 mm before it acted), a particle whose velocity would carry it inside the margin within the step gets the same spring at its current depth (outside, so it only brakes a particle that would cross), and a strand whose solved velocities bring a new such particle is solved once more with it. The guard acts only past 4 mm under a station's allowance, against tunnelling.
+5. Hair-to-hair contact ran after the solve; it now removes approaching velocity before it, so the springs answer it in the same step (long layers' fast turn 7 % to 3 %).
+6. The body field's floor. Its grid ended 62 cm under the head joint, and MPFB2's 60 to 68 cm curls hang past that (MHR's head joint sits higher against the scalp, so the same style stayed inside). A tip leaving the grid met the spine and arm capsules instead, whose surface is not the field's: it found itself up to 2 cm inside one and was thrown (26 % stretch and 22 mm on the nod, 10 % and 10 mm on the shake). frg-groom's grid now reaches 96 cm under the head joint, 42 cm to each side and 36 cm behind, and `touching` takes capsules only where no body field is given, so a particle never changes from one surface to another. The same nod is now 2.4 % and 3.6 mm.
+
+Kept: the force-based linearised backward Euler step per guide, solved exactly by the banded Cholesky factor, axial damping and substeps as below; positions still only advance by solved velocities.
+
+### the patent record for the second pass
+- refers-to: src/sim.rs; ../frg-groom/src/field.rs
+- kind: decision
+- logged: v0.16.0 · 2026-12-21
+
+Searched on 21 December 2026 (Google Patents through web search and fetch). An engineering record, not legal clearance. Contact: EA US 10,984,573 B2 (priority 2018, listed active) claims predicting a collision between a point and a triangle from their displacements projected on the separating direction and, under a threshold, generating a collision constraint that prevents penetration; ours has no primitive pair and no constraint: a particle's distance-field value and its velocity along the field's gradient decide whether a penalty force enters the force-based solve. NVIDIA US 12,216,969 B2 (filed 2020) claims a preconditioned gradient descent on a primal energy with contact constraints; ours is one exact banded factor per guide. A penalty applied to particles whose velocity predicts contact within the step is the repulsion of Bridson, Fedkiw and Anderson ("Robust treatment of collisions, contact and friction for cloth animation", SIGGRAPH 2002). Field sign: Frantic Films US 7,098,907 B2 (rays cast from each voxel in several directions, the sign by majority vote) is listed expired; Sony US 7,555,163 B2 (priority 2004, listed active) claims storing intersection intervals along grid lines and computing signed distance values at a cell's corners from them; ours takes distances from the exact closest triangle (the closest point transform as before) and uses the row crossings only for a sign, by the winding number (Bærentzen and Aanæs, "Generating signed distance fields from triangle meshes", IMM technical report 2002-21; Jacobson, Kavan and Sorkine-Hornung, "Robust inside-outside segmentation using generalized winding numbers", SIGGRAPH 2013). No XPBD, no position projection, nothing from the patents listed below.
+
+### what was measured, second pass
+- refers-to: src/sim.rs; src/shake.rs
+- kind: rationale
+- logged: v0.16.0 · 2026-12-21
+
+The scratch program ran the seven styles the round asked for (long straight, long curls, high ponytail, braids, high bun, afro, long layers) on both heads with `Head::field`, `Head::body` and the capsules at default settings: 2 s still (the worst span over the second second), the default shake, the fast turn, the violent turn and the nod (worst span over the whole run from the authored state, settling included). The table is in the lane notes; every case is within 2 % still and 10 % in motion. The high bun holds its whole length (hold 1), so it does not move.
 
 ### stretch held in fast swings
 - refers-to: src/sim.rs :: Sim::step, Sim::advance, K_STRETCH, K_STRETCH_DAMP, MAX_SUBSTEPS, SUBSTEP_TRAVEL; Cargo.toml :: version

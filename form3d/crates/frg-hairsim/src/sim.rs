@@ -17,13 +17,13 @@ const MASS_RAMP: f32 = 0.15;
 const WIND_ACCEL: f32 = 6.0;
 const MARGIN: f32 = 0.0015;
 const MAX_PUSH: f32 = 4.0;
-const HEAD_DOWN_TO: f32 = -0.02;
-const BODY_UP_TO: f32 = -0.02;
+const GUARD_DEPTH: f32 = 0.004;
+const CONTACT_PASSES: usize = 2;
 const K_STRETCH_DAMP: f32 = 1.0e4;
 const MAX_SUBSTEPS: usize = 8;
 const SUBSTEP_TRAVEL: f32 = 0.006;
 const CONTACT_RADIUS: f32 = 0.006;
-const K_CONTACT: f32 = 4.0e4;
+const K_CONTACT: f32 = 1.0e6;
 const FRICTION_DAMP: f32 = 60.0;
 
 fn d_inertia() -> f32 {
@@ -150,7 +150,7 @@ pub struct Report {
 
 /// What the hair collides with: the head's distance field (head frame, as frg-groom's `Head::field`), the upper
 /// body's (world, measured from the place the head frame had at rest, as `Head::body`), and body capsules
-/// (world). Either field is used only inside its own grid.
+/// (world), which are used only when there is no body field. Either field is used only inside its own grid.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Colliders<'a> {
     pub head: Option<&'a Field>,
@@ -162,32 +162,32 @@ pub struct Colliders<'a> {
 /// same distance at the authored station `rest` (no lower than -5 mm, so a station authored inside a rough
 /// collider does not carry that allowance wherever it swings), and the collider's own velocity in the head frame
 /// at `x`: zero for the head, `moving(x)` for the body and capsules, which stay in the world while the head turns.
-/// The head field (carried with the head) counts inside its grid above 2 cm below the head joint, the upper-body
-/// field (the neck, shoulders and back where they are in the world) below that: the head field's grid ends inside
-/// the shoulders, where a particle crossing that edge was thrown out of a surface the other side did not have.
-/// Capsules count only outside both fields.
+/// The head field (carried with the head; frg-groom's `Head::field` holds the head alone) and the body field (the
+/// neck, shoulders and back where they are in the world; `Head::body` holds the body without the head) each count
+/// wherever their grid holds the point, so the jaw and chin, which sit well below the head joint on some bodies,
+/// collide with the head as it turns and the body field has no head left behind in it. Capsules stand in for the
+/// body only where no body field is given: their surface is not the field's, so a tip leaving the field's grid for
+/// a capsule found itself centimetres inside it and was thrown.
 fn touching(c: &Colliders, pose: &HeadPose, caps: &[Capsule], x: Vec3, rest: Vec3, moving: &dyn Fn(Vec3) -> Vec3) -> Vec<(f32, Vec3, f32, Vec3)> {
     let mut out = Vec::new();
     let mut in_field = false;
-    if let Some(f) = c.head.filter(|f| f.contains(x) && (x.y > HEAD_DOWN_TO || c.body.is_none())) {
+    if let Some(f) = c.head.filter(|f| f.contains(x)) {
         in_field = true;
         let d = f.distance(x);
         if d < 0.02 {
             out.push((d, f.gradient(x), f.distance(rest).max(-0.005), Vec3::ZERO));
         }
     }
-    let mut in_body = in_field;
-    if let Some(f) = c.body.filter(|_| x.y < BODY_UP_TO || c.head.is_none()) {
+    if let Some(f) = c.body {
         let w = pose.to_world(x);
         if f.contains(w) {
-            in_body = true;
             let d = f.distance(w);
             if d < 0.02 {
                 out.push((d, pose.q().inverse() * f.gradient(w), f.distance(rest).max(-0.005), moving(x)));
             }
         }
     }
-    if in_body {
+    if in_field || c.body.is_some() {
         return out;
     }
     for cap in caps {
@@ -219,10 +219,13 @@ struct Strand {
 /// head's inertial forces (scaled by inertia). Each step is one linearised backward Euler solve per guide for
 /// the new velocities (Baraff and Witkin 1998), with compressed springs' transverse stiffness dropped so the
 /// system stays positive definite (Choi and Ko 2002), solved exactly by a banded Cholesky factor. Contact with
-/// the colliders is a normal penalty spring with viscous tangential friction inside that same solve, with a
-/// velocity guard after it against tunnelling; hair-to-hair contact removes approaching velocity between close
-/// particles of different guides. Positions then advance by the new velocity; no position is ever corrected by a
-/// constraint projection, and a station's authored clearance is always a valid place for it.
+/// the colliders is a normal penalty spring with viscous tangential friction inside that same solve, for particles
+/// within the margin and for those whose velocity would carry them inside it within the step (the solve is done
+/// again once if the solved velocities bring new ones), with a velocity guard after it only against tunnelling
+/// deeper than 4 mm; hair-to-hair contact removes approaching velocity between close particles of different guides
+/// before the solve, so the springs answer it in the same step. Positions then advance by the new velocity; no
+/// position is ever corrected by a constraint projection, and a station's authored clearance is always a valid
+/// place for it.
 pub struct Sim {
     strands: Vec<Strand>,
     params: Params,
@@ -394,6 +397,9 @@ impl Sim {
         let tau = self.time as f32;
         let mut report = Report { time: tau + h, ..Default::default() };
         let (mut tip_speed, mut tip_offset) = (0.0f32, 0.0f32);
+        if p.contact > 0.0 {
+            self.hair_contact();
+        }
         for s in self.strands.iter_mut() {
             let n = s.x.len();
             let m = n - s.fixed.min(n);
@@ -401,100 +407,126 @@ impl Sim {
                 continue;
             }
             let gust = 0.65 + 0.35 * (std::f32::consts::TAU * (p.wind_frequency * tau + s.phase)).sin() + 0.12 * (std::f32::consts::TAU * (2.7 * p.wind_frequency * tau + 1.7 * s.phase)).sin();
-            let mut force = vec![Vec3::ZERO; n];
+            let mut base = vec![Vec3::ZERO; n];
             for i in s.fixed..n {
                 let r = s.x[i];
                 let v = s.v[i];
                 let fict = -(accel + alpha.cross(r) + 2.0 * omega.cross(v) + omega.cross(omega.cross(r))) * p.inertia;
                 let wind = wind_dir * (p.wind * WIND_ACCEL * gust * (0.4 + 0.6 * s.t[i]));
-                force[i] = (gravity + extra + fict + wind) * s.mass[i] - s.target[i] * (r - s.rest[i]) - damping * s.mass[i] * v;
+                base[i] = (gravity + extra + fict + wind) * s.mass[i] - s.target[i] * (r - s.rest[i]) - damping * s.mass[i] * v;
             }
-            let mut contacts: Vec<(usize, Vec3, Vec3)> = Vec::new();
+            let mut contacts: Vec<(usize, Vec3, Vec3, f32)> = Vec::new();
             for i in s.fixed..n {
                 for (d, nrm, at_rest, vc) in touching(s.x[i], s.rest[i]) {
                     let margin = MARGIN.min(at_rest - 0.0005);
-                    if d < margin {
-                        force[i] += nrm * (K_CONTACT * s.mass[i] * (margin - d));
-                        contacts.push((i, nrm, vc));
+                    if d < margin || d + h * (s.v[i] - vc).dot(nrm) < margin {
+                        contacts.push((i, nrm, vc, margin - d));
                     }
                 }
             }
-            self.band.clear(3 * m);
-            let at = |i: usize| (i - s.fixed) * 3;
-            for i in s.fixed..n {
-                let d = s.mass[i] * (1.0 + h * damping) + h * h * s.target[i];
-                for a in 0..3 {
-                    self.band.add(at(i) + a, at(i) + a, d as f64);
-                }
-            }
-            let mut rhs = vec![0.0f64; 3 * m];
-            let mut hv = vec![Vec3::ZERO; n];
-            let friction = FRICTION_DAMP * p.friction;
-            for &(i, nrm, vc) in &contacts {
-                let (kc, cf) = (K_CONTACT * s.mass[i], friction * s.mass[i]);
-                let v = s.v[i] - vc;
-                hv[i] += nrm * (kc * nrm.dot(v));
-                force[i] -= (v - nrm * nrm.dot(v)) * cf;
-                for r in 0..3 {
-                    for c in 0..=r {
-                        let nn = nrm[r] * nrm[c];
-                        let id = if r == c { 1.0 } else { 0.0 };
-                        self.band.add(at(i) + r, at(i) + c, (h * h * kc * nn + h * cf * (id - nn)) as f64);
-                    }
-                }
-            }
-            for &(i, j, l, k) in &s.springs {
-                let d = s.x[i] - s.x[j];
-                let len = d.length().max(1e-9);
-                let f = d / len * (-k * (len - l));
-                force[i] += f;
-                force[j] -= f;
-                let hm = spring_hessian(d, l, k);
-                let mul = |m3: &[[f32; 3]; 3], v: Vec3| Vec3::new(m3[0][0] * v.x + m3[0][1] * v.y + m3[0][2] * v.z, m3[1][0] * v.x + m3[1][1] * v.y + m3[1][2] * v.z, m3[2][0] * v.x + m3[2][1] * v.y + m3[2][2] * v.z);
-                let dv = s.v[i] - s.v[j];
-                hv[i] += mul(&hm, dv);
-                hv[j] -= mul(&hm, dv);
-                let u = d / len;
-                let axial = if j == i + 1 { K_STRETCH_DAMP } else { 0.0 };
-                let fd = u * (axial * dv.dot(u));
-                force[i] -= fd;
-                force[j] += fd;
-                let free_i = i >= s.fixed;
-                let free_j = j >= s.fixed;
-                for r in 0..3 {
-                    for c in 0..3 {
-                        let e = (h * h * hm[r][c] + h * axial * u[r] * u[c]) as f64;
-                        if free_i {
-                            self.band.add(at(i) + r, at(i) + c, if r >= c { e } else { 0.0 });
-                        }
-                        if free_j {
-                            self.band.add(at(j) + r, at(j) + c, if r >= c { e } else { 0.0 });
-                        }
-                        if free_i && free_j {
-                            let (hi, lo) = if at(i) > at(j) { (at(i) + r, at(j) + c) } else { (at(j) + r, at(i) + c) };
-                            self.band.add(hi, lo, -e);
-                        }
-                    }
-                }
-            }
-            for i in s.fixed..n {
-                let b = (force[i] - hv[i] * h - s.target[i] * s.v[i] * h) * h;
-                for a in 0..3 {
-                    rhs[at(i) + a] = b[a] as f64;
-                }
-            }
-            if !self.band.factor() {
-                continue;
-            }
-            self.band.solve(&mut rhs);
             let mut vnew: Vec<Vec3> = s.v.clone();
-            for i in s.fixed..n {
-                vnew[i] = s.v[i] + Vec3::new(rhs[at(i)] as f32, rhs[at(i) + 1] as f32, rhs[at(i) + 2] as f32);
+            let mut solved = false;
+            for pass in 0..CONTACT_PASSES {
+                let mut force = base.clone();
+                for &(i, nrm, _, depth) in &contacts {
+                    force[i] += nrm * (K_CONTACT * s.mass[i] * depth);
+                }
+                self.band.clear(3 * m);
+                let at = |i: usize| (i - s.fixed) * 3;
+                for i in s.fixed..n {
+                    let d = s.mass[i] * (1.0 + h * damping) + h * h * s.target[i];
+                    for a in 0..3 {
+                        self.band.add(at(i) + a, at(i) + a, d as f64);
+                    }
+                }
+                let mut rhs = vec![0.0f64; 3 * m];
+                let mut hv = vec![Vec3::ZERO; n];
+                let friction = FRICTION_DAMP * p.friction;
+                for &(i, nrm, vc, _) in &contacts {
+                    let (kc, cf) = (K_CONTACT * s.mass[i], friction * s.mass[i]);
+                    let v = s.v[i] - vc;
+                    hv[i] += nrm * (kc * nrm.dot(v));
+                    force[i] -= (v - nrm * nrm.dot(v)) * cf;
+                    for r in 0..3 {
+                        for c in 0..=r {
+                            let nn = nrm[r] * nrm[c];
+                            let id = if r == c { 1.0 } else { 0.0 };
+                            self.band.add(at(i) + r, at(i) + c, (h * h * kc * nn + h * cf * (id - nn)) as f64);
+                        }
+                    }
+                }
+                for &(i, j, l, k) in &s.springs {
+                    let d = s.x[i] - s.x[j];
+                    let len = d.length().max(1e-9);
+                    let f = d / len * (-k * (len - l));
+                    force[i] += f;
+                    force[j] -= f;
+                    let hm = spring_hessian(d, l, k);
+                    let mul = |m3: &[[f32; 3]; 3], v: Vec3| Vec3::new(m3[0][0] * v.x + m3[0][1] * v.y + m3[0][2] * v.z, m3[1][0] * v.x + m3[1][1] * v.y + m3[1][2] * v.z, m3[2][0] * v.x + m3[2][1] * v.y + m3[2][2] * v.z);
+                    let dv = s.v[i] - s.v[j];
+                    hv[i] += mul(&hm, dv);
+                    hv[j] -= mul(&hm, dv);
+                    let u = d / len;
+                    let axial = if j == i + 1 { K_STRETCH_DAMP } else { 0.0 };
+                    let fd = u * (axial * dv.dot(u));
+                    force[i] -= fd;
+                    force[j] += fd;
+                    let free_i = i >= s.fixed;
+                    let free_j = j >= s.fixed;
+                    for r in 0..3 {
+                        for c in 0..3 {
+                            let e = (h * h * hm[r][c] + h * axial * u[r] * u[c]) as f64;
+                            if free_i {
+                                self.band.add(at(i) + r, at(i) + c, if r >= c { e } else { 0.0 });
+                            }
+                            if free_j {
+                                self.band.add(at(j) + r, at(j) + c, if r >= c { e } else { 0.0 });
+                            }
+                            if free_i && free_j {
+                                let (hi, lo) = if at(i) > at(j) { (at(i) + r, at(j) + c) } else { (at(j) + r, at(i) + c) };
+                                self.band.add(hi, lo, -e);
+                            }
+                        }
+                    }
+                }
+                for i in s.fixed..n {
+                    let b = (force[i] - hv[i] * h - s.target[i] * s.v[i] * h) * h;
+                    for a in 0..3 {
+                        rhs[at(i) + a] = b[a] as f64;
+                    }
+                }
+                if !self.band.factor() {
+                    break;
+                }
+                self.band.solve(&mut rhs);
+                for i in s.fixed..n {
+                    vnew[i] = s.v[i] + Vec3::new(rhs[at(i)] as f32, rhs[at(i) + 1] as f32, rhs[at(i) + 2] as f32);
+                }
+                solved = true;
+                if pass + 1 == CONTACT_PASSES {
+                    break;
+                }
+                let before = contacts.len();
+                for i in s.fixed..n {
+                    for (d, nrm, at_rest, vc) in touching(s.x[i], s.rest[i]) {
+                        let margin = MARGIN.min(at_rest - 0.0005);
+                        if d >= margin && d + h * (vnew[i] - vc).dot(nrm) < margin && !contacts.iter().any(|c| c.0 == i && c.1.dot(nrm) > 0.999) {
+                            contacts.push((i, nrm, vc, margin - d));
+                        }
+                    }
+                }
+                if contacts.len() == before {
+                    break;
+                }
+            }
+            if !solved {
+                continue;
             }
             for i in s.fixed..n {
                 let mut v = vnew[i];
                 for (d, nrm, at_rest, vc) in touching(s.x[i], s.rest[i]) {
-                    let floor = 0.5 * MARGIN.min(at_rest - 0.0005);
+                    let margin = MARGIN.min(at_rest - 0.0005);
+                    let floor = if margin > 0.0 { 0.5 * margin } else { margin } - GUARD_DEPTH;
                     let vn = (v - vc).dot(nrm);
                     if d + h * vn < floor && vn < 0.0 {
                         let need = ((floor - d) / h).min(MAX_PUSH);
@@ -506,9 +538,6 @@ impl Sim {
                 vnew[i] = v;
             }
             s.v[s.fixed..n].copy_from_slice(&vnew[s.fixed..n]);
-        }
-        if p.contact > 0.0 {
-            self.hair_contact();
         }
         for s in self.strands.iter_mut() {
             let n = s.x.len();

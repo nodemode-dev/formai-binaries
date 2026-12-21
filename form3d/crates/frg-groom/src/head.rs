@@ -11,7 +11,7 @@ const FIELD_MARGIN: f32 = 0.05;
 const HAIRLINE_SOFT: f32 = 0.013;
 const BODY_CELL: f32 = 0.008;
 const BODY_REACH: f32 = 0.06;
-const BODY_BOX: [[f32; 3]; 2] = [[-0.34, -0.62, -0.24], [0.34, 0.08, 0.26]];
+const BODY_BOX: [[f32; 3]; 2] = [[-0.42, -0.96, -0.36], [0.42, 0.08, 0.32]];
 
 /// Face and head points in the head frame (metres): `[left, right]` pairs, left being the body's +x side.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
