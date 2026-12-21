@@ -36,7 +36,7 @@ The full-scope plan (section 4) lists `form3d-groom` 0.1.0 among the round's pac
 - kind: decision
 - logged: v0.1.0 · 2026-12-21
 
-Plan 4.1: every style is an editable record rather than a frozen mesh. A recipe grows on whichever head the user has (both bases, any shape) in about 0.01 to 0.04 s, so solved guides are not shipped; the files stay a few kilobytes each and the archive about 120 kB.
+Plan 4.1: every style is an editable record rather than a frozen mesh. A recipe grows on whichever head the user has (both bases, any shape) in about 0.01 to 0.04 s, so solved guides are not shipped; the files stay a few kilobytes each and the archive 100 kB.
 
 ### no licences folder
 - refers-to: NOTICE.md
