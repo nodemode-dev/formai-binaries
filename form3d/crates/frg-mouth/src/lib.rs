@@ -8,6 +8,7 @@
 mod bvh;
 mod contour;
 mod crown;
+mod follow;
 mod gum;
 mod lips;
 mod mesh;
@@ -22,6 +23,7 @@ mod tongue;
 
 pub use contour::{LipContour, LipFit, LipTrace};
 pub use crown::{fdi, parse_fdi, template, templates, Template, ToothKind};
+pub use follow::ArchMotion;
 pub use gum::GumParams;
 pub use lips::{lip_maps, LipMaps, LipParams, Strip};
 pub use mesh::Mesh;

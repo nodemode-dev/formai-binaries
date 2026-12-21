@@ -22,7 +22,7 @@ pub use anim::{animation, sample_clip, ClipFrames};
 pub use character::{rigid, Character, Joint, Part};
 pub use game::{game, game_character, GameJoint, GameMap, GameTable};
 pub use hair::{add_hair, card_texture, curves_from_fibres, curves_from_guides, lock_cards};
-pub use mouth::{add_mouth, mouth_surfaces, MouthSurfaces};
+pub use mouth::{add_mouth, add_mouth_morphs, mouth_surfaces, MouthSurfaces};
 pub use rigged::{rigged, GlbOptions, Palette};
 pub use surface::{Surface, Texture};
 pub use text::{csv, mtl, obj, ObjMesh};

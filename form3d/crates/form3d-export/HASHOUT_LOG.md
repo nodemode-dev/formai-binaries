@@ -14,7 +14,7 @@ Context log for `crates/form3d-export`, form3d's exporter. In-code comments stay
 - src/curves.rs, src/alembic.rs · hair curves and the Alembic writer
 - src/hair.rs · the groom join: curves from frg-groom, lock cards, brows and lashes
 - src/surface.rs, src/png.rs · materials from look records, the eye texture, stored PNG
-- src/mouth.rs · the mouth as rigid parts
+- src/mouth.rs · the mouth follows the face controls in a GLB (S-formrig-012); the mouth as rigid parts
 - patents
 
 ## why a new crate, its name, version and dependencies
@@ -95,6 +95,13 @@ When the groom lane landed, the neutral curve type stayed (the Alembic writer an
 - logged: v0.14.0 · 2026-12-20
 
 Skin maps frg-look's OpenPBR skin onto glTF's ratified extensions: base colour from the pigment, the broad lobe as roughness, the shared IOR as `KHR_materials_ior`, the oil lobe as `KHR_materials_clearcoat` (its weight and roughness), fuzz as `KHR_materials_sheen`. glTF has no ratified subsurface radius, so the subsurface colour, per-channel radii in millimetres (frg-look's mean free path) and anisotropy go into the material's `extras` for FormShot and other renderers that read them, rather than into an unratified extension the validator would flag. The eye carries frg-look's whole eye texture (front-hemisphere projection, radius 0.5 at 90 degrees) as the base colour texture, the iris atlas built at half the texture's width; teeth, gums and tongue take their colour from the vertex tints. Images are PNG written by our own encoder with stored deflate blocks (CRC-32 and Adler-32 written out), so the bytes are the same on every platform and no compression crate is needed; the eye texture at 256 pixels costs 257 KB.
+
+## src/mouth.rs · the mouth follows the face controls in a GLB (S-formrig-012)
+- refers-to: src/mouth.rs :: add_mouth_morphs
+- kind: fix
+- logged: v0.16.0 · 2026-12-21
+
+An exported MHR character drives its face by the skin's morph targets, and nothing told the teeth to move (see frg-mouth's log, src/follow.rs). `add_mouth_morphs` writes frg-mouth's `ArchMotion`s as morph targets on the parts `add_mouth` returned: each vertex's delta is the control's rigid motion of its arch applied to the bind position (the upper arch for parts named `upper`, the lower for the lower teeth, gum and tongue), normals likewise, under the control's name, so a viewer or app that sets `grin` or `jaw_open` on every mesh moves the mouth with the face. The writer already keeps targets sparse (`GlbOptions::morph_epsilon`). MHR at 1.75 m: 72 skin targets and 20 on each of the four mouth parts, 11.1 MB; Grin through the targets alone keeps every crown 1.00 mm inside the skin, as frg-mouth computed. An additive function; `add_mouth` is unchanged.
 
 ## src/mouth.rs · the mouth as rigid parts
 - refers-to: src/mouth.rs :: add_mouth, mouth_surfaces

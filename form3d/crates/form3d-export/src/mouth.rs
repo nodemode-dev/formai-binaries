@@ -1,5 +1,8 @@
-use frg_mouth::{Dentition, Jaw, Mesh as MouthMesh, Placement, Tints, Tongue};
-use glam::Mat4;
+use std::collections::BTreeMap;
+
+use frg_core::Morph;
+use frg_mouth::{ArchMotion, Dentition, Jaw, Mesh as MouthMesh, Placement, Tints, Tongue};
+use glam::{Mat4, Vec3};
 
 use crate::character::{rigid, Character, Part};
 use crate::surface::{decode, Surface};
@@ -69,6 +72,43 @@ pub fn add_mouth(c: &mut Character, d: &Dentition, tints: &Tints, tongue: Option
         push(c, "tongue", mesh, col, lower, jaw, surfaces.tongue);
     }
     Ok(added)
+}
+
+/// Morph targets on the mouth's parts (the indices `add_mouth` returned), one per face control in `motions`
+/// (frg-mouth's `Placement::control_motions` for the same placement), named like the skin's targets
+/// (frg-facesolve's `FaceRig::write_morphs`): a viewer that sets a control's weight on every mesh moves the teeth,
+/// gums and tongue with the lips and the jaw, where MHR's joints do not move for an expression. Parts named
+/// `upper` take the upper arch's motion, the others (lower teeth and gum, tongue) the lower's. The weights are
+/// `weights`' values for the controls (0 when absent). Existing targets of the same name are replaced. Returns the
+/// number of targets written.
+pub fn add_mouth_morphs(c: &mut Character, parts: &[usize], motions: &[ArchMotion], weights: &BTreeMap<String, f32>) -> Result<usize, String> {
+    let mut written = 0;
+    for &k in parts {
+        let part = c.parts.get_mut(k).ok_or_else(|| format!("the character has no part {k}"))?;
+        let upper = part.mesh.name.contains("upper");
+        let mesh = &mut part.mesh;
+        for m in motions {
+            let motion = if upper { m.upper } else { m.lower };
+            let positions: Vec<[f32; 3]> = mesh.positions.iter().map(|p| (motion.transform_point3(Vec3::from(*p)) - Vec3::from(*p)).to_array()).collect();
+            let normals: Vec<[f32; 3]> = mesh.normals.iter().map(|n| (motion.transform_vector3(Vec3::from(*n)) - Vec3::from(*n)).to_array()).collect();
+            let morph = Morph { name: m.control.clone(), positions, normals };
+            let weight = weights.get(&m.control).copied().unwrap_or(0.0).clamp(0.0, 1.0);
+            match mesh.morphs.iter().position(|x| x.name == m.control) {
+                Some(at) => {
+                    mesh.morphs[at] = morph;
+                    mesh.morph_weights.resize(mesh.morphs.len(), 0.0);
+                    mesh.morph_weights[at] = weight;
+                }
+                None => {
+                    mesh.morphs.push(morph);
+                    mesh.morph_weights.resize(mesh.morphs.len() - 1, 0.0);
+                    mesh.morph_weights.push(weight);
+                }
+            }
+            written += 1;
+        }
+    }
+    Ok(written)
 }
 
 /// Surfaces for the mouth's tinted parts: enamel, gum and tongue roughness and IOR (our own values), their colour

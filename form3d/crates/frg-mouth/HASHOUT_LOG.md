@@ -25,7 +25,8 @@ frg-mouth/
     ├── lips.rs         the two lip strips as RGBA8
     ├── contour.rs      the lip contour, its strip coordinates and the fit to a traced outline
     ├── opening.rs      MouthOpening: where a closed mouth's lips part, and the mouth bag (0.15.0)
-    └── place.rs        the mouth frame in a frg-body head, the jaw hinge and the ride, seat_inside (0.15.0)
+    ├── place.rs        the mouth frame in a frg-body head, the jaw hinge and the ride, seat_inside (0.15.0)
+    └── follow.rs       ArchMotion, seat_depth and control_motions: the mouth follows the face controls (0.16.0)
 ```
 
 ## Table of contents
@@ -41,6 +42,7 @@ frg-mouth/
 - src/rng.rs · determinism
 - src/lips.rs · the strips and their channels; the furrows; chapping
 - src/contour.rs · the contour model; strip coordinates; the fit
+- src/follow.rs · the mouth follows the face controls (S-formrig-012); patents (0.16.0)
 - src/opening.rs · MHR's mouth opens: the band where the lips part and the mouth bag (0.15.0)
 - src/place.rs · teeth seated inside the skin of every expression (0.15.0); no lingual relief (P-026); the face rig's jaw drives the lower arch; the mouth frame in a head; the jaw and the ride; the first lip contour; why frg-body and frg-facesolve
 - the crate as a whole · what is not there yet
@@ -234,6 +236,24 @@ u is the normalised x from the right corner to the left; v is the fraction of th
 - logged: v0.9.0 · 2026-12-20
 
 Damped Gauss-Newton (Levenberg-Marquardt) on the point-to-curve offsets: every traced rim point is matched to its closest point on the current outer rim (96 samples a side, cosine-spaced so the corners are dense) and every opening point to the opening line, each evaluation, with central-difference derivatives (steps 0.01 mm, 0.001 for shape exponents, fractions and roll), the damping scaled to the normal matrix's diagonal, divided by 3 on success and multiplied by 4 on failure, parameters clamped after each step, stopping when the cost falls by less than 1e-10 relatively. The start is `guess`: corners at the trace's extreme points, heights from the highest and lowest. Checked on a synthetic trace (a known contour, 120 rim and 21 opening points, each jittered by up to 0.15 mm): recovered every parameter to within the noise (half-width 25.497 against 25.5, notch 2.084 against 2.1, opening -0.913 against -0.9), RMS 0.081 mm, 6 iterations. Without opening points the opening stays where it starts, as it should: the rim does not constrain it.
+
+## src/follow.rs
+
+### the mouth follows the face controls (S-formrig-012)
+- refers-to: src/follow.rs :: ArchMotion, Placement::seat_depth, Placement::control_motions; ../form3d-export/src/mouth.rs :: add_mouth_morphs
+- kind: fix
+- logged: v0.16.0 · 2026-12-21
+
+FormRig drove MHR's 72 face controls as morph targets on the skin; the teeth and gums, skinned rigidly to `c_jaw` and the head, stayed put, so at Grin the upper crowns showed through the upper lip and a lower crown through the lower lip, and at Wide open the lower arch stayed shut behind the dropped chin. The cause: on MHR every expression control, `jaw_open` included, is a blend shape; the jaw joint never turns for one, so nothing a joint carries can follow, and a GLB has no way to say that the teeth should. `jaw_from` (0.9.0) already turned the lower arch from the face rig's jaw motion for an app that draws live, and `seat_inside` (0.15.0) pushes both arches back once for a list of skins; neither reaches an exported character, and one static set-back for every expression sets the teeth back up to 8 mm at rest. Now the mouth's motion is given per control, the way the skin's is: `control_motions` evaluates each control at full weight, takes the lower arch's rigid motion from the face rig through `jaw_from`, and gives each arch a straight set-back (world -z) so it stays inside the skin plus `SKIN_CLEARANCE_MM`. `seat_depth` is `seat_inside`'s test for one skin, without moving the placement, on the frontmost arch vertex per 0.5 mm cell (only the frontmost can be the worst) against a 2 mm grid of the skin's triangles, so all 72 controls and 18 poses take about 1.4 s at opt-level 2 on this machine. Set-backs add linearly, as morph targets blend, but the depth a pose needs does not (Grin needs 1.9 mm upper where its controls alone need 0.6 between them), so the set-backs are solved: each control starts at its own need, then every built-in pose (frg-facesolve's `pose`, weights clamped to 1) still short raises its controls by the smallest change that covers it (the minimum-norm step along the pose's weights), repeated until none is short (two passes here); set-backs only grow, so a covered pose stays covered. `ArchMotion::apply` is the linear blend for apps drawing live, and form3d-export's `add_mouth_morphs` writes the motions as morph targets on the teeth, gums and tongue, named like the skin's.
+
+Numbers (MHR LOD 1 at 1.75 m, default teeth, rest seat from `seat_inside` on the rest face; furthest crown or cuff point out of the skin, negative inside, the mouth band not counting): before, Grin upper +0.90 mm, lower -1.66; Wide open +0.27 and +4.67; Frown -0.18; Fear -0.46. After, every one of the 18 poses is at -1.00 mm or deeper in both arches (Grin -1.00 and -3.29, Wide open -1.05 and -6.55); the rest face is unchanged (-1.90 and -6.92). 20 of the 72 controls move the mouth: `jaw_open` turns the lower arch 16.1 degrees (incisal point 20.0 mm down, 12.7 back) and sets the upper back 1.33 mm, `jaw_forward` and the two shifts move it 8.7, 4.5 and 4.1 mm, the lip and corner controls set the upper arch back 0.1 to 1.1 mm. Through a GLB (form3d-export, 72 skin targets and 20 on each mouth part), applying Grin by the targets alone gives the same -1.00 and -3.29 mm. Renders: shots5/engine/S-formrig-012-before-closed-grin.png and -after-closed-grin.png (MHR's closed mouth, as FormRig drew it: crown tips through the lip before, none after), -before-wide_open.png and -after-wide_open.png (opened mouth with the bag: the lower arch shut against the upper and gum specks beside the nostrils before, the lower teeth down with the jaw after), -before-grin.png and -after-grin.png.
+
+### patents
+- refers-to: src/follow.rs
+- kind: decision
+- logged: v0.16.0 · 2026-12-21
+
+The teeth stay rigid (one rigid motion per arch per control), so nothing here skins or deforms a surface and law 9 is not engaged; the per-control offsets act like correctives for the mouth, so a search was made (Google Patents and the web, 21 December 2026) for teeth following a blend-shape face or teeth positioned against the lips. Found: US 10,055,874 B2 (Lucasfilm, "Lip synchronization between rigs", active to 2036), whose claim 1 is retargeting a captured performance to a second character's model and synchronising its lips with the subject's, with visible-teeth matching by lip controls only in dependent claims; we capture nothing, retarget nothing and adjust no lip control, we move the teeth of one rig from a depth test against its own skin. The rest were academic rigging papers (inner-mouth-aware auto-rigging), not claims.
 
 ## src/opening.rs
 

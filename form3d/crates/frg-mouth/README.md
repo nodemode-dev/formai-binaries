@@ -58,3 +58,7 @@ let faces = [(&rest_face, frg_mouth::Jaw::default()), (&open_face, open_jaw)];
 place.seat_inside(&faces, &opening.removed, &teeth);
 let (head_mesh, bag) = opening.open_render(&posed, &model.render_mesh(&posed));
 ```
+
+## The mouth follows the face controls (0.16.0)
+
+On MHR every face control, `jaw_open` included, is a blend shape: no joint turns, so teeth riding `c_jaw` and the head cannot follow the lips or the jaw by themselves. `Placement::control_motions(&model, &shape, &options, &teeth, &opening.removed)` gives one `ArchMotion` per control that moves the mouth: the lower arch's rigid motion from the face rig's jaw, and a set-back of each arch solved so that every control alone and every built-in pose keeps the crowns and cuffs inside the skin. Seat the rest face first (`seat_inside` with the rest face only), then compute the motions once per shape (about 1.4 s). Apps that draw live blend them with `ArchMotion::apply(upper, point, weight)` by the control weights; an export writes them as morph targets with form3d-export's `add_mouth_morphs`, named like the skin's targets. `seat_depth` is the one-skin test on its own.
