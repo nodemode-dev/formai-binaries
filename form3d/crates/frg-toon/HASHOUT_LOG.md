@@ -5,7 +5,7 @@ Living context log for `crates/frg-toon`. In-code comments stay near zero; the r
 ## Table of contents
 
 - the crate as a whole · why a new crate, its name, version and dependencies; no patent area
-- src/head.rs · sections in head heights; eye apertures cut and snapped; the eyeballs; the painted mouth; nose and ears; what is not there
+- src/head.rs · the eyeballs are a region of the mesh: split them, seat by the docs (S-formcharacter-013); sections in head heights; eye apertures cut and snapped; the eyeballs; the painted mouth; nose and ears; what is not there
 - src/outline.rs · a welded topology once, outlines per view and pose; four kinds of edge; smooth silhouettes; lifting and the inverted hull
 - src/lib.rs · one clippy lint allowed
 
@@ -26,6 +26,13 @@ PLAN_full_scope.md section 3 puts the stylised head and outlines in a new crate 
 Procedural modelling and line extraction are not among the patent areas COMMON.md names (skinning, deformers, correctives, relaxation, hair dynamics, soft tissue). No deformer code; law 9 is not engaged.
 
 ## src/head.rs
+
+### the eyeballs are a region of the mesh: split them, seat by the docs (S-formcharacter-013)
+- refers-to: src/head.rs :: ToonMesh::only, ToonEye, ToonHead, generate
+- kind: fix
+- logged: v0.16.0 · 2026-12-21
+
+FormCharacter showed the toon eyes as speckled patches of sclera and iris through skin and read it as the head closing over the openings. Measured on the default head (0.23 m), the geometry is right: inside each aperture the skin is cut (its rim an open boundary), the ball's front is 2.76 mm behind the skin at the aperture's centre, and outside the aperture the skin stays in front of the ball (2.53 mm at the closest rim point, 2.85, 3.70 and 5.63 mm at 1, 3 and 6 mm outside the rim). The speckle is two coincident spheres: the mesh holds its own eyeball caps as the `Eye` region (3008 of 19,280 triangles) exactly at `ToonEye::center` and `radius`, the app coloured the whole mesh as skin and added its own eyeball at that same centre and radius, and the two depth-fought. The crate invited it: `ToonEye` gave a centre and radius to draw at, and nothing said the mesh already had the ball there. Now `ToonMesh::only` returns the triangles of chosen regions as their own compacted mesh (skin and neck: 8276 vertices, 16,272 triangles), and the docs of `ToonMesh::only`, `ToonEye` and `ToonHead` state the seating (open aperture, ball front `inset` behind the skin at the centre, skin in front of the ball outside) and that an app draws the mesh's eyes or its own, never both. No geometry changed, so FormShot's toon command (which already splits by region) is unaffected. Renders: shots5/engine/S-formcharacter-013-before.png (the whole mesh in skin colour plus a ball at each `ToonEye`, as the app drew it: speckled) and -after.png (`only(&[Skin, Neck])` plus the same balls: clean sclera, iris and pupil).
 
 ### sections in head heights
 - refers-to: src/head.rs :: SECTIONS, Surface, Surface::section, Surface::point, pchip, HeadParams
