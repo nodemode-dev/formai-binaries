@@ -22,6 +22,10 @@ Exports of a form3d character as bytes. Library code only: every writer returns 
 
 `obj(&[ObjMesh], mtllib)` writes posed surfaces (an evaluated body's `render_mesh`, placed parts) as Wavefront OBJ text, `mtl` a plain material library. `csv(&readings, &pins, Some((&slider_table, &values)))` writes frg-measure's tapes (pinned target, fitted value, residual, centimetres) and the body sliders (minimum, maximum, default and value as shown) as one RFC 4180 table.
 
+## Alembic hair
+
+`Curves` holds `Curve`s, each a polyline from root to tip with a radius and colour per point, the root's texture coordinate, a lock id and a guide flag (`Curve::tapered` builds the fibre taper). `alembic(&curves)` writes an Ogawa Alembic archive with an Xform holding one `AbcGeom_Curve_v2` of linear curves: `P`, `nVertices`, `width` (diameters), `uv` per curve, bounds, and `radius`, `color`, `offsets`, `lock_id`, `guide` and `root_uv` as arbitrary geometry parameters. Static groom, one sample.
+
 ## Surfaces
 
 `Surface::skin(&LookRecord)` maps frg-look's skin onto glTF PBR with `KHR_materials_ior`, `KHR_materials_clearcoat` (the oil lobe) and `KHR_materials_sheen` (fuzz), the subsurface colour and radii in the material's extras; `Surface::eye` carries frg-look's eye texture as a PNG; `Surface::tinted` takes its colour from vertex colours; `Surface::plain` is a colour and a roughness.

@@ -3,8 +3,10 @@
 
 #![forbid(unsafe_code)]
 
+pub mod alembic;
 pub mod anim;
 pub mod character;
+pub mod curves;
 pub mod game;
 pub mod glb;
 pub mod mouth;
@@ -13,6 +15,8 @@ pub mod rigged;
 pub mod surface;
 pub mod text;
 
+pub use alembic::alembic;
+pub use curves::{Curve, Curves};
 pub use anim::{animation, sample_clip, ClipFrames};
 pub use character::{rigid, Character, Joint, Part};
 pub use game::{game, game_character, GameJoint, GameMap, GameTable};
