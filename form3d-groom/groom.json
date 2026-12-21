@@ -1,7 +1,7 @@
 {
-  "version": "0.1.0",
+  "version": "0.2.0",
   "format": 1,
-  "reader": "form3d frg-groom 0.10.0, .fgroom format 1",
+  "reader": "form3d frg-groom 0.16.0, .fgroom format 1",
   "minimum": {"hair": 24, "brow": 12, "lash": 8},
   "sources": {"hair": "hair.json", "brow": "brows.json", "lash": "lashes.json"}
 }

@@ -1,5 +1,12 @@
 # form3d-groom changes
 
+## v0.2.0 · 2026-12-21
+
+- The library redone for form3d 0.16.0's `frg-groom` (still `.fgroom` format 1; the styles need frg-groom 0.16.0 to read as intended): every hairstyle sets its strand density per square centimetre at the scalp (160 to 300, the render target), its clumps, clump profile and sub-clumps, and curly and wavy styles where the curl starts and how flat it is; curls keep their length, so curly lengths grew.
+- 29 hairstyles: new long layers, high bun, two braids and two-strand twists; locs as plied ropes; a rounder afro; top knot replaced by the high bun. Every style the round's quality bar names is here: buzz, crew, textured crop, side-part taper, slicked back, blunt bob, wavy lob, shoulder-length straight, shoulder-length waves, long straight, long layers, long curls, high ponytail, high bun, low bun, two braids, rounded afro, short coils, two-strand twists, shoulder locs, pixie, undercut, mid-length curtain bangs and mullet, with A-line bob, curly top with faded sides, long waves, layered shag and low ponytail.
+- The 12 brow and 8 lash styles are unchanged as data; with frg-groom 0.16.0 they also grow as strands and are darker at the same melanin.
+- Every hairstyle rendered front, side and back on the MHR and MPFB2 heads with form3d-view 0.16.0 and looked at.
+
 ## v0.1.0 · 2026-12-21
 
 - The first style library for form3d's `frg-groom` (form3d 0.10.0), `.fgroom` format 1.
