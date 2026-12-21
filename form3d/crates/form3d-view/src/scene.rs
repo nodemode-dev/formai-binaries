@@ -7,6 +7,7 @@ use glam::{Mat4, Vec3};
 
 use crate::color::Rgb;
 use crate::look::Shading;
+use crate::ribbon::Fibres;
 use crate::mesh::{Bounds, MeshData};
 use crate::{Error, Result};
 
@@ -100,6 +101,10 @@ pub struct Strands {
     pub opacity: f32,
     pub transform: Mat4,
     pub visible: bool,
+    /// Hair fibres drawn as camera-facing strips with their taper and colours instead of `strips` as lines.
+    pub fibres: Option<Arc<Fibres>>,
+    /// The most triangles the fibres may use (0 for no limit); over it, fibres are thinned evenly and widened.
+    pub budget: usize,
     pub(crate) revision: u64,
 }
 
@@ -301,8 +306,29 @@ impl Scene {
 
     pub fn add_strands(&mut self, strips: Vec<Vec<[f32; 3]>>, root: Rgb, tip: Rgb) -> StrandsId {
         let (id, revision) = (self.id(), self.tick());
-        self.strands.insert(id, Strands { strips: Arc::new(strips), root, tip, opacity: 1.0, transform: Mat4::IDENTITY, visible: true, revision });
+        self.strands.insert(id, Strands { strips: Arc::new(strips), root, tip, opacity: 1.0, transform: Mat4::IDENTITY, visible: true, fibres: None, budget: 0, revision });
         id
+    }
+
+    /// Adds hair fibres drawn as camera-facing strips, tapered by their radii and shaded from their colours, under
+    /// a triangle budget (0 for none).
+    pub fn add_fibres(&mut self, fibres: Fibres, budget: usize) -> Result<StrandsId> {
+        fibres.check().map_err(Error::Scene)?;
+        let (id, revision) = (self.id(), self.tick());
+        let white = Rgb::new(1.0, 1.0, 1.0);
+        self.strands.insert(id, Strands { strips: Arc::new(Vec::new()), root: white, tip: white, opacity: 1.0, transform: Mat4::IDENTITY, visible: true, fibres: Some(Arc::new(fibres)), budget, revision });
+        Ok(id)
+    }
+
+    /// Replaces the fibres of a fibre strands set (a new pose or groom) and its budget.
+    pub fn set_fibres(&mut self, id: StrandsId, fibres: Fibres, budget: usize) -> Result<()> {
+        fibres.check().map_err(Error::Scene)?;
+        let revision = self.tick();
+        let s = self.strands.get_mut(&id).ok_or_else(|| Error::Scene(format!("there are no strands {id}")))?;
+        s.fibres = Some(Arc::new(fibres));
+        s.budget = budget;
+        s.revision = revision;
+        Ok(())
     }
 
     pub fn set_strips(&mut self, id: StrandsId, strips: Vec<Vec<[f32; 3]>>) {
@@ -353,7 +379,8 @@ impl Scene {
     pub fn bounds(&self, selected_only: bool) -> Option<Bounds> {
         let objects = self.objects.iter().filter(|(id, o)| o.visible && (!selected_only || self.selection.contains(id))).filter_map(|(_, o)| o.world_bounds());
         let strands = self.strands.values().filter(|s| s.visible && !selected_only).filter_map(|s| {
-            let pts: Vec<[f32; 3]> = s.strips.iter().flatten().map(|p| s.transform.transform_point3(Vec3::from(*p)).to_array()).collect();
+            let fibre_points = s.fibres.as_ref().map_or(&[][..], |f| f.points.as_slice());
+            let pts: Vec<[f32; 3]> = s.strips.iter().flatten().chain(fibre_points.iter()).map(|p| s.transform.transform_point3(Vec3::from(*p)).to_array()).collect();
             Bounds::of_points(&pts)
         });
         objects.chain(strands).reduce(Bounds::union)

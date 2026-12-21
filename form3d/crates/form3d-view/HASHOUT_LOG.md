@@ -7,6 +7,14 @@ Context log for what form3d 0.14.0 and later add to `crates/form3d-view`. The re
 - src/scene.rs, src/render.rs · per-vertex colour and one viewport across scenes
 - src/look.rs, src/shaders/mesh.wgsl · skin, eye and toon shading previews
 - the rendering patent check
+- src/ribbon.rs, src/shaders/ribbons.wgsl · hair fibres as camera-facing strips
+
+## src/ribbon.rs, src/shaders/ribbons.wgsl · hair fibres as camera-facing strips
+- refers-to: src/ribbon.rs :: Fibres, Fibres::from_groom, RibbonBuffers::strip, RibbonBuffers::fibres; src/scene.rs :: Strands::fibres, Strands::budget, Scene::add_fibres, set_fibres; src/render.rs :: GpuRibbons, ribbon_upload, sync, encode; src/shaders/ribbons.wgsl
+- kind: decision
+- logged: v0.14.0 · 2026-12-20
+
+Spec 5.4: strands as camera-facing two-triangle strips per span with adaptive budgets. `Fibres` is flat (points per fibre, then per point position, radius and colour) and `from_groom` takes frg-groom's fibres from its head frame into the body's by `Head::origin`, the groom lane's join; `Strands` gains the fibres and a triangle budget, and old line strands draw as before. The strip is built once per change on the CPU (two vertices per point with the point's tangent, a side sign, the width and the colour) and turned to face the camera in the vertex shader, so orbiting costs no upload: the screen direction of the tangent gives the strip's perpendicular, and its half-width in pixels is the projected world radius, never under 0.6 pixel. Thin fibres would vanish or alias at that floor, so their alpha carries their coverage (radius over the floor, at least 0.5) and the pipeline uses alpha-to-coverage under multisampling, writing depth, so no sorting is needed. Over budget, every k-th fibre is kept (k the overshoot rounded up) and widened by the square root of k to keep about the same coverage, deterministic and even across the head. A negative width means pixels and unlit colour, which the toon outlines use. Lighting is Kajiya and Kay's tangent model (1989) for the three studio lights plus the sky term, tone mapped like the meshes. Rendered on llvmpipe and looked at: form3d-groom's `long_waves` on MPFB2 (13,200 fibres, 818,400 triangles) and `afro` on MHR (13,800 fibres) over skin-shaded bodies from the front and the back, and both again under a 60,000-triangle budget (thinner, the shape kept). About 8 s for the three frames on llvmpipe, building included.
 
 ## the rendering patent check
 - refers-to: src/shaders/*.wgsl

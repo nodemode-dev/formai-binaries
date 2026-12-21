@@ -187,6 +187,7 @@ dependencies = [
  "frg-core",
  "frg-drive",
  "frg-facesolve",
+ "frg-groom",
  "frg-look",
  "frg-measure",
  "glam",

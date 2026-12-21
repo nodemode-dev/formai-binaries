@@ -8,6 +8,7 @@ mod look;
 mod mesh;
 mod pick;
 mod render;
+mod ribbon;
 mod scene;
 mod style;
 mod surface;
@@ -19,6 +20,7 @@ pub use look::{skin_vertices, EyeShading, Image, Shading, SkinShading, ToonShadi
 pub use mesh::{Bounds, MeshData};
 pub use pick::Pick;
 pub use render::{Frame, Viewport, ViewportOptions};
+pub use ribbon::Fibres;
 pub use scene::{Material, Object, ObjectId, Scene, SkinBinding, SkinMethod, Strands, StrandsId};
 pub use style::{Light, Studio, Style};
 pub use surface::WindowSurface;

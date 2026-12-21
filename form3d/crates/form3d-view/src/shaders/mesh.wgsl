@@ -186,7 +186,7 @@ fn fs_mesh(in: MeshOut, @builtin(front_facing) front: bool) -> @location(0) vec4
         let ab = object.look0.y * object.look0.y;
         let wet = in.params.y;
         let ao = mix(object.look0.z, 0.08, wet) * mix(object.look0.z, 0.08, wet);
-        let oil = clamp(object.look0.w + in.params.x + wet, 0.0, 1.5);
+        let oil = clamp(object.look0.w + in.params.x + wet, 0.0, 1.0) * 0.5;
         color = skin_light(n, v, frame.key_dir.xyz, frame.key_col.rgb, base, curvature, f0s, ab * ab, ao * ao, oil);
         color += skin_light(n, v, frame.fill_dir.xyz, frame.fill_col.rgb, base, curvature, f0s, ab * ab, ao * ao, oil);
         color += skin_light(n, v, frame.rim_dir.xyz, frame.rim_col.rgb, base, curvature, f0s, ab * ab, ao * ao, oil);

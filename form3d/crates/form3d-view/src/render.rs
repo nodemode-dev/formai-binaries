@@ -8,6 +8,7 @@ use crate::camera::Camera;
 use crate::device::Gpu;
 use crate::look::{Image, Shading};
 use crate::mesh::MeshData;
+use crate::ribbon::{RibbonBuffers, RIBBON_STRIDE};
 use crate::pick::{self, Pick};
 use crate::scene::{ObjectId, Scene, Strands, StrandsId};
 use crate::style::Style;
@@ -18,6 +19,7 @@ const COMMON: &str = include_str!("shaders/common.wgsl");
 const MESH: &str = include_str!("shaders/mesh.wgsl");
 const GRID: &str = include_str!("shaders/grid.wgsl");
 const LINES: &str = include_str!("shaders/lines.wgsl");
+const RIBBONS: &str = include_str!("shaders/ribbons.wgsl");
 
 const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 const OFFSCREEN: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
@@ -71,7 +73,34 @@ struct Pipelines {
     outline: wgpu::RenderPipeline,
     grid: wgpu::RenderPipeline,
     lines: wgpu::RenderPipeline,
+    ribbons: wgpu::RenderPipeline,
 }
+
+struct GpuRibbons {
+    revision: u64,
+    vertices: wgpu::Buffer,
+    index: wgpu::Buffer,
+    count: u32,
+}
+
+fn ribbon_upload(gpu: &Gpu, r: &RibbonBuffers, revision: u64) -> Option<GpuRibbons> {
+    if r.indices.is_empty() {
+        return None;
+    }
+    Some(GpuRibbons {
+        revision,
+        vertices: data_buffer(gpu, "form3d-view ribbons", &r.vertices, wgpu::BufferUsages::VERTEX),
+        index: data_buffer(gpu, "form3d-view ribbon indices", &words(&r.indices), wgpu::BufferUsages::INDEX),
+        count: r.indices.len() as u32,
+    })
+}
+
+const RIBBON: [wgpu::VertexAttribute; 4] = [
+    wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x3, offset: 0, shader_location: 0 },
+    wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x3, offset: 12, shader_location: 1 },
+    wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x2, offset: 24, shader_location: 2 },
+    wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x4, offset: 32, shader_location: 3 },
+];
 
 struct Targets {
     key: (u32, u32, wgpu::TextureFormat, u32),
@@ -114,6 +143,8 @@ pub struct Viewport {
     mesh_module: wgpu::ShaderModule,
     grid_module: wgpu::ShaderModule,
     lines_module: wgpu::ShaderModule,
+    ribbons_module: wgpu::ShaderModule,
+    ribbons: HashMap<StrandsId, GpuRibbons>,
     pipelines: HashMap<(wgpu::TextureFormat, u32), Pipelines>,
     pick_pipeline: wgpu::RenderPipeline,
     frame_buffer: wgpu::Buffer,
@@ -337,6 +368,7 @@ impl Viewport {
         let mesh_module = module(gpu, "form3d-view mesh", MESH);
         let grid_module = module(gpu, "form3d-view grid", GRID);
         let lines_module = module(gpu, "form3d-view lines", LINES);
+        let ribbons_module = module(gpu, "form3d-view ribbons", RIBBONS);
         let pick_pipeline = pipeline(gpu, PipelineSpec {
             label: "form3d-view pick",
             layout: &mesh_layout,
@@ -380,6 +412,8 @@ impl Viewport {
             mesh_module,
             grid_module,
             lines_module,
+            ribbons_module,
+            ribbons: HashMap::new(),
             pipelines: HashMap::new(),
             pick_pipeline,
             frame_buffer,
@@ -466,7 +500,19 @@ impl Viewport {
             target: color_target(format, premultiplied()),
             samples,
         });
-        self.pipelines.insert((format, samples), Pipelines { mesh, outline, grid, lines });
+        let ribbon_layout = [Some(wgpu::VertexBufferLayout { array_stride: RIBBON_STRIDE, step_mode: wgpu::VertexStepMode::Vertex, attributes: &RIBBON })];
+        let ribbons = gpu.device().create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("form3d-view ribbons"),
+            layout: Some(&self.flat_layout),
+            vertex: wgpu::VertexState { module: &self.ribbons_module, entry_point: Some("vs_ribbon"), compilation_options: Default::default(), buffers: &ribbon_layout },
+            primitive: wgpu::PrimitiveState { topology: tri, cull_mode: None, ..Default::default() },
+            depth_stencil: depth_state(true, wgpu::CompareFunction::LessEqual),
+            multisample: wgpu::MultisampleState { count: samples, mask: !0, alpha_to_coverage_enabled: samples > 1 },
+            fragment: Some(wgpu::FragmentState { module: &self.ribbons_module, entry_point: Some("fs_ribbon"), compilation_options: Default::default(), targets: &[Some(color_target(format, None))] }),
+            multiview_mask: None,
+            cache: None,
+        });
+        self.pipelines.insert((format, samples), Pipelines { mesh, outline, grid, lines, ribbons });
     }
 
     fn ensure_targets(&mut self, gpu: &Gpu, width: u32, height: u32, format: wgpu::TextureFormat, samples: u32) {
@@ -524,6 +570,7 @@ impl Viewport {
             self.meshes.clear();
             self.lines.clear();
             self.looks.clear();
+            self.ribbons.clear();
         }
         self.meshes.retain(|id, _| scene.object(*id).is_some());
         self.looks.retain(|id, _| scene.object(*id).is_some_and(|o| o.shading != Shading::Standard));
@@ -574,6 +621,25 @@ impl Viewport {
                 _ => None,
             };
             self.lines.insert(id, GpuLines { revision: strands.revision, buffer, count });
+        }
+        self.ribbons.retain(|id, _| live.contains(id));
+        for (id, strands) in scene.strands() {
+            let Some(f) = &strands.fibres else {
+                self.ribbons.remove(&id);
+                continue;
+            };
+            if self.ribbons.get(&id).is_some_and(|g| g.revision == strands.revision) {
+                continue;
+            }
+            let buffers = RibbonBuffers::fibres(f, &strands.transform, strands.budget);
+            match ribbon_upload(gpu, &buffers, strands.revision) {
+                Some(g) => {
+                    self.ribbons.insert(id, g);
+                }
+                None => {
+                    self.ribbons.remove(&id);
+                }
+            }
         }
     }
 
@@ -720,6 +786,14 @@ impl Viewport {
                 pass.draw(0..*count, 0..1);
             }
         }
+        pass.set_pipeline(&pipes.ribbons);
+        for (id, _) in scene.strands().filter(|(_, s)| s.visible) {
+            if let Some(g) = self.ribbons.get(&id) {
+                pass.set_vertex_buffer(0, g.vertices.slice(..));
+                pass.set_index_buffer(g.index.slice(..), wgpu::IndexFormat::Uint32);
+                pass.draw_indexed(0..g.count, 0, 0..1);
+            }
+        }
         if self.style.show_grid {
             pass.set_pipeline(&pipes.grid);
             pass.draw(0..6, 0..1);
@@ -842,6 +916,8 @@ impl Viewport {
     pub fn release(&mut self) {
         self.meshes.clear();
         self.lines.clear();
+        self.ribbons.clear();
+        self.looks.clear();
         self.targets = None;
         self.offscreen = None;
     }
