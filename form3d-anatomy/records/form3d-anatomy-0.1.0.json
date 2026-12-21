@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "library": "form3d-anatomy",
+  "version": "0.1.0",
+  "tag": "form3d-anatomy-0.1.0",
+  "asset": "form3d-anatomy-0.1.0.tar",
+  "url": "https://github.com/nodemode-dev/formai-binaries/releases/download/form3d-anatomy-0.1.0/form3d-anatomy-0.1.0.tar",
+  "sha256": "4d78f68adc61d9eadff30a91570f98ddd6c412bf12058e001ac7ea69b72f75e8",
+  "bytes": 634880,
+  "files": {
+    "LICENSE": {
+      "sha256": "09f0164ed17629bd4af182c3d6bc7de6122396332347d95f0e727a6eb7b868c5",
+      "bytes": 11347
+    },
+    "NOTICE.md": {
+      "sha256": "c0d820866ec096d69c0e5f2d44fb6a82d503a0a89a5943069956962e4a206ee0",
+      "bytes": 2357
+    },
+    "README.md": {
+      "sha256": "22d3fdd64435187f8ed91504d72689dd30804cae743f91c64df5a0b59af0115a",
+      "bytes": 5691
+    },
+    "anatomy.json": {
+      "sha256": "417dc56420d6ef98c313fbfdbd9a5dae8e70dc683dd1edfb3f3544dfa5e4f479",
+      "bytes": 1778
+    },
+    "anatomy/skull.f3anat": {
+      "sha256": "ba745f67352fb9ac9478f3cdbdc463e194e68b15c2922c825d62b1a09845f48b",
+      "bytes": 576788
+    },
+    "cables.json": {
+      "sha256": "27605b2908e84d8e140d1a88fbfca2254bc5f115ec5d5da10466a0a1dc444438",
+      "bytes": 5856
+    },
+    "landmarks.json": {
+      "sha256": "91d84202eeaedcf3a433cfecc9b3a959176011421bbe719a349062ff3fb6a1ec",
+      "bytes": 1908
+    },
+    "licences/CC-BY-4.0.txt": {
+      "sha256": "d557539df68e771cc1eedcc91d13f70fca930e508d11eedcafa4b15db49e3744",
+      "bytes": 17023
+    }
+  },
+  "skull": {
+    "format": 1,
+    "vertices": 15485,
+    "triangles": 31790,
+    "bones": 22,
+    "landmarks": 16,
+    "cables": 27
+  },
+  "reader": "form3d frg-tissue, F3ANAT format 1",
+  "sources": {
+    "bodyparts3d": {
+      "name": "BodyParts3D 4.0, part_of build-up, OBJ, 99 % reduction",
+      "publisher": "Database Center for Life Science (DBCLS)",
+      "licence": "CC-BY-4.0",
+      "credit": "BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International",
+      "licence_page": "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html",
+      "file": "partof_BP3D_4.0_obj_99.zip",
+      "url": "https://dbarchive.biosciencedbc.jp/data/bodyparts3d/LATEST/partof_BP3D_4.0_obj_99.zip",
+      "sha256": "1fba9424c85fafa28ccebf939fd4a6b36cce216f51ae5936f790b0419cccee11",
+      "bytes": 64785437,
+      "bones": 22
+    },
+    "cc_by_4_0": {
+      "repository": "spdx/license-list-data",
+      "commit": "8ef412df51e71cd92dafdf837676973375627222",
+      "url": "https://raw.githubusercontent.com/spdx/license-list-data/8ef412df51e71cd92dafdf837676973375627222/text/CC-BY-4.0.txt",
+      "sha256": "d557539df68e771cc1eedcc91d13f70fca930e508d11eedcafa4b15db49e3744"
+    }
+  },
+  "licences": {
+    "anatomy/skull.f3anat": "the skull geometry: CC-BY-4.0 (BodyParts3D, DBCLS), credit line in NOTICE.md; the landmarks, depths and cables in it: Apache-2.0, ours",
+    "landmarks.json, cables.json, README.md, NOTICE.md, anatomy.json": "Apache-2.0 (LICENSE), Copyright 2026 NodeAgentc, Inc."
+  },
+  "source": {
+    "repository": "nodemode-dev/formai-binaries",
+    "path": "form3d-anatomy",
+    "commit": "b94632d941d6dc0563191c5ee032c4519ab9b176",
+    "note": "the commit that last changed a packed or conversion file when the record was written; a commit signed on merge gets a new hash, the sha256 is what binds the archive"
+  }
+}
