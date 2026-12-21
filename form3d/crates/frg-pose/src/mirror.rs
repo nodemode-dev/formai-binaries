@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use glam::Quat;
 use serde::{Deserialize, Serialize};
 
-use crate::limits::{from_degrees, to_degrees};
+use crate::limits::{from_degrees, to_degrees, to_degrees_near};
 use crate::skeleton::Skeleton;
 use crate::solve::PoseState;
 
@@ -27,10 +27,25 @@ pub fn reflect(q: Quat) -> Quat {
 /// The delta for joint `to` that mirrors the delta of joint `from`: the change is carried into world terms through
 /// `from`'s rest frame, reflected, and carried back through `to`'s rest frame, so it is exact for any pair of joints
 /// whose rest frames are mirror images, whatever their local axes.
+/// Since 0.15.0 the result is on the Euler branch nearest zero, so a small mirrored turn reads small.
 pub fn mirror_delta(rest_world: &[Quat], from: usize, to: usize, delta: [f32; 3]) -> [f32; 3] {
     let world = rest_world[from] * from_degrees(delta) * rest_world[from].inverse();
     let local = rest_world[to].inverse() * reflect(world) * rest_world[to];
-    to_degrees(local.normalize())
+    to_degrees_near(local.normalize(), [0.0; 3])
+}
+
+/// Live mirrored editing: joint `from`'s delta changed from `old` to `new`, and joint `to` (its partner) holds
+/// `partner`. `frames` is every joint's current world frame before its own delta (its parent's posed world
+/// rotation times its rest local rotation). The edit's change is taken in world terms through `from`'s frame,
+/// reflected across x = 0, and applied on top of the partner's current delta through the partner's frame; the
+/// partner's new delta is returned on the Euler branch nearest `partner`, so a slider never jumps by half a turn.
+/// An edit that changes nothing returns `partner` unchanged.
+pub fn mirror_edit(frames: &[Quat], from: usize, to: usize, old: [f32; 3], new: [f32; 3], partner: [f32; 3]) -> [f32; 3] {
+    let f = frames[from];
+    let change = f * from_degrees(new) * from_degrees(old).inverse() * f.inverse();
+    let g = frames[to];
+    let local = g.inverse() * reflect(change) * g * from_degrees(partner);
+    to_degrees_near(local.normalize(), partner)
 }
 
 fn symmetric(q: Quat) -> Quat {

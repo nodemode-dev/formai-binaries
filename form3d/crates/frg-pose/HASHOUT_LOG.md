@@ -68,6 +68,15 @@ Analytic two-bone IK by the law of cosines. The bend plane is carried, not recom
 Hip drag moves the rigid pelvis and re-solves both legs to their planted ankles with the feet held. On the floor rule the vertical part is not stored: the legs bend and the floor rule's re-grounding lowers the body by exactly that much; the horizontal part goes into the hand-placed offset so the feet stay where they are in the world. Seated or lying, all of it goes into the offset. Measured: pelvis moved by the asked delta to 1e-7 on MPFB2 and the feet stayed to 1e-7 m. Chest and head drags share one rotation over nearby joints, each turning about its own pivot by its share, six passes so the shared rotation converges: the chest over the spine evenly; the crown over the head 45 %, the neck 35 % and the top two spine joints 20 % (ours, by eye). Rotation cannot change the distance from the pivot, so a target off that sphere is met in direction only.
 
 ## mirroring
+
+### live mirrored edits and the near Euler branch (P-008, P-009)
+- refers-to: src/mirror.rs :: mirror_edit, mirror_delta; src/limits.rs :: to_degrees_near
+- kind: fix
+- logged: v0.15.0 · 2026-12-21
+
+Round 4's replay (unit mirroring) found two causes. `mirror_delta` is a one-shot copy of a whole delta through rest frames, so an app that used it for live mirrored editing overwrote the partner's own offset (an arm already raised 5 degrees lost it) and ignored the current pose; and `to_degrees` returns the principal ZYX branch, so a mirrored 85 degree turn could come out as (170, -85, 170) and a slider jumped by half a turn. Added `mirror_edit`: the edit's change (new delta times the inverse of the old) is carried into world terms through the edited joint's frame before its delta, reflected, and applied on top of the partner's current delta through the partner's frame, and `to_degrees_near`, which picks between the two ZYX solutions (x, y, z) and (x + 180, 180 - y, z + 180), each angle unwrapped by whole turns, the one nearest a given value. `mirror_edit` answers on the branch nearest the partner's old delta; `mirror_delta` now answers on the branch nearest zero (same rotation, smaller numbers). Replay: 6 of 11 before, 9 of 11 after. Cases 5 and 6 still differ by up to 4 degrees on purpose: in the reference a stored offset is added to the joint's Euler channels (we checked the recorded numbers against that model to 1e-4 degrees), while our deltas compose as a rotation after the stance (`evaluate`), so the same numbers are a different rotation in a posed frame; `mirror_edit` is exact for our pose model. A pure name and math change, no new method; the patent entry below is unaffected.
+
+### the rest-frame mirror
 - refers-to: src/mirror.rs :: reflect, mirror_delta, PoseState::mirror
 - kind: decision
 - logged: v0.7.0 · 2026-12-20

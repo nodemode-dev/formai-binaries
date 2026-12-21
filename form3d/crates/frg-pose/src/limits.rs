@@ -19,6 +19,24 @@ pub fn to_degrees(q: Quat) -> [f32; 3] {
     [x.to_degrees(), y.to_degrees(), z.to_degrees()]
 }
 
+/// `to_degrees` on the Euler branch nearest `near`: of the two (x, y, z) solutions, (x, y, z) and
+/// (x + 180, 180 - y, z + 180), each angle moved by whole turns toward `near`, the one closest to `near`.
+pub fn to_degrees_near(q: Quat, near: [f32; 3]) -> [f32; 3] {
+    let p = to_degrees(q);
+    let unwrap = |a: f32, n: f32| a + ((n - a) / 360.0).round() * 360.0;
+    let fit = |e: [f32; 3]| -> ([f32; 3], f32) {
+        let u = [unwrap(e[0], near[0]), unwrap(e[1], near[1]), unwrap(e[2], near[2])];
+        (u, (0..3).map(|k| (u[k] - near[k]).powi(2)).sum())
+    };
+    let a = fit(p);
+    let b = fit([p[0] + 180.0, 180.0 - p[1], p[2] + 180.0]);
+    if b.1 < a.1 - 1e-6 {
+        b.0
+    } else {
+        a.0
+    }
+}
+
 /// How a joint's range is read: as MHR's Euler channels in the joint's own frame, or as a twist about the bone
 /// and two swings (exponential map) in an anatomical frame, which stays regular through large swings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
