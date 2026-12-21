@@ -144,8 +144,10 @@ pub fn hg_backward(g: f32) -> f32 {
 }
 
 /// The epidermis's own reflection and the light it lets into the dermis, for a beam at normal incidence: single
-/// scattering with a forward-peaked phase function (the layer is thinner than a transport length), the scattered
-/// light leaving diffusely. Coefficients in mm^-1, thickness in mm.
+/// scattering with a forward-peaked phase function, the scattered light leaving diffusely. Good while the layer is
+/// thinner than a transport length (`1 / reduced_scattering`: at 90 um from about 420 nm up, at 160 um from about
+/// 540 nm up); past that it returns more than the layer's multiple scattering would, but never more light than came
+/// in. Coefficients in mm^-1, thickness in mm.
 pub fn epidermis_beam(absorption: f32, reduced_scattering: f32, d: f32) -> (f32, f32) {
     let g = EPIDERMIS_ANISOTROPY;
     let back = reduced_scattering / (1.0 - g) * hg_backward(g);
