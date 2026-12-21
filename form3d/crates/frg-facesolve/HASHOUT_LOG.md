@@ -4,6 +4,13 @@ Living context log for `crates/frg-facesolve/`. The crate's 0.4.0 reasons (marke
 
 ## src/rig.rs, src/controls.rs, data/
 
+### morph targets through frg-body's seam map
+- refers-to: src/rig.rs :: FaceRig::write_morphs; ../frg-body/src/pack.rs :: BodyModel::seam_map
+- kind: decision
+- logged: v0.8.0 · 2026-12-20
+
+The join the entry "evaluation order, eyes and morph targets" asked for, made on the integration branch once frg-body 0.5.0 (which adds `seam_map`) was under this crate: `write_morphs` takes the body vertex behind each of `rigged`'s seam-split vertices from `BodyModel::seam_map()[i].0` instead of matching the exact bits of placed positions, so it no longer depends on `rigged`'s floor, scale and order of operations, and a change there cannot make it fail. A document whose first mesh does not have the seam map's vertex count is refused; the old 90 % match threshold is gone with the match. The height scale is still measured as before, for the targets' metres. Checked with a scratch program on form3d-bodies 0.3.0: 72 targets on MHR LOD 1's 19,455 rigged vertices, every one non-zero (`jaw_open` up to 0.0398 m); MPFB2 writes none, as it has no expression basis.
+
 ### why the rig lives here, and its version
 - refers-to: src/rig.rs :: FaceRig; Cargo.toml
 - kind: decision

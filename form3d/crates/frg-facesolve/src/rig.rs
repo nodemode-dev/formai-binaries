@@ -269,17 +269,12 @@ impl FaceRig {
             Some(h) => return Err(format!("height {h} m is not a height")),
             None => model.metres_per_unit,
         };
-        let key = |p: Vec3| [(p.x * scale).to_bits(), ((p.y - floor) * scale).to_bits(), (p.z * scale).to_bits()];
-        let mut welded: BTreeMap<[u32; 3], u32> = BTreeMap::new();
-        for (v, p) in standing.iter().enumerate() {
-            welded.entry(key(*p)).or_insert(v as u32);
-        }
         let mesh = doc.meshes.first_mut().ok_or("the document has no mesh")?;
-        let map: Vec<Option<u32>> = mesh.positions.iter().map(|p| welded.get(&[p[0].to_bits(), p[1].to_bits(), p[2].to_bits()]).copied()).collect();
-        let found = map.iter().filter(|m| m.is_some()).count();
-        if found * 10 < map.len() * 9 {
-            return Err(format!("the document's mesh does not match this body ({found} of {} vertices found); pass the document from rigged with the same shape and options", map.len()));
+        let seams = model.seam_map();
+        if mesh.positions.len() != seams.len() {
+            return Err(format!("the document's mesh does not match this body ({} vertices, the body's rigged mesh has {}); pass the document from rigged with the same shape and options", mesh.positions.len(), seams.len()));
         }
+        let map: Vec<usize> = seams.iter().map(|(v, _)| *v as usize).collect();
         let rest = model.rest(&neutral);
         let mut written = 0;
         for (k, control) in tables().controls.iter().enumerate() {
@@ -290,7 +285,7 @@ impl FaceRig {
             let deltas = Self::deltas(model, &weights, rest.positions.len());
             let with = self.jaw.apply(&input.jaw, &rest.positions, &rest.joints, &deltas);
             let without = self.jaw.apply(&input.jaw, &rest.positions, &rest.joints, &[]);
-            let positions: Vec<[f32; 3]> = map.iter().map(|m| m.map_or([0.0; 3], |v| ((with[v as usize] - without[v as usize]) * scale).to_array())).collect();
+            let positions: Vec<[f32; 3]> = map.iter().map(|v| ((with[*v] - without[*v]) * scale).to_array()).collect();
             let weight = input.expression.get(&control.id).copied().unwrap_or(0.0).clamp(0.0, 1.0);
             let morph = Morph { name: control.id.clone(), positions, normals: Vec::new() };
             match mesh.morphs.iter().position(|m| m.name == control.id) {
