@@ -10,8 +10,8 @@ form3d/
 ├── Cargo.lock            crates.io versions pinned to FormRig's native/Cargo.lock
 ├── rust-toolchain.toml   Rust 1.99.1, FormRig's
 ├── crates/               FormRig's crates, unchanged, without their tests
-│   ├── frg-body/         form3d's own parametric body over the form3d-bodies data pack: src/, README.md
-│   ├── frg-measure/      form3d's own tape measures and pinned-measurement solve: src/, data/tapes.json, README.md
+│   ├── frg-body/         form3d's own parametric body over the form3d-bodies data pack: src/, README.md, HASHOUT_LOG.md
+│   ├── frg-measure/      form3d's own tape measures and pinned-measurement solve: src/, data/tapes.json, README.md, HASHOUT_LOG.md
 │   ├── frg-facesolve/    form3d's own face solving (markers, marker sculpt, precision layer, fairing): src/, README.md
 │   └── form3d-view/      form3d's own wgpu viewport: src/, src/shaders/*.wgsl, examples/studio.rs, README.md
 ├── pack.py               the archive, the record, SHA256SUMS, release notes
@@ -24,7 +24,9 @@ form3d/
 - the pack as a whole · where it comes from; which crates; why the crates keep version 0.17.1; why the tests stay in FormRig
 - crates/frg-core/src/host.rs · the browser seam for time and threads
 - crates/frg-body · the solver hooks; why a new crate, and its name and version; the data stays outside; the evaluation order; skeleton from shape; skinning only through frg-drive; the presets and their constants; the height pin and grounding; MHR bone proportions and the rigged document; what is not there yet
+- crates/frg-body/HASHOUT_LOG.md · 0.5.0 on: the joins for frg-layers and frg-facesolve; the slider table as data; the MHR rows by tape transfer from MPFB2; the narrow-shoulder limit and the abduction hint; adults only; MPFB2 joint rotations through the parameter transform; the blend; patents (none engaged); what is not there yet
 - crates/frg-measure · why a new crate, and what it builds on; tapes by anatomy, resolved into fixed samples; the solve; what is not there yet
+- crates/frg-measure/HASHOUT_LOG.md · 0.5.0 on: the fat adjustment; the shoulder height tape; the macros the solve moves; what is not there yet
 - crates/frg-facesolve · why a new crate; the face basis: each base's own targets, not ICT-FaceKit's identity modes; markers by profile and probes; the marker solve; the precision layer and fairing; what is not there yet
 - crates/form3d-view · the example's measured body and sculpted face; the example's bodies; which presentation path and why; wgpu 30 and its features; skinning only through frg-drive; the shading; picking; uniforms and uploads; what is not there yet
 - Cargo.toml · wgpu in the table; the pack's version in workspace metadata
