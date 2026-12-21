@@ -6,6 +6,8 @@ Living context log for `crates/frg-toon`. In-code comments stay near zero; the r
 
 - the crate as a whole · why a new crate, its name, version and dependencies; no patent area
 - src/head.rs · sections in head heights; eye apertures cut and snapped; the eyeballs; the painted mouth; nose and ears; what is not there
+- src/outline.rs · a welded topology once, outlines per view and pose; four kinds of edge; smooth silhouettes; lifting and the inverted hull
+- src/lib.rs · one clippy lint allowed
 
 ## the crate as a whole
 
@@ -66,3 +68,42 @@ A toon nose is a small bulb near its base and a faint ridge above it, as displac
 - logged: v0.11.0 · 2026-12-20
 
 Hair, brows and lashes for the toon head (frg-groom's), rigging the head to frg-face's expression controls, and lids that close over the opening. The toon shading pass (cel bands, outline width in screen space) is form3d-view's in 0.14.0; this crate gives the geometry, the paint and the lines.
+
+## src/outline.rs
+
+### a welded topology once, outlines per view and pose
+- refers-to: src/outline.rs :: Topology::new, Topology::extract
+- kind: decision
+- logged: v0.11.0 · 2026-12-20
+
+Outline extraction works on any mesh, so it cannot trust the index buffer: a render mesh splits vertices at texture seams (frg-body's `render_mesh`, the toon head's seam column), and an unwelded seam would read as an open boundary. `Topology::new` welds positions on a grid of a millionth of the mesh's size, keeps one representative per welded vertex, and collects each welded edge with its faces. It is built once per topology; `extract` then takes the positions of any pose of the same mesh and a view (a perspective eye or an orthographic direction), so a posed or animated character re-extracts in milliseconds (the MPFB2 body, 13,380 vertices: under 2 ms for 143 lines on this machine). All iteration that decides output order runs over vectors, so the result is deterministic.
+
+### four kinds of edge
+- refers-to: src/outline.rs :: EdgeKind, OutlineParams, chain
+- kind: decision
+- logged: v0.11.0 · 2026-12-20
+
+Silhouette: a manifold edge between a face turned to the viewer and one turned away. Crease: the dihedral angle passes `crease_deg` (50 by default); non-manifold edges count as creases. Boundary: an edge with one face (the toon head's eye openings). Border: the two faces carry different region ids (skin against eye, garment against skin). With `visible_side_only` an edge needs at least one face turned to the viewer, so creases and borders on the far side do not show through. Edges of one kind are chained into polylines at shared vertices: open chains start where a vertex does not have exactly two chosen edges, the rest close into loops.
+
+### smooth silhouettes
+- refers-to: src/outline.rs :: Topology::smooth_silhouettes
+- kind: decision
+- logged: v0.11.0 · 2026-12-20
+
+Face-edge silhouettes zigzag along the mesh; for drawn lines the smooth contour is better: Hertzmann and Zorin, "Illustrating Smooth Surfaces" (SIGGRAPH 2000), the zero set of n . (towards the viewer) with interpolated vertex normals, found per triangle as the crossing points on its two sign-changing edges and chained over shared edges (each crossing is keyed by its welded edge, so neighbours meet exactly). The vertex normals are averaged across welded copies first. Seen on the toon head (cel-shaded in scratch) and on the MPFB2 body in form3d-view on a light background: continuous silhouettes round the arms, shoulders and head, inner contours where an arm crosses the torso.
+
+### lifting and the inverted hull
+- refers-to: src/outline.rs :: lift, inverted_hull
+- kind: decision
+- logged: v0.11.0 · 2026-12-20
+
+Lines lie exactly on the surface, so a renderer with a depth test loses them to the surface they outline (form3d-view drew only the eye openings until the lines were moved): `lift` moves every point a given distance towards the viewer (2 mm on the head and 4 mm on the body were enough at those camera distances). `inverted_hull` gives the other classic outline, for a raster pass that culls front faces: the mesh pushed out along its welded, averaged normals by a width in metres with its triangles flipped.
+
+## src/lib.rs
+
+### one clippy lint allowed
+- refers-to: src/lib.rs
+- kind: decision
+- logged: v0.11.0 · 2026-12-20
+
+As in frg-look: `clippy::needless_range_loop` is allowed for the crate, where loops index several parallel arrays; every other lint stays at `-D warnings`.
