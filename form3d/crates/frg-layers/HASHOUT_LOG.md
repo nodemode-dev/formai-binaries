@@ -12,6 +12,7 @@ Living context log for `form3d/crates/frg-layers/`. In-code comments stay near z
 - src/relief.rs · arm sections, shin, back, foot: shapes and constants
 - src/patch.rs · material coordinates; the apex; the dome and its direction
 - src/crease.rs · patent check; the method; the plane; only what the pose adds; measured
+- src/record.rs · the F3LAYR record
 - what is not there yet
 
 ## the crate
@@ -181,6 +182,15 @@ Heavy bodies touch at the inner thighs at rest, and the rest body is the shape t
 - logged: v0.6.0 · 2026-12-20
 
 At 1.72 m, counting skin at membership 0.9 or more that lies beside the other side and across the plane: MHR relaxed, 58 vertices up to 38.8 mm deep at the left armpit, after 0 (largest move 42.8 mm); MHR contrapposto thighs, 5 up to 10.8 mm, after 0; MHR stride right armpit 75 up to 49.6 mm, after 3 up to 0.4 mm; MPFB2 relaxed armpits 18 up to 13.7 mm, after 0; MPFB2 squat armpits 14 up to 17.3 mm, after 0. Renders of both bases in relaxed, contrapposto and squat showed no tear or fold at the edge of the moved skin.
+
+## src/record.rs
+
+### the F3LAYR record
+- refers-to: src/record.rs :: Record, header, name, MAGIC, FORMAT
+- kind: decision
+- logged: v0.6.0 · 2026-12-20
+
+Every layer, the whole stack and the crease settings serialise to bytes and back: `F3LAYR`, format u16 (1), a tag naming the record (0 stack, 1 proportions, 2 contours, 3 arm section, 4 shin relief, 5 back surface, 6 foot profile, 7 breasts, 8 glutes, 9 crease clearance), a zero byte, the body's length u32, then the body as UTF-8 JSON, integers little endian. JSON because the layers are small parameter sets (the full sample stack is 1944 bytes), an app's project file can hold them as they are, and serde's defaults make the record tolerant both ways: a field a reader does not know is skipped and a field a record leaves out takes its neutral default, so a later version that adds a field stays format 1. A reader refuses another record's tag, a format above its own, a short or truncated record, and a value that is not a number; it clamps ranges at evaluation, not at reading, so a record keeps what the user set. Every record read back equals the original and writes the same bytes (checked for every record on both bases).
 
 ## what is not there yet
 
