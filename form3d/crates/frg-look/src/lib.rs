@@ -8,6 +8,7 @@
 pub mod detail;
 pub mod image;
 mod linalg;
+pub mod makeup;
 pub mod noise;
 pub mod pigment;
 pub mod profile;

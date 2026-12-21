@@ -12,6 +12,7 @@ Living context log for `crates/frg-look`. In-code comments stay near zero; the r
 - src/regions.rs · anchors instead of a body; what each modifier does to the pigment
 - src/detail.rs · a skin sample on a torus; pores, furrows, flakes and micro relief; cavity and roughness; detail from a photo
 - src/noise.rs, src/image.rs · seeded noise that wraps before it hashes; a small float image
+- src/makeup.rs · a face chart instead of a UV layout; masks as soft shapes; how layers composite
 - src/lib.rs · one clippy lint allowed
 
 ## the crate as a whole
@@ -176,6 +177,29 @@ Determinism (form3d's rule: seeded, no wall clock) and seamless tiles from one s
 - logged: v0.11.0 · 2026-12-20
 
 Generators return float images (rows top to bottom, channels interleaved) and leave encoding to the caller: the crate writes no files (law 4), and the pack's bake example writes PNGs. The blur is separable and either wraps (tiles) or clamps (photos).
+
+## src/makeup.rs
+
+### a face chart instead of a UV layout
+- refers-to: src/makeup.rs :: FaceFrame, FaceChart, CHART_X, CHART_Y, pixel_to_chart, chart_to_uv, vertex_masks
+- kind: decision
+- logged: v0.11.0 · 2026-12-20
+
+MHR and MPFB2 have different UV layouts, and an app's sculpted head may have none, so masks do not live in any mesh's UVs. They live on a face chart: a 2D frame between the eyes, x towards the subject's left, y up, one unit a ninth of ten of the eye spacing (eyes at x = 0.45 and -0.45), covering x -1.2 to 1.2 and y -1.75 to 0.65. `FaceFrame::from_eyes` builds it from the two eye centres and the body's up; any point maps to the chart by frontal projection, and `vertex_masks` fades a mask on surfaces turning away from the face's front, so a cheek mask stops before the ear. An app that wants textures samples the chart through its own UVs. `FaceChart` holds where the features sit (our default layout), and `FaceChart::fitted` moves it to a face's measured eye, nose tip, mouth, mouth corner and chin; on the MPFB2 default head (frg-facesolve's markers) those land at nose -0.46, mouth -0.89, mouth corner 0.33 and chin -1.29, a more compact face than the default layout, which the fit follows.
+
+### masks as soft shapes
+- refers-to: src/makeup.rs :: Shape, Op, MaskRecipe, preset, Kind
+- kind: decision
+- logged: v0.11.0 · 2026-12-20
+
+A mask is a recipe, not pixels: soft ellipses, tapered strokes along polylines and a lip shape (upper and lower outlines as powers of the width profile with a cupid's bow dip), combined in order by add (max), subtract and multiply, mirrored across the midline, with optional breakup noise. Recipes serialise in the look record, re-fit to a new face, and render at any size (`render`), which is how the looks pack bakes its masks. Built-in shapes for eleven kinds (foundation, concealer, blush, contour, highlight, bronzer, eyeshadow, eyeliner with a wing, brow tint, lipstick, lip gloss) are ours, placed relative to the chart's features and checked by eye on a mask sheet and on the MPFB2 head with a full look applied.
+
+### how layers composite
+- refers-to: src/makeup.rs :: Layer, Layer::of, Blend, Surface, composite
+- kind: decision
+- logged: v0.11.0 · 2026-12-20
+
+Layers apply in order, each with coverage opacity times mask: normal blend lerps the albedo towards the product's colour (foundation, concealer, liners, lipstick), multiply tints it (blush, bronzer, contour, eyeshadow), so a tint keeps the skin's variation underneath. A layer may set roughness (lerped), add gloss (the oil lobe weight, taken as the maximum so a gloss over a matte lip still shines) and shimmer (for the renderer's flake or sheen term). The per-kind behaviour in `Layer::of` is our default; every field stays editable.
 
 ## src/lib.rs
 
