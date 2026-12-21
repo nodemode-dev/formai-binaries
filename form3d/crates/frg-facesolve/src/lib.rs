@@ -3,12 +3,14 @@
 //! fairing of the result.
 
 mod fair;
+mod fairing;
 mod head;
 mod linalg;
 mod marker;
 mod precision;
 
 pub use fair::fair;
+pub use fairing::{FairOptions, Fairing};
 pub use head::{basis, landmarks, Basis, Head, Landmark};
 pub use linalg::{Cholesky, Lu};
 pub use marker::{drag_delta, MarkerSolve, LAMBDA, SPEED};
@@ -32,6 +34,12 @@ impl Face {
         let landmarks = landmarks(model, &head)?;
         let basis = basis(model, &head)?;
         Ok(Face { head, landmarks, basis, vertices: model.vertex_count() })
+    }
+
+    /// A fairing operator over this head, built once from the base's default rest mesh and its head mask.
+    pub fn fairing(&self, model: &BodyModel, opts: &FairOptions) -> Fairing {
+        let rest = model.rest(&frg_body::Shape::default()).positions;
+        Fairing::new(&rest, model.triangles(), &self.head.mask, opts)
     }
 
     /// The marker index by name.
