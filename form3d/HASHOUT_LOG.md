@@ -21,6 +21,9 @@ form3d/
 │   ├── frg-hairsim/      form3d's own hair guide dynamics: src/, HASHOUT_LOG.md
 │   ├── frg-look/         form3d's own skin, makeup, eye and look records: src/, examples/bake.rs, README.md, HASHOUT_LOG.md
 │   ├── frg-toon/         form3d's own stylised head and outlines: src/, README.md, HASHOUT_LOG.md
+│   ├── frg-tissue/       form3d's own body and facial soft tissue: src/, HASHOUT_LOG.md
+│   ├── frg-photofit/     form3d's own photo fitting and TensorFlow Lite reader: src/, HASHOUT_LOG.md
+│   ├── frg-dna/          form3d's own DNA reader and writer, bring-your-own only: src/, HASHOUT_LOG.md
 │   └── form3d-view/      form3d's own wgpu viewport: src/, src/shaders/*.wgsl, examples/studio.rs, README.md
 ├── pack.py               the archive, the record, SHA256SUMS, release notes
 ├── records/              form3d-<version>.json
@@ -45,6 +48,9 @@ form3d/
 - crates/frg-hairsim · why a new crate; the patent record (US 11,270,041 B2, US 7,616,204 B2, US 9,785,729 B2, US 9,443,341 B2, US 9,449,417 B1, US 8,803,887 B2) and the method chosen; head frame and inertia; forces and constants; the implicit step; contact; hair-to-hair contact; hold, mass ramp, pin and balance; the shake test; what was checked (its own `crates/frg-hairsim/HASHOUT_LOG.md`)
 - crates/frg-look · why a new crate, its name, version and dependencies; no patent area; the Wyman fits and the licence check; equal-energy white and the matrices; the licence check of the spectra; our hemoglobin bands; two layers by Kubelka-Munk; the gain and its chroma compression; the profile fitted by six Gaussians; the curvature lookup; mean free path; two GGX lobes; regional modifiers by anchors; skin detail on a torus; detail from a photo; makeup on a face chart; the eye schema, palette, atlas, vessels and texture; look records and the OpenPBR mapping; the bake example (its own `crates/frg-look/HASHOUT_LOG.md`)
 - crates/frg-toon · why a new crate; sections in head heights; eye apertures cut and snapped; the eyeballs; the painted mouth; outlines from a welded topology; four kinds of edge; smooth silhouettes; lifting and the inverted hull (its own `crates/frg-toon/HASHOUT_LOG.md`)
+- crates/frg-tissue · patents (XPBD and stable Neo-Hookean claims in force, how each method differs); implicit Euler, the energy, the regions and constants; skull registration; the facial cage, sliding layer, cable spread, solve, fade and fairing; the reduced brow model; what is not there yet (its own `crates/frg-tissue/HASHOUT_LOG.md`)
+- crates/frg-photofit · the runtime licence choice (our own TensorFlow Lite reader, no new dependency); the interpreter and its check against the reference runtime; MediaPipe's pre- and post-processing; the marker table; camera, pose fit, marker moves; the lip model fit is frg-mouth's; the lip contour (its own `crates/frg-photofit/HASHOUT_LOG.md`)
+- crates/frg-dna · the source licence check (OpenRigLogic MIT used, DNA Calibration not); the warning and acceptance; versions and kept layers; the frame; the cross-check with OpenRigLogic (its own `crates/frg-dna/HASHOUT_LOG.md`)
 - crates/frg-weights · form3d's additions to FormRig's crate: the patent check for shape-dependent weights, the four-influence reduction and garment transfer; each method's design and measurements (its own `HASHOUT_LOG.md`, new in 0.7.0)
 - crates/frg-facesolve · why a new crate; the face basis: each base's own targets, not ICT-FaceKit's identity modes; markers by profile and probes; the marker solve; the precision layer and fairing; what is not there yet
 - crates/form3d-view · the example's measured body and sculpted face; the example's bodies; which presentation path and why; wgpu 30 and its features; skinning only through frg-drive; the shading; picking; uniforms and uploads; what is not there yet
