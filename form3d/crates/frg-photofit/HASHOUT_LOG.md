@@ -84,6 +84,13 @@ A photograph gives no depth, so each marker moves only within the plane through 
 
 ## src/lips.rs
 
+### the lip model fit is frg-mouth's
+- refers-to: src/lips.rs :: lip_fit, project; ../frg-mouth/src/contour.rs :: LipContour::fit
+- kind: decision
+- logged: v0.12.0 · 2026-12-20
+
+The join with the mouth lane, made on the integration branch with frg-mouth 0.9.0 under this crate: both lanes had a lip contour from a trace, and the parametric fit belongs to one place. `lip_fit` takes the photo trace (and, optionally, the opening) onto the same frontal plane as `lip_contour` (the shared projection is now `project`), moves it into frg-mouth's lip frame (millimetres, body axes; the head frame's x is the subject's left, as frg-mouth's is) about the origin the caller gives (the lip frame's origin, so the fitted contour maps the lip strips through `Placement`), and calls `frg_mouth::LipContour::fit`, which owns the eleven-number model, its ranges and its damped Gauss-Newton. No second fit is written here. `lip_contour` stays: it is not a model fit but the borders and heights `lip_moves` turns into frg-facesolve marker moves. New dependency: the workspace's own `frg-mouth`. cargo also re-sorted three `Cargo.lock` entries (frg-groom, frg-hairsim, frg-layers) that an earlier merge had left out of name order; the content is unchanged.
+
 ### the contour and its moves
 - refers-to: src/lips.rs :: lip_contour, lip_moves
 - kind: decision

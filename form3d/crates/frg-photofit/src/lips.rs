@@ -47,11 +47,7 @@ fn height_at(chain: &[DVec3], x: f64) -> Option<f64> {
     })
 }
 
-/// Fits the lip contour from a closed trace round the lips' outer edge in the image (pixels, any start, either
-/// direction, at least 8 points): every point is taken onto the plane through `mouth` (the mouth marker, head
-/// frame, metres) that faces forward from the head, the corners are the leftmost and rightmost points, the trace
-/// splits there into the upper and lower borders, and each is resampled to `samples` points.
-pub fn lip_contour(trace: &[[f64; 2]], camera: &Camera, pose: &HeadPose, mouth: DVec3, samples: usize) -> Result<LipContour, String> {
+fn project(trace: &[[f64; 2]], camera: &Camera, pose: &HeadPose, mouth: DVec3) -> Result<Vec<DVec3>, String> {
     if trace.len() < 8 {
         return Err("a lip trace needs at least 8 points".into());
     }
@@ -67,6 +63,49 @@ pub fn lip_contour(trace: &[[f64; 2]], camera: &Camera, pose: &HeadPose, mouth: 
         let hit = ray * (anchor.dot(normal) / denom);
         pts.push(pose.inverse_apply(hit));
     }
+    Ok(pts)
+}
+
+/// Fits frg-mouth's lip contour model to a photo trace: the trace (pixels, as for `lip_contour`) is taken onto the
+/// head's frontal plane through `mouth`, moved into frg-mouth's lip frame (millimetres, body axes, origin at
+/// `origin`, the lip frame's origin in the head frame in metres, such as the mouth line point of
+/// `frg_mouth::Placement::lip_frame`), and fitted by `frg_mouth::LipContour::fit` from `start` (for example
+/// `Placement::lips`). `opening` is an optional trace along the lips' opening, in pixels.
+pub fn lip_fit(
+    trace: &[[f64; 2]],
+    opening: &[[f64; 2]],
+    camera: &Camera,
+    pose: &HeadPose,
+    mouth: DVec3,
+    origin: DVec3,
+    start: Option<frg_mouth::LipContour>,
+) -> Result<frg_mouth::LipFit, String> {
+    let frontal = |pts: Vec<DVec3>| -> Vec<[f32; 2]> { pts.iter().map(|p| [((p.x - origin.x) * 1000.0) as f32, ((p.y - origin.y) * 1000.0) as f32]).collect() };
+    let outer = frontal(project(trace, camera, pose, mouth)?);
+    let opening = if opening.len() >= 2 {
+        let normal = pose.quat() * DVec3::Z;
+        let anchor = pose.apply(mouth);
+        let pts: Vec<DVec3> = opening
+            .iter()
+            .filter_map(|p| {
+                let ray = camera.ray(p[0], p[1]);
+                let denom = ray.dot(normal);
+                (denom.abs() >= 1e-9).then(|| pose.inverse_apply(ray * (anchor.dot(normal) / denom)))
+            })
+            .collect();
+        frontal(pts)
+    } else {
+        Vec::new()
+    };
+    frg_mouth::LipContour::fit(&frg_mouth::LipTrace { outer, opening }, start)
+}
+
+/// Fits the lip contour from a closed trace round the lips' outer edge in the image (pixels, any start, either
+/// direction, at least 8 points): every point is taken onto the plane through `mouth` (the mouth marker, head
+/// frame, metres) that faces forward from the head, the corners are the leftmost and rightmost points, the trace
+/// splits there into the upper and lower borders, and each is resampled to `samples` points.
+pub fn lip_contour(trace: &[[f64; 2]], camera: &Camera, pose: &HeadPose, mouth: DVec3, samples: usize) -> Result<LipContour, String> {
+    let pts = project(trace, camera, pose, mouth)?;
     let n = pts.len();
     let right = (0..n).min_by(|a, b| pts[*a].x.total_cmp(&pts[*b].x)).unwrap_or(0);
     let left = (0..n).max_by(|a, b| pts[*a].x.total_cmp(&pts[*b].x)).unwrap_or(0);
