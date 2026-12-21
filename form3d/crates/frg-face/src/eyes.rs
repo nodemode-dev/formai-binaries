@@ -593,7 +593,7 @@ impl EyeMotion {
                 unit((-g.y).max(0.0) / r[2].max(1e-3)),
                 unit(b + 0.3 * down * (1.0 - b)),
                 unit(widen * (1.0 - b)),
-                unit(relax),
+                unit(relax * (1.0 - b)),
                 unit(0.28 * b_lag + 0.5 * squint + 0.4 * cheek + 0.15 * lower_up),
                 unit(0.35 * lower_down),
                 unit(cheek),
