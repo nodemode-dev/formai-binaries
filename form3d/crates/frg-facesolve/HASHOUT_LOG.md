@@ -4,6 +4,13 @@ Living context log for `crates/frg-facesolve/`. The crate's 0.4.0 reasons (marke
 
 ## src/eyelids.rs
 
+### the ball's radius belongs to the band that is left (review)
+- refers-to: src/eyelids.rs :: EyeOpening::find
+- kind: fix
+- logged: v0.16.0 · 2026-12-21
+
+The loop that puts back band triangles the ball would not fill took the radius, then shrank the band, at most three times. Had the third pass still shrunk it, the radius would have been measured without the triangles it had just put back, and the ball could poke through them. The loop now runs until a pass leaves the band alone (it only ever shrinks, so it ends), and the radius it returns is the one measured against that band. MHR's default body already settled within the three passes, so its seats are unchanged. Units: distances here scale with the eye spacing over 64 mm, while frg-mouth's `follow.rs` works in metres; both are right for frg-body, which returns metres for every base.
+
 ### MHR's eyes open and the balls sit on their joints (S-formrig-013)
 - refers-to: src/eyelids.rs :: EyeOpening::find, EyeOpening::socket, EyeOpening::open_indices, EyeOpening::ball, EyeSeat, BAND_SHRINK, LID_CLEARANCE_MM
 - kind: fix

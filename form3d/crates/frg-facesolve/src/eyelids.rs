@@ -224,16 +224,15 @@ impl EyeOpening {
             let c = centre(j);
             let unit = spacing / 0.064;
             let mut band = band.clone();
-            let mut radius = 0.0;
-            for _ in 0..3 {
-                radius = Self::socket(tris, &band, &rest, &lids, j, c, spacing) - LID_CLEARANCE_MM * 0.001 * unit;
-                let covered = |f: &u32| tris[*f as usize].iter().all(|v| (p(*v) - c).truncate().length() < radius);
+            let radius = loop {
+                let r = Self::socket(tris, &band, &rest, &lids, j, c, spacing) - LID_CLEARANCE_MM * 0.001 * unit;
+                let covered = |f: &u32| tris[*f as usize].iter().all(|v| (p(*v) - c).truncate().length() < r);
                 let kept: BTreeSet<u32> = band.iter().copied().filter(covered).collect();
                 if kept.len() == band.len() {
-                    break;
+                    break r;
                 }
                 band = kept;
-            }
+            };
             let rim = rim_loop(tris, &band);
             if rim.len() < 4 {
                 return Err(format!("{}: the {side} eye's band has no closed edge", model.name));
