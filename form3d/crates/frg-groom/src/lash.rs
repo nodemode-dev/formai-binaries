@@ -283,7 +283,7 @@ impl LashStyle {
         }
         for l in lashes {
             out.hairs.push(l.iter().map(|q| q.to_array()).collect());
-            out.radius.push(0.0005 * self.thickness * rng.range(0.8, 1.1));
+            out.radius.push(0.00065 * self.thickness * rng.range(0.8, 1.1));
             out.colours.push(colour.map(|c| c * (1.0 + 0.1 * rng.signed())));
         }
     }

@@ -261,7 +261,7 @@ impl BrowStyle {
                 out.hairs.push(hair.iter().map(|q| q.to_array()).collect());
                 out.sides.push(side as u8);
                 out.bindings.push(binding);
-                out.radius.push(0.0005 * self.width * (1.0 + 0.2 * jitter * rng.signed()));
+                out.radius.push(0.0007 * self.width * (1.0 + 0.2 * jitter * rng.signed()));
                 out.colours.push(colour.map(|c| c * (1.0 + 0.15 * rng.signed())));
             }
         }
