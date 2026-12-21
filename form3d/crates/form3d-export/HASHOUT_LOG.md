@@ -1,0 +1,62 @@
+# HASHOUT_LOG · form3d-export
+
+Context log for `crates/form3d-export`, form3d's exporter. In-code comments stay near zero; the reasons live here. Newest entry first within each section.
+
+## Table of contents
+
+- why a new crate, its name, version and dependencies
+- src/glb.rs · the GLB container and the accessor builder
+- src/character.rs · the character as a skeleton and parts
+- src/rigged.rs · the rigged GLB: palettes, morph targets, the pose
+- src/surface.rs, src/png.rs · materials from look records, the eye texture, stored PNG
+- src/mouth.rs · the mouth as rigid parts
+- patents
+
+## why a new crate, its name, version and dependencies
+- refers-to: Cargo.toml; ../../Cargo.toml :: workspace.dependencies.form3d-export
+- kind: decision
+- logged: v0.14.0 · 2026-12-20
+
+The plan (full-scope 3, the exports row of spec 7.3) puts every export in a new form3d crate. It was first written as `frg-export`; the coordinator ruled before its first commit that FormRig already has an app crate of that name and builds form3d's crates as path dependencies in the same workspace, so it is `form3d-export` (Rust `form3d_export`), like `form3d-view`, the other crate written in form3d rather than extracted from FormRig. It starts at the pack version it first ships in, 0.14.0. Law 4: bytes out, no file, network or process I/O, no threads; the app writes the bytes where the user chose. Dependencies are workspace crates and glam, serde and serde_json only: no gltf, png or alembic crate, so nothing is added to `pack.py`'s registry or licence table and the crate builds for `wasm32-unknown-unknown`.
+
+## src/glb.rs · the GLB container and the accessor builder
+- refers-to: src/glb.rs :: Gltf, Gltf::floats, uints, sparse_vec3, finish, split
+- kind: decision
+- logged: v0.14.0 · 2026-12-20
+
+glTF 2.0 written by hand with serde_json: one buffer, buffer views four-byte aligned, accessors with min and max where the specification requires them (positions, morph positions, animation inputs). Integer accessors take the narrowest type that holds their largest value (bytes only where allowed, never for indices, which some engines refuse as bytes); a three-component byte or short accessor would get a padded stride, which no export here uses. Every float goes through `finite`, since JSON has no NaN. A sparse morph accessor has no buffer view of its own (glTF reads zeros) and lists only the non-zero deltas; one with none at all keeps neither view nor sparse block, which the specification allows. `split` is the reader's half: it checks the header, the version, the length and the chunk order, and is what the checks re-read every export with.
+
+## src/character.rs · the character as a skeleton and parts
+- refers-to: src/character.rs :: Character, Part, Joint, from_document, rigid
+- kind: decision
+- logged: v0.14.0 · 2026-12-20
+
+Every export starts from one neutral value: a skeleton (names, parents, local rest transforms, inverse binds) and parts, each a frg-core mesh in bind space with its skin sets, morphs, optional linear vertex colours, a surface and the reduced palette. `from_document` reads frg-body's `rigged` document (a node per joint plus the body's mesh node) by its skeleton, so frg-facesolve's `write_morphs` targets and any other frg-core document come along unchanged. Garments arrive as parts with their own skin sets (frg-weights' `transfer_garment`). `rigid` skins a mesh wholly to one joint instead of parenting it under the joint node: engines import a skinned mesh under one skin more reliably than a mesh hung on a bone, and the part then poses exactly like the joint.
+
+## src/rigged.rs · the rigged GLB: palettes, morph targets, the pose
+- refers-to: src/rigged.rs :: rigged, build, part, skeleton, influences, pack, largest_four, Palette, GlbOptions
+- kind: decision
+- logged: v0.14.0 · 2026-12-20
+
+Spec 7.3 asks for several `JOINTS_n` and `WEIGHTS_n` sets with the full weights plus the four-weight reduced palette. A glTF renderer sums every `JOINTS_n` set, so both cannot be standard attributes of one primitive. `Palette::Full` writes the full sets as `JOINTS_n`, `WEIGHTS_n` and the reduced palette as the application attributes `_JOINTS_REDUCED` and `_WEIGHTS_REDUCED` (the specification reserves a leading underscore for those); `Palette::Reduced` writes only the reduced palette as set 0, for engines that read one set. A part with no reduced palette falls back to its four largest weights renormalised. Weights are cleaned per vertex over all sets before writing: duplicate joints merged, zero and negative weights dropped, sorted, normalised, unused slots joint 0 weight 0, so the validator's normalisation and duplicate checks pass whatever the source; a vertex with no weight goes wholly to joint 0. Morph targets: a delta under `morph_epsilon` (1e-6 m by default, the spec's sub-micrometre noise) is zero, the rest go into sparse accessors with the names in the mesh's `extras.targetNames`, the common convention, and the default weights from the document or the character. Inverse bind matrices have their last row written as exactly 0, 0, 0, 1: an inverted f32 matrix leaves 0.99999988 there, which the Khronos validator rejects as an invalid inverse bind. A pose is written as the joints' node transforms (the skinning data stays at bind), so the same file is a posed and a rigged character. Measured on form3d-bodies 0.3.0 at 1.75 m in contrapposto: the posed GLB, re-read with the gltf crate and skinned by its own data, matches frg-body's evaluation without correctives to 0.0005 mm (MPFB2) and 0.0007 mm (MHR LOD 1); the reduced palette alone is within 1.74 mm of the full skin on MPFB2 (638 vertices had more than four influences) and 0.001 mm on MHR, which has none.
+
+## src/surface.rs, src/png.rs · materials from look records, the eye texture, stored PNG
+- refers-to: src/surface.rs :: Surface::skin, Surface::eye, Surface::tinted, write; src/png.rs :: encode
+- kind: decision
+- logged: v0.14.0 · 2026-12-20
+
+Skin maps frg-look's OpenPBR skin onto glTF's ratified extensions: base colour from the pigment, the broad lobe as roughness, the shared IOR as `KHR_materials_ior`, the oil lobe as `KHR_materials_clearcoat` (its weight and roughness), fuzz as `KHR_materials_sheen`. glTF has no ratified subsurface radius, so the subsurface colour, per-channel radii in millimetres (frg-look's mean free path) and anisotropy go into the material's `extras` for FormShot and other renderers that read them, rather than into an unratified extension the validator would flag. The eye carries frg-look's whole eye texture (front-hemisphere projection, radius 0.5 at 90 degrees) as the base colour texture, the iris atlas built at half the texture's width; teeth, gums and tongue take their colour from the vertex tints. Images are PNG written by our own encoder with stored deflate blocks (CRC-32 and Adler-32 written out), so the bytes are the same on every platform and no compression crate is needed; the eye texture at 256 pixels costs 257 KB.
+
+## src/mouth.rs · the mouth as rigid parts
+- refers-to: src/mouth.rs :: add_mouth, mouth_surfaces
+- kind: decision
+- logged: v0.14.0 · 2026-12-20
+
+frg-mouth's meshes are in millimetres in the mouth frame and its `Placement` carries them into the body by joint matrices. At export, `Placement::upper` and `lower` take the character's bind world matrices (the inverse of each inverse bind), so the arches sit where the app shows them at rest; the upper teeth and gum are skinned to the head joint, the lower teeth, gum and tongue to MHR's `c_jaw` or, on MPFB2, which has no jaw joint, to the head with the jaw closed. All upper crowns are one part and all lower crowns another, to keep the node count small. Tints are frg-mouth's sRGB bytes, decoded to linear `COLOR_0`, the crown shadow already in them; incisal translucency in their alpha is not written (glTF's vertex alpha would need a blended material). Our roughness and IOR constants: enamel 0.28 and 1.62, gums 0.42, tongue 0.55, both 1.4.
+
+## patents
+- refers-to: src/**
+- kind: decision
+- logged: v0.14.0 · 2026-12-20
+
+Writing file formats is not one of the plan's patent areas (section 6). The reduced palette comes from frg-weights' four-influence reduction, whose patent check is in that crate's log; nothing here skins, blends or deforms a mesh (the checks skin re-read GLBs in scratch code only), so law 9 is not engaged.

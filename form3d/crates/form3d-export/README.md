@@ -1,0 +1,19 @@
+# form3d-export
+
+Exports of a form3d character as bytes. Library code only: every writer returns the file's bytes and the app writes them where the user chose, so the crate does no I/O and builds for `wasm32-unknown-unknown`. Dependencies: form3d's own crates, glam, serde and serde_json. Apache-2.0, Copyright 2026 NodeAgentc, Inc.
+
+## The character
+
+`Character` is a skeleton (`Joint`: name, parent, local rest transform, inverse bind) and `Part`s, each a frg-core mesh in bind space (metres, Y up) with its skin sets, morph targets, optional linear vertex colours, a `Surface` and the four-influence palette from frg-weights. `Character::from_document` reads a rigged frg-core document, for instance `frg_body::BodyModel::rigged` with frg-facesolve's `write_morphs` targets in it; `pose` takes each joint's local matrix (`Evaluated::locals`); `rigid` skins a mesh wholly to one joint.
+
+## Rigged GLB
+
+`rigged(&character, &GlbOptions)` writes glTF 2.0 binary: the joints as nodes with one skin, each part a skinned mesh with its full skin sets as `JOINTS_n` and `WEIGHTS_n` and its reduced palette as `_JOINTS_REDUCED` and `_WEIGHTS_REDUCED` (`Palette::Full`), or the reduced palette alone as set 0 (`Palette::Reduced`); morph targets as sparse accessors with deltas under `morph_epsilon` (1 micrometre) zeroed and their names in `extras.targetNames`; vertex colours; materials. With a pose the joints' nodes carry it, so the file shows the posed character and stays rigged.
+
+## Surfaces
+
+`Surface::skin(&LookRecord)` maps frg-look's skin onto glTF PBR with `KHR_materials_ior`, `KHR_materials_clearcoat` (the oil lobe) and `KHR_materials_sheen` (fuzz), the subsurface colour and radii in the material's extras; `Surface::eye` carries frg-look's eye texture as a PNG; `Surface::tinted` takes its colour from vertex colours; `Surface::plain` is a colour and a roughness.
+
+## The mouth
+
+`mouth_surfaces` and `add_mouth` add frg-mouth's teeth, gums and tongue as rigid parts placed by its `Placement` at bind: the upper arch on the head joint, the lower arch and tongue on MHR's `c_jaw` (on MPFB2 the head), the tints as vertex colours.

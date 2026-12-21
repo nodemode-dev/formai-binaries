@@ -42,6 +42,7 @@ frg-motion = { path = "crates/frg-motion" }
 form3d-view = { path = "crates/form3d-view" }
 frg-look = { path = "crates/frg-look" }
 frg-toon = { path = "crates/frg-toon" }
+form3d-export = { path = "crates/form3d-export" }
 glam = "0.34"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
