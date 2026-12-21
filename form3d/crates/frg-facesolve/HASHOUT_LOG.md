@@ -2,6 +2,22 @@
 
 Living context log for `crates/frg-facesolve/`. The crate's 0.4.0 reasons (markers, the marker solve, the precision layer, the first fairing) are in form3d's own `HASHOUT_LOG.md`; this file holds what came after. Newest entry first.
 
+## src/jaw.rs
+
+### jaw edits in the neutral frame, before the expression
+- refers-to: src/jaw.rs :: JawEdit, JAW_LIMITS, JawRig::new, JawRig::apply, JawRig::hinge, JawRig::pivot
+- kind: decision
+- logged: v0.8.0 · 2026-12-21
+
+Spec 4.5: jaw edits happen in the neutral frame before expression skinning, and the neck transition is the body's. `JawEdit` is ours: a rigid part (rest opening in degrees about the pivot's left-right axis, protrusion and sideways set in millimetres) and a shape part (width across the jaw angles, height of the angles, chin projection, chin length, chin width, in millimetres), each clamped to `JAW_LIMITS`. The edit acts on the neutral rest body plus any face layer, so a sculpt and a jaw edit stack. The expression's deltas, authored on the default neutral, are then carried through the edit's local linear map (the Jacobian: the rigid part's rotation, plus the shape part's gradient by central differences 1 mm apart, each scaled by its weight), so an opening or a smile acts on the edited jaw rather than on the old one; on MHR a 12 mm wider jaw changes the full jaw-open deltas by up to 0.6 mm. Two weights per vertex, both inside the head mask (the body's own skin weights on the head subtree), so nothing outside the head moves (checked: zero on every vertex off the head) and the neck blend is the body's. The motion weight is the skin weight on the jaw joint's subtree where the base has one (MHR's `c_jaw`), so rigid edits move exactly what the joint would; the shape weight is the lower face, below the plane through the anatomical hinge and the mouth line (smoothstep over 6 % of the head height, faded out 15 % of the head height behind the hinge). The two differ on purpose: MHR skins its jaw angle mostly to the head, so with the skin weight alone a 10 mm width edit moved the angles 1.8 mm; with the shape region it moves them 9.2 mm (10.0 on MPFB2), and chin edits land exactly (5.00 and 6.00 mm asked, 5.00 and 6.00 measured). The anatomical hinge, ours, is 5 % of the head height below and 8 % in front of the midpoint of the ear markers (where the condyle sits, in front of the ear canal); the rigid pivot is the jaw joint on MHR, so edits agree with its skinning, and the hinge on MPFB2, which has no jaw joint. Shape kernels are Wendland C2 ((1 - d)^4 (4d + 1)) centred on the jaw-angle markers (radius 45 % of the head height) and the chin marker (40 %); chin width spreads across 35 % of the jaw-angle half-span. All constants ours, tuned on renders of both default heads at three-quarter view.
+
+### the lower jaw's rigid motion for teeth
+- refers-to: src/jaw.rs :: JawMotion, JawRig::motion, fit, jacobi4
+- kind: decision
+- logged: v0.8.0 · 2026-12-21
+
+MHR opens the jaw by a blend shape (`jawDrop`, about 4 cm at the chin), not by its jaw joint, so teeth and a tongue (the mouth lane) cannot ride a joint. `JawRig::motion` gives them a rigid transform in the model's rest space and units: the edit's rigid part about the pivot, then the best rigid fit of what the expression's jaw controls do to the mandible's strongly weighted vertices (motion weight at least 0.9), carried through the edit. The fit is Horn's closed-form quaternion method ("Closed-form solution of absolute orientation using unit quaternions", JOSA A 1987): the largest eigenvector of the 4 by 4 matrix from the weighted cross-covariance, found by cyclic Jacobi rotations. Measured on MHR: full `jaw_open` fits a 16.1 degree turn about X; an edit of 4 mm forward and 5 degrees open gives exactly 5.00 degrees and moves the pivot 4.00 mm. The posed transform is the head's skinning of that rest transform, which the mouth lane applies.
+
 ## src/fairing.rs
 
 ### the fairing operator, and law 9

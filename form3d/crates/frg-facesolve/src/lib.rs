@@ -1,13 +1,17 @@
 //! Face solving on a frg-body head: our landmarks on each base, marker sculpting as a regularised solve over a face
 //! shape basis with pinned markers held exactly and depth-only dragging, the radial-kernel precision layer, and
-//! fairing of the result.
+//! fairing of the result; and the face rig: named controls over MHR's expression basis, jaw edits on the neutral
+//! face, eye joints and the eye motion channels.
 
 mod fair;
 mod fairing;
 mod head;
+mod jaw;
 mod linalg;
 mod marker;
 mod precision;
+
+pub use jaw::{JawEdit, JawMotion, JawRig, JAW_LIMITS};
 
 pub use fair::fair;
 pub use fairing::{FairOptions, Fairing};
