@@ -165,9 +165,12 @@ checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 name = "form3d-export"
 version = "0.14.0"
 dependencies = [
+ "frg-body",
  "frg-core",
  "frg-look",
+ "frg-motion",
  "frg-mouth",
+ "frg-pose",
  "glam",
  "serde",
  "serde_json",

@@ -3,6 +3,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod anim;
 pub mod character;
 pub mod glb;
 pub mod mouth;
@@ -10,6 +11,7 @@ pub mod png;
 pub mod rigged;
 pub mod surface;
 
+pub use anim::{animation, sample_clip, ClipFrames};
 pub use character::{rigid, Character, Joint, Part};
 pub use mouth::{add_mouth, mouth_surfaces, MouthSurfaces};
 pub use rigged::{rigged, GlbOptions, Palette};

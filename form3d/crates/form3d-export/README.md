@@ -10,6 +10,10 @@ Exports of a form3d character as bytes. Library code only: every writer returns 
 
 `rigged(&character, &GlbOptions)` writes glTF 2.0 binary: the joints as nodes with one skin, each part a skinned mesh with its full skin sets as `JOINTS_n` and `WEIGHTS_n` and its reduced palette as `_JOINTS_REDUCED` and `_WEIGHTS_REDUCED` (`Palette::Full`), or the reduced palette alone as set 0 (`Palette::Reduced`); morph targets as sparse accessors with deltas under `morph_epsilon` (1 micrometre) zeroed and their names in `extras.targetNames`; vertex colours; materials. With a pose the joints' nodes carry it, so the file shows the posed character and stays rigged.
 
+## Animation GLB
+
+`animation(&character, &clips, &GlbOptions)` writes the character at its neutral bind with each `ClipFrames` (every joint's local matrix at sample times) as a glTF animation of the joint nodes, linear, rotation on every joint and translation and scale where they move. `sample_clip(model, shape, skeleton, clip, fps, playback)` samples a frg-motion clip retargeted onto the body's frg-pose skeleton into those frames through frg-pose and frg-body, so they pose the `rigged` document exactly.
+
 ## Surfaces
 
 `Surface::skin(&LookRecord)` maps frg-look's skin onto glTF PBR with `KHR_materials_ior`, `KHR_materials_clearcoat` (the oil lobe) and `KHR_materials_sheen` (fuzz), the subsurface colour and radii in the material's extras; `Surface::eye` carries frg-look's eye texture as a PNG; `Surface::tinted` takes its colour from vertex colours; `Surface::plain` is a colour and a roughness.
