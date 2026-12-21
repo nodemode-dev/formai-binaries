@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use frg_body::{BodyModel, Shape};
-use frg_facesolve::Face;
+use frg_facesolve::{fair, Face};
 use glam::{DMat3, DVec3, Vec3};
 use serde::{Deserialize, Serialize};
 
@@ -17,8 +17,9 @@ use crate::sparse::{invert_blocks, pcg, BlockMatrix};
 /// loose areolar layer the scalp, forehead and brow slide on), the height relative to the bony brow landmarks
 /// where that layer begins (negative is below them, so the brow over the ridge slides too), the cable
 /// stiffness at relative stiffness 1 (newtons per unit strain), the radius over which each cable point spreads
-/// into the tissue (a muscle inserts over an area, not a node), and how many rings of mesh edges the result fades
-/// over outside the cage.
+/// into the tissue (a muscle inserts over an area, not a node), how many rings of mesh edges the result fades
+/// over outside the cage, and how many fairing passes smooth the skin's displacement (the skin's own bending
+/// stiffness, which the tetrahedra under it do not carry).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct CageSpec {
     pub reach_m: f64,
@@ -32,6 +33,7 @@ pub struct CageSpec {
     pub cable_n: f64,
     pub spread_m: f64,
     pub fade_rings: usize,
+    pub smooth_passes: usize,
 }
 
 impl Default for CageSpec {
@@ -46,8 +48,9 @@ impl Default for CageSpec {
             areolar: Material { young_pa: 1_500.0, poisson: 0.45, density: 1050.0 },
             areolar_from_m: -0.008,
             cable_n: 25.0,
-            spread_m: 0.009,
+            spread_m: 0.013,
             fade_rings: 4,
+            smooth_passes: 8,
         }
     }
 }
@@ -125,6 +128,8 @@ pub struct FaceTissue {
     stiffness: BlockMatrix,
     inverse_diagonal: Vec<DMat3>,
     neighbours: Vec<Vec<u32>>,
+    mesh_rest: Vec<Vec3>,
+    mesh_triangles: Vec<[u32; 3]>,
     vertex_count: usize,
     metres_per_unit: f64,
     spec: CageSpec,
@@ -243,10 +248,20 @@ impl FaceTissue {
         let mut deep = Vec::new();
         let mut distance = Vec::new();
         let mut loose = Vec::new();
+        let at = |name: &str| face.marker(name).map(|m| rest[face.landmarks[m].vertex as usize]);
+        let inside_mouth = match (at("mouth_l"), at("mouth_r"), at("nose_base"), at("chin")) {
+            (Some(l), Some(r), Some(nose), Some(chin)) => Some((0.575 * (l.x - r.x).abs(), nose.y, chin.y, l.z.min(r.z) - 0.003)),
+            _ => None,
+        };
         for v in &face.head.skin {
             let s = rest[*v as usize];
             if s.z < front {
                 continue;
+            }
+            if let Some((half, top, bottom, behind)) = inside_mouth {
+                if s.x.abs() < half && s.y < top && s.y > bottom && s.z < behind {
+                    continue;
+                }
             }
             let Some((b, bone_vertex)) = index.closest(s, spec.reach_m) else { continue };
             let gap = s - b;
@@ -339,7 +354,8 @@ impl FaceTissue {
             list.sort_unstable();
             list.dedup();
         }
-        Ok(FaceTissue { layers, cables, held, bone_distance_m: distance, stiffness, inverse_diagonal, neighbours, vertex_count: rest.len(), metres_per_unit: mpu, spec: *spec })
+        let mesh_rest = rest.iter().map(|p| (*p / mpu).as_vec3()).collect();
+        Ok(FaceTissue { layers, cables, held, bone_distance_m: distance, stiffness, inverse_diagonal, neighbours, mesh_rest, mesh_triangles: tris.to_vec(), vertex_count: rest.len(), metres_per_unit: mpu, spec: *spec })
     }
 
     /// The cable names, in order.
@@ -462,7 +478,8 @@ impl FaceTissue {
 
     /// Turns a displacement of the cage nodes (metres) into rest-space offsets of every mesh vertex in model units:
     /// the skin nodes give their vertices' offsets, which then fade over a few rings of mesh edges outside the cage
-    /// so the edge of the cage leaves no step.
+    /// so the edge of the cage leaves no step, and the whole is faired over the welded mesh (frg-facesolve's
+    /// hinge-weighted fairing of a displacement layer, never of posed positions).
     pub fn offsets(&self, u: &[DVec3]) -> Vec<Vec3> {
         let mut out = vec![DVec3::ZERO; self.vertex_count];
         let mut set = vec![false; self.vertex_count];
@@ -491,7 +508,10 @@ impl FaceTissue {
                 front.push(w);
             }
         }
-        out.into_iter().map(|d| (d / self.metres_per_unit).as_vec3()).collect()
+        let mut field: Vec<Vec3> = out.into_iter().map(|d| (d / self.metres_per_unit).as_vec3()).collect();
+        let mask: Vec<f32> = set.iter().map(|s| if *s { 1.0 } else { 0.0 }).collect();
+        fair(&self.mesh_rest, &self.mesh_triangles, &mut field, &mask, self.spec.smooth_passes, 0.5);
+        field
     }
 
     pub fn metres_per_unit(&self) -> f64 {
