@@ -16,7 +16,11 @@ frg-mouth/
     ├── teeth.rs        TeethParams, the arch curves, placement by contact widths, Dentition, settle
     ├── gum.rs          the gingival cuff of each arch
     ├── occlusion.rs    the exact contact, by translation and on a hinge
-    └── tongue.rs       the lingual support lines, the corridor and the fitted tongue
+    ├── tongue.rs       the lingual support lines, the corridor and the fitted tongue
+    ├── bvh.rs          a bounding volume hierarchy for the shadow rays
+    ├── shadow.rs       the per-vertex crown shadow from neighbouring teeth
+    ├── tint.rs         tooth, gum and tongue vertex colours
+    └── rng.rs          SplitMix64, lattice hash, value noise and its fractal sum
 ```
 
 ## Table of contents
@@ -27,6 +31,9 @@ frg-mouth/
 - src/gum.rs · the cuff: stations, extents, scallop and walls
 - src/occlusion.rs · the exact contact; the hinge closure; patents
 - src/tongue.rs · the corridor; the tongue in it
+- src/shadow.rs, src/bvh.rs · the crown shadow
+- src/tint.rs · the tints
+- src/rng.rs · determinism
 
 ## the crate as a whole
 
@@ -144,3 +151,30 @@ The spec's convex corridor bounded by lingual crown support lines, built as half
 - logged: v0.9.0 · 2026-12-20
 
 A loft of 48 stations from tip to root, 36 points round. At each station the half-width is the corridor's half-width at that depth less `clearance` (0.4 mm), so the lateral border lies along the lingual faces of the crowns; the border sits `border_drop` (1.5 mm) below the mean lower occlusal reference. The tip is an elliptic cap `tip_radius` long (13 mm) as wide as the corridor where it ends, clipped by the corridor where the incisors' lines meet at the front. An inscribed circle was tried first: it left the tip narrower than the corridor behind it and the outline stepped out to the corridor (a waist at the premolars); a cap pushed back until it fitted wholly inside could never fit the V of the incisors' lines and ran 40 mm back. The dorsum is a superellipse arch (exponent `flatness`, 2.6) `dorsum` (9 mm) high at its fullest, lower at the tip and the root, with a median groove `groove` deep; the underside is `underside` (8 mm) deep and slightly narrower, joined to the dorsum at the border without a step. `tip_lift` raises the tip, `root_drop` (7 mm) lowers the back toward the throat. Per vertex, `along` (tip 0 to root 1) and `dorsal` drive the tints. Checked on the default dentition: closed (no open edge), 0.399 mm kept from every support line at the border (0.4 asked), about 19.7 cm3. The tongue sits in the mouth frame like the lower arch and rides the jaw with it.
+
+## src/shadow.rs, src/bvh.rs
+
+### the crown shadow
+- refers-to: src/shadow.rs :: shadow, ShadowParams; src/bvh.rs :: Bvh
+- kind: decision
+- logged: v0.9.0 · 2026-12-20
+
+The spec's per-vertex crown shadow from neighbouring teeth, as an occlusion term: from each exposed crown vertex (level at most 1.02; the hidden stub gets 0) `rays` (48) directions over the hemisphere round its normal, cosine-distributed by a Fibonacci spiral and turned about the normal by a per-vertex hash so the pattern does not band; a ray blocked by another crown within `reach` (6 mm) counts 1 minus distance over reach, so near neighbours shade more than far ones; the shadow is 1 minus the mean (1 open, 0 closed in). A tooth never shadows itself (the spec's "from neighbouring teeth"); `gums` adds the cuffs as occluders for a deeper cervical shade. Rays start 0.02 mm off the surface. The rays run against a median-split bounding volume hierarchy (leaves of 4 triangles, owner per triangle), single-threaded under law 4. Deterministic: no random source but the hash of the tooth id and vertex index. Measured on the default dentition: 25,816 vertices, about 1 s in a release build on one core; values from 0.005 (interproximal, under contacts) to 1, mean 0.82.
+
+## src/tint.rs
+
+### the tints
+- refers-to: src/tint.rs :: tints, tongue_tint, TeethLook, GumLook, TongueLook, Tints
+- kind: decision
+- logged: v0.9.0 · 2026-12-20
+
+Vertex colours as sRGB bytes with alpha, worked in linear light and encoded once. Teeth: a body colour between a cool white and a warm yellow by `yellow`, scaled by `lightness`, deeper and warmer toward the gum line by `cervical` (smoothstep over the last half of the crown), canines warmer by `canine`, back teeth 4 % darker, a seeded per-tooth jitter of `variation`, the thin incisal edge of incisors greyed toward blue by `translucency` (also the alpha, for a renderer's transmission), then darkened toward `shadow_floor` by the crown shadow. Gums: coral pink toward red by `redness`, the lining toward the fold darker and redder by `mucosa`, the free margin paler by `margin`, and `pigment` as patchy melanin in the attached gum (a band of levels, broken by value noise), for darker gums. Tongue: pink toward red, the tip redder, a pale coat toward the back of the dorsum by `coating`, speckled by `mottle`. Our colours and ranges, set by eye on our renders; no shade guide or product's names or values are used.
+
+## src/rng.rs
+
+### determinism
+- refers-to: src/rng.rs :: Rng, hash, value, fbm
+- kind: rationale
+- logged: v0.9.0 · 2026-12-20
+
+SplitMix64 for sequences and a SplitMix finaliser over the seed and lattice coordinates for hashes, both plain integer arithmetic, so the same seed gives the same bytes on every target, wasm32 included. Value noise with a quintic fade, summed in octaves for the fractal noise. No wall clock anywhere.
