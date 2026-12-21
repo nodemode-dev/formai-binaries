@@ -10,6 +10,7 @@ Context log for `crates/form3d-export`, form3d's exporter. In-code comments stay
 - src/rigged.rs · the rigged GLB: palettes, morph targets, the pose
 - src/anim.rs · the animation GLB and clip sampling
 - src/game.rs, data/game.json · the game skeleton and its names
+- src/text.rs · OBJ and CSV
 - src/surface.rs, src/png.rs · materials from look records, the eye texture, stored PNG
 - src/mouth.rs · the mouth as rigid parts
 - patents
@@ -55,6 +56,13 @@ Spec 7.3: a neutral bind with the selected clips. The bind is the body's own res
 - logged: v0.14.0 · 2026-12-20
 
 Spec 7.3 names a reduced skeleton with Mixamo's joint names. Law 6 rules out Mixamo's names and formats, and the brief asks for the common game-engine convention in a table of our own. The convention chosen is the anatomical humanoid one that game engines' humanoid importers map without help (hips, spine, chest, upper chest, neck, head, jaw, eyes, shoulders, upper and lower arms and legs, hands, feet, toes, three segments per finger named proximal, intermediate and distal, sides as a Left or Right prefix): plain anatomical words, written by us as `data/game.json` (55 joints), compiled in with `include_str!`. Each entry picks a body joint by a frg-motion name map slot and its place in the slot's chain (negative from the far end), so one table serves MHR's and MPFB2's built-in maps and any map an app brings; with a three-joint spine `Spine`, `Chest` and `UpperChest` are its three joints, with MHR's four the second is merged into `Spine`; a slot a base lacks (MPFB2's jaw and eyes) is skipped. Every other joint is merged: its weights are summed onto its nearest kept ancestor (the first game root when it has none, such as a root above the pelvis), the kept joints keep their bind world matrices exactly, so the inverse binds are unchanged, and their rest, pose and clip locals are their world matrices taken relative to their new parents. The merged weights are then reduced to four influences per vertex by frg-weights' exact reduction over 24 seeded sample poses (40 degrees, seed 7) on a document of the game skeleton, and written as one skin set. Measured at 1.75 m with the Rocketbox walk and idle: MPFB2 keeps 52 of 53 joints (only `Root`, which has no weights) and its game GLB, skinned from its own data at a keyframe, is within 0.010 to 0.014 mm on average (largest 3 to 4 mm, from the reduction) of the full rig; MHR keeps 55 of 127, merging its twist and foot detail joints, and the gap is 1.3 to 2.7 mm on average with 24 to 52 mm at worst in the forearms and thighs during the idle, where MHR's twist joints carried part of the turn. That is the cost of a skeleton without twist joints; an engine that wants them can take the rigged GLB instead.
+
+## src/text.rs · OBJ and CSV
+- refers-to: src/text.rs :: obj, mtl, csv, ObjMesh
+- kind: decision
+- logged: v0.14.0 · 2026-12-20
+
+OBJ takes posed surfaces as they are (an evaluated body's `render_mesh`, with its correctives, and any placed part) rather than posing the character itself: posing is frg-body's and frg-drive's (law 9), and the evaluated body is the surface the user saw. One `o` per mesh, `v`, `vt`, `vn` and one-based indices counted on across meshes, six decimals (a micrometre in metres), names with spaces replaced so every reader splits them the same; `mtl` gives a plain library (diffuse from the linear colour, a Phong exponent from roughness by 2/r^4 - 2, our mapping). CSV follows RFC 4180 (CRLF, quoted fields where needed) with one header and a `section` column, so a spreadsheet sorts or filters it: measurements carry the pinned target (empty when not pinned), the fitted value and frg-measure's residual (target minus reached) in centimetres; sliders their minimum, maximum, default and value in the units the user sees (`SliderDef::to_display`), plus a row per side where a slider was set per side. Re-read in scratch with Python's csv module (14 tapes, 30 sliders, the four pins met within 0.0001 cm) and a plain OBJ parse (every face reference in range, 14,517 vertices, floor at 0).
 
 ## src/surface.rs, src/png.rs · materials from look records, the eye texture, stored PNG
 - refers-to: src/surface.rs :: Surface::skin, Surface::eye, Surface::tinted, write; src/png.rs :: encode

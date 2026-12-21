@@ -18,6 +18,10 @@ Exports of a form3d character as bytes. Library code only: every writer returns 
 
 `game(&character, &name_map, &GameTable::builtin(), &clips, &GlbOptions)` writes the character on a reduced skeleton whose joints carry the anatomical humanoid names game engines map automatically, from our own table `data/game.json` (55 joints picked through a frg-motion name map, `NameMap::builtin(&skeleton.base)` for the form3d bodies). Joints not in the table are merged into their nearest kept ancestor with their weights summed, the result reduced to four influences per vertex by frg-weights and written as one skin set; pose and clips follow joint by joint. `game_character` gives the converted character, clips and `GameMap` without writing.
 
+## OBJ and CSV
+
+`obj(&[ObjMesh], mtllib)` writes posed surfaces (an evaluated body's `render_mesh`, placed parts) as Wavefront OBJ text, `mtl` a plain material library. `csv(&readings, &pins, Some((&slider_table, &values)))` writes frg-measure's tapes (pinned target, fitted value, residual, centimetres) and the body sliders (minimum, maximum, default and value as shown) as one RFC 4180 table.
+
 ## Surfaces
 
 `Surface::skin(&LookRecord)` maps frg-look's skin onto glTF PBR with `KHR_materials_ior`, `KHR_materials_clearcoat` (the oil lobe) and `KHR_materials_sheen` (fuzz), the subsurface colour and radii in the material's extras; `Surface::eye` carries frg-look's eye texture as a PNG; `Surface::tinted` takes its colour from vertex colours; `Surface::plain` is a colour and a roughness.

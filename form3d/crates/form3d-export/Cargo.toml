@@ -11,6 +11,7 @@ publish.workspace = true
 frg-body.workspace = true
 frg-core.workspace = true
 frg-look.workspace = true
+frg-measure.workspace = true
 frg-motion.workspace = true
 frg-mouth.workspace = true
 frg-pose.workspace = true
