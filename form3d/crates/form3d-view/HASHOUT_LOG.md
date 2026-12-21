@@ -8,6 +8,15 @@ Context log for what form3d 0.14.0 and later add to `crates/form3d-view`. The re
 - src/scene.rs, src/render.rs · per-vertex colour and one viewport across scenes
 - Cargo.toml, README.md · the crate's version and what it now does
 
+## src/hair.rs, src/shaders/hair.wgsl, src/shaders/mesh.wgsl · far hair behind near hair; the back of long hair; a matte scalp
+- refers-to: src/hair.rs :: Patch, Piece, gather, HairPass::draw, LAYERS, SECTORS, ROOT_HEIGHT; src/shaders/hair.wgsl :: light, fs_hair; src/shaders/mesh.wgsl :: fs_mesh; src/scene.rs :: Scene::set_colors
+- kind: fix
+- logged: v0.16.0 · 2026-12-21
+
+Seen on long layers from behind: a black block under the nape with a hard top edge, and light locks that ended in a flat cut. Three causes. (1) The static draw order below is right only for hair on the viewer's side: hair on the far side (front locks seen from behind) was as unoccluded as the near hair, so it was blended over it and then clipped by the neck and shoulders, which made the flat cuts. Strands are now cut into pieces of eight spans (sharing vertices), indexed by layer, by 20 sectors round the head and by rise; each frame the few thousand index runs are ordered: those facing away from the eye first, outer layer to inner, then those facing it, inner to outer. No strand is sorted per frame. Sorting small cells of space by distance was tried first and rejected: each cell's inner hair was drawn over its neighbour's outer hair and the cells showed as blocks. (2) The layer was only how open a place is, and the nape's own short under-hair lies in more open space than the hair hanging over it; the layer now adds 0.7 of the root's height on the scalp, since hanging hair covers what is rooted below it. (3) The test that shades hair on the far side of the head took hair below the head as facing down, away from every light; its direction now ignores how far below the roots a point is. The tinted diffuse part also keeps at least 0.24 and the occlusion 0.3, which stand for the light many strands scatter between them, so shaded hair keeps its strands. Separately, a vertex colour's alpha, unused until now and 1 everywhere, scales the surface's gloss: the scalp in a part, lit by the rim light at a grazing angle, shone white between the hair.
+
+One web search on 21 December 2026 for claims on drawing far-side hair before near-side hair in layers found none in force to add to the check below; Electronic Arts US 11,551,387 B2's depth clusters of hair segments are not used (the order is by fixed layer and side, not by depth).
+
 ## src/hair.rs, src/shaders/hair.wgsl · the hair pass
 - refers-to: src/hair.rs :: HairPass, HairData, Volume; src/shaders/hair.wgsl :: vs_hair, fs_hair, scatter, absorption, optical_depth; src/render.rs :: Viewport::hair, encode, sync; src/ribbon.rs; Cargo.toml :: version
 - kind: decision

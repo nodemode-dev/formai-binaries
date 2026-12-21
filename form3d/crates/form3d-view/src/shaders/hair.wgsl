@@ -150,10 +150,11 @@ fn light(t: vec3<f32>, v: vec3<f32>, l_in: vec3<f32>, radiance: vec3<f32>, world
     let lobes = scatter(t, v, l, albedo, sigma, rough, tilt);
     let tau = optical_depth(world, l);
     let pass_through = 1.0 - 0.75 * sqrt(albedo);
-    let outward = normalize(world - hair.spare.xyz);
+    let from_roots = world - hair.spare.xyz;
+    let outward = normalize(vec3<f32>(from_roots.x, max(from_roots.y, 0.0), from_roots.z) + vec3<f32>(0.0, 1e-4, 0.0));
     let body = select(1.0, smoothstep(-0.35, 0.15, dot(l, outward)), hair.spare.w > 0.5);
     let direct = exp(-tau * pass_through) * body;
-    let soft = exp(-0.3 * tau * pass_through) * sqrt(body);
+    let soft = max(exp(-0.3 * tau * pass_through) * sqrt(body), vec3<f32>(0.24));
     return (lobes.single * direct + lobes.multiple * soft) * radiance;
 }
 
@@ -175,7 +176,7 @@ fn fs_hair(in: HairOut) -> @location(0) vec4<f32> {
     var c = light(t, v, frame.key_dir.xyz, frame.key_col.rgb, in.world, albedo, sigma, rough, tilt);
     c += light(t, v, frame.fill_dir.xyz, frame.fill_col.rgb, in.world, albedo, sigma, rough, tilt);
     c += light(t, v, frame.rim_dir.xyz, frame.rim_col.rgb, in.world, albedo, sigma, rough, tilt);
-    let occ = mix(1.0, ambient(in.world), hair.shade.y);
+    let occ = mix(1.0, 0.3 + 0.7 * ambient(in.world), hair.shade.y);
     let root = 0.7 + 0.3 * smoothstep(0.0, 0.12, along);
     c += albedo * environment(vec3<f32>(0.0, 1.0, 0.0)) * frame.sky.w * 0.45 * occ;
     c = c * root * (0.75 + 0.25 * occ) * in.shade;

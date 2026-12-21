@@ -44,6 +44,30 @@ frg-groom/
 
 ## form3d 0.16.0, hair rebuilt
 
+### the hairline round the ear, a straight part, hair over the shoulder, no strays, a shaded scalp
+- refers-to: src/head.rs :: hairline_density, EAR_MID, EAR_HALF, BODY_BOX; src/recipe.rs :: side_of, part_pairs, over_shoulder, drape, comb, strand, off_face; src/follow.rs :: interpolate, TURN_OVER, Clump::loose; src/shade.rs :: scalp_shade; src/pigment.rs :: Pigment::colour, SHORT_DEPTH, SHEEN_GREY
+- kind: fix
+- logged: v0.16.0 · 2026-12-21
+
+The owner refused the hair, and head and shoulder renders at 1024 pixels showed why. Each cause and its fix:
+
+- A bald band round the ear on every short cut. The hairline table's side knots were azimuths round the chart centre, which sits 5 cm in front of the ears, so its "over the ear" knots lay on the temple. They are now placed by distance from the ear marker (sideburn 22 to 50 mm in front, closing behind the ear to the nape), and the ear itself is cleared by an ellipse measured on both heads (66 by 32 mm, 14 mm under and 9 mm in front of the marker) instead of a 3.5 cm ball. Scalp area on MPFB2: 661 cm2.
+- Horns beside the part and a notch at the crown. Hair rose to its full volume within 2 cm of the root, and a curl that starts halfway down still lifted the roots by its radius; the part stopped dead at the crown. The volume now comes in over 4.5 cm, the curl's radius only where the curl starts, and the part fades into the whorl over 5 cm.
+- One lock down the forehead. With a side part, roots between the part and the middle of the head were combed one way by the part and the other by the push off the face. A strand now has one side, taken from the part.
+- A zigzag part. Followers take the way of the nearest guide, so the part ran along the borders between random roots; guide roots now come in pairs mirrored 3 mm to each side of it every 8 mm.
+- Hair splaying over the shoulders. Nothing chose a way, so it ran down the shoulder's slope. Hair coming down in front of the ears is drawn over the front of the shoulder, the rest behind (`over_shoulder`), and long strands are smoothed where they stepped over the ear or shoulder (`drape`: five rounds of 14 smoothing passes, each pushed back out).
+- Single hairs across the neck and far out sideways. A follower turned its guide's whole path by the difference of the two root normals; beside the ear those differ by tens of degrees, which swung the end of a 45 cm hair 15 cm. The turn now acts over the first 4 cm. Followers with no clump that falls their way were pulled halfway into one that fell the other way; they now stay out of clumps. Fibres crossing the front of the neck, long straight on MPFB2 at a third of the density: 136 before, 0 after.
+- Bright scalp between short hairs. A renderer that draws only strands misses the roots under the skin and the light the hair keeps off it. `scalp_shade` gives a colour to multiply the skin by at any skin mesh's vertices, by hairline density, nearby hair length and hair colour.
+- Olive browns. The short reading depth of 0.35 left browns with almost as much green as red; it is 0.9 with a grey floor of 0.08.
+- `Flow::Up` brushes only the top up; the sides lie down.
+
+### the body field reaches below the longest hair
+- refers-to: src/head.rs :: BODY_BOX
+- kind: fix
+- logged: v0.16.0 · 2026-12-21
+
+The body field ended 62 cm under the head joint and hair of 60 to 68 cm hung past it on MPFB2 (frg-hairsim's log has what that did). It now spans 42 cm to each side, 96 cm down, 36 cm behind and 32 cm in front, at the same 8 mm cells.
+
 ### fields signed by winding; the head and the body apart
 - refers-to: src/field.rs :: Field::in_box_closed, row_winding; src/head.rs :: Head::field, Head::body, Head::whole, only, from_body
 - kind: fix

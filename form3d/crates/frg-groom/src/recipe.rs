@@ -7,6 +7,7 @@ use crate::groom::{Curl, CurlShape, Followers, Groom, Guide, Plait, WIDTH};
 use crate::head::Head;
 use crate::pigment::Pigment;
 use crate::rng::{hash, Rng};
+use crate::scalp::Binding;
 use crate::{MAX_GUIDES, SAMPLES};
 
 const STEP: f32 = 0.004;
@@ -17,6 +18,14 @@ const TAIL_BAND: f32 = 0.011;
 const TAIL_FAN: f32 = 0.03;
 const PUSH_PASSES: usize = 8;
 const CHEEK_REACH: f32 = 1.4;
+const PART_FADE: f32 = 0.03;
+const PART_STEP: f32 = 0.008;
+const PART_HALF: f32 = 0.003;
+const PART_CLEAR: f32 = 0.006;
+const LIFT_OVER: f32 = 0.045;
+const DRAPE_FROM: f32 = 0.14;
+const DRAPE_ROUNDS: usize = 5;
+const DRAPE_PASSES: usize = 14;
 
 fn one() -> f32 {
     1.0
@@ -229,6 +238,11 @@ pub struct Recipe {
     pub edits: Vec<Edit>,
 }
 
+fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {
+    let t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
 fn tangent(v: Vec3, n: Vec3) -> Vec3 {
     (v - n * v.dot(n)).try_normalize().unwrap_or(Vec3::ZERO)
 }
@@ -261,7 +275,47 @@ impl<'a> Grower<'a> {
         self.recipe.fringe.is_some_and(|f| az.to_degrees().abs() <= f.width && el <= hairline_el + f.depth.to_radians())
     }
 
-    fn comb(&self, p: Vec3, n: Vec3, fringe: bool) -> Vec3 {
+    fn part_x(&self) -> Option<f32> {
+        match self.recipe.part {
+            Part::None => None,
+            Part::Centre => Some(0.0),
+            Part::Side { angle } => Some(self.half_width * angle.to_radians().sin()),
+        }
+    }
+
+    /// Roots in pairs mirrored across the part, so followers, which take the way of the nearest guide, change sides
+    /// along a straight line; with roots spread at random the part ran along the edges of their cells in a zigzag.
+    fn part_pairs(&self) -> Vec<Binding> {
+        let Some(x) = self.part_x() else { return Vec::new() };
+        let scalp = &self.head.scalp;
+        let mut out = Vec::new();
+        let mut z = self.crown_z - 0.5 * PART_FADE + 0.002;
+        while z < self.head.anchors.forehead[2] {
+            let mut p = Vec3::new(x, self.centre.y + 0.2, z);
+            while p.y > self.centre.y && self.head.whole.distance(p) > 0.0 {
+                p.y -= 0.001;
+            }
+            let pair = [1.0f32, -1.0].map(|s| scalp.nearest(p + Vec3::X * (s * PART_HALF)));
+            if p.y > self.centre.y && pair.iter().all(|b| scalp.density_at(b) > 0.2) {
+                out.extend(pair);
+            }
+            z += PART_STEP;
+        }
+        out
+    }
+
+    /// Which way a root's hair falls (1 to the body's left, -1 to its right): by its side of the part where the
+    /// part runs, else by its side of the head.
+    fn side_of(&self, p: Vec3) -> f32 {
+        let x = self.part_x().filter(|_| p.z > self.crown_z - 0.5 * PART_FADE).unwrap_or(0.0);
+        if p.x >= x {
+            1.0
+        } else {
+            -1.0
+        }
+    }
+
+    fn comb(&self, p: Vec3, n: Vec3, fringe: bool, side: f32) -> Vec3 {
         let r = self.recipe;
         let radial = Vec3::new(p.x - self.centre.x, 0.0, p.z - self.centre.z).normalize_or_zero();
         let base = match r.flow {
@@ -271,7 +325,10 @@ impl<'a> Grower<'a> {
                 (Vec3::new(0.0, -0.35, -1.0) + Vec3::Y * (1.6 * n.z.max(0.0))) * (1.0 - behind) + Vec3::NEG_Y * behind
             }
             Flow::Forward => Vec3::new(0.0, -0.3, 1.0) + Vec3::Y * (1.6 * (-n.z).max(0.0)),
-            Flow::Up => Vec3::new(0.0, 1.0, 0.15) + radial * (0.6 * (1.0 - n.y.max(0.0))),
+            Flow::Up => {
+                let top = smoothstep(0.35, 0.75, n.y);
+                Vec3::new(0.0, 0.4, 1.0) * top + Vec3::new(0.0, -1.0, -0.4) * (1.0 - top)
+            }
             Flow::Out => n,
         };
         let mut v = base;
@@ -281,21 +338,15 @@ impl<'a> Grower<'a> {
                 v = Vec3::new(side, -0.7, 1.0);
             }
         } else {
-            let part_x = match r.part {
-                Part::None => None,
-                Part::Centre => Some(0.0),
-                Part::Side { angle } => Some(self.half_width * angle.to_radians().sin()),
-            };
-            if let Some(x) = part_x {
-                if p.z > self.crown_z && p.y > self.centre.y - 0.01 {
-                    let away = if p.x >= x { 1.0 } else { -1.0 };
-                    let w = 1.4 * (-((p.x - x) / (0.6 * self.half_width)).powi(2)).exp();
-                    v += Vec3::new(away * w, 0.0, 0.0);
+            if let Some(x) = self.part_x() {
+                if p.y > self.centre.y - 0.01 {
+                    let along = smoothstep(self.crown_z - 0.3 * PART_FADE, self.crown_z + 1.5 * PART_FADE, p.z);
+                    let w = 1.4 * along * (-((p.x - x) / (0.6 * self.half_width)).powi(2)).exp();
+                    v += Vec3::new(side * w, 0.0, 0.0);
                 }
             }
             if matches!(r.flow, Flow::Down | Flow::Out) && p.z > self.centre.z && p.y > self.brow_y - 0.02 {
                 let front = ((p.z - self.centre.z) / (0.7 * self.half_width)).clamp(0.0, 1.0);
-                let side = if p.x.abs() < 1e-4 { 1.0 } else { p.x.signum() };
                 v += Vec3::new(side * 0.8, 0.25, -0.7) * (FACE_AVOID * front);
             }
             if let Some(w) = r.whorl {
@@ -348,20 +399,30 @@ impl<'a> Grower<'a> {
         let ds = len / steps as f32;
         let layer = ((el.to_degrees() + 40.0) / 120.0).clamp(0.0, 1.0);
         let full = r.volume * (0.3 + 0.7 * layer);
-        let lift = r.lift.clamp(0.0, 1.0);
-        let mut t = (n0 * (0.25 + 1.5 * lift) + self.comb(p0, n0, fringe)).try_normalize().unwrap_or(n0);
+        let mut lift = r.lift.clamp(0.0, 1.0);
+        if r.flow == Flow::Up {
+            lift *= smoothstep(0.35, 0.8, n0.y);
+        }
+        let side = self.side_of(p0);
+        let mut t = (n0 * (0.25 + 1.5 * lift) + self.comb(p0, n0, fringe, side)).try_normalize().unwrap_or(n0);
         let mut p = p0;
         let mut out = vec![p0];
+        let mut ahead: Option<f32> = None;
         for k in 0..steps {
             let s = k as f32 * ds;
             let n = self.surface_normal(p);
             let near = (-self.head.whole.distance(p).max(0.0) / 0.03).exp();
-            let pull = self.comb(p, n, fringe) * (0.9 * near) + Vec3::NEG_Y * (r.gravity * (s / 0.06).min(1.0) * (1.0 - 0.6 * lift));
+            let mut pull = self.comb(p, n, fringe, side) * (0.9 * near) + Vec3::NEG_Y * (r.gravity * (s / 0.06).min(1.0) * (1.0 - 0.6 * lift));
+            if !fringe && p.y < self.chin_y + 0.07 {
+                let to = *ahead.get_or_insert(if p.z > self.ear_z() { 1.0 } else { -1.0 });
+                pull += self.over_shoulder(p, to) * r.gravity;
+            }
             t = (t + pull * (ds / 0.012)).try_normalize().unwrap_or(t);
-            let clearance = 0.0012 + (full + r.texture.radius.max(0.0)) * ((s / 0.02).min(1.0));
+            let curl_from = r.texture.start.clamp(0.0, 0.95) * len;
+            let clearance = 0.0012 + full * smoothstep(0.0, LIFT_OVER, s) + r.texture.radius.max(0.0) * smoothstep(curl_from, curl_from + LIFT_OVER, s);
             let mut q = self.push_out(p + t * ds, clearance);
             if !fringe {
-                q = self.push_out(self.off_face(q), clearance);
+                q = self.push_out(self.off_face(q, side), clearance);
             }
             t = (q - p).try_normalize().unwrap_or(t);
             p = q;
@@ -370,14 +431,34 @@ impl<'a> Grower<'a> {
                 break;
             }
         }
+        if !fringe && len > DRAPE_FROM {
+            self.drape(&mut out, 0.0012 + full + if r.texture.start < 0.3 { r.texture.radius.max(0.0) } else { 0.0 });
+        }
         out
+    }
+
+    /// Takes the corners out of a long strand where it met the ear or the shoulder: rounds of smoothing along the
+    /// strand, each followed by pushing it back out, so it spans a bump the way hanging hair does instead of
+    /// stepping over it. The root and its first centimetre stay as combed.
+    fn drape(&self, path: &mut [Vec3], clearance: f32) {
+        let keep = 3;
+        for _ in 0..DRAPE_ROUNDS {
+            for _ in 0..DRAPE_PASSES {
+                for i in keep..path.len().saturating_sub(1) {
+                    path[i] = path[i] * 0.5 + (path[i - 1] + path[i + 1]) * 0.25;
+                }
+            }
+            for (i, p) in path.iter_mut().enumerate().skip(keep) {
+                *p = self.push_out(*p, 0.0012 + (clearance - 0.0012) * smoothstep(0.0, LIFT_OVER, i as f32 * STEP));
+            }
+        }
     }
 
     /// Keeps hair that is not a fringe out of the space in front of the face, between the temples from the brow
     /// line to below the chin: such a point is moved sideways to the nearer temple, so a deep side part sweeps
     /// across the forehead and falls beside the face, not over the eyes; it and hair beside the face out to 1.4
     /// temple widths also move back toward 2.5 cm behind the eyes, so seen from the side no hair hangs before the face.
-    fn off_face(&self, q: Vec3) -> Vec3 {
+    fn off_face(&self, q: Vec3, side: f32) -> Vec3 {
         let a = &self.head.anchors;
         let temple = 0.6 * self.half_width + 0.5 * (a.eye[0][0] - a.eye[1][0]).abs() * 0.5;
         let front = 0.5 * (a.eye[0][2] + a.eye[1][2]) - 0.025;
@@ -386,10 +467,23 @@ impl<'a> Grower<'a> {
         }
         let depth = ((q.z - front) / 0.02).clamp(0.0, 1.0) * (((self.brow_y + 0.006) - q.y) / 0.015).clamp(0.0, 1.0);
         let beside = ((CHEEK_REACH * temple - q.x.abs()) / ((CHEEK_REACH - 1.0) * temple)).clamp(0.0, 1.0);
-        let side = if q.x >= 0.0 { 1.0 } else { -1.0 };
         let x = if q.x.abs() < temple { q.x + (side * temple - q.x) * depth } else { q.x };
         let aside = ((x.abs() / temple - 0.8) / 0.2).clamp(0.0, 1.0);
         Vec3::new(x, q.y, q.z - (q.z - front) * depth * beside * aside)
+    }
+
+    fn ear_z(&self) -> f32 {
+        0.5 * (self.head.anchors.ear[0][2] + self.head.anchors.ear[1][2])
+    }
+
+    /// The pull that takes hair coming down on a shoulder over its front (`to` 1) or its back (-1), and in toward
+    /// the neck where it hangs wide, instead of letting it run out along the shoulder: strongest where the surface
+    /// below faces up, gone once the hair hangs down the chest or back.
+    fn over_shoulder(&self, p: Vec3, to: f32) -> Vec3 {
+        let near = 1.0 - smoothstep(0.03, 0.15, self.head.body.distance(p));
+        let flat = smoothstep(0.1, 0.6, self.head.body.gradient(p).y);
+        let wide = smoothstep(0.9, 1.5, p.x.abs() / self.half_width);
+        Vec3::new(-p.x.signum() * 1.1 * wide, 0.0, 1.7 * to) * (near * flat)
     }
 
     fn anchor(&self, azimuth: f32, elevation: f32) -> Vec3 {
@@ -542,7 +636,13 @@ impl Recipe {
         let count = (self.guides as usize).clamp(1, MAX_GUIDES);
         let g = Grower::new(head, self);
         let scalp = &head.scalp;
-        let roots = scalp.sample(count, hash(self.seed, 0x6007));
+        let pairs = if matches!(self.updo, None | Some(Updo::Braids { .. })) { g.part_pairs() } else { Vec::new() };
+        let mut roots = scalp.sample(count.saturating_sub(pairs.len()).max(1), hash(self.seed, 0x6007));
+        if !pairs.is_empty() && count > 4 * pairs.len() {
+            let line: Vec<Vec3> = pairs.iter().map(|b| scalp.point(b)).collect();
+            roots.retain(|b| line.iter().all(|q| q.distance(scalp.point(b)) > PART_CLEAR));
+            roots.extend(pairs);
+        }
         let a = &head.anchors;
         let hairline_y = 0.5 * (a.brow[0][1] + a.brow[1][1]) + 0.95 * a.lower_face();
         let hairline_el = (hairline_y - g.centre.y).atan2((a.forehead[2] - g.centre.z).abs().max(0.02));

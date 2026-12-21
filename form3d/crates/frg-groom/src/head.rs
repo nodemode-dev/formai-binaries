@@ -1,6 +1,6 @@
 use frg_body::{BodyModel, Evaluated};
 use frg_facesolve::Face;
-use glam::{Quat, Vec3};
+use glam::{Quat, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 
 use crate::field::{Capsule, Field};
@@ -9,6 +9,8 @@ use crate::scalp::{rigid_fit, vertex_normals, Scalp};
 const FIELD_CELL: f32 = 0.004;
 const FIELD_MARGIN: f32 = 0.05;
 const HAIRLINE_SOFT: f32 = 0.013;
+const EAR_MID: [f32; 2] = [-0.014, 0.009];
+const EAR_HALF: [f32; 2] = [0.033, 0.016];
 const BODY_CELL: f32 = 0.008;
 const BODY_REACH: f32 = 0.06;
 const BODY_BOX: [[f32; 3]; 2] = [[-0.42, -0.96, -0.36], [0.42, 0.08, 0.32]];
@@ -114,23 +116,27 @@ pub fn chart_centre(a: &Anchors) -> Vec3 {
 }
 
 /// Hair growth density (0 to 1) at a head-frame point: a hairline by azimuth round the chart centre (our table,
-/// in head-relative heights), thinning out over 13 mm so the edge is a falloff of fine hairs, not a line, with the
-/// ears left bare.
+/// in head-relative heights; its side knots are placed by distance from the ear, so the sideburn stands just in
+/// front of the ear and the hair closes round it to the nape), thinning out over 13 mm so the edge is a falloff of
+/// fine hairs, not a line, with the ears left bare.
 pub fn hairline_density(a: &Anchors, centre: Vec3, p: Vec3) -> f32 {
     let brow = 0.5 * (a.brow[0][1] + a.brow[1][1]);
     let ear = 0.5 * (a.ear[0][1] + a.ear[1][1]);
+    let (ear_x, ear_z) = (0.5 * (a.ear[0][0] - a.ear[1][0]).abs(), 0.5 * (a.ear[0][2] + a.ear[1][2]));
     let front = brow + 0.95 * a.lower_face();
     let nape = a.mouth[1] - 0.15 * a.lower_face();
+    let beside = |dz: f32| (0.8 * ear_x).atan2(ear_z + dz - centre.z).to_degrees();
     let table = [
         (0.0, front),
         (28.0, front + 0.004),
         (46.0, front - 0.006),
-        (60.0, ear + 0.022),
-        (70.0, ear - 0.006),
-        (78.0, ear + 0.03),
-        (96.0, ear + 0.036),
-        (112.0, ear + 0.012),
-        (130.0, nape + 0.012),
+        (beside(0.06), ear + 0.04),
+        (beside(0.05), ear + 0.012),
+        (beside(0.044), ear - 0.006),
+        (beside(0.022), ear - 0.008),
+        (beside(-0.007), ear - 0.015),
+        (beside(-0.016), ear - 0.035),
+        (beside(-0.036), nape + 0.008),
         (180.0, nape),
     ];
     let az = p.x.atan2(p.z - centre.z).to_degrees().abs();
@@ -138,9 +144,9 @@ pub fn hairline_density(a: &Anchors, centre: Vec3, p: Vec3) -> f32 {
     let mut d = smoothstep(line - 0.4 * HAIRLINE_SOFT, line + 0.6 * HAIRLINE_SOFT, p.y);
     for e in &a.ear {
         let e = Vec3::from(*e);
-        let near = Vec3::new(p.x - e.x, (p.y - e.y) * 0.8, p.z - e.z).length();
-        if p.x.abs() > 0.75 * e.x.abs() && p.y < e.y + 0.03 && near < 0.035 {
-            d *= smoothstep(0.025, 0.035, near);
+        if p.x * e.x > 0.0 && p.x.abs() > 0.6 * e.x.abs() {
+            let out = Vec2::new((p.y - e.y - EAR_MID[0]) / EAR_HALF[0], (p.z - e.z - EAR_MID[1]) / EAR_HALF[1]).length() - 1.0;
+            d *= smoothstep(0.0, 0.3, out);
         }
     }
     d

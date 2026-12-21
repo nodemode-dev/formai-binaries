@@ -217,12 +217,36 @@ fn unorm16(x: f32) -> u16 {
     (x.clamp(0.0, 1.0) * 65535.0).round() as u16
 }
 
-/// Fibres made ready for the hair pass: strips (two vertices per point, root first), strands sorted from the
-/// most occluded to the least so the outer hair blends over the inner, and the density volume.
+/// A run of indices drawn together: the pieces of strands in one layer (0 the most occluded) that lie the same way
+/// from the head, and that direction.
+#[derive(Clone, Copy)]
+pub(crate) struct Patch {
+    chunk: usize,
+    first: u32,
+    count: u32,
+    layer: i32,
+    outward: Vec3,
+}
+
+/// Fibres made ready for the hair pass: strips (two vertices per point, root first), their pieces of up to eight
+/// spans gathered by layer, from the innermost to the outermost (by how open a piece lies and how high it is rooted:
+/// hanging hair covers what is rooted below it), and by direction from the head, and the density volume.
 pub(crate) struct HairData {
     pub chunks: Vec<(Vec<u8>, Vec<u32>)>,
+    pub patches: Vec<Patch>,
     pub volume: Volume,
     pub roots: Vec3,
+}
+
+const PIECE_SPANS: usize = 8;
+const LAYERS: f32 = 40.0;
+const SECTORS: f32 = 20.0;
+const RISES: f32 = 4.0;
+const ROOT_HEIGHT: f32 = 0.7;
+
+fn outward(p: Vec3, roots: Vec3) -> Vec3 {
+    let d = p - roots;
+    Vec3::new(d.x, d.y.max(0.0), d.z).try_normalize().unwrap_or(Vec3::Y)
 }
 
 const CHUNK_VERTICES: u32 = 1 << 21;
@@ -257,18 +281,19 @@ impl HairData {
         }
         let volume = Volume::build(&strands);
         let roots = strands.iter().map(|(p, _)| p[0]).sum::<Vec3>() / strands.len().max(1) as f32;
-        let mut order: Vec<(f32, usize)> = strands.iter().enumerate().map(|(i, (p, _))| (p.iter().map(|q| volume.ambient_at(*q)).sum::<f32>() / p.len().max(1) as f32, i)).collect();
-        order.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-        let mut chunks = Vec::new();
+        let mut chunks: Vec<(Vec<u8>, Vec<u32>)> = Vec::new();
+        let mut patches = Vec::new();
         let mut out = Bytes::default();
-        let mut indices = Vec::new();
+        let mut pieces: Vec<Piece> = Vec::new();
         let mut base = 0u32;
-        for (_, i) in order {
-            let (pts, r) = &strands[i];
+        let low = strands.iter().map(|(p, _)| p[0].y).fold(f32::INFINITY, f32::min);
+        let high = strands.iter().map(|(p, _)| p[0].y).fold(f32::NEG_INFINITY, f32::max);
+        for (i, (pts, r)) in strands.iter().enumerate() {
             let col = &colours[i];
             let n = pts.len();
-            if base + 2 * n as u32 > CHUNK_VERTICES && !indices.is_empty() {
-                chunks.push((std::mem::take(&mut out.0), std::mem::take(&mut indices)));
+            if base + 2 * n as u32 > CHUNK_VERTICES && !pieces.is_empty() {
+                let index = gather(&mut pieces, chunks.len(), &mut patches);
+                chunks.push((std::mem::take(&mut out.0), index));
                 base = 0;
             }
             let rnd = ((i as u32).wrapping_mul(2_654_435_761) >> 8) as f32 / (1u32 << 24) as f32;
@@ -284,22 +309,60 @@ impl HairData {
                     out.0.extend_from_slice(&unorm16(rnd).to_le_bytes());
                 }
             }
-            for s in 0..n as u32 - 1 {
-                let (a, b, c, d) = (base + 2 * s, base + 2 * s + 1, base + 2 * s + 2, base + 2 * s + 3);
-                indices.extend_from_slice(&[a, c, b, b, c, d]);
+            let mut s = 0;
+            while s + 1 < n {
+                let e = (s + PIECE_SPANS).min(n - 1);
+                let count = (e - s + 1) as f32;
+                let centre = pts[s..=e].iter().sum::<Vec3>() / count;
+                let ambient = pts[s..=e].iter().map(|q| volume.ambient_at(*q)).sum::<f32>() / count;
+                let way = outward(centre, roots);
+                let turn = way.x.atan2(way.z) / std::f32::consts::TAU + 0.5;
+                let ambient = ambient + ROOT_HEIGHT * (pts[0].y - low) / (high - low).max(1e-4);
+                pieces.push(Piece { cell: [(ambient * LAYERS) as i32, (turn * SECTORS) as i32, (way.y * RISES) as i32], ambient, first: base + 2 * s as u32, spans: (e - s) as u32, outward: way });
+                s = e;
             }
             base += 2 * n as u32;
         }
-        if !indices.is_empty() {
-            chunks.push((out.0, indices));
+        if !pieces.is_empty() {
+            let index = gather(&mut pieces, chunks.len(), &mut patches);
+            chunks.push((out.0, index));
         }
-        HairData { chunks, volume, roots }
+        HairData { chunks, patches, volume, roots }
     }
+}
+
+struct Piece {
+    cell: [i32; 3],
+    ambient: f32,
+    first: u32,
+    spans: u32,
+    outward: Vec3,
+}
+
+/// The index buffer of one chunk's pieces, layer by layer and direction by direction, with a patch for each.
+fn gather(pieces: &mut Vec<Piece>, chunk: usize, patches: &mut Vec<Patch>) -> Vec<u32> {
+    pieces.sort_by(|a, b| a.cell.cmp(&b.cell).then(a.ambient.total_cmp(&b.ambient)).then(a.first.cmp(&b.first)));
+    let mut index = Vec::with_capacity(pieces.iter().map(|p| p.spans as usize * 6).sum());
+    for group in pieces.chunk_by(|a, b| a.cell == b.cell) {
+        let first = index.len() as u32;
+        for p in group {
+            for s in 0..p.spans {
+                let a = p.first + 2 * s;
+                index.extend_from_slice(&[a, a + 2, a + 1, a + 1, a + 2, a + 3]);
+            }
+        }
+        let outward = group.iter().map(|p| p.outward).sum::<Vec3>().try_normalize().unwrap_or(Vec3::Y);
+        patches.push(Patch { chunk, first, count: index.len() as u32 - first, layer: group[0].cell[0], outward });
+    }
+    pieces.clear();
+    index
 }
 
 struct GpuHair {
     revision: u64,
-    chunks: Vec<(wgpu::Buffer, wgpu::Buffer, u32)>,
+    chunks: Vec<(wgpu::Buffer, wgpu::Buffer)>,
+    patches: Vec<Patch>,
+    roots: Vec3,
     bind: wgpu::BindGroup,
 }
 
@@ -431,22 +494,34 @@ impl HairPass {
                     wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::Sampler(&self.sampler) },
                 ],
             });
-            let chunks = data.chunks.iter().map(|(v, i)| (make("form3d-view hair", v, wgpu::BufferUsages::VERTEX), make("form3d-view hair indices", &words(i), wgpu::BufferUsages::INDEX), i.len() as u32)).collect();
-            let g = GpuHair { revision: strands.revision, chunks, bind };
+            let chunks = data.chunks.iter().map(|(v, i)| (make("form3d-view hair", v, wgpu::BufferUsages::VERTEX), make("form3d-view hair indices", &words(i), wgpu::BufferUsages::INDEX))).collect();
+            let g = GpuHair { revision: strands.revision, chunks, patches: data.patches, roots: data.roots, bind };
             self.strands.insert(id, g);
         }
     }
 
-    pub fn draw<'p>(&'p self, pass: &mut wgpu::RenderPass<'p>, scene: &Scene, format: wgpu::TextureFormat, samples: u32) {
+    /// Draws every visible set of fibres seen from `eye`: first the hair on the far side of the head, its outer layer
+    /// first, then the hair on the near side, its inner layer first, so far hair is never blended over near hair and
+    /// inner hair never over outer.
+    pub fn draw<'p>(&'p self, pass: &mut wgpu::RenderPass<'p>, scene: &Scene, format: wgpu::TextureFormat, samples: u32, eye: Vec3) {
         let Some(p) = self.pipelines.get(&(format, samples)) else { return };
         pass.set_pipeline(p);
         for (id, _) in scene.strands().filter(|(_, s)| s.visible) {
             if let Some(g) = self.strands.get(&id) {
                 pass.set_bind_group(1, &g.bind, &[]);
-                for (v, i, count) in &g.chunks {
-                    pass.set_vertex_buffer(0, v.slice(..));
-                    pass.set_index_buffer(i.slice(..), wgpu::IndexFormat::Uint32);
-                    pass.draw_indexed(0..*count, 0, 0..1);
+                let toward = (eye - g.roots).normalize_or_zero();
+                let mut order: Vec<((bool, i32), usize)> = g.patches.iter().enumerate().map(|(k, q)| if q.outward.dot(toward) > 0.0 { ((true, q.layer), k) } else { ((false, -q.layer), k) }).collect();
+                order.sort_unstable();
+                let mut bound = usize::MAX;
+                for (_, k) in order {
+                    let q = &g.patches[k];
+                    if q.chunk != bound {
+                        let (v, i) = &g.chunks[q.chunk];
+                        pass.set_vertex_buffer(0, v.slice(..));
+                        pass.set_index_buffer(i.slice(..), wgpu::IndexFormat::Uint32);
+                        bound = q.chunk;
+                    }
+                    pass.draw_indexed(q.first..q.first + q.count, 0, 0..1);
                 }
             }
         }

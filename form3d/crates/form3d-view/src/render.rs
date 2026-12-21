@@ -845,7 +845,7 @@ impl Viewport {
             pass.set_pipeline(&pipes.grid);
             pass.draw(0..6, 0..1);
         }
-        self.hair.draw(&mut pass, scene, format, samples);
+        self.hair.draw(&mut pass, scene, format, samples, camera.eye());
     }
 
     /// Draws into any texture view the app owns and submits.

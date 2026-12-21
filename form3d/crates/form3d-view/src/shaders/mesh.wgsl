@@ -232,8 +232,9 @@ fn fs_mesh(in: MeshOut, @builtin(front_facing) front: bool) -> @location(0) vec4
         base = base * mix(1.0, mix(0.35, 1.0, checker(in.uv)), check);
     }
     let metallic = clamp(object.base.w, 0.0, 1.0);
-    var roughness = clamp(object.surface.x, 0.045, 1.0);
-    var reflectance = object.surface.y;
+    let gloss = clamp(in.color.a, 0.0, 1.0);
+    var roughness = clamp(mix(1.0, object.surface.x, gloss), 0.045, 1.0);
+    var reflectance = object.surface.y * gloss;
     var spec_n = n;
     if (mode == 2u) {
         let radius = max(object.look0.x, 1e-6);
@@ -282,7 +283,7 @@ fn fs_mesh(in: MeshOut, @builtin(front_facing) front: bool) -> @location(0) vec4
     }
     if (mode == 1u) {
         let ior = object.look0.x;
-        let f0s = pow((ior - 1.0) / (ior + 1.0), 2.0);
+        let f0s = pow((ior - 1.0) / (ior + 1.0), 2.0) * gloss;
         let ab = object.look0.y * object.look0.y;
         let wet = in.params.y;
         let ao = mix(object.look0.z, 0.08, wet) * mix(object.look0.z, 0.08, wet);

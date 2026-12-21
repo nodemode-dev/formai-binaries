@@ -21,6 +21,7 @@ mod recipe;
 mod rider;
 mod rng;
 mod scalp;
+mod shade;
 mod strands;
 
 /// Stations per guide.
@@ -44,3 +45,4 @@ pub use recipe::{Flow, Fringe, Hem, Lengths, Part, Recipe, Texture, Updo, Whorl}
 pub use rider::Rider;
 pub use rng::{hash, Rng};
 pub use scalp::{closest_on_triangle, rigid_fit, vertex_normals, Binding, Scalp};
+pub use shade::scalp_shade;
