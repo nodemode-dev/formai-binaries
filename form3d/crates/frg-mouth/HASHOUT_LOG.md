@@ -1,0 +1,128 @@
+# HASHOUT_LOG · frg-mouth
+
+Living context log for `form3d/crates/frg-mouth`. In-code comments stay near zero; the reasons, the choices, the constants and the todos live here, anchored to the file and symbol. Newest entry first within each file.
+
+## Org-navi-map
+
+```text
+frg-mouth/
+├── Cargo.toml          the crate, form3d's own, version 0.9.0
+├── data/crowns.json    our crown templates, read with include_str!
+├── HASHOUT_LOG.md      this log
+└── src/
+    ├── lib.rs          the public surface
+    ├── mesh.rs         Mesh: millimetres in the mouth frame, normals, volume, loft
+    ├── crown.rs        ToothKind, FDI numbers, the templates and the crown builder
+    ├── teeth.rs        TeethParams, the arch curves, placement by contact widths, Dentition, settle
+    ├── gum.rs          the gingival cuff of each arch
+    └── occlusion.rs    the exact contact, by translation and on a hinge
+```
+
+## Table of contents
+
+- the crate as a whole · why a new crate, its name, version and dependencies; units and frame
+- data/crowns.json, src/crown.rs · our crown templates; the crown builder
+- src/teeth.rs · the arch form; placing teeth by contact width; the frame of a tooth; the default offsets; settle
+- src/gum.rs · the cuff: stations, extents, scallop and walls
+- src/occlusion.rs · the exact contact; the hinge closure; patents
+
+## the crate as a whole
+
+### why a new crate, its name, version and dependencies
+- refers-to: Cargo.toml; ../../Cargo.toml :: workspace.dependencies.frg-mouth
+- kind: decision
+- logged: v0.9.0 · 2026-12-20
+
+The full-scope plan (section 3 and 5.1) puts teeth, gingiva, occlusion, the tongue and the lips in a new crate, `frg-mouth`, shipped in form3d 0.9.0. It is form3d's own and starts at the pack version it first ships in (0.9.0), as frg-body, frg-measure and frg-facesolve did. Its dependencies are the workspace's own (glam, serde, serde_json): no new crates.io package, no new licence row. Behaviour is from the clean-room spec section 4.5 (teeth, lips); the code, the templates, the constants and the formats are ours. No Creator or MetaHuman data, landmark or mask is used.
+
+### units and frame
+- refers-to: src/mesh.rs :: Mesh
+- kind: decision
+- logged: v0.9.0 · 2026-12-20
+
+Everything is in millimetres in one mouth frame: x to the body's left, y up along the bite normal, z forward, origin at the incisal point between the upper central incisors, the bite plane at y = 0. That is the frame dentists and the spec think in, it keeps tooth parameters readable, and a placement maps it to a body in metres with one matrix. Library code only (law 4): bytes and values in, meshes and values out, no I/O, no clock, no threads, deterministic.
+
+## data/crowns.json, src/crown.rs
+
+### our crown templates
+- refers-to: data/crowns.json; src/crown.rs :: Template, template, templates
+- kind: decision
+- logged: v0.9.0 · 2026-12-20
+
+Sixteen templates, one per position (central, lateral, canine, two premolars, three molars) and arch, authored here as data, not taken from any tooth library or scan. A template is a stack of cross-sections and an occlusal relief. Each section, at level t (0 at the occlusal rim, 1 at the gum line, 1.35 at the end of a hidden root stub), is a superellipse with its mesiodistal and buccolingual half-widths as fractions of the tooth's width and depth, an outward shift and an exponent: incisors are thin wedges shifted toward the lip at the edge (the lingual fossa) and full at the cingulum; premolars and molars are rounded boxes (exponent 2.4 to 3). The relief is a sum of Gaussian bumps on the occlusal cap in the same fractions, our cusp layout: premolars two cusps (the lower first premolar's lingual cusp small), upper molars four with the oblique ridge between, lower first molars five, marginal ridges as low bumps at the mesial and distal ends. Default sizes (contact width, exposed height, buccolingual depth) are rounded adult averages as dental anatomy texts give them, written in our own figures; torque and tip are our own rounded values. The file has a format number; the crate refuses another. The FDI two-digit numbering names teeth because it is the public standard every dental source uses.
+
+### the crown builder
+- refers-to: src/crown.rs :: crown
+- kind: rationale
+- logged: v0.9.0 · 2026-12-20
+
+A crown is a loft: 16 wall rings from the rim down to the stub (denser near the rim, by t^1.35), 7 cap rings closing the top toward a centre pole, 40 segments round by default, a pole at the stub end, so every crown is closed and watertight. The cap height is the rim level minus the relief and a dome term; the wall rings near the rim follow the relief of the rim point above them, fading over 0.3 of the height, so the cusps' outer slopes run into the walls without a step. After the build the levels are renormalised so the highest point is the occlusal reference (h = 0) and the gum line is at exactly the exposed height, which is what `height` means. Level per vertex is kept for tints and the shadow.
+
+## src/teeth.rs
+
+### the arch form
+- refers-to: src/teeth.rs :: ArchForm, curve, lower_curve
+- kind: decision
+- logged: v0.9.0 · 2026-12-20
+
+The upper arch's occlusal centre line (through the incisal edges and the central fossae) is a superellipse quarter from the incisal point to `half_width` at `depth` behind it, exponent at least 2 so the front is flat at the midline, then a straight run back diverging by `divergence`. Defaults 22.5 mm, 20 mm, 2.3 and 3 degrees, tuned on renders so the canines sit in the turn (intercanine about 34 mm) and the molars on the straight. The lower line is the upper one moved inward along its normals by `overjet` at the front easing to `posterior_offset` from 6 to 24 mm of arc (smoothstep), then forward by `lower_forward`: a lower central fossa sits under the upper lingual cusps, and the lower incisors sit behind the upper ones. Defaults 3.0 and 2.4 mm. Both lines are resampled every 0.1 mm; a negative cosine at the quarter's end once made a NaN that stopped the resample, so the cosine is clamped at 0.
+
+### placing teeth by contact width
+- refers-to: src/teeth.rs :: slots, march
+- kind: decision
+- logged: v0.9.0 · 2026-12-20
+
+From the midline (half the midline gap out), each tooth takes the chord of its contact width along its curve, so neighbours touch exactly at contact points on the line (checked: every chord equals its width to the hundredth). A tooth marked absent keeps its space when a tooth behind it is present (a gap) and takes none at the end of the row, so third molars, absent by default, leave no space.
+
+### the frame of a tooth
+- refers-to: src/teeth.rs :: frame, Frame
+- kind: rationale
+- logged: v0.9.0 · 2026-12-20
+
+Distal along the chord, outward perpendicular to it in the bite plane, rootward up for the upper arch and down for the lower. Torque turns the rootward axis inward (the crown top toward the lip or cheek), tip turns it distally (the crown top toward the midline), rotation turns the crown about its axis, in that order, all about the occlusal reference so the bite does not move. Left and right are mirror images: the same template in a frame of the other handedness; the mesh winding is fixed by the sign of its enclosed volume. Checked: the two sides agree to 0.000000 mm after mirroring.
+
+### the default offsets
+- refers-to: src/teeth.rs :: UPPER_OFFSET, LOWER_OFFSET, ToothParams::default_for
+- kind: decision
+- logged: v0.9.0 · 2026-12-20
+
+`offset` moves a crown along the bite normal toward the other arch. Our defaults hang the upper incisors 1 mm and raise the lower ones 1 mm past the bite plane (about 2 mm of overbite), and bend both arches up toward the back (upper second molar 0.3 mm away, third 0.8; lower second 0.3, third 0.8 toward), a gentle curve that the two arches share.
+
+### settle
+- refers-to: src/teeth.rs :: Dentition::settle, TeethParams::settle
+- kind: decision
+- logged: v0.9.0 · 2026-12-20
+
+Seating the lower arch as one body touches at one place only (the defaults: the second molars). `settle` then lifts each lower tooth on its own to its own first contact with the upper arch where that is no more than `settle` mm (default 0.6), so the posterior teeth meet as a closed bite does; teeth further off (incisors, canines) are left where they are. Each lift is the same exact contact on one lower crown. Default dentition: six exact contacts (second molars, first molars, second premolars on both sides), gap 0.0000 mm each. The cuffs are built after seating and settling, from the final cervical sections, so gums follow their teeth.
+
+## src/gum.rs
+
+### the cuff: stations, extents, scallop and walls
+- refers-to: src/gum.rs :: build, GumParams
+- kind: decision
+- logged: v0.9.0 · 2026-12-20
+
+One closed tube per arch along its centre line, a station every 0.4 mm from behind the last tooth on the right (plus `retromolar`) to the same on the left, each station a 15-point section: a thin margin `margin` outside the crown, the free gum, the attached gum and the alveolar wall `thickness` thick, a fold at `vestibule` (0.8 of it on the lower arch), the lingual side the same, and a floor across the inside at the margin (hidden inside the crowns at a tooth's middle, the col between teeth). The crown's extent at a station is where the station's line through the arch crosses the tooth's cervical section; a tooth counts only within 1.15 half-widths along its own axis and within its half-width plus 8 mm in the plane (without the second test a molar across the arch passed the first, and the cuff strung webs across the palate). Where no crown crosses (between teeth) the extents are interpolated and held at least 2 mm either side of the line. The margin hugs the crowns (a 0.8 mm window), the deeper walls use a 4 mm window, so a molar's wider neck does not step the wall. The scallop: within a tooth the margin rises from the zenith (the cervical section's mean height, moved distally by `zenith`) toward the papilla at each contact, by the power 2.2 of the distance; the papilla tip sits `papilla` (front teeth, 0.4) or `papilla_posterior` (0.28) of the exposed height toward the bite, averaged between the two teeth that share the contact, half as high where a tooth has no neighbour. The fold line is the zenith line blurred over 2 mm twice. Level per vertex (0 at the margin, 1 at the fold) drives the tints. Checked: both cuffs closed, every edge shared by two consistently wound triangles.
+
+## src/occlusion.rs
+
+### the exact contact
+- refers-to: src/occlusion.rs :: contact_meshes, contact, facets, clip
+- kind: decision
+- logged: v0.9.0 · 2026-12-20
+
+The spec's method, written here: move the lower arch along the bite normal. Over the bite plane, each triangle's height is an affine function, so for an upper triangle facing down and a lower triangle facing up whose shadows overlap, the height difference is affine over the overlap polygon and its minimum lies at a corner of that polygon: a vertex of one triangle inside the other or a crossing of their edges. The overlap is found by clipping one triangle by the other (both turned counterclockwise), the difference is evaluated at every corner, and the smallest over all pairs is the lift: exact up to floating point (f64 throughout), with no sampling or tolerance in the minimum itself. Only facing triangles count because the lowest crossing of the upper arch at any point is a downward face (and the highest of the lower an upward one), so the minimum is the same as over all pairs; near-vertical faces (|n.y| under 1e-4 of |n|) carry no area and are skipped. Candidate pairs come from a 1 mm grid over the lower triangles' boxes. Contacts are reported per tooth pair whose own minimum is within 0.05 mm of the lift, with the point on the upper surface. Checked: after seating, a fresh contact reads 0.000000 mm; about 67,000 overlapping pairs on the default dentition, 16 ms in a release build.
+
+### the hinge closure
+- refers-to: src/occlusion.rs :: close_on_hinge, hinge
+- kind: decision
+- logged: v0.9.0 · 2026-12-20
+
+A real jaw closes on a hinge, not a slide. `close_on_hinge` finds the rotation about the mouth-frame x axis through a pivot at which the lower arch first touches: the exact contact's lift is positive while the arches are apart and negative once they overlap, so 48 bisection steps on the angle bracket the first touch. Checked on the default dentition opened 2 mm, pivot 30 mm up and 90 mm back: the residual lift at the found angle is 0.000002 mm.
+
+### patents
+- refers-to: src/occlusion.rs; src/crown.rs
+- kind: decision
+- logged: v0.9.0 · 2026-12-20
+
+Not one of the round's mandatory areas (no skinning, deformer, corrective, relaxation, hair or soft tissue method here; the arches move rigidly and law 9 is not engaged), but dental CAD is patent-dense, so we searched Google Patents before writing (20 December 2026). Found: US9848958B2 (Align Technology, active, adjusted expiry 2031-05-04), dynamic three-dimensional occlusograms from a patient's scanned teeth displayed with occlusal data, from recorded jaw motion; US12082987B2 (Align Technology, active, anticipated expiry 2028-03-25), fitting a scanned clinical crown mesh to a parametric tooth model averaged from reference teeth and morphing it; US7160110 (OraMetrix, expired 2020-04-23), occlusal and interproximal contact detection on virtual tooth models. Ours differs from both live ones: no patient scan or reference-tooth average, no fitting or morphing of a scanned crown, no recorded jaw motion or occlusogram; crowns are generated from our own templates and the contact is a static geometric minimum of two generated meshes under one translation or one hinge angle. This is an engineering record, not legal clearance.
