@@ -7,18 +7,32 @@ use crate::layers::{Behavior, Definition, Descriptor, DescriptorExt, Mesh, Vecto
 /// (PLAN_full_scope.md 4.4, the owner's decision 6).
 pub const WARNING: &str = "You are importing files made with Epic Games' MetaHuman. Their use is governed by Epic's licence, not ours. You are responsible for having the right to use them, and for anything you make or share with them. Nothing from these files is included in or sent by this app.";
 
-/// Proof that the user accepted `WARNING` for one import or export. It is made only from the exact warning text the
-/// app showed, it is used up by the read or write it allows, and it cannot be copied, so every operation needs the
-/// user's acceptance again.
+/// The same warning for a DNA export (since 0.15.0): the plan's text with "importing files made with" read as
+/// "exporting to files made with", so the pop-out says what the user is doing.
+pub const EXPORT_WARNING: &str = "You are exporting to files made with Epic Games' MetaHuman. Their use is governed by Epic's licence, not ours. You are responsible for having the right to use them, and for anything you make or share with them. Nothing from these files is included in or sent by this app.";
+
+/// Proof that the user accepted `WARNING` (an import) or `EXPORT_WARNING` (an export) for one operation. It is made
+/// only from the exact warning text the app showed, it is used up by the read or write it allows, and it cannot be
+/// copied, so every operation needs the user's acceptance again.
 #[derive(Debug)]
 pub struct Accepted {
     _private: (),
 }
 
 impl Accepted {
-    /// The user accepted the pop-out that showed `shown`; refused unless it is `WARNING` word for word.
+    /// The warning text an app shows before an import (`export` false) or an export (`export` true).
+    pub fn warning(export: bool) -> &'static str {
+        if export {
+            EXPORT_WARNING
+        } else {
+            WARNING
+        }
+    }
+
+    /// The user accepted the pop-out that showed `shown`; refused unless it is `WARNING` or `EXPORT_WARNING` word
+    /// for word.
     pub fn from_warning(shown: &str) -> Result<Accepted> {
-        if shown == WARNING {
+        if shown == WARNING || shown == EXPORT_WARNING {
             Ok(Accepted { _private: () })
         } else {
             Err("the warning shown is not the MetaHuman warning; nothing is read or written".into())

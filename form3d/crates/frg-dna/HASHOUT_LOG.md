@@ -36,6 +36,13 @@ The lane brief allows this crate only from a public, permissively licensed descr
 
 ## the warning
 
+### the export's wording
+- refers-to: src/dna.rs :: EXPORT_WARNING, Accepted::warning, Accepted::from_warning
+- kind: fix
+- logged: v0.15.0 · 2026-12-21
+
+The plan puts DNA export "behind the same warning", and `Accepted` accepted only `WARNING`, whose first words are "You are importing files made with", so an app exporting showed a pop-out that described an import. `EXPORT_WARNING` is the same text with only that verb phrase read as "exporting to files made with"; `Accepted::from_warning` accepts either text word for word (an app that shows `WARNING` before an export still works, law 7), and `Accepted::warning(export)` gives the right one. One acceptance still allows one operation. The owner may want to confirm the export sentence; it changes nothing else of decision 6.
+
 ### bring-your-own only, accepted every time
 - refers-to: src/dna.rs :: WARNING, Accepted, Dna::from_bytes, Dna::to_bytes, export_neutral
 - kind: decision
