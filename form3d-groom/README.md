@@ -1,6 +1,6 @@
 # form3d-groom
 
-The hairstyle, brow and lash library of form3d's `frg-groom`: 26 hairstyles across length (very short to long) and texture (straight, wavy, curly, coily, locs), 12 brow styles and 8 lash styles. Every style is a recipe, not a frozen mesh: an app grows it on the user's own head, MHR or MPFB2 at any shape, and every step after that is an editable record. Everything here is NodeAgentc, Inc.'s own work, made with `frg-groom` and checked by growing and rendering each style on both default heads.
+The hairstyle, brow and lash library of form3d's `frg-groom`: 29 hairstyles across length (very short to long) and texture (straight, wavy, curly, coily, locs), 12 brow styles and 8 lash styles. Every style is a recipe, not a frozen mesh: an app grows it on the user's own head, MHR or MPFB2 at any shape, and every step after that is an editable record. Everything here is NodeAgentc, Inc.'s own work, made with `frg-groom` and checked by growing and rendering each style on both default heads.
 
 Git holds only text: the styles as JSON, the pack script, the version, the notice. The archive lives on the [releases](https://github.com/nodemode-dev/formai-binaries/releases) page under the tag `form3d-groom-<version>`. A published tag is never replaced.
 
@@ -20,7 +20,7 @@ form3d-groom-<version>/
   NOTICE.md, LICENSE, README.md
 ```
 
-Hairstyles: buzz cut, crew cut, side-part taper, pixie with swept fringe, textured crop, slicked back, curly top with faded sides, undercut, short coils (very short and short); blunt bob with bangs, A-line bob, mid-length curtain bangs (chin); rounded afro, mullet (medium); wavy lob, shoulder-length straight, shoulder-length waves, layered shag with curtain bangs, shoulder locs (shoulder); long straight, long waves, long curls, high ponytail, low ponytail, low bun, top knot (long). Brows: natural, straight, soft arch, high arch, bold, thin, feathered, angular, rounded, tapered, sparse, bushy. Lashes: natural, long, short, curled, dramatic, sparse, wispy, straight.
+Hairstyles: buzz cut, crew cut, side-part taper, pixie with swept fringe, textured crop, slicked back, curly top with faded sides, undercut, short coils (very short and short); blunt bob with bangs, A-line bob, mid-length curtain bangs (chin); rounded afro, mullet (medium); wavy lob, shoulder-length straight, shoulder-length waves, layered shag with curtain bangs, shoulder locs, two-strand twists (shoulder); long straight, long layers, long waves, long curls, high ponytail, low ponytail, low bun, high bun, two braids (long). Since 0.2.0 every style sets its strand density per square centimetre at the scalp (160 to 300, the render target; an app's level of detail is the preview factor), its clumps, and for curls and waves where the curl starts and how flat it is; the curls keep their length. Brows: natural, straight, soft arch, high arch, bold, thin, feathered, angular, rounded, tapered, sparse, bushy. Lashes: natural, long, short, curled, dramatic, sparse, wispy, straight.
 
 ## Layout
 
@@ -53,7 +53,7 @@ form3d's own groom file, read and written by `frg_groom::GroomFile`: little-endi
 ## How an app uses it
 
 1. Carry a copy of the record. When the user opens the style library, download `https://github.com/nodemode-dev/formai-binaries/releases/download/form3d-groom-<version>/form3d-groom-<version>.tar`, check its SHA-256 against the record and unpack the top folder into the app's data folder. If the hash differs, nothing is installed. `FORM3D_GROOM_ARCHIVE=/path/to/form3d-groom-<version>.tar` makes the app use a local archive, still checked.
-2. List `library.json`. To apply a style, read its file and pass the bytes to `frg_groom::GroomFile::from_bytes`; build the head with `frg_groom::Head::from_body` from the user's `frg-body` body; grow the recipe with `Recipe::grow` (a hairstyle) or the style with `BrowStyle::grow` or `LashStyle::grow`. Save the user's groom as a `.fgroom` of their own.
+2. List `library.json`. To apply a style, read its file and pass the bytes to `frg_groom::GroomFile::from_bytes`; build the head with `frg_groom::Head::from_body` from the user's `frg-body` body; grow the recipe with `Recipe::grow` (a hairstyle) or the style with `BrowStyle::grow` or `LashStyle::grow`. Make the strands with `frg_groom::fibres_on` (hair; the level of detail is the preview factor of the style's density) and `Brows::fibres` or `Lashes::fibres`, and draw them with form3d-view's `Scene::add_fibres`. Save the user's groom as a `.fgroom` of their own.
 
 ## Checks
 
