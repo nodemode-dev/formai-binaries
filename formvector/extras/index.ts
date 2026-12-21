@@ -22,6 +22,7 @@ export { styleThumb, kindThumb } from './styles/thumb';
 export { LINE_STYLE, lineStyleOf, styledLine, isLineStyle, FILL_STYLE, fillStyleOf, isFillStyle } from './styles/line';
 export * from './palette/ops';
 export { STYLES_KEY, stylesOf, styleById, addStyle, patchStyle, deleteStyle, applyStyle, applyFillStyle, fillsWith, styleUse, nodesUsingStyle } from './styles/store';
+export { setDrawStyles, drawStyles, drawStyleById } from './styles/list';
 export { styleKinds, styleKind, registerStyleKind, setBoilFrame, enableLineBoil, lineBoilEnabled, boilKey, type BrushStyle, type StyleKind, type StampPart, type StampLook } from './styles/kinds';
 export type { ExtraTool, ExtraPanel } from './core';
 export { EXTRA_LANGUAGES, extraStrings } from './i18n';
