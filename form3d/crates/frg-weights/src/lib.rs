@@ -3,12 +3,17 @@ mod edit;
 mod infl;
 mod layers;
 mod ops;
+mod shaped;
 mod sparse;
 mod sym;
 mod topo;
 mod uvisl;
 mod wfile;
 mod xfer;
+
+pub mod shape {
+    pub use crate::shaped::{FitOptions, FitReport, ShapeInfluence, ShapeWeights, FORMAT, MAGIC, MAX_INFLUENCES};
+}
 
 pub mod blend {
     pub use crate::dq::{edit, Dab, Op};
