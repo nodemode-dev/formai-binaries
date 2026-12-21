@@ -17,6 +17,7 @@ Living context log for `crates/frg-motion`. The reasons, the choices and the tod
 - src/loops.rs · loop crossfade
 - src/idle.rs · the procedural idle
 - src/index.rs · the library index
+- src/poses.rs · a pose library onto a skeleton
 - measured
 - what is not there yet
 
@@ -136,6 +137,15 @@ Spec 2.5's built-in idle, generated on the device: the chosen frg-pose stance (r
 - logged: v0.13.0 · 2026-12-20
 
 F3MIDX, format 1: a category table, then per clip its name, its file in the pack, its name map file, root motion, category, performer, frame rate, frames and seconds, so an app can list and filter a library without opening every clip.
+
+## src/poses.rs · a pose library onto a skeleton
+- refers-to: src/poses.rs :: bake_poses, bind, seat_hinge, turn_out, limited
+- kind: decision
+- logged: v0.17.0 · 2026-12-21
+
+`bake_poses` turns frg-pose's `PoseSource` (the form3d-poses pack's `neutral.json`) into rotations for one skeleton: each pose becomes a one-frame clip and goes through `retarget` with its floor passes off, since a pose is applied later to bodies of other shapes and `PoseLibrary::full` grounds it there. The source has directions and no lengths, so `bind` builds its skeleton at the target's lengths. The trunk, neck, head, clavicles, hip joints and feet of that bind stand exactly as the target stands at rest: both are upright at rest, and calibrating onto a straight source spine would iron out the target's own. Arms, fingers, thighs and shins take the source's T-pose directions. The head's end must be the end site `retarget` picks; taking the jaw joint for it first tilted every MHR head well down.
+
+Then, for full poses, on world rotations with the bone directions kept: an elbow or knee bent more than 18 degrees is rolled so it bends about its own hinge (blended from the transferred roll between 6 and 18 degrees), because `retarget` aligns arms by direction only; a foot turned out more than 18 degrees against its knee gives the rest to the hip by turning the leg about the hip to ankle line (the source turns a foot 54 degrees with the knee at 10); the roll left between forearm and hand goes to MHR's twist joint, or half of it to MPFB2's forearm, which has none. Last, each joint takes the rotation nearest its wanted world rotation that frg-pose's limits allow, parents first, so a child makes up for its parent; what a head or a thumb still misses is pushed to the neck or the thumb's base over six passes. The report lists what the limits took. Angles are ours, set by looking at the poses on both bases. Swing and twist, hinge frames and clamping are the textbook methods already logged above; nothing new was searched for patents.
 
 ## measured
 - refers-to: src/**
