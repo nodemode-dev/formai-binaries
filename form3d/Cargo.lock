@@ -373,6 +373,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "frg-toon"
+version = "0.11.0"
+dependencies = [
+ "glam",
+ "serde",
+]
+
+[[package]]
 name = "frg-weights"
 version = "0.17.1"
 dependencies = [
