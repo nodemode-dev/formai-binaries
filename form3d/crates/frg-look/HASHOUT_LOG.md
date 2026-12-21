@@ -7,6 +7,9 @@ Living context log for `crates/frg-look`. In-code comments stay near zero; the r
 - the crate as a whole · why a new crate, its name, version and dependencies; no patent area
 - src/spectral.rs · the Wyman fits and the licence check; equal-energy white and the matrices
 - src/pigment.rs · the licence check of the spectra; our hemoglobin bands; melanin and baseline laws; two layers by Kubelka-Munk; the gain and its chroma compression; the defaults
+- src/profile.rs · the profile from our own optics, fitted by six Gaussians; the curvature lookup; mean free path for a path tracer
+- src/specular.rs · two GGX lobes under one Fresnel
+- src/lib.rs · one clippy lint allowed
 
 ## the crate as a whole
 
@@ -76,3 +79,44 @@ Spec 6: the output is a gain relative to the chosen albedo, so an authored or ph
 - logged: v0.11.0 · 2026-12-20
 
 Ranges: melanin 0 to 0.5 and blood 0.001 to 0.1 (Donner and Jensen's table), epidermis 35 to 160 um (spec 6), eumelanin share and oxygenation 0 to 1. The default is a light to medium skin of our choosing: melanin 0.06, eumelanin 0.7, epidermis 90 um, blood 0.025, oxygenation 0.75.
+
+## src/profile.rs
+
+### the profile from our own optics, fitted by six Gaussians
+- refers-to: src/profile.rs :: Profile::skin, dipole, fit_lobes, VARIANCES, subsurface_color; src/linalg.rs :: nnls, solve_spd
+- kind: decision
+- logged: v0.11.0 · 2026-12-20
+
+Spec 6 names d'Eon's six-Gaussian sum (GPU Gems 3, chapter 14). We keep the representation (six normalised 2D Gaussians per channel, so the raster preview can blur in six separable passes and the curvature lookup integrates them) but not the chapter's published weights and variances: the profile comes from our own pigment model, so it follows the pigment state. Per wavelength sample, the dermis's absorption and reduced scattering give the classical dipole profile (Jensen, Marschner, Levoy and Hanrahan, SIGGRAPH 2001; boundary term from the Groenhuis fit of F_dr at eta 1.4); each sRGB channel averages those profiles by its spectral response. A first version averaged the coefficients instead and fitted one dipole per channel; the blood Q bands near 540 to 580 nm then dominated the red channel's absorption and shrank red's reach to about half, which is why the profiles are averaged, not the coefficients. The six variances are ours, a geometric series from 0.0072 mm^2 with ratio 3.9 (to 6.5 mm^2), chosen so the default skin's three channels fit within about 3 % (L1, area weighted) over eight transport lengths. Weights come from Lawson and Hanson's non-negative least squares (1974) with r dr weighting, then scaled to sum to the subsurface colour: the part of the Kubelka-Munk reflectance that went through the dermis, T1^2 R2 / (1 - R1 R2), clamped into the gamut (at high melanin the blue channel's spectrum is tiny and its sRGB value can dip below zero). A channel with zero albedo keeps its shape at an albedo of 1e-6, so its radius and mean free path stay defined. `scaled` is the spec's per-channel spread multipliers and global scale 0 to 5 (radii scale, variances by its square).
+
+### the curvature lookup
+- refers-to: src/profile.rs :: CurvatureLut::bake, biased, largest
+- kind: decision
+- logged: v0.11.0 · 2026-12-20
+
+For the raster preview: pre-integrated skin shading after Penner and Borshukov ("Pre-Integrated Skin Shading", GPU Pro 2, 2011): light across a circle of radius 1/curvature, clamped cosine convolved with the profile at chord distance 2 r sin(x / 2). The spec's form stores the signed change from Lambert, so flat skin reads zero and the shader adds the table to its own Lambert term; we store exactly that. Axes: cos(theta) from -1 to 1 across, curvature 0 to `curvature_max` mm^-1 down (0.5, a 2 mm radius, covers ears and nostrils), 512 steps round the circle. With the default skin, the largest change is about 0.07 (red, at the terminator, tightest curvature); `biased` maps it into a texture with a range the app picks.
+
+### mean free path for a path tracer
+- refers-to: src/profile.rs :: Profile::mean_radius, mean_free_path
+- kind: decision
+- logged: v0.11.0 · 2026-12-20
+
+Spec 6 and the FormShot addendum: convert the six-Gaussian widths to per-channel mean free path for FormShot's random-walk subsurface (`subsurface_radius_scale`). Each Gaussian's radial distance is Rayleigh distributed with mean sqrt(pi v / 2), so the profile's mean radius is the weighted mean of those. Christensen and Burley ("Approximate Reflectance Profiles for Efficient Subsurface Scattering", Pixar, 2015) give the normalised diffusion profile, whose mean radius is 2.5 d, and the searchlight scaling from d to the mean free path, l = s(A) d with s(A) = 1.85 - A + 7 |A - 0.8|^3. A is the medium's own diffuse albedo (the dermis's Kubelka-Munk R infinity per channel), not the epidermis-attenuated subsurface colour: the random walk simulates the medium, and the epidermis colour reaches FormShot as the subsurface colour. Default skin: mean free path about 0.49, 0.32 and 0.29 mm.
+
+## src/specular.rs
+
+### two GGX lobes under one Fresnel
+- refers-to: src/specular.rs :: DualSpecular, ggx, smith_visibility, directional_albedo
+- kind: decision
+- logged: v0.11.0 · 2026-12-20
+
+Spec 6: a broad skin lobe and a narrow oil lobe sharing one Fresnel from an IOR of 1.25 to 1.65 (default 1.42). The microfacet terms are the published ones form3d-view already uses: GGX (Walter et al. 2007) with alpha = roughness squared, height-correlated Smith visibility (Heitz 2014), Schlick's Fresnel with F0 from the IOR. The lobes are mixed by the oil weight inside one Fresnel factor, which is what "shared Fresnel" means. Our defaults: broad roughness 0.52, oil roughness 0.22, oil weight 0.2; at normal view the specular albedo is about 0.026 (F0 0.030) and it rises to about 0.11 at grazing. `directional_albedo` integrates the lobe over the hemisphere (64 by 64, uniform in cos theta) so a diffuse layer can take one minus it. The mapping to FormShot's OpenPBR fields (broad lobe on `specular_*`, oil on `coat_*` with the same IOR) is in the look record.
+
+## src/lib.rs
+
+### one clippy lint allowed
+- refers-to: src/lib.rs
+- kind: decision
+- logged: v0.11.0 · 2026-12-20
+
+`clippy::needless_range_loop` is allowed for the crate: per-channel and per-sample loops index several arrays at once (R, G and B of a profile, a spectrum and its weights), where an iterator chain over three zips reads worse. Every other lint stays at `-D warnings`.

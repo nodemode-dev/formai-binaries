@@ -3,9 +3,16 @@
 //! eye material schema with its procedural iris and sclera, and the look records FormShot renders. No I/O.
 
 #![forbid(unsafe_code)]
+#![allow(clippy::needless_range_loop)]
 
+mod linalg;
 pub mod pigment;
+pub mod profile;
 pub mod spectral;
+pub mod specular;
 
+pub use linalg::nnls;
 pub use pigment::{apply_gain, color, gain, reflectance, Compression, Pigment, PigmentColor};
+pub use profile::{subsurface_color, CurvatureLut, Lobe, Profile};
 pub use spectral::Spectrum;
+pub use specular::DualSpecular;
