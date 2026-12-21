@@ -268,8 +268,11 @@ name = "frg-facesolve"
 version = "0.8.0"
 dependencies = [
  "frg-body",
+ "frg-core",
+ "frg-face",
  "glam",
  "serde",
+ "serde_json",
 ]
 
 [[package]]

@@ -3,6 +3,7 @@
 //! fairing of the result; and the face rig: named controls over MHR's expression basis, jaw edits on the neutral
 //! face, eye joints and the eye motion channels.
 
+mod controls;
 mod fair;
 mod fairing;
 mod head;
@@ -10,8 +11,11 @@ mod jaw;
 mod linalg;
 mod marker;
 mod precision;
+mod rig;
 
+pub use controls::{capture_schemes, controls, from_capture, mirror_control, pose, pose_names, Control};
 pub use jaw::{JawEdit, JawMotion, JawRig, JAW_LIMITS};
+pub use rig::{FaceInput, FaceRig};
 
 pub use fair::fair;
 pub use fairing::{FairOptions, Fairing};

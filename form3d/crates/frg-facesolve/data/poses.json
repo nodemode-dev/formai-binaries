@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "source": "form3d's own expression poses over its face controls",
+  "poses": {
+    "smile": {"mouth_corner_up_l": 0.85, "mouth_corner_up_r": 0.85, "cheek_lift_l": 0.45, "cheek_lift_r": 0.45, "lid_tense_l": 0.15, "lid_tense_r": 0.15, "fold_deepen_l": 0.3, "fold_deepen_r": 0.3},
+    "grin": {"mouth_corner_up_l": 1.0, "mouth_corner_up_r": 1.0, "cheek_lift_l": 0.7, "cheek_lift_r": 0.7, "upper_lip_up_l": 0.35, "upper_lip_up_r": 0.35, "jaw_open": 0.12, "mouth_stretch_l": 0.25, "mouth_stretch_r": 0.25, "lid_tense_l": 0.3, "lid_tense_r": 0.3},
+    "frown": {"mouth_corner_down_l": 0.8, "mouth_corner_down_r": 0.8, "brow_down_l": 0.5, "brow_down_r": 0.5, "chin_push_low": 0.4, "lower_lip_down_l": 0.1, "lower_lip_down_r": 0.1},
+    "surprise": {"brow_inner_up_l": 0.9, "brow_inner_up_r": 0.9, "brow_outer_up_l": 0.85, "brow_outer_up_r": 0.85, "lid_widen_l": 0.8, "lid_widen_r": 0.8, "jaw_open": 0.35},
+    "fear": {"brow_inner_up_l": 0.9, "brow_inner_up_r": 0.9, "brow_down_l": 0.25, "brow_down_r": 0.25, "lid_widen_l": 0.9, "lid_widen_r": 0.9, "mouth_stretch_l": 0.6, "mouth_stretch_r": 0.6, "jaw_open": 0.15},
+    "anger": {"brow_down_l": 0.9, "brow_down_r": 0.9, "lid_tense_l": 0.6, "lid_tense_r": 0.6, "lid_widen_l": 0.3, "lid_widen_r": 0.3, "lip_press_l": 0.6, "lip_press_r": 0.6, "nostril_flare_l": 0.5, "nostril_flare_r": 0.5},
+    "disgust": {"nose_scrunch_l": 0.8, "nose_scrunch_r": 0.8, "upper_lip_up_l": 0.6, "upper_lip_up_r": 0.6, "brow_down_l": 0.4, "brow_down_r": 0.4, "cheek_lift_l": 0.3, "cheek_lift_r": 0.3, "chin_push_low": 0.2},
+    "sadness": {"brow_inner_up_l": 0.75, "brow_inner_up_r": 0.75, "brow_down_l": 0.2, "brow_down_r": 0.2, "mouth_corner_down_l": 0.55, "mouth_corner_down_r": 0.55, "lid_close_l": 0.2, "lid_close_r": 0.2, "chin_push_low": 0.3},
+    "contempt": {"mouth_corner_up_l": 0.5, "dimple_l": 0.6, "lip_narrow_l": 0.2, "lid_tense_l": 0.1},
+    "kiss": {"lip_pucker_l": 0.9, "lip_pucker_r": 0.9, "lip_funnel_high_l": 0.3, "lip_funnel_high_r": 0.3, "lip_funnel_low_l": 0.3, "lip_funnel_low_r": 0.3, "lid_close_l": 0.3, "lid_close_r": 0.3},
+    "blow": {"cheek_puff_l": 0.9, "cheek_puff_r": 0.9, "lip_press_l": 0.3, "lip_press_r": 0.3, "lip_close_high_l": 0.4, "lip_close_high_r": 0.4, "lip_close_low_l": 0.4, "lip_close_low_r": 0.4},
+    "wide_open": {"jaw_open": 1.0, "brow_inner_up_l": 0.3, "brow_inner_up_r": 0.3, "lid_widen_l": 0.3, "lid_widen_r": 0.3},
+    "squint": {"lid_tense_l": 0.9, "lid_tense_r": 0.9, "cheek_lift_l": 0.4, "cheek_lift_r": 0.4, "brow_down_l": 0.3, "brow_down_r": 0.3, "lid_close_l": 0.2, "lid_close_r": 0.2},
+    "blink": {"lid_close_l": 1.0, "lid_close_r": 1.0},
+    "wink_left": {"lid_close_l": 1.0, "cheek_lift_l": 0.5, "mouth_corner_up_l": 0.3, "brow_down_l": 0.2},
+    "wink_right": {"lid_close_r": 1.0, "cheek_lift_r": 0.5, "mouth_corner_up_r": 0.3, "brow_down_r": 0.2},
+    "pout": {"lip_pucker_l": 0.4, "lip_pucker_r": 0.4, "chin_push_low": 0.6, "chin_push_high": 0.4, "mouth_corner_down_l": 0.3, "mouth_corner_down_r": 0.3},
+    "sneer_left": {"upper_lip_up_l": 0.8, "nose_scrunch_l": 0.6, "lid_tense_l": 0.3, "cheek_lift_l": 0.3}
+  }
+}

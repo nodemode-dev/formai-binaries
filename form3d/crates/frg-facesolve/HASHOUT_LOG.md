@@ -2,6 +2,29 @@
 
 Living context log for `crates/frg-facesolve/`. The crate's 0.4.0 reasons (markers, the marker solve, the precision layer, the first fairing) are in form3d's own `HASHOUT_LOG.md`; this file holds what came after. Newest entry first.
 
+## src/rig.rs, src/controls.rs, data/
+
+### why the rig lives here, and its version
+- refers-to: src/rig.rs :: FaceRig; Cargo.toml
+- kind: decision
+- logged: v0.8.0 · 2026-12-21
+
+The full-scope plan puts the face rig in `frg-face` and `frg-facesolve`. The rig needs a `frg-body` model (its expression shapes, skin weights, joints, rest frames) and this crate's head and markers, and `frg-face` is FormRig's document-level crate with no body in it, so the rig is a module here and `frg-face` carries only the body-free eye motion generator. The crate moves to 0.8.0, the pack version it last changed in. New dependencies are the workspace's own: `frg-core` (the morph targets `write_morphs` writes), `frg-face` (the eye frame) and `serde_json` (the data tables); no crates.io package is added, so no licence row changes. Additive only (law 7): nothing of 0.4.0 changed.
+
+### our control names, and the compatibility lists as data
+- refers-to: data/controls.json, data/poses.json, data/capture.json; src/controls.rs :: tables, from_capture, mirror_control
+- kind: decision
+- logged: v0.8.0 · 2026-12-21
+
+The brief: named expression controls with our own names, a compatibility list for common capture naming allowed as data. Each of MHR's 72 expression shapes gets one control with our id (lower snake case, a plain verb or state, the side last: `brow_down_l`, `lid_tense_r`, `mouth_corner_up_l`, `lip_roll_in_low_r`, `jaw_shift_left`); MHR's own shape names are read from the body file (Apache-2.0 data, already noticed with the body pack) and appear only as the targets each control drives. Sides were checked on the data: every `_L` shape's delta centroid sits at +X, the character's left, the side frg-body calls left, so `_l` maps to `_L`. Opposed pairs net out (`a - b`, the positive part to one side) before the 0..1 clamp, so a capture or an app sending both cannot stack two opposite shapes. MHR's expression basis is linear and has no combination shapes; "correctives where MHR provides them" is its pose network, which the rig feeds by turning the eye and jaw joints (its features cover every joint from the third on), so a gaze or a skinned jaw opening drives the same correctives a body pose does. The 18 poses are compositions of ours, weighted by eye on renders. Capture: the 52 ARKit-style names (the subject's own left and right; `eyeLookIn` on the left eye looks toward the character's right) and FACS action units by number, with a side as suffix or prefix for unilateral codes; names with no counterpart (a tongue, unknown units) come back unmapped rather than guessed, and `mirror` flips sides for capture in image space. All three tables are JSON inside the crate read with `include_str!` (law 4), parsed once.
+
+### evaluation order, eyes and morph targets
+- refers-to: src/rig.rs :: FaceRig::offsets, FaceRig::pose, FaceRig::evaluate, FaceRig::add_eyes, FaceRig::write_morphs
+- kind: decision
+- logged: v0.8.0 · 2026-12-21
+
+Order: the shape's expression components are taken out of the shape (their values join the face's), the neutral rest body is built, the face layer (a marker sculpt or precision layer) is added, the jaw edit acts on that, the expression's deltas are carried through the edit, and the result goes to `BodyModel::evaluate_with` as rest offsets, so pose correctives, skinning, the height pin and grounding are the body's. Checked on MHR: the smile through the rig and the same weights given as shape components differ by at most 5e-7 m with no jaw edit. MHR's LOD 1 mesh is one connected skin (no eyeballs, teeth or tongue), and its eye-look shapes move only the lids and the skin about the eyes, so the gaze also turns the `l_eye` and `r_eye` joints: the turn is yaw about Y then pitch about -X in the head's rest frame, conjugated into each joint's local frame by its rest rotation (read once from an evaluation of the default body), so `Evaluated::joints` gives the eye geometry's orientation and it follows the head (checked: 20 and 10 degrees asked, 20.00 and 10.00 measured on the joint). Eye channels map to controls by `eye_channels` in `data/controls.json`; MHR has no lower-lid-down shape, so `lower_lid_down` opens the lid slightly through `lid_widen` (0.25), our approximation. `write_morphs` finds each vertex of `rigged`'s seam-split mesh by the exact bits of its placed position (the same floor, scale and order of operations `rigged` uses), because frg-body keeps its seam map private; with MHR's bone proportion channels set the targets are rest-space deltas on a proportioned bind, a close approximation. A frg-body accessor for the seam map would make this exact without the position match; it is listed in the lane's joins.
+
 ## src/jaw.rs
 
 ### jaw edits in the neutral frame, before the expression

@@ -1,6 +1,6 @@
 # frg-facesolve
 
-Face solving on a `frg-body` head: markers on each base's head, marker sculpting as a regularised solve over a face shape basis with pinned markers held exactly and depth-only dragging, the radial-kernel precision layer, and fairing. Library code only, no I/O, builds and runs on `wasm32-unknown-unknown`. Apache-2.0, Copyright 2026 NodeAgentc, Inc.
+Face solving on a `frg-body` head: markers on each base's head, marker sculpting as a regularised solve over a face shape basis with pinned markers held exactly and depth-only dragging, the radial-kernel precision layer, and fairing; and the face rig: named controls over MHR's expression basis, jaw edits on the neutral face, eye joints and the eye motion channels. Library code only, no I/O, builds and runs on `wasm32-unknown-unknown`. Apache-2.0, Copyright 2026 NodeAgentc, Inc.
 
 ## Head, markers and basis
 
@@ -22,6 +22,19 @@ Face solving on a `frg-body` head: markers on each base's head, marker sculpting
 
 `fair(rest, triangles, field, mask, iterations, strength)` smooths a displacement layer over the welded edges, each edge weighted by its hinge (the angle between its two faces on the rest mesh), so creases at the lids, lips and nostrils smooth along themselves and not across; it never touches posed positions.
 
+`Fairing::new(rest, triangles, mask, options)` (since 0.8.0; `Face::fairing` builds it for a head) precomputes the whole fairing as one sparse operator from the rest mesh: hinge-weighted welded one-rings, Taubin's smoothing and inflating steps per pass so a layer does not shrink, crease protection (an edge sharper than 55 degrees or with other than two faces is a crease; a vertex on a crease line smooths along it only, a crease corner holds), and the unmasked border holding and feeding its neighbours. `apply(field)` fairs a displacement layer in one sparse product. It is only ever applied to an edit layer, never to positions, and form3d `CLAUDE.md` law 9 binds it; its HASHOUT log has the patent check and why there is no delta-mush interpolation.
+
+## Face rig (0.8.0)
+
+`FaceRig::new(model)` sets a base up for faces:
+
+- **Controls**: 72 named controls (`data/controls.json`, our ids such as `brow_inner_up_l`, `lid_close_r`, `mouth_corner_up_l`, `jaw_open`), each driving MHR's expression shapes (Apache-2.0) by weight, grouped as brow, lids, gaze, cheek, nose, lips, mouth, chin and jaw, with a side (`l` is the character's left, +X). Opposed pairs (jaw and mouth sideways, eye left and right, corner up and down, nostril flare and narrow, cheek puff and hollow) net out before each control is clamped to 0..1. `pose(name)` gives 18 built-in expressions (`data/poses.json`: smile, grin, frown, surprise, fear, anger, disgust, sadness, contempt, kiss, blow, wide_open, squint, blink, winks, pout, sneer_left). `from_capture(scheme, values, mirror)` reads common capture naming (`data/capture.json`: the 52 `arkit` names, and `facs` action units with an optional side such as `AU12L`), reporting what it cannot map (a tongue); `mirror_control` flips sides. MPFB2 has no expression basis, so it has no controls; its jaw edits and gaze work.
+- **Jaw edits** (`JawEdit`, millimetres and degrees): rest opening, protrusion and sideways set about the jaw pivot, and width at the jaw angles, angle height, chin projection, chin length and chin width. They act on the neutral face (plus any face layer) before the expression, whose deltas are carried through the edit's local linear map, so expressions act on the edited jaw. The motion weight is the jaw joint's skin weight where the base has one (MHR); the shape edits act on the lower face below the plane through the anatomical jaw hinge and the mouth line. Both fade with the head mask, so the neck transition stays the body's.
+- **Eyes**: `FaceInput::gaze` turns the eye joints (MHR's `l_eye` and `r_eye`) by yaw and pitch in the head's rest frame, so `Evaluated::joints` carries each eye's orientation for eye geometry; `add_eyes` takes a frame of `frg-face`'s eye motion generator and adds its twelve channels as controls (`eye_channels` in `data/controls.json`) and its directions as the gaze.
+- **Evaluation**: `evaluate(model, shape, pose, options, input, layer)` is `BodyModel::evaluate_with` on the neutral shape with the face's offsets and the eye and jaw joint rotations added to the pose, so the body's pose correctives (which MHR provides for the neck, head, jaw and eye joints) see them; expression shapes given in the shape join the face's. `offsets` and `pose` give the two halves for an app that evaluates itself.
+- **Teeth**: `jaw_motion` gives the lower jaw's rigid transform in rest space (the edit's rigid part, then the best rigid fit of the expression's jaw controls), for teeth and a tongue to ride.
+- **Morph targets**: `write_morphs` writes every control as a named morph target, carried through the jaw edit, onto the document from `BodyModel::rigged` with the same shape and options, for apps that animate by morph weights.
+
 ## Use
 
 ```rust
@@ -32,4 +45,11 @@ let solve = frg_facesolve::MarkerSolve::new(&face.basis, &face.landmarks, &[tip]
 let coefficients = solve.solve(&face.basis, &vec![0.0; face.basis.columns.len()], &[move_in_model_units]);
 let offsets = face.offsets(&coefficients, None);
 let body = model.evaluate_with(&shape, &pose, &options, &offsets)?;
+
+let rig = frg_facesolve::FaceRig::new(&model)?;
+let mut eyes = frg_face::EyeMotion::new(seed, frg_face::EyeSettings::default());
+let mut input = frg_facesolve::FaceInput { expression: frg_facesolve::pose("smile").unwrap(), ..Default::default() };
+input.jaw.chin_forward_mm = 3.0;
+rig.add_eyes(&eyes.advance(dt), &mut input);
+let body = rig.evaluate(&model, &shape, &pose, &options, &input, Some(&offsets))?;
 ```
