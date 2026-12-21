@@ -6,7 +6,7 @@ Living context log for `form3d/crates/frg-layers/`. In-code comments stay near z
 
 - the crate · why a new crate, its name and version; behaviour sources; no new dependency
 - src/segment.rs · segments from roles and skin weights; axes
-- src/body.rs, src/stack.rs · bind space through evaluate_with; the fixed order; millimetres at the pinned height; keep_height
+- src/body.rs, src/stack.rs · joint moves through evaluate_layered; bind space through evaluate_with; the fixed order; millimetres at the pinned height; keep_height
 - src/proportions.rs · scales with carry; joint moves the skeleton does not take yet; landmarks
 - src/contour.rs · the 2 cm cubic profile
 - src/relief.rs · arm sections, shin, back, foot: shapes and constants
@@ -48,6 +48,13 @@ Nineteen segments (pelvis, abdomen, chest, neck, head, and per side clavicle, up
 An axis runs from a segment's root joint to the next segment's root; the pelvis runs from the middle of the two hips to the abdomen root. Hands, feet and the head have no next joint, so they end at the furthest strong-member vertex along the direction to the toe joint (feet), the highest crown vertex (head) or the member centroid (hands). Across the axis, `front` is the body's +Z with the axial part removed (-Y, then +X, when the axis lies along Z), `width` is axis cross front, and `outer` is width turned away from the midline on a sided segment. `closest` is the clamped closest-points of two segments (the standard segment-segment distance), used by crease clearance.
 
 ## src/body.rs, src/stack.rs
+
+### joint moves through evaluate_layered
+- refers-to: src/stack.rs :: Layers::evaluate; ../frg-body/src/eval.rs :: evaluate_layered
+- kind: decision
+- logged: v0.6.0 · 2026-12-20
+
+The join the entry "joint moves the skeleton does not take yet" asked for, made on the integration branch once frg-body 0.5.0 was under this crate: `Layers::evaluate` hands `Applied::offsets` and `Applied::joints` to `BodyModel::evaluate_layered`, for the posed body and for the rest body crease clearance compares against, so a lengthened or widened segment bends at its moved pivot. `Layers::apply` is unchanged, and `Applied::offsets` still work alone with `evaluate_with` for a caller that wants the old skeleton. One consequence comes from frg-body: `evaluate_layered` measures the height pin on the layered body, so with a height in the options a lengthening layer no longer makes the body taller than the pin; the whole body is scaled to the pinned height instead, and `keep_height` changes nothing visible under a pin (it still matters with no height in the options). Whether an app wants a proportion edit to grow the pinned figure is the owner's call; the entry "keep_height" describes the behaviour before this join.
 
 ### bind space through evaluate_with
 - refers-to: src/stack.rs :: Layers::apply, Layers::evaluate, Applied

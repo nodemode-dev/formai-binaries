@@ -143,14 +143,14 @@ impl Layers {
         })
     }
 
-    /// The body with its layers: `apply`, then `BodyModel::evaluate_with` on the offsets, then crease clearance
-    /// against the same body at rest when `crease` is given.
+    /// The body with its layers: `apply`, then `BodyModel::evaluate_layered` on the offsets and joint moves, then
+    /// crease clearance against the same body at rest when `crease` is given.
     pub fn evaluate(&self, model: &BodyModel, shape: &Shape, pose: &Pose, opts: &Options, crease: Option<&Crease>) -> Result<Layered, String> {
         let applied = self.apply(model, shape, opts)?;
-        let mut body = model.evaluate_with(shape, pose, opts, &applied.offsets)?;
+        let mut body = model.evaluate_layered(shape, pose, opts, &applied.offsets, &applied.joints)?;
         let clearance = match crease {
             Some(c) => {
-                let rest = model.evaluate_with(shape, &Pose::default(), opts, &applied.offsets)?;
+                let rest = model.evaluate_layered(shape, &Pose::default(), opts, &applied.offsets, &applied.joints)?;
                 let clearance = c.clear(model, &rest, &body)?;
                 clearance.apply(model, &mut body);
                 Some(clearance)

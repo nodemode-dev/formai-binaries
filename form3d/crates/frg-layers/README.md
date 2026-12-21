@@ -18,7 +18,7 @@ All in bind space: each layer is a set of parameters evaluated on the shaped res
 
 Segments (`Segment`, 19 of them) come from the body's joint roles; a vertex belongs to a segment by its skin weights on that segment's joints. `Layers::keep_height` scales the edited rest body back to its unedited height.
 
-Length and width scales also report where the joints should move (`Applied::joints`); `frg-body` 0.4.0 poses offsets on the unmoved skeleton, so a lengthened segment bends at its old pivot until `frg-body` takes joint offsets.
+Length and width scales also report where the joints should move (`Applied::joints`). `Layers::evaluate` passes them with the offsets to `frg-body`'s `evaluate_layered` (0.5.0), so a lengthened segment bends at its moved pivot and a height in the options pins the layered body; `Applied::offsets` alone still work with `evaluate_with`, on the unmoved skeleton.
 
 ## Crease clearance
 
