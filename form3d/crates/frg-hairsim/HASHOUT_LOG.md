@@ -1,0 +1,160 @@
+# HASHOUT_LOG · frg-hairsim
+
+Living context log for `crates/frg-hairsim/`. Code comments stay near zero; the reasons, the choices, the sources, the patent record and the todos live here. Newest entry first within each file.
+
+## Org-navi-map
+
+```text
+frg-hairsim/
+├── Cargo.toml        form3d's own crate, version 0.10.0
+└── src/
+    ├── lib.rs        the public surface
+    ├── band.rs       a banded Cholesky factor
+    ├── sim.rs        Params, HeadPose, Colliders, Report, Sim: the step
+    └── shake.rs      the scripted shake test
+```
+
+## Table of contents
+
+- the crate as a whole · why a new crate; what it depends on
+- patents · what was searched, what is in force, the method chosen and why it is clearly different
+- src/sim.rs · the head frame and inertia; the forces and their constants; the implicit step; contact; hair-to-hair contact; hold, mass ramp, pin and balance; the clippy allowance
+- src/band.rs · why banded and exact
+- src/shake.rs · the test
+- what was checked
+- what is not there yet
+
+## the crate as a whole
+
+### why a new crate
+- refers-to: Cargo.toml; ../../Cargo.toml :: workspace.dependencies.frg-hairsim
+- kind: decision
+- logged: v0.10.0 · 2026-12-21
+
+The full-scope plan (sections 3 and 5.1) puts hair dynamics in a new crate `frg-hairsim` for form3d 0.10.0, version 0.10.0 like the pack's other own crates. Behaviour from the clean-room spec section 5.3 (guides on the CPU at 1/120 s, stretch and bending at spans 1, 2 and 4, a rest-target pull rising toward the root and with stiffness, inverse mass ramping in from the hold point, wind, colliders of body proxies and a scalp field, follower contact, balance pins, the shake test, the exposed parameters and their ranges and defaults). The method is not the spec's: see patents.
+
+### what it depends on
+- refers-to: Cargo.toml :: dependencies
+- kind: rationale
+- logged: v0.10.0 · 2026-12-21
+
+frg-groom (guides, fields, capsules), glam and serde: no new crates.io package. No I/O, no clock (time is a step count), no threads.
+
+## patents
+
+### what was searched, what is in force
+- refers-to: src/sim.rs
+- kind: decision
+- logged: v0.10.0 · 2026-12-21
+
+Searched on 21 December 2026 (Google Patents through web search and fetch), before the step was written. Claims read, and their status as Google Patents lists it (its status is an assumption, not a legal conclusion):
+
+- US 11,270,041 B2, "Position-based dynamics simulation", NVIDIA, priority 2017-09-25, listed active to about 2040. Claim 1: particles with a current position and velocity, an estimated next position, an incremental constraint force magnitude computed from the constraint's total (accumulated) force, an incremental position change from it, both added to running totals, the estimate updated, then the next position and velocity, and rendering. This is extended position-based dynamics (XPBD, Macklin, Muller and Chentanez 2016). The spec's method is XPBD; the coordinator also relayed this finding from the tissue lane.
+- US 7,616,204 B2 (from US 2007/0085851), "Method of simulating dynamic objects using position based dynamics", NVIDIA (from AGEIA), priority 2005-10-19, listed active to 2027-08-14. Claim 1 as summarised: an estimated next position from current position and velocity, the estimate adjusted by constraints, then the next position and velocity; claim 16 adds Gauss-Seidel projection onto stretching and bending constraints for cloth. This covers plain position-based dynamics broadly.
+- US 9,785,729 B2, "Technique for simulating the dynamics of hair", NVIDIA, priority 2012-12-14, listed active to 2034-11-02: dynamic follow-the-leader (predict positions, adjust by constraints and the anchor, velocity from the particle's own and the next particle's correction).
+- US 9,443,341 B2, "Efficient and stable approach to elasticity and collisions for hair animation", DreamWorks, priority 2014-02-03, listed active to 2034-11-04: bounding-box trees of kinematic and dynamic objects, an elasticity preconditioner, projected Gauss-Seidel for contact normal and friction force magnitudes, Cholesky back-substitution for positions, continuous collision from the second iteration.
+- US 9,449,417 B1, "Artistic simulation of curly hair", Pixar, priority 2010-03-04, listed active to 2034-03-19: torsion reference vectors computed from a proxy (smoothed) curve pose, a target torsion direction, torsion force from it.
+- US 8,803,887 B2, "Computer graphic system and method for simulating hair", Disney, priority 2009-05-04, listed active to 2032-01-28: hair as an incompressible fluid on a grid (divergence-free velocities, FLIP) with separate collisions.
+- Implicit integration of springs (Baraff and Witkin, "Large Steps in Cloth Simulation", SIGGRAPH 1998) and the treatment of compressed springs (Choi and Ko, "Stable but Responsive Cloth", SIGGRAPH 2002): no patent in force was found; any from 1998 to 2002 would have run out by 2022.
+- A Pixar talk, "Holding the Shape in Hair Simulation" (Iben et al. 2019), describes shape holding; no granted patent on a rest-target pull was found.
+
+### the method chosen and why it is clearly different
+- refers-to: src/sim.rs :: Sim::step
+- kind: decision
+- logged: v0.10.0 · 2026-12-21
+
+A force-based mass-spring chain per guide integrated by linearised backward Euler for velocities (Baraff and Witkin 1998), springs at spans 1, 2 and 4 with the transverse stiffness of compressed springs dropped (Choi and Ko 2002) so the system stays symmetric positive definite, solved exactly once per step by a banded Cholesky factor; positions then move by the new velocity. Contact is a penalty spring with viscous tangential friction inside the same linear solve, with a velocity guard after it. It differs from each live claim in its required steps:
+
+- XPBD (US 11,270,041): no constraint force or Lagrange multiplier is computed, accumulated or kept; there is no estimated position, no incremental position change and no running total. Velocities come from forces by one linear solve.
+- PBD (US 7,616,204): no estimated next position is formed or adjusted by constraints; the new position is x + h v from the solved velocity, never a projected estimate, and velocity is never derived from a position difference; no Gauss-Seidel constraint projection.
+- Follow-the-leader (US 9,785,729): no position prediction or anchor-constrained adjustment, no velocity correction from the next particle.
+- DreamWorks (US 9,443,341): no bounding-box trees, no elasticity preconditioner, no projected Gauss-Seidel for contact force magnitudes, no continuous collision iterations; contact is a fixed penalty term in the one linear solve.
+- Pixar curly hair (US 9,449,417): no torsion springs, no reference vectors, no proxy curve; bending is distance springs at spans 2 and 4.
+- Disney (US 8,803,887): no grid, no fluid solve.
+
+This is an engineering record, not legal clearance (plan section 6). If the owner or counsel wants XPBD itself, it waits for both NVIDIA patents; nothing here needs it.
+
+## src/sim.rs
+
+### the head frame and inertia
+- refers-to: src/sim.rs :: Sim::step, HeadPose
+- kind: decision
+- logged: v0.10.0 · 2026-12-21
+
+Particles live in the head frame, where the authored stations and the head field are fixed. The head's motion enters as inertial forces from the poses the app passes each step (finite differences of rotation and translation): minus the origin's acceleration, the angular acceleration term, Coriolis and centrifugal, all scaled by `inertia` (0 carries the hair rigidly, 1 is physical, up to 2.5 exaggerates), which is how the spec's inertia parameter acts. Gravity and wind are world directions turned into the head frame. Body capsules are in the world and the upper-body field is measured from where the head frame was at rest, so both are carried into the head frame each step.
+
+### the forces and their constants
+- refers-to: src/sim.rs :: K_STRETCH, K_BEND, K_TARGET, K_TARGET_FLOOR, K_BALANCE, WIND_ACCEL, Params
+- kind: decision
+- logged: v0.10.0 · 2026-12-21
+
+Per unit mass: span-1 springs 2e6 s^-2 (stiff enough that the weight of a 50 cm strand stretches its first span under 1 %; 4e4 stretched it 25 %); spans 2 and 4 at 2.4 / ((1 - stiffness) 0.18 + 0.002), divided by the span (the spec's compliance law turned into a stiffness, scaled to our units); a zero-length pull to the authored station of 900 stiffness (1 - t)^2 + 1.5, times (1 + 4 pin); damping c = -ln(1 - damping) / dt, so the spec's per-step damping value means the same at 1/120 s; wind 6 m/s^2 times the wind value, gusting as 0.65 + 0.35 sin + 0.12 sin of two frequencies with a per-guide phase, stronger toward the tip. The spec's ranges and defaults are kept: inertia 0 to 2.5 (1.15), stiffness 0 to 1 (0.68), damping 0.01 to 0.3 (0.055), wind 0 to 1.5. Tuned with the shake test on library styles on both heads.
+
+### the implicit step
+- refers-to: src/sim.rs :: Sim::step, spring_hessian
+- kind: rationale
+- logged: v0.10.0 · 2026-12-21
+
+(M (1 + h c) + h^2 H) dv = h (f - h H v), H the stiffness (springs, the target pull, contact), x' = x + h (v + dv). Stations up to the hold are kinematic (they stay at the authored station, which is fixed in the head frame) and drop out of the system; their springs still act on the free neighbours.
+
+### contact
+- refers-to: src/sim.rs :: Colliders, touching, K_CONTACT, FRICTION_DAMP, MARGIN
+- kind: decision
+- logged: v0.10.0 · 2026-12-21
+
+Colliders are the head field (head frame), the upper-body field and body capsules (spec 5.3: scalp field and body proxies), each field used only inside its grid. A particle closer than 1.5 mm gets a penalty spring of 4e4 s^-2 along the outward direction and a viscous tangential friction of 60 times the friction value, both inside the implicit solve; a velocity guard afterward stops a particle from crossing half the margin in one step (at most 0.6 m/s of push). Contact applied only after the solve, the first version, left strands draped over a ridge stretched 20 to 40 % at rest, because the solve and the push undid each other every step. The margin never exceeds a station's authored clearance less 0.5 mm, so the authored groom is always a valid state: capsules are rough and some authored hair sits inside them, and a rest that the colliders reject made the rest pull and the contact fight forever.
+
+### hair-to-hair contact
+- refers-to: src/sim.rs :: Sim::hair_contact, CONTACT_RADIUS
+- kind: decision
+- logged: v0.10.0 · 2026-12-21
+
+The spec's follower contact pairs, on guides: particles of different guides within 6 mm (found through a grid of that cell) lose their approaching relative velocity along the line between them, in proportion to the contact value and how close they are, averaged over each particle's pairs. Only approaching velocity is removed, so guides authored close together are not pushed apart at rest (a positional push distorted dense styles); without the averaging, a ponytail's tail, where every guide meets, gained energy and ran away.
+
+### hold, mass ramp, pin and balance
+- refers-to: src/sim.rs :: Sim::set_rest, Sim::rebuild, MASS_RAMP, K_BALANCE
+- kind: rationale
+- logged: v0.10.0 · 2026-12-21
+
+Spec 5.3: the inverse mass ramps from 0 at the hold point; here over 15 % of the length, floored at 0.05. A guide's pin raises its hold to at least 0.6 times the pin and its rest pull. Balance pins add support near the head (700 balance (1 - t / 0.45)^2 for t under 0.45) and leave the ends free. frg-groom gives an updo's strands a hold up to the band (a bun's whole length), so gathered hair does not swing.
+
+### the clippy allowance
+- refers-to: src/lib.rs
+- kind: decision
+- logged: v0.10.0 · 2026-12-21
+
+`clippy::needless_range_loop` is allowed for this crate: the band factor and the assembly index several arrays by the same particle and degree of freedom, which reads plainer as index loops than zipped iterators.
+
+## src/band.rs
+
+### why banded and exact
+- refers-to: src/band.rs :: Band
+- kind: rationale
+- logged: v0.10.0 · 2026-12-21
+
+A guide is a chain of at most 23 free particles; springs at span 4 couple degrees of freedom at most 14 apart, so the system is a 69 by 69 band of half-width 14, and an exact Cholesky factor costs about 14,000 multiplications. Exact solves need no iteration count or tolerance and give the same answer on every target.
+
+## src/shake.rs
+
+### the test
+- refers-to: src/shake.rs :: Shake
+- kind: decision
+- logged: v0.10.0 · 2026-12-21
+
+Spec 5.3: a scripted force over time. The head turns about an axis by an amplitude (30 degrees) at a frequency (1.6 Hz) under a sin^2 envelope for 1.5 s, with optional side-to-side travel, then holds still for 2 s; the hair feels it through the inertial forces. `run` returns every step's report: the largest span-1 stretch, penetration beyond the authored state, mean tip speed and mean tip distance from the authored station.
+
+## what was checked
+
+### the shake test on library styles
+- refers-to: src/sim.rs; src/shake.rs
+- kind: rationale
+- logged: v0.10.0 · 2026-12-21
+
+In a scratch program (not committed), on both heads with the head field, the upper-body field and the capsules, default settings. Long straight (440 guides): 2 s at rest leaves span-1 stretch at 1.8 % (MHR) and 1.0 % (MPFB2), tips 2.7 and 2.2 cm from the authored place; through the shake the worst stretch is 15 % and 14 %, the worst penetration beyond the authored state 1.9 and 1.8 cm, and the tips come back to rest (0.4 and 0.3 mm/s at the end). Long curls behave alike (11 to 14 % worst stretch). High ponytail: tips settle 6.0 and 3.9 cm from the authored place, worst stretch 48 % and 42 % in the tail during the swing; a low bun does not move. With no colliders the solver keeps stretch at 0.6 % under gravity and moves nothing without gravity. Frames before, during and after the shake were rendered with form3d-view and looked at: the hair swings to each side, stays on the shoulders and settles. A step costs about 25 to 55 ms for 420 to 440 guides on this shared 2-core machine.
+
+## what is not there yet
+- refers-to: frg-hairsim
+- kind: todo
+- logged: v0.10.0 · 2026-12-21
+
+Real-time budgets: at 25 to 55 ms a step for 440 guides here, an app runs fewer guides, several steps per frame off the UI thread, or a coarser chain; a future version can run guides in parallel through `frg_core::host`. The ponytail tail stretches up to 48 % in the fastest swing; stiffer stretch springs near the band or substeps would hold it. Collisions with garments (FormFabric) and a GPU path (the spec's macro guides) are not here. Followers ride the simulated guides through `Sim::posed`; they do not collide on their own.

@@ -297,6 +297,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "frg-hairsim"
+version = "0.10.0"
+dependencies = [
+ "frg-groom",
+ "glam",
+ "serde",
+]
+
+[[package]]
 name = "frg-measure"
 version = "0.5.0"
 dependencies = [
