@@ -14,7 +14,7 @@ mod marker;
 mod precision;
 mod rig;
 
-pub use controls::{capture_schemes, controls, from_capture, mirror_control, pose, pose_names, Control};
+pub use controls::{capture_schemes, controls, eye_channel_controls, from_capture, mirror_control, opposed_controls, pose, pose_names, Control};
 pub use eyelids::{EyeOpening, EyeSeat, BAND_SHRINK, LID_CLEARANCE_MM};
 pub use jaw::{JawEdit, JawMotion, JawRig, JAW_LIMITS};
 pub use rig::{FaceInput, FaceRig};

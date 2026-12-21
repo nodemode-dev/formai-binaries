@@ -304,6 +304,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "frg-gnm"
+version = "0.17.0"
+dependencies = [
+ "frg-body",
+ "frg-face",
+ "frg-facesolve",
+ "glam",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "frg-groom"
 version = "0.16.0"
 dependencies = [

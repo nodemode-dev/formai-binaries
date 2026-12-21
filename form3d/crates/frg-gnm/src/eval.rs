@@ -1,0 +1,191 @@
+use glam::{DMat3, DMat4, DVec3, DVec4, Mat4, Vec3};
+use serde::{Deserialize, Serialize};
+
+use crate::pack::GnmModel;
+
+const EPSILON: f64 = 1e-8;
+
+/// GNM's parameters: identity and expression coefficients (missing values are zero), one axis-angle rotation in
+/// radians per joint in the world-aligned frame (neck, head, left eye, right eye; missing joints are zero), and the
+/// root translation in metres.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Params {
+    pub identity: Vec<f32>,
+    pub expression: Vec<f32>,
+    pub rotations: Vec<[f32; 3]>,
+    pub translation: [f32; 3],
+}
+
+/// An evaluated GNM head in metres: the posed vertices, their area-weighted unit normals over the triangles, the
+/// bind-pose vertices (identity and expression applied, before skinning), the bind-pose joints and each joint's
+/// posed world transform.
+#[derive(Debug, Clone, Default)]
+pub struct Evaluated {
+    pub positions: Vec<[f32; 3]>,
+    pub normals: Vec<[f32; 3]>,
+    pub bind: Vec<[f32; 3]>,
+    pub joints: Vec<[f32; 3]>,
+    pub transforms: Vec<Mat4>,
+}
+
+/// Rodrigues' formula as GNM writes it: the angle is the norm floored at the square root of 1e-8, so a zero
+/// rotation gives the identity.
+pub fn axis_angle(r: [f64; 3]) -> DMat3 {
+    let v = DVec3::from_array(r);
+    let angle = v.length_squared().max(EPSILON).sqrt();
+    let a = v / angle;
+    let k = DMat3::from_cols(DVec3::new(0.0, a.z, -a.y), DVec3::new(-a.z, 0.0, a.x), DVec3::new(a.y, -a.x, 0.0));
+    DMat3::IDENTITY + k * angle.sin() + (k * k) * (1.0 - angle.cos())
+}
+
+fn affine(r: DMat3, t: DVec3) -> DMat4 {
+    DMat4::from_cols(r.x_axis.extend(0.0), r.y_axis.extend(0.0), r.z_axis.extend(0.0), DVec4::new(t.x, t.y, t.z, 1.0))
+}
+
+impl GnmModel {
+    fn check(&self, p: &Params) -> Result<(), String> {
+        if p.identity.len() > self.identity_dim() {
+            return Err(format!("{} identity values for {} components", p.identity.len(), self.identity_dim()));
+        }
+        if p.expression.len() > self.expression_dim() {
+            return Err(format!("{} expression values for {} components", p.expression.len(), self.expression_dim()));
+        }
+        if p.rotations.len() > self.joint_count() {
+            return Err(format!("{} rotations for {} joints", p.rotations.len(), self.joint_count()));
+        }
+        let finite = p.identity.iter().chain(&p.expression).chain(p.rotations.iter().flatten()).chain(&p.translation).all(|x| x.is_finite());
+        if !finite {
+            return Err("a GNM parameter is not finite".into());
+        }
+        Ok(())
+    }
+
+    /// The bind-pose vertices: template plus the identity and expression bases at the coefficients given.
+    pub fn bind_pose(&self, identity: &[f32], expression: &[f32]) -> Vec<DVec3> {
+        let mut out = self.template.clone();
+        for (c, w) in self.identity.iter().zip(identity) {
+            if *w != 0.0 {
+                c.add_to(&mut out, *w as f64);
+            }
+        }
+        for (c, w) in self.expression.iter().zip(expression) {
+            if *w != 0.0 {
+                c.add_to(&mut out, *w as f64);
+            }
+        }
+        out
+    }
+
+    /// The bind-pose joints: template joints plus the joint identity basis at the coefficients given.
+    pub fn joints_bind(&self, identity: &[f32]) -> Vec<DVec3> {
+        let j = self.joint_count();
+        let mut out = self.joint_template.clone();
+        for (k, w) in identity.iter().enumerate().take(self.identity_dim()) {
+            if *w == 0.0 {
+                continue;
+            }
+            for (jj, o) in out.iter_mut().enumerate() {
+                let d = self.joint_identity[k * j + jj];
+                *o += DVec3::new(d[0] as f64, d[1] as f64, d[2] as f64) * (*w as f64);
+            }
+        }
+        out
+    }
+
+    /// Each joint's posed world transform, by forward kinematics over the bind-pose joints: the root's local
+    /// translation is its position plus `translation`, every other joint's is its offset from its parent, and its
+    /// local rotation is its axis-angle rotation.
+    pub fn joint_transforms(&self, joints: &[DVec3], rotations: &[[f32; 3]], translation: [f32; 3]) -> Vec<DMat4> {
+        let mut out: Vec<DMat4> = Vec::with_capacity(joints.len());
+        for (k, p) in joints.iter().enumerate() {
+            let r = rotations.get(k).map_or(DMat3::IDENTITY, |r| axis_angle([r[0] as f64, r[1] as f64, r[2] as f64]));
+            let local = match self.parents[k] {
+                None => affine(r, *p + DVec3::new(translation[0] as f64, translation[1] as f64, translation[2] as f64)),
+                Some(parent) => affine(r, *p - joints[parent]),
+            };
+            let world = self.parents[k].map_or(local, |parent| out[parent] * local);
+            out.push(world);
+        }
+        out
+    }
+
+    /// GNM's linear blend skinning of bind-pose vertices by posed joint transforms.
+    pub fn skin_vertices(&self, bind: &[DVec3], joints: &[DVec3], transforms: &[DMat4]) -> Vec<DVec3> {
+        let frames: Vec<(DMat3, DVec3)> = transforms
+            .iter()
+            .zip(joints)
+            .map(|(m, p)| {
+                let r = DMat3::from_mat4(*m);
+                (r, m.w_axis.truncate() - r * *p)
+            })
+            .collect();
+        bind.iter()
+            .zip(&self.skin)
+            .map(|(x, influences)| {
+                let mut r = DMat3::ZERO;
+                let mut t = DVec3::ZERO;
+                for (j, w) in influences {
+                    let (rj, tj) = &frames[*j as usize];
+                    r += *rj * (*w as f64);
+                    t += *tj * (*w as f64);
+                }
+                r * *x + t
+            })
+            .collect()
+    }
+
+    /// Evaluates GNM exactly as its reference implementation does: bind pose, bind-pose joints, forward kinematics,
+    /// linear blend skinning. No pose correctives (form3d-gnm does not carry them; frg-gnm's HASHOUT log says why).
+    pub fn evaluate(&self, p: &Params) -> Result<Evaluated, String> {
+        self.evaluate_with(p, &[])
+    }
+
+    /// `evaluate` with rest-space offsets per vertex (metres) added to the bind pose before skinning, so a sculpted
+    /// layer (frg-facesolve's precision displacement) rides the joints; missing entries add nothing.
+    pub fn evaluate_with(&self, p: &Params, offsets: &[Vec3]) -> Result<Evaluated, String> {
+        self.check(p)?;
+        let mut bind = self.bind_pose(&p.identity, &p.expression);
+        for (b, o) in bind.iter_mut().zip(offsets) {
+            *b += o.as_dvec3();
+        }
+        let joints = self.joints_bind(&p.identity);
+        let transforms = self.joint_transforms(&joints, &p.rotations, p.translation);
+        let posed = self.skin_vertices(&bind, &joints, &transforms);
+        let positions: Vec<[f32; 3]> = posed.iter().map(|v| v.as_vec3().to_array()).collect();
+        Ok(Evaluated {
+            normals: self.normals(&positions),
+            positions,
+            bind: bind.iter().map(|v| v.as_vec3().to_array()).collect(),
+            joints: joints.iter().map(|v| v.as_vec3().to_array()).collect(),
+            transforms: transforms.iter().map(|m| m.as_mat4()).collect(),
+        })
+    }
+
+    /// Area-weighted unit vertex normals over the triangles, as GNM computes them (a vertex no triangle uses gets
+    /// zero).
+    pub fn normals(&self, positions: &[[f32; 3]]) -> Vec<[f32; 3]> {
+        let mut acc = vec![Vec3::ZERO; positions.len()];
+        for t in self.triangles() {
+            let (a, b, c) = (Vec3::from(positions[t[0] as usize]), Vec3::from(positions[t[1] as usize]), Vec3::from(positions[t[2] as usize]));
+            let n = (b - a).cross(c - a);
+            for v in t {
+                acc[v as usize] += n;
+            }
+        }
+        acc.into_iter().map(|n| (n / n.length().max(1e-8)).to_array()).collect()
+    }
+
+    /// The head_sparse_68 landmarks of a set of vertex positions: each a barycentric mix of three vertices.
+    pub fn landmarks(&self, positions: &[[f32; 3]]) -> Vec<[f32; 3]> {
+        self.landmarks68
+            .iter()
+            .map(|row| row.iter().fold(Vec3::ZERO, |s, (v, w)| s + Vec3::from(positions[*v as usize]) * *w).to_array())
+            .collect()
+    }
+
+    /// The landmark definitions: per landmark, three (vertex, weight) pairs.
+    pub fn landmark_weights(&self) -> &[[(u32, f32); 3]] {
+        &self.landmarks68
+    }
+}

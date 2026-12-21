@@ -48,6 +48,10 @@ Defaults and units, for an app porting settings from another tool:
 - **Morph targets**: `write_morphs` writes every control as a named morph target, carried through the jaw edit, onto the document from `BodyModel::rigged` with the same shape and options, for apps that animate by morph weights.
 - **Open eyes on MHR (0.16.0)**: MHR's lids are sealed by a band of skin across each eye. `EyeOpening::find(model, shape, options)` finds the bands (the triangles that collapse when the lids close, the same on both sides) and seats a ball on each eye joint, as large as fits `LID_CLEARANCE_MM` inside the skin at rest and with the lids closed, widened or tensed. Draw `open_indices(&render_mesh.indices)` instead of the body's triangles and an eyeball of `seats[k].radius` at `ball(&posed, k)` (its own frame: centre at the origin, +Z the line of sight, as form3d-view's eye shading takes it); the gaze turns it with the joint and the lids close over it. Display only; MPFB2 is refused (its lids are open).
 
+## On a GNM head (0.17.0)
+
+`frg-gnm` builds a `Face` for Google's GNM Head (`GnmModel::face`: its face mask, our markers on GNM, its head identity components as the basis), so `MarkerSolve` and `Precision` run on it unchanged, and drives the same controls on GNM's OpenXR-named expressions (`frg_gnm::GnmRig`). `opposed_controls` and `eye_channel_controls` expose this crate's opposed pairs and eye channel table for such a rig.
+
 ## Use
 
 ```rust
