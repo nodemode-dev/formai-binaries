@@ -15,8 +15,8 @@ export function isContainer(n: VNode): n is ContainerNode {
 }
 export function childrenOf(n: VNode): VNode[] | null { return isContainer(n) ? (n.children as VNode[]) : null; }
 
-/** The clip shape's index among a clip group's or clip layer's children: the top child (Illustrator's clipping mask), or
- *  the bottom one when `clipUnder` is set (Rive's clipping, where the shape keeps its own fill and stroke). */
+/** Where the clip shape sits among the children of a clip group or clip layer: on top (the clipping mask of Illustrator),
+ *  or at the bottom when `clipUnder` is set (clipping as in Rive, where the shape keeps its own fill and stroke). */
 export function clipIndexOf(n: { children: VNode[]; clipUnder?: boolean }): number { return n.clipUnder ? 0 : n.children.length - 1; }
 
 /** A clip group's or clip layer's clip shape, and the children it clips, in drawing order. */

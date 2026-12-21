@@ -124,8 +124,8 @@ export class Engine extends Emitter<EngineEvents> {
   activeSlot: 'fill' | 'stroke' = 'fill';
   newArtBasic = true;
   maskDefaults = { clip: true, invert: false };
-  /** How Make Clipping Mask and a layer's clipping mask work: 'top' is Illustrator's (the top object clips and loses its
-   *  paint), 'under' is Rive's (the bottom object clips and keeps its fill under the clipped objects and its stroke over them). */
+  /** How Make Clipping Mask and the clipping mask of a layer work: top, as in Illustrator (the top object clips and loses
+   *  its paint), or under, as in Rive (the bottom object clips, its fill under the clipped objects and its stroke over them). */
   clipStyle: 'top' | 'under' = 'top';
   colorDefaults: ColorSettings = {};
   view: ViewFlags = { outline: false, rulers: true, guides: true, guidesLocked: false, grid: false, smartGuides: true, smartLabels: true, smartMeasure: true, smartHighlight: true, smartSpacing: true, snapGrid: false, snapPoint: true, boundingBox: true, edges: true, artboards: true, threads: true, transparencyGrid: false, previewBounds: false, scaleStrokes: true, transformPatterns: true, scaleCorners: true, cornerWidget: true, gradientAnnotator: true, pixelPreview: false, snapPixel: false, overprintPreview: false, separation: null };

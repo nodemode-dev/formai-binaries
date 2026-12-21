@@ -136,8 +136,8 @@ export function releaseCompound(doc: Doc, ids: string[]): OpResult {
   return { doc: out, ids: res };
 }
 
-/** A clip group of the selection. Illustrator's rule by default: the top object is the clip shape and loses its paint.
- *  With `under` (Rive's clipping): the bottom object is the clip shape and keeps its fill and stroke, so the objects
+/** A clip group of the selection. By default as in Illustrator: the top object is the clip shape and loses its paint.
+ *  With `under` (clipping as in Rive): the bottom object is the clip shape and keeps its fill and stroke, so the objects
  *  above it show between them, and Release gives every object back as it was. */
 export function makeClip(doc: Doc, ids: string[], under = false): OpResult {
   const tops = topObjects(doc, ids);
