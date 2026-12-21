@@ -222,6 +222,7 @@ fn unorm16(x: f32) -> u16 {
 pub(crate) struct HairData {
     pub chunks: Vec<(Vec<u8>, Vec<u32>)>,
     pub volume: Volume,
+    pub roots: Vec3,
 }
 
 const CHUNK_VERTICES: u32 = 1 << 21;
@@ -255,6 +256,7 @@ impl HairData {
             at += n;
         }
         let volume = Volume::build(&strands);
+        let roots = strands.iter().map(|(p, _)| p[0]).sum::<Vec3>() / strands.len().max(1) as f32;
         let mut order: Vec<(f32, usize)> = strands.iter().enumerate().map(|(i, (p, _))| (p.iter().map(|q| volume.ambient_at(*q)).sum::<f32>() / p.len().max(1) as f32, i)).collect();
         order.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
         let mut chunks = Vec::new();
@@ -291,7 +293,7 @@ impl HairData {
         if !indices.is_empty() {
             chunks.push((out.0, indices));
         }
-        HairData { chunks, volume }
+        HairData { chunks, volume, roots }
     }
 }
 
@@ -400,7 +402,7 @@ impl HairPass {
             u.f32(v.origin.x).f32(v.origin.y).f32(v.origin.z).f32(v.cell);
             u.f32(v.dims[0] as f32).f32(v.dims[1] as f32).f32(v.dims[2] as f32).f32(v.sigma_max);
             u.f32(SHADOW).f32(AO).f32(LONGITUDINAL).f32(TILT);
-            u.f32(0.0).f32(0.0).f32(0.0).f32(0.0);
+            u.f32(data.roots.x).f32(data.roots.y).f32(data.roots.z).f32(1.0);
             let uniform = make("form3d-view hair uniform", &u.0, wgpu::BufferUsages::UNIFORM);
             let size = wgpu::Extent3d { width: v.dims[0] as u32, height: v.dims[1] as u32, depth_or_array_layers: v.dims[2] as u32 };
             let tex = device.create_texture(&wgpu::TextureDescriptor {

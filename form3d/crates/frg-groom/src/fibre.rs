@@ -248,7 +248,7 @@ pub fn fibres_on(groom: &Groom, head: &crate::head::Head, opts: &FibreOptions) -
         if p[2] < front || p[1] > brow || p[1] < a.chin[1] - 0.03 || p[0].abs() >= temple {
             continue;
         }
-        let depth = ((p[2] - front) / 0.02).clamp(0.0, 1.0) * ((brow - p[1]) / 0.015).clamp(0.0, 1.0);
+        let depth = ((p[2] - front) / 0.005).clamp(0.0, 1.0) * ((brow - p[1]) / 0.008).clamp(0.0, 1.0);
         let side = if p[0] >= 0.0 { 1.0 } else { -1.0 };
         p[0] += (side * temple - p[0]) * depth;
     }

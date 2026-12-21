@@ -150,8 +150,10 @@ fn light(t: vec3<f32>, v: vec3<f32>, l_in: vec3<f32>, radiance: vec3<f32>, world
     let lobes = scatter(t, v, l, albedo, sigma, rough, tilt);
     let tau = optical_depth(world, l);
     let pass_through = 1.0 - 0.75 * sqrt(albedo);
-    let direct = exp(-tau * pass_through);
-    let soft = exp(-0.3 * tau * pass_through);
+    let outward = normalize(world - hair.spare.xyz);
+    let body = select(1.0, smoothstep(-0.35, 0.15, dot(l, outward)), hair.spare.w > 0.5);
+    let direct = exp(-tau * pass_through) * body;
+    let soft = exp(-0.3 * tau * pass_through) * sqrt(body);
     return (lobes.single * direct + lobes.multiple * soft) * radiance;
 }
 
