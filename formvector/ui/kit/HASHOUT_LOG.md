@@ -46,6 +46,13 @@ ui/kit/
 - options.ts, kit.css · a grid of thumbnails, and rows that stay hidden
 - kit.css · a registered panel's labels on one line
 - panels/layers.ts · the layer clipping mask on a sublayer
+- panels/layers.ts · the layer clipping mask in the host's clip style
+
+## 0.3.5
+
+### panels/layers.ts · the layer clipping mask in the host's clip style
+
+- 2026-12-21 · The foot's clipping mask button and Object > Clipping Mask > Make (Ctrl+7) did two different things in FormMorpheus 0.94.0: the button kept the top object's stroke as an outline, the menu stripped the clipping object's paint, and after Release that object stayed invisible. Both now follow `engine.clipStyle`: Make sets `clipUnder` with `clip` when the host asked for `'under'`, and Release takes both off, so a layer clipped by the button and a group made by the menu draw the same way and give every object back whole. FormPath leaves `clipStyle` at `'top'` and sees no change.
 
 ## 0.3.4
 

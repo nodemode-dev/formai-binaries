@@ -36,7 +36,7 @@ formvector/
 - engine/guard.ts · what counts as a change to hidden or locked art
 - engine/canvas.ts · the canvas from a host seam
 - engine/point-ids.ts · ids that survive edits
-- engine/render.ts · layers clipped to the one below, guides
+- engine/render.ts · clipping masks the Rive way; layers clipped to the one below, guides
 - engine/svg.ts · text in docSvg; docSvg
 - i18n · lists in the language's own form; swatch kinds, default names and the kit's own lowercase words; the canvas readouts; strings at run time, templates and plural forms; every language complete, checked; names the registry composes; Greek, Serbian (Latin), Arabic and Hindi; language aliases, the Falloff row; rows copied from FormPath
 - pack.py · a reproducible archive from a commit
@@ -236,6 +236,13 @@ The engine made its own canvases with `OffscreenCanvas` or, without it, `documen
 Keys on points need ids that survive edits, but dozens of path ops build anchors anew. Rather than touch each, the ids are carried after the fact: for each changed node, same point count means ids by index (moves, the Magnet, Direct Selection), a different count means ids by equal position (an added or deleted point leaves the others where they were), then new points get fresh ids and duplicates in a node are renamed. `transformAnchor` copies `id` because it builds a fresh anchor. Compound children are handled as the paths they are.
 
 ## engine/render.ts
+
+### engine/render.ts · clipping masks the Rive way
+- refers-to: engine/render.ts :: drawClipped, drawClippedUnder; engine/doc.ts :: clipIndexOf, clipParts; engine/index.ts :: clipStyle; engine/ops/objects.ts :: makeClip; engine/types.ts :: GroupNode.clipUnder, LayerNode.clipUnder; bounds.ts, flow.ts, svg.ts, hit.ts, intertwine.ts, groupfx.ts, ops/layers.ts
+- kind: rationale
+- logged: v0.3.5 · 2026-12-21
+
+A FormMorpheus tester showed Rive's clipping beside FormMorpheus 0.94.0's: in Rive the bottom shape clips the shapes above it, its fill drawn under them and its stroke over them. FormPath's clip group is Illustrator's: the top child clips, and Make strips its paint. `clipUnder` on a clip group or clipping layer turns on Rive's way: the clipper is the first child, `drawClippedUnder` draws its non-stroke paint, clips to its outline, draws the others, then draws its strokes, and Make keeps its paint, so Release gives every object back whole. Every place that picks the clipper (bounds, outlines, hit test, SVG, intertwine, group effects) asks `clipIndexOf` instead of taking the last child. `engine.clipStyle = 'under'` makes Make Clipping Mask and the Layers panel's button use it; the default `'top'` keeps FormPath as it was. A group made the old way in an older document keeps its stripped clipper.
 
 ### engine/render.ts · layers clipped to the one below, guides
 - refers-to: engine/render.ts :: renderNodes, renderDocument, drawKids, withLayer maskAlpha, RenderContext.guides
