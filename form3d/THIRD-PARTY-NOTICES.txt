@@ -4,8 +4,9 @@ form3d is Apache-2.0 (see LICENSE and NOTICE.md). Its crates come from FormRig
 (nodemode-dev/formrig, Apache-2.0, the same owner), where FormRig's NOTICE and
 LICENSES.md list them as written for that project.
 
-The archive holds one piece of third-party material, the face template
-crates/frg-facefit/assets/ict_face.bin, derived from ICT-FaceKit Light (MIT).
+The archive holds third-party material: the face template
+crates/frg-facefit/assets/ict_face.bin, derived from ICT-FaceKit Light (MIT),
+and since 0.7.0 frg-pose's joint limits (see below).
 Its notice and its change list are below, and travel with every build that
 links frg-facefit: an app that links it carries them in its own NOTICE.md and
 THIRD-PARTY-NOTICES.txt.
@@ -29,6 +30,13 @@ own, since 0.4.0) add no crates.io dependency. frg-measure's tape definitions
 body's own data from the form3d-bodies pack: the MHR identity components
 (Apache-2.0) and, since form3d-bodies 0.2.0, the MPFB2 face targets (CC0 1.0).
 It uses no ICT-FaceKit data; the ICT identity shapes remain unused.
+
+The posing crate frg-pose (form3d's own, since 0.7.0) adds no crates.io
+dependency. It compiles in one more piece of third-party material,
+crates/frg-pose/data/mhr.json, joint limits and twist shares derived from the
+Momentum Human Rig v1.2.2 (Apache-2.0); its notice and change list follow the
+face template's. An app that links frg-pose carries them. frg-attach and the
+0.7.0 additions to frg-weights add no dependency and no data.
 
 ==============================================================================
 data: ICT-FaceKit Light, inside the archive
@@ -85,6 +93,25 @@ Physically-Based Face Attributes", CVPR 2020, arXiv 2004.03458.
   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
+
+==============================================================================
+data: Momentum Human Rig v1.2.2 joint limits and twist shares, inside the
+archive
+Licence: Apache-2.0
+Source: https://github.com/facebookresearch/MHR (release bundle
+mhr-assets-v1-common.zip, file rig.npz)
+Where: crates/frg-pose/data/mhr.json (compiled into every build that links
+frg-pose)
+
+Copyright (c) Meta Platforms, Inc. and affiliates.
+
+Changes, made for form3d 0.7.0: the per-model-parameter limits (limit_min,
+limit_max, limit_parameter_index) and the parameter_transform were converted
+to per-joint Euler ranges in degrees, each the interval sum of a rotation
+channel's coefficients times the ranges of the parameters that drive it, and
+to twist shares for the *_proc joints (each procedural twist joint's
+coefficient over its driver's). No geometry, weights, shapes or other rig
+data are included. The licence text is form3d's LICENSE (Apache-2.0).
 
 ==============================================================================
 crates from crates.io, downloaded by cargo, not inside the archive

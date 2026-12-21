@@ -14,6 +14,8 @@ form3d/
 │   ├── frg-measure/      form3d's own tape measures and pinned-measurement solve: src/, data/tapes.json, README.md, HASHOUT_LOG.md
 │   ├── frg-facesolve/    form3d's own face solving (markers, marker sculpt, precision layer, fairing): src/, README.md
 │   ├── frg-layers/       form3d's own edit layers and crease clearance: src/, README.md, HASHOUT_LOG.md
+│   ├── frg-pose/         form3d's own posing: src/, data/stances.json, data/mhr.json, data/mpfb.json, HASHOUT_LOG.md
+│   ├── frg-attach/       form3d's own accessory bindings: src/, HASHOUT_LOG.md
 │   └── form3d-view/      form3d's own wgpu viewport: src/, src/shaders/*.wgsl, examples/studio.rs, README.md
 ├── pack.py               the archive, the record, SHA256SUMS, release notes
 ├── records/              form3d-<version>.json
@@ -29,6 +31,9 @@ form3d/
 - crates/frg-measure · why a new crate, and what it builds on; tapes by anatomy, resolved into fixed samples; the solve; what is not there yet
 - crates/frg-measure/HASHOUT_LOG.md · 0.5.0 on: the fat adjustment; the shoulder height tape; the macros the solve moves; what is not there yet
 - crates/frg-layers · why a new crate; segments from roles and skin weights; bind space through evaluate_with and the fixed order; joint moves through evaluate_layered; millimetres at the pinned height; proportions with carry; contours; arm, shin, back and foot; patches in material coordinates; crease clearance with its patent check; the F3LAYR record (its own `crates/frg-layers/HASHOUT_LOG.md`)
+- crates/frg-pose · posing: why a new crate; the pose model (stance, deltas, limits, followers, placement); stances by direction and the library; hinges; the floor, the seat and the soles; two-link IK and the view-plane clamp; hip, chest and head drags; mirroring; joint limits (MHR's own, ours for MPFB2); the abduction hint; the joins with frg-body 0.5.0; patents and law 9; what is not there yet (its own `HASHOUT_LOG.md`)
+- crates/frg-attach · accessories: why a new crate; joint and surface bindings; what survives shape and pose; the record; patents and law 9; what is not there yet (its own `HASHOUT_LOG.md`)
+- crates/frg-weights · form3d's additions to FormRig's crate: the patent check for shape-dependent weights, the four-influence reduction and garment transfer; each method's design and measurements (its own `HASHOUT_LOG.md`, new in 0.7.0)
 - crates/frg-facesolve · why a new crate; the face basis: each base's own targets, not ICT-FaceKit's identity modes; markers by profile and probes; the marker solve; the precision layer and fairing; what is not there yet
 - crates/form3d-view · the example's measured body and sculpted face; the example's bodies; which presentation path and why; wgpu 30 and its features; skinning only through frg-drive; the shading; picking; uniforms and uploads; what is not there yet
 - Cargo.toml · wgpu in the table; the pack's version in workspace metadata
@@ -327,6 +332,13 @@ Textures (the material is scalar), shadows and contact shadow, an orientation gi
 `cargo generate-lockfile` picked itoa 1.0.19, memchr 2.8.4 and syn 3.0.10; `cargo update --precise` took them back to FormRig's 1.0.18, 2.8.3 and 3.0.9, so all twelve crates.io packages are the versions FormRig's `native/Cargo.lock` has at ed87c64 and the notices name exactly what FormRig ships. An app's own lock decides what it builds with.
 
 ## pack.py
+
+### frg-pose's MHR limits in the record's data
+- refers-to: pack.py :: DATA
+- kind: decision
+- logged: v0.7.0 · 2026-12-20
+
+`DATA` gains `crates/frg-pose/data/mhr.json`, the second piece of third-party material compiled into a crate (Momentum Human Rig joint limits and twist shares, Apache-2.0). The pose lane left `pack.py` unchanged because its refusal only asks for rows for `assets/*.bin`, so the file would have packed with no row; but an app's notices script reads bundled data from the record's `data` (README, How an app uses it, item 6), so without a row an app linking `frg-pose` would not learn it must carry the MHR notice. The row names the licence, the source and where the notice is, like `ict_face.bin`'s. Added by the integrator in its own commit before the 0.7.0 record.
 
 ### widened for wgpu
 - refers-to: pack.py :: REGISTRY, LOCKED, locked
