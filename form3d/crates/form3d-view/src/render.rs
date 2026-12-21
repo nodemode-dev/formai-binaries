@@ -28,6 +28,7 @@ const PICK: wgpu::TextureFormat = wgpu::TextureFormat::Rg32Uint;
 const FRAME_BYTES: u64 = 64 + 46 * 16;
 const OBJECT_BYTES: u64 = 128 + 8 * 16;
 const LINE_STRIDE: u64 = 28;
+const OUTLINE_CORNER_COS: f32 = 0.87;
 const ROW_ALIGN: u32 = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
 
 /// Viewport settings fixed at creation.
@@ -678,10 +679,18 @@ impl Viewport {
             let mut buffers = RibbonBuffers::default();
             for l in &lines {
                 let mut pts: Vec<Vec3> = l.points.iter().map(|p| Vec3::from(*p)).collect();
-                if l.closed && pts.len() > 2 {
+                pts.dedup_by(|a, b| a.distance_squared(*b) < 1e-14);
+                if l.closed && pts.len() > 2 && pts.first() != pts.last() {
                     pts.push(pts[0]);
                 }
-                buffers.strip(&pts, &|_| -toon.outline_px, &|_| [c[0], c[1], c[2], 1.0]);
+                let mut start = 0;
+                for k in 1..pts.len() {
+                    let sharp = k + 1 < pts.len() && (pts[k] - pts[k - 1]).normalize_or_zero().dot((pts[k + 1] - pts[k]).normalize_or_zero()) < OUTLINE_CORNER_COS;
+                    if sharp || k + 1 == pts.len() {
+                        buffers.strip(&pts[start..=k], &|_| -toon.outline_px, &|_| [c[0], c[1], c[2], 1.0]);
+                        start = k;
+                    }
+                }
             }
             if let Some(g) = ribbon_upload(gpu, &buffers, 0) {
                 self.outline_ribbons.push(g);

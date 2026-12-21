@@ -7,9 +7,24 @@ struct RibbonOut {
 };
 
 @vertex
-fn vs_ribbon(@location(0) p: vec3<f32>, @location(1) t: vec3<f32>, @location(2) sw: vec2<f32>, @location(3) color: vec4<f32>) -> RibbonOut {
+fn vs_ribbon(@location(0) p_in: vec3<f32>, @location(1) t: vec3<f32>, @location(2) sw: vec2<f32>, @location(3) color: vec4<f32>) -> RibbonOut {
     var out: RibbonOut;
     let half_view = frame.viewport.xy * 0.5;
+    var p = p_in;
+    if (sw.y < 0.0) {
+        let v = view_dir(p_in);
+        var across = cross(t, v);
+        if (length(across) < 1e-6) {
+            across = cross(v, vec3<f32>(0.0, 1.0, 0.0));
+        }
+        if (length(across) < 1e-6) {
+            across = vec3<f32>(1.0, 0.0, 0.0);
+        }
+        let ca = frame.view_proj * vec4<f32>(p_in, 1.0);
+        let cb = frame.view_proj * vec4<f32>(p_in + normalize(across) * 0.001, 1.0);
+        let px_per_mm = length(cb.xy / max(abs(cb.w), 1e-6) * half_view - ca.xy / max(abs(ca.w), 1e-6) * half_view);
+        p = p_in + v * (0.001 * (-sw.y + 2.0) / max(px_per_mm, 1e-4));
+    }
     let c0 = frame.view_proj * vec4<f32>(p, 1.0);
     let w0 = max(abs(c0.w), 1e-6);
     let c1 = frame.view_proj * vec4<f32>(p + t * 0.001, 1.0);
