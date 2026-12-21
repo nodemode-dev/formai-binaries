@@ -239,6 +239,15 @@ Damped Gauss-Newton (Levenberg-Marquardt) on the point-to-curve offsets: every t
 
 ## src/follow.rs
 
+### a control or pose left short is an error; what the linear blend does (review)
+- refers-to: src/follow.rs :: Placement::control_motions, ArchMotion::apply
+- kind: fix
+- logged: v0.16.0 · 2026-12-21
+
+`control_motions` raised the set-backs for up to 16 passes and returned `Ok` whatever was left. One pass is enough and is now what runs: a pose still short is covered exactly by its own raise, weights are positive and set-backs only grow, so no later raise can uncover it. Every control and every pose is then checked, and one short by more than a micrometre (a depth that is not a number counts) is an `Err` naming its controls, so an app can never ship teeth through a lip on a quiet `Ok`. The result on MHR is the same to within that micrometre.
+
+The motions blend linearly in position, as morph targets do in every engine, so a turned lower arch is slightly smaller about its hinge at part weight: cos(angle / 2) at half weight, 0.990 for `jaw_open`'s 16.1 degrees, about 0.9 mm over the 90 mm from hinge to incisors. Inside the skin is proven at full weight of each control and at the built-in poses' weights, not at every mix.
+
 ### the mouth follows the face controls (S-formrig-012)
 - refers-to: src/follow.rs :: ArchMotion, Placement::seat_depth, Placement::control_motions; ../form3d-export/src/mouth.rs :: add_mouth_morphs
 - kind: fix

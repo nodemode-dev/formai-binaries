@@ -4,17 +4,18 @@ use frg_body::{BodyModel, Evaluated, Options, Pose, Shape};
 use frg_facesolve::{FaceInput, FaceRig};
 use glam::{Mat4, Vec3};
 
-type Cell = (i32, i32);
-
-fn cell(v: Vec3, size: f32) -> Cell {
-    ((v.x / size).floor() as i32, (v.y / size).floor() as i32)
-}
-
 use crate::place::{Jaw, Placement, SKIN_CLEARANCE_MM};
 use crate::teeth::Dentition;
 
 const CELL_M: f32 = 0.0005;
 const GRID_M: f32 = 0.002;
+const COVERED_MM: f32 = 1e-3;
+
+type Cell = (i32, i32);
+
+fn cell(v: Vec3, size: f32) -> Cell {
+    ((v.x / size).floor() as i32, (v.y / size).floor() as i32)
+}
 
 /// How the mouth moves for one face control at full weight, as rigid motions of the rest body (metres) applied after
 /// the arches' rest placement: the upper arch with the gum and the lower arch with its gum and the tongue. `lower`
@@ -136,8 +137,10 @@ impl Placement {
     /// lower jaw motion at full weight comes from the face rig through `jaw_from`. The set-backs are then chosen so
     /// the arches stay inside the skin for each control alone and for every built-in pose (frg-facesolve's `pose`),
     /// beyond what the rest face needs: each starts at its own control's need, and a pose still short raises its
-    /// controls by the smallest change that covers it, in proportion to their weights, until every pose is covered.
-    /// Controls that move neither arch are left out. Needs a body with an expression basis (MHR).
+    /// controls by the smallest change that covers it, in proportion to their weights. Every control and pose is then
+    /// checked, and one left short by more than a micrometre is an error, never a quiet result. Controls that move
+    /// neither arch are left out. Needs a body with an expression basis (MHR). The blend is linear in position, so at
+    /// part weight a turned lower arch is slightly smaller about its hinge (1 percent at half of a 16 degree turn).
     pub fn control_motions(&self, model: &BodyModel, shape: &Shape, options: &Options, teeth: &Dentition, skip: &[u32]) -> Result<Vec<ArchMotion>, String> {
         let rig = FaceRig::new(model)?;
         if !rig.has_expressions() {
@@ -188,25 +191,28 @@ impl Placement {
                 back.insert(id.clone(), *need);
             }
         }
-        for _ in 0..16 {
-            let mut short = false;
-            for ((w, _), need) in cases.iter().zip(&needs).skip(ids.len()) {
-                let norm: f32 = w.values().map(|x| x * x).sum();
-                for k in 0..2 {
-                    let have: f32 = w.iter().map(|(id, x)| back[id][k] * x).sum();
-                    let deficit = need[k] - have;
-                    if deficit > 1e-3 && norm > 0.0 {
-                        short = true;
-                        for (id, x) in w {
-                            if let Some(b) = back.get_mut(id) {
-                                b[k] += deficit * x / norm;
-                            }
+        for ((w, _), need) in cases.iter().zip(&needs).skip(ids.len()) {
+            let norm: f32 = w.values().map(|x| x * x).sum();
+            for k in 0..2 {
+                let have: f32 = w.iter().map(|(id, x)| back[id][k] * x).sum();
+                let deficit = need[k] - have;
+                if deficit > 0.0 {
+                    for (id, x) in w {
+                        if let Some(b) = back.get_mut(id) {
+                            b[k] += deficit * x / norm;
                         }
                     }
                 }
             }
-            if !short {
-                break;
+        }
+        for ((w, _), need) in cases.iter().zip(&needs) {
+            for k in 0..2 {
+                let have: f32 = w.iter().map(|(id, x)| back[id][k] * x).sum();
+                let covered = have + COVERED_MM >= need[k];
+                if !covered {
+                    let controls: Vec<&str> = w.keys().map(String::as_str).collect();
+                    return Err(format!("{}: the mouth cannot be kept inside the skin for {}: {:.3} mm of {:.3} mm", model.name, controls.join(", "), have, need[k]));
+                }
             }
         }
         let mut out = Vec::new();
