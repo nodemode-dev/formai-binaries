@@ -17,7 +17,7 @@ mod sparse;
 pub use atlas::{AtlasLandmark, Bone, CableDef, SkullAtlas, FORMAT, MAGIC};
 pub use body::{region, Region, SoftTissue, Step, TissueSpec, REGIONS};
 pub use brow::{BrowModel, BrowSolved};
-pub use face::{Cable, CageSpec, Embedded, FaceTissue, Solved};
+pub use face::{Cable, CageSpec, Embedded, FaceTissue, JawCount, Solved};
 pub use fem::{cofactor, neo_hookean, Element, Material};
 pub use prism::{normals, Layers, DEEP, MID, SKIN};
 pub use register::{register, similarity, Pair, Registration};

@@ -110,6 +110,13 @@ Opisthocranion and the euryons have no face marker; after a first similarity fro
 
 ## src/face.rs
 
+### the jaw: mandible nodes follow the face rig's lower jaw, counted once
+- refers-to: src/face.rs :: FaceTissue::mandible, rest_map, jaw_displacement, solve_jaw, solve_from, JawCount
+- kind: decision
+- logged: v0.14.0 · 2026-12-20
+
+The integrator's join for 0.14.0 (made in the export lane): the cage held its bone-attached deep nodes at zero, so an opening jaw did not move the tissue over the mandible. Additive: `FaceTissue::new` now records which held deep nodes are attached to the atlas bone named `mandible` (the closest skull vertex lies in that bone's run) and a map from the model's rest space and units, where frg-facesolve's `JawMotion` lives, to the cage's metres (a uniform scale and translation fitted by least squares over the cage's skin vertices, the same construction frg-mouth's `Placement::rest_map` uses), so `JawMotion::total` reaches the cage as it reaches the lower teeth. `solve_jaw` prescribes those nodes' displacement as non-zero held values (the Newton solve starts from them and the conjugate gradients never move held nodes, so they stay exactly where the jaw puts them). The rule against counting the jaw twice: with `JawCount::Rig` (the default; MHR's expressions and frg-facesolve's jaw edits already move the skin with the jaw) the cage first follows the jaw elastically with every cable slack (one linear solve with the held values on the right), the cables take their lengths in that state as their rest (the rig's jaw pose already holds the muscles' state, so the jaw's stretch of a cable is not a pull), and the offsets returned are only the change from that follow; with `JawCount::Tissue` the whole displacement is returned with cables measured from the neutral face, for a skin nothing else moves with the jaw. `solve` is unchanged: it is `solve_from` from zero with the neutral lengths. Checked in scratch on form3d-bodies 0.3.0 with the form3d-anatomy 0.1.0 skull and a 12 degree jaw edit: MHR LOD 1 has 506 of 3,761 held nodes on the mandible (moved up to 16.5 mm), MPFB2 256 of 2,665 (24.0 mm); `solve_jaw` with an identity jaw equals `solve` exactly; the tissue-counted opening moves the skin up to 17.2 mm (MHR) and 26.2 mm (MPFB2); rig-counted with no activation returns 0.0000 mm, and a brow cable at 0.8 gives the same offsets with and without the open jaw (9.18 and 5.07 mm). A first version kept the neutral cable lengths under `JawCount::Rig` and returned 5.4 and 17.9 mm with no activation, the passive stretch of the lower-face cables by the jaw, which is the double counting the rule is there to remove.
+
 ### the cage
 - refers-to: src/face.rs :: FaceTissue::new, CageSpec
 - kind: decision

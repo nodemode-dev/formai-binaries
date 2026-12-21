@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use frg_body::{BodyModel, Shape};
 use frg_facesolve::{fair, Face};
-use glam::{DMat3, DVec3, Vec3};
+use glam::{DMat3, DMat4, DVec3, Mat4, Vec3};
 use serde::{Deserialize, Serialize};
 
 use crate::atlas::SkullAtlas;
@@ -106,6 +106,16 @@ impl Cable {
     }
 }
 
+/// Who moves the skin with the jaw in `FaceTissue::solve_jaw`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum JawCount {
+    /// The face rig already moves the skin with the jaw; the tissue adds only its own response.
+    #[default]
+    Rig,
+    /// Nothing else moves the skin with the jaw; the tissue's displacement is the whole.
+    Tissue,
+}
+
 /// What a facial solve did: Newton iterations, conjugate gradient iterations, each cable's tension in newtons, and
 /// the largest skin displacement in millimetres.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -124,6 +134,10 @@ pub struct FaceTissue {
     pub layers: Layers,
     pub cables: Vec<Cable>,
     pub held: Vec<bool>,
+    /// The held deep nodes attached to the atlas mandible, which follow the jaw in `solve_jaw`.
+    pub mandible: Vec<bool>,
+    /// The model's rest space and units (where frg-facesolve's `JawMotion` lives) to the cage's metres.
+    pub rest_map: DMat4,
     pub bone_distance_m: Vec<f64>,
     stiffness: BlockMatrix,
     inverse_diagonal: Vec<DMat3>,
@@ -244,10 +258,12 @@ impl FaceTissue {
         let front = face.head.joint.z as f64 * mpu - 0.15 * face.head.height as f64 * mpu;
         let vault: Vec<(u32, u32)> = atlas.bones.iter().filter(|b| ["frontal", "parietal_l", "parietal_r", "occipital", "temporal_l", "temporal_r"].contains(&b.name.as_str())).map(|b| (b.first_vertex, b.first_vertex + b.vertices)).collect();
         let ridge = atlas.landmarks.iter().filter(|l| l.name.starts_with("supraorbital")).map(|l| registration.map(Vec3::from(l.point)).y).fold(f64::NEG_INFINITY, f64::max) + spec.areolar_from_m;
+        let jaw_bone = atlas.bone("mandible").map(|b| (b.first_vertex, b.first_vertex + b.vertices));
         let mut vertices = Vec::new();
         let mut deep = Vec::new();
         let mut distance = Vec::new();
         let mut loose = Vec::new();
+        let mut on_jaw = Vec::new();
         let at = |name: &str| face.marker(name).map(|m| rest[face.landmarks[m].vertex as usize]);
         let inside_mouth = match (at("mouth_l"), at("mouth_r"), at("nose_base"), at("chin")) {
             (Some(l), Some(r), Some(nose), Some(chin)) => Some((0.575 * (l.x - r.x).abs(), nose.y, chin.y, l.z.min(r.z) - 0.003)),
@@ -272,6 +288,7 @@ impl FaceTissue {
             deep.push(s + (b - s) * spec.deep);
             distance.push(gap.length());
             loose.push(b.y > ridge && vault.iter().any(|(lo, hi)| bone_vertex >= *lo && bone_vertex < *hi));
+            on_jaw.push(jaw_bone.is_some_and(|(lo, hi)| bone_vertex >= lo && bone_vertex < hi));
         }
         if vertices.len() < 16 {
             return Err(format!("{}: only {} head vertices lie over the registered skull", model.name, vertices.len()));
@@ -281,11 +298,22 @@ impl FaceTissue {
             return Err("the facial cage has no elements".into());
         }
         let mut held = vec![false; layers.rest.len()];
+        let mut mandible = vec![false; layers.rest.len()];
         for (c, d) in distance.iter().enumerate() {
             if *d <= spec.attach_m {
                 held[Layers::node(c, DEEP)] = true;
+                mandible[Layers::node(c, DEEP)] = on_jaw[c];
             }
         }
+        let rest_map = {
+            let model_rest = model.rest(shape);
+            let pairs: Vec<(DVec3, DVec3)> = vertices.iter().filter_map(|v| model_rest.positions.get(*v as usize).map(|p| (p.as_dvec3(), rest[*v as usize]))).collect();
+            let n = pairs.len().max(1) as f64;
+            let (xm, ym) = pairs.iter().fold((DVec3::ZERO, DVec3::ZERO), |(a, b), (x, y)| (a + *x / n, b + *y / n));
+            let (num, den) = pairs.iter().fold((0.0, 0.0), |(u, w), (x, y)| (u + (*x - xm).dot(*y - ym), w + (*x - xm).length_squared()));
+            let s = if den > 0.0 { num / den } else { mpu };
+            DMat4::from_translation(ym - xm * s) * DMat4::from_scale(DVec3::splat(s))
+        };
         let lame = [spec.outer.lame(), spec.inner.lame(), spec.areolar.lame()];
         let mut stiffness = BlockMatrix::pattern(layers.rest.len(), &layers.elements.iter().map(|e| e.nodes).collect::<Vec<_>>());
         for e in &layers.elements {
@@ -355,7 +383,7 @@ impl FaceTissue {
             list.dedup();
         }
         let mesh_rest = rest.iter().map(|p| (*p / mpu).as_vec3()).collect();
-        Ok(FaceTissue { layers, cables, held, bone_distance_m: distance, stiffness, inverse_diagonal, neighbours, mesh_rest, mesh_triangles: tris.to_vec(), vertex_count: rest.len(), metres_per_unit: mpu, spec: *spec })
+        Ok(FaceTissue { layers, cables, held, mandible, rest_map, bone_distance_m: distance, stiffness, inverse_diagonal, neighbours, mesh_rest, mesh_triangles: tris.to_vec(), vertex_count: rest.len(), metres_per_unit: mpu, spec: *spec })
     }
 
     /// The cable names, in order.
@@ -389,9 +417,68 @@ impl FaceTissue {
     /// linear tissue and the tension-only cables by Newton iterations with conjugate gradients and a line search.
     /// Returns the rest-space offset of every mesh vertex in the model's own units (for `evaluate_with`).
     pub fn solve(&self, activations: &BTreeMap<String, f32>) -> (Vec<Vec3>, Solved) {
+        let (u, report) = self.solve_from(activations, vec![DVec3::ZERO; self.layers.rest.len()], None);
+        self.report(u, report)
+    }
+
+    /// The held mandible nodes' displacement (metres) for a lower-jaw rigid motion given in the model's rest space
+    /// and units (frg-facesolve's `JawMotion::total`); every other node zero.
+    pub fn jaw_displacement(&self, jaw: &Mat4) -> Vec<DVec3> {
+        let m = self.rest_map * jaw.as_dmat4() * self.rest_map.inverse();
+        self.layers.rest.iter().zip(&self.mandible).map(|(p, on)| if *on { m.transform_point3(*p) - *p } else { DVec3::ZERO }).collect()
+    }
+
+    /// `solve` with the cage's mandible nodes moved by the lower jaw (`jaw`, frg-facesolve's `JawMotion::total` in
+    /// the model's rest space and units) as prescribed held displacements, the rest of the cage in equilibrium with
+    /// them and the cables. `JawCount::Rig` (the face rig already moves the skin with the jaw, as its expressions and
+    /// jaw edits do) counts the jaw once: the cage first follows the jaw elastically with every cable slack, the
+    /// cables take their lengths there as their rest (the rig's jaw already holds the muscles' state), and what is
+    /// returned is only the change from that follow. `JawCount::Tissue` returns the whole displacement, the cables
+    /// measured from the neutral face, for a face whose skin nothing else moves with the jaw.
+    pub fn solve_jaw(&self, activations: &BTreeMap<String, f32>, jaw: &Mat4, count: JawCount) -> (Vec<Vec3>, Solved) {
+        let start = self.jaw_displacement(jaw);
+        if count == JawCount::Tissue {
+            let (u, report) = self.solve_from(activations, start, None);
+            return self.report(u, report);
+        }
+        let mut b = vec![DVec3::ZERO; start.len()];
+        self.stiffness.mul(&start, &mut b);
+        for v in b.iter_mut() {
+            *v = -*v;
+        }
+        let mut x = vec![DVec3::ZERO; start.len()];
+        self.solve_stiffness(&b, &mut x, 800, 1e-8);
+        let follow: Vec<DVec3> = start.iter().zip(&x).map(|(s, d)| *s + *d).collect();
+        let placed: Vec<DVec3> = self.layers.rest.iter().zip(&follow).map(|(r, d)| *r + *d).collect();
+        let lengths: Vec<f64> = self.cables.iter().map(|c| c.length(&placed)).collect();
+        let (mut u, report) = self.solve_from(activations, follow.clone(), Some(&lengths));
+        for (ui, f) in u.iter_mut().zip(&follow) {
+            *ui -= *f;
+        }
+        self.report(u, report)
+    }
+
+    fn report(&self, u: Vec<DVec3>, mut report: Solved) -> (Vec<Vec3>, Solved) {
+        let offsets = self.offsets(&u);
+        report.largest_mm = offsets.iter().map(|o| o.length() as f64).fold(0.0, f64::max) * self.metres_per_unit * 1000.0;
+        (offsets, report)
+    }
+
+    fn solve_from(&self, activations: &BTreeMap<String, f32>, start: Vec<DVec3>, lengths: Option<&[f64]>) -> (Vec<DVec3>, Solved) {
         let n = self.layers.rest.len();
-        let targets: Vec<f64> = self.cables.iter().map(|c| c.target(activations.get(&c.name).copied().unwrap_or(0.0) as f64)).collect();
-        let mut u = vec![DVec3::ZERO; n];
+        let targets: Vec<f64> = self
+            .cables
+            .iter()
+            .enumerate()
+            .map(|(i, c)| {
+                let t = c.target(activations.get(&c.name).copied().unwrap_or(0.0) as f64);
+                match lengths.and_then(|l| l.get(i)) {
+                    Some(l) if c.rest_length > 0.0 => t * l / c.rest_length,
+                    _ => t,
+                }
+            })
+            .collect();
+        let mut u = start;
         let free = self.free();
         let mut report = Solved::default();
         let mut energy = self.energy(&u, &targets);
@@ -471,9 +558,7 @@ impl FaceTissue {
         for (c, t) in self.cables.iter().zip(&targets) {
             report.tensions.insert(c.name.clone(), c.stiffness / c.rest_length * (c.length(&x) - t).max(0.0));
         }
-        let offsets = self.offsets(&u);
-        report.largest_mm = offsets.iter().map(|o| o.length() as f64).fold(0.0, f64::max) * self.metres_per_unit * 1000.0;
-        (offsets, report)
+        (u, report)
     }
 
     /// Turns a displacement of the cage nodes (metres) into rest-space offsets of every mesh vertex in model units:
