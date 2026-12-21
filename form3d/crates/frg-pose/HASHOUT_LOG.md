@@ -14,6 +14,7 @@ Living context log for `crates/frg-pose`. The reasons, the choices and the todos
 - mirroring
 - joint limits: MHR's own, ours for MPFB2
 - the abduction hint
+- the joins with frg-body 0.5.0: the sliders' hint and layered bodies
 - patents and law 9
 - what is not there yet
 
@@ -86,6 +87,13 @@ MHR's rig carries per-model-parameter limits (`limit_min`, `limit_max`, `limit_p
 - logged: v0.7.0 · 2026-12-20
 
 The body lane computes the stance abduction hint from frame, fullness and muscle. frg-pose cannot depend on that lane's code, so the hint is a neutral input, `Abduction { arms, legs }` in degrees on the skeleton, added to every widening stance's arm and leg abduction. Zero by default. The integrator joins it to the body sliders' output.
+
+## the joins with frg-body 0.5.0: the sliders' hint and layered bodies
+- refers-to: src/skeleton.rs :: impl From<frg_body::Abduction> for Abduction, Skeleton::from_layered; src/solve.rs :: evaluate_layered, place
+- kind: decision
+- logged: v0.7.0 · 2026-12-20
+
+Made on the integration branch once frg-body 0.5.0 sat under this crate. The hint: frg-body's `SliderBody::abduction` is `frg_body::Abduction { arms_deg, legs_deg }`, already degrees and already floored at zero, so `Abduction::from` copies the two fields and an app sets `skeleton.abduction = slider_body.abduction.into()`. Layered bodies: `evaluate` called `BodyModel::evaluate`, so frg-layers' offsets never reached a posed body. `evaluate_layered` takes the vertex and joint offsets (`Applied::offsets`, `Applied::joints`) to `BodyModel::evaluate_layered`; `Skeleton::from_layered` builds the bones, soles and seat from the same layered rest body, so a lengthened leg plants and seats at its new length and the height pin agrees between skeleton and mesh. `from_body` and `evaluate` keep calling `BodyModel::evaluate`, so nothing changes without offsets; the placement after frg-body is shared in `place`. frg-pose takes plain slices rather than frg-layers' types, so it does not depend on frg-layers; crease clearance stays a call the app makes on `Posed::body` (`Crease::clear(model, rest, posed)`).
 
 ## patents and law 9
 - refers-to: src/**

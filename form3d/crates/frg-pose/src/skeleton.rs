@@ -38,6 +38,12 @@ pub struct Abduction {
     pub legs: f32,
 }
 
+impl From<frg_body::Abduction> for Abduction {
+    fn from(a: frg_body::Abduction) -> Abduction {
+        Abduction { arms: a.arms_deg, legs: a.legs_deg }
+    }
+}
+
 /// One of the four limbs a two-link chain is solved on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -209,8 +215,19 @@ impl Skeleton {
     /// matching what `BodyModel::evaluate` gives with grounding off. The ankle heights, the seat depth and the
     /// crown are measured on the rest mesh.
     pub fn from_body(model: &BodyModel, shape: &Shape, options: &Options) -> Result<Skeleton, String> {
+        Skeleton::from_layered(model, shape, options, &[], &[])
+    }
+
+    /// `from_body` on a body with rest-space offsets per mesh vertex and per joint (frg-layers' `Applied`),
+    /// matching what `BodyModel::evaluate_layered` gives with the same offsets, so the bones, soles and seat
+    /// follow the layered body; with no offsets it is `from_body`.
+    pub fn from_layered(model: &BodyModel, shape: &Shape, options: &Options, offsets: &[Vec3], joints: &[Vec3]) -> Result<Skeleton, String> {
         let opts = Options { height_m: options.height_m, correctives: false, ground: false, plant_feet: false };
-        let e = model.evaluate(shape, &Pose::default(), &opts)?;
+        let e = if offsets.is_empty() && joints.is_empty() {
+            model.evaluate(shape, &Pose::default(), &opts)?
+        } else {
+            model.evaluate_layered(shape, &Pose::default(), &opts, offsets, joints)?
+        };
         let rest: Vec<Bone> = e
             .locals
             .iter()

@@ -331,7 +331,20 @@ impl Solved {
 /// y = 0 first. Joint and root matrices move with the mesh.
 pub fn evaluate(model: &BodyModel, shape: &Shape, skel: &Skeleton, solved: &Solved, correctives: bool) -> Result<Posed, String> {
     let opts = Options { height_m: skel.height_m, correctives, ground: false, plant_feet: false };
-    let mut body = model.evaluate(shape, &solved.body_pose(skel), &opts)?;
+    let body = model.evaluate(shape, &solved.body_pose(skel), &opts)?;
+    place(body, skel, solved)
+}
+
+/// `evaluate` on a body with rest-space offsets per mesh vertex and per joint (frg-layers' `Applied::offsets` and
+/// `Applied::joints`) through `BodyModel::evaluate_layered`, so edit layers pose with the stance. The skeleton
+/// should come from `Skeleton::from_layered` with the same offsets.
+pub fn evaluate_layered(model: &BodyModel, shape: &Shape, skel: &Skeleton, solved: &Solved, correctives: bool, offsets: &[Vec3], joints: &[Vec3]) -> Result<Posed, String> {
+    let opts = Options { height_m: skel.height_m, correctives, ground: false, plant_feet: false };
+    let body = model.evaluate_layered(shape, &solved.body_pose(skel), &opts, offsets, joints)?;
+    place(body, skel, solved)
+}
+
+fn place(mut body: Evaluated, skel: &Skeleton, solved: &Solved) -> Result<Posed, String> {
     let mut placement = solved.placement;
     if solved.ground == Ground::Lowest {
         let lowest = body.positions.iter().map(|p| p[1]).fold(f32::INFINITY, f32::min);

@@ -13,5 +13,5 @@ pub use ik::{clamp_reach, two_link, Reach, ViewPlane};
 pub use limits::{from_degrees, to_degrees, Follower, Kind, Limits, Range};
 pub use mirror::{mirror_delta, reflect, Mirror};
 pub use skeleton::{Abduction, Bone, Frame, Limb, Skeleton, ROLES};
-pub use solve::{evaluate, PoseState, Posed, Solved, StanceRef, FORMAT};
+pub use solve::{evaluate, evaluate_layered, PoseState, Posed, Solved, StanceRef, FORMAT};
 pub use stance::{apply as apply_stance, EndValues, Ground, Library, LimbValues, Posture, SideValues, Stance, Values};
