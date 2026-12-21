@@ -24,6 +24,7 @@ crates/frg-photofit/
 - src/detect.rs, src/landmark.rs · the decoding and the regions, from MediaPipe's published graph settings
 - src/fit.rs · the calibration on renders it was not tuned on, and what binds it (J-M1); a face fits back to its own render: the per-base calibration (S-formcharacter-005); the marker table; the camera; the pose fit; marker moves; the loop
 - src/lips.rs · the contour and its moves
+- src/gnm.rs · fitting GNM's identity and expression to landmarks (0.17.0)
 - what is not there yet
 
 ## the runtime
@@ -129,6 +130,17 @@ The join with the mouth lane, made on the integration branch with frg-mouth 0.9.
 - logged: v0.12.0 · 2026-12-20
 
 The user (or the landmarks' outer lip ring) traces the lips' outer edge; every point goes onto the plane through the mouth marker facing forward from the head (not the camera, so a turned head still gives frontal proportions), the leftmost and rightmost points are the corners, the trace splits there, and the chain with the higher mean is the upper border. Each border is resampled by arc length. Heights are measured from the corner chord; the cupid's bow depth is the upper border's height a third of the way to each corner minus its height in the middle. Moves: corners to the corners, the upper and lower lip markers vertically to the borders at their own x. On the test photograph (a smile) the contour gives 63 mm width, 1.5 mm upper and 20.6 mm lower height from the raised corner line, bow 1.1 mm, the same on both bodies. The mouth lane's `frg-mouth` makes the lip textures; this gives it, and frg-facesolve, the shape.
+
+## src/gnm.rs
+
+### fitting GNM's identity and expression to landmarks
+- refers-to: src/gnm.rs :: fit_gnm, GnmFitOptions, gnm_landmarks68, gnm_mediapipe; ../frg-gnm
+- kind: decision
+- logged: v0.17.0 · 2026-12-21
+
+On MHR and MPFB2 the photo fit drags frg-facesolve's markers through `MarkerSolve`, identity only. GNM is a linear model with unit-variance coefficients, so it is fitted directly, the classic way for a morphable model: points on GNM's surface (barycentric, like its landmarks) and their pixels; rounds of `fit_pose` (unchanged) and one Gauss-Newton step on the coefficients through the pinhole projection, with a ridge prior that pulls each coefficient toward 0 by its weight in pixels squared (identity 4, expression 8 by default; tried 0.25 to 20 on the synthetic case below: weaker priors fit the pixels better and the shape worse, stronger ones the reverse), over the first 80 head identity components and every expression component. GNM's neck and head joints stay at rest; the head pose carries the head, as `HeadPose` does for the bodies. Correspondences: `gnm_landmarks68` for any 68-point detector (GNM's own head_sparse_68 definitions), `gnm_mediapipe` for frg-photofit's MediaPipe landmarks through `MARKERS` on GNM's own marker vertices (frg-gnm finds them).
+
+Checked on a synthetic photograph, since no labelled photograph with known GNM parameters exists: a sampled identity (female, black, seed 5) with a sampled happy expression at 0.6, turned 20 degrees and pitched 4.6 at 0.85 m before a 30 degree, 1024 pixel camera, its 68 landmarks projected with 0.5 px noise. From the mean face, in 0.6 s: reprojection 8.43 px before, 0.82 px after; pose within 1.4 degrees and 3.6 mm; in the head's own frame the landmarks are 1.41 mm rms from the truth (3.86 mm for the mean face) and the front of the face 1.51 mm rms (3.34 mm). Depth along the camera axis is the weak direction a single view leaves, which is why camera-frame errors stay near 6 mm. Rendered truth, fit and mean face side by side (`/home/claude/shots5/gnm/photofit_truth_fit_mean.png`). Additive (law 7): `fit_face` and the marker path are unchanged; frg-photofit now depends on frg-gnm.
 
 ## what is not there yet
 

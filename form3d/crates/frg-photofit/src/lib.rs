@@ -8,6 +8,7 @@
 mod detect;
 mod fit;
 mod flat;
+mod gnm;
 mod image;
 mod landmark;
 mod lips;
@@ -15,6 +16,7 @@ mod tflite;
 
 pub use detect::{Detection, Detector};
 pub use fit::{fit_face, fit_face_calibrated, fit_pose, marker_moves, marker_points, observed, Calibration, CalibrationUse, Camera, FitOptions, HeadPose, PhotoFit, MARKERS};
+pub use gnm::{fit_gnm, gnm_landmarks68, gnm_mediapipe, GnmFit, GnmFitOptions, GnmPoint};
 pub use image::{Image, Rect};
 pub use landmark::{region_from_detection, region_from_points, Landmarker, Landmarks, POINTS};
 pub use lips::{lip_contour, lip_fit, lip_moves, LipContour};
