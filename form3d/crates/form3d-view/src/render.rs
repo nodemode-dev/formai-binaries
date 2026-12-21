@@ -11,6 +11,7 @@ use crate::mesh::MeshData;
 use crate::ribbon::{RibbonBuffers, RIBBON_STRIDE};
 use crate::pick::{self, Pick};
 use crate::scene::{ObjectId, Scene, Strands, StrandsId};
+use crate::studio::StudioLights;
 use crate::style::Style;
 use crate::surface::WindowSurface;
 use crate::{Error, Result};
@@ -24,7 +25,7 @@ const RIBBONS: &str = include_str!("shaders/ribbons.wgsl");
 const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 const OFFSCREEN: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
 const PICK: wgpu::TextureFormat = wgpu::TextureFormat::Rg32Uint;
-const FRAME_BYTES: u64 = 64 + 17 * 16;
+const FRAME_BYTES: u64 = 64 + 46 * 16;
 const OBJECT_BYTES: u64 = 128 + 8 * 16;
 const LINE_STRIDE: u64 = 28;
 const ROW_ALIGN: u32 = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
@@ -132,6 +133,8 @@ struct Draw {
 /// The renderer: pipelines, GPU copies of the scene's meshes and strands, and the frame targets. One per view.
 pub struct Viewport {
     pub style: Style,
+    /// Studio lights previewed in world space (softboxes, key disks, flags); None draws the style's rig alone.
+    pub studio: Option<StudioLights>,
     samples_wanted: u32,
     object_layout: wgpu::BindGroupLayout,
     look_layout: wgpu::BindGroupLayout,
@@ -403,6 +406,7 @@ impl Viewport {
         };
         Viewport {
             style,
+            studio: None,
             samples_wanted: if options.msaa >= 4 { 4 } else { 1 },
             object_layout,
             look_layout,
@@ -694,17 +698,18 @@ impl Viewport {
             w.extend(0.0)
         };
         let eye = camera.eye();
+        let rig = if self.studio.as_ref().is_some_and(|l| !l.keep_rig && !l.lights.is_empty()) { 0.0 } else { 1.0 };
         let mut b = Bytes::default();
         b.mat4(&view_proj)
             .vec4(eye.extend(1.0))
             .vec4(camera.forward().extend(0.0))
             .vec4(Vec4::new(width as f32, height as f32, if camera.orthographic { 1.0 } else { 0.0 }, if encode { 1.0 } else { 0.0 }))
             .vec4(dir(st.key.direction))
-            .rgb(st.key.color.scaled(st.key.intensity), 0.0)
+            .rgb(st.key.color.scaled(st.key.intensity * rig), 0.0)
             .vec4(dir(st.fill.direction))
-            .rgb(st.fill.color.scaled(st.fill.intensity), 0.0)
+            .rgb(st.fill.color.scaled(st.fill.intensity * rig), 0.0)
             .vec4(dir(st.rim.direction))
-            .rgb(st.rim.color.scaled(st.rim.intensity), 0.0)
+            .rgb(st.rim.color.scaled(st.rim.intensity * rig), 0.0)
             .rgb(st.sky.linear(), st.environment)
             .rgb(st.horizon.linear(), st.exposure)
             .rgb(st.ground.linear(), 0.0)
@@ -715,6 +720,14 @@ impl Viewport {
         let snap = (s.grid_spacing * s.grid_major_every).max(1e-4);
         let center = (camera.target / snap).round() * snap;
         b.vec4(Vec4::new(center.x, center.z, s.grid_opacity, s.grid_major_every));
+        let (lights, flags) = self.studio.as_ref().map(|l| l.rows()).unwrap_or_default();
+        b.vec4(Vec4::new((lights.len() / 4) as f32, (flags.len() / 3) as f32, 0.0, 0.0));
+        for k in 0..16 {
+            b.vec4(lights.get(k).copied().unwrap_or(Vec4::ZERO));
+        }
+        for k in 0..12 {
+            b.vec4(flags.get(k).copied().unwrap_or(Vec4::ZERO));
+        }
         b.pad_to(FRAME_BYTES as usize);
         b.0
     }

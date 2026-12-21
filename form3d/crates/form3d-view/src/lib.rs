@@ -10,6 +10,7 @@ mod pick;
 mod render;
 mod ribbon;
 mod scene;
+mod studio;
 mod style;
 mod surface;
 
@@ -22,6 +23,7 @@ pub use pick::Pick;
 pub use render::{Frame, Viewport, ViewportOptions};
 pub use ribbon::Fibres;
 pub use scene::{Material, Object, ObjectId, Scene, SkinBinding, SkinMethod, Strands, StrandsId};
+pub use studio::{AreaLight, AreaShape, Flag, StudioLights, MAX_AREA_LIGHTS, MAX_FLAGS};
 pub use style::{Light, Studio, Style};
 pub use surface::WindowSurface;
 pub use wgpu;

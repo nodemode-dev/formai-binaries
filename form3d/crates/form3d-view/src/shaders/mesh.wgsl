@@ -107,6 +107,106 @@ fn skin_light(n: vec3<f32>, v: vec3<f32>, l_in: vec3<f32>, radiance: vec3<f32>, 
     return (diff * albedo / PI * (1.0 - fres) + vec3<f32>(spec)) * radiance;
 }
 
+fn flag_shadow(p: vec3<f32>, q: vec3<f32>) -> f32 {
+    let count = i32(frame.area.y);
+    for (var i = 0; i < count; i = i + 1) {
+        let c = frame.flags[i * 3].xyz;
+        let u = frame.flags[i * 3 + 1];
+        let w = frame.flags[i * 3 + 2];
+        let nrm = cross(u.xyz, w.xyz);
+        let d = q - p;
+        let den = dot(d, nrm);
+        if (abs(den) > 1e-6) {
+            let t = dot(c - p, nrm) / den;
+            if (t > 0.0 && t < 1.0) {
+                let h = p + d * t - c;
+                if (abs(dot(h, u.xyz)) < u.w && abs(dot(h, w.xyz)) < w.w) {
+                    return 0.0;
+                }
+            }
+        }
+    }
+    return 1.0;
+}
+
+fn area_light(i: i32, p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, albedo: vec3<f32>, f0: vec3<f32>, a2: f32, skin: bool, k: f32) -> vec3<f32> {
+    let c = frame.lights[i * 4];
+    let u = frame.lights[i * 4 + 1];
+    let w = frame.lights[i * 4 + 2];
+    let radiance = frame.lights[i * 4 + 3].rgb;
+    let ln = cross(u.xyz, w.xyz);
+    let disk = c.w > 0.5;
+    let area = select(4.0 * u.w * w.w, PI * u.w * w.w, disk);
+    var diff = vec3<f32>(0.0);
+    for (var sx = 0; sx < 3; sx = sx + 1) {
+        for (var sy = 0; sy < 3; sy = sy + 1) {
+            let fa = (f32(sx) + 0.5) / 3.0;
+            let fb = (f32(sy) + 0.5) / 3.0;
+            var off = u.xyz * (fa * 2.0 - 1.0) * u.w + w.xyz * (fb * 2.0 - 1.0) * w.w;
+            if (disk) {
+                let r = sqrt(fa);
+                let ang = fb * 6.2831853 + fa * 2.1;
+                off = u.xyz * r * cos(ang) * u.w + w.xyz * r * sin(ang) * w.w;
+            }
+            let s = c.xyz + off;
+            let lv = s - p;
+            let d2 = max(dot(lv, lv), 1e-6);
+            let l = lv / sqrt(d2);
+            let cosl = max(dot(-l, ln), 0.0);
+            let nl = dot(n, l);
+            let g = cosl * (area / 9.0) / d2 * flag_shadow(p, s);
+            if (skin) {
+                diff += max(vec3<f32>(max(nl, 0.0)) + skin_delta(nl, k), vec3<f32>(0.0)) * g;
+            } else {
+                diff += vec3<f32>(max(nl, 0.0) * g);
+            }
+        }
+    }
+    var spec = vec3<f32>(0.0);
+    let r = reflect(-v, n);
+    let rd = dot(r, ln);
+    if (rd < -1e-4) {
+        let t = dot(c.xyz - p, ln) / rd;
+        if (t > 0.0) {
+            let local = p + r * t - c.xyz;
+            var cu = clamp(dot(local, u.xyz), -u.w, u.w);
+            var cv = clamp(dot(local, w.xyz), -w.w, w.w);
+            if (disk) {
+                let len = length(vec2<f32>(cu / u.w, cv / w.w));
+                if (len > 1.0) {
+                    cu = cu / len;
+                    cv = cv / len;
+                }
+            }
+            let sp = c.xyz + u.xyz * cu + w.xyz * cv;
+            let lv = sp - p;
+            let d2 = max(dot(lv, lv), 1e-6);
+            let l = lv / sqrt(d2);
+            let nl = dot(n, l);
+            if (nl > 0.0) {
+                let h = normalize(v + l);
+                let nv = max(dot(n, v), 1e-4);
+                let alpha = sqrt(sqrt(a2));
+                let widened = clamp(alpha + sqrt(area / PI) / (2.0 * sqrt(d2)), 0.0, 1.0);
+                let a2w = max(widened * widened * widened * widened, 1e-6);
+                let f = schlick(f0, max(dot(v, h), 0.0));
+                let cosl = max(dot(-l, ln), 0.0);
+                spec = f * ggx(max(dot(n, h), 0.0), a2w) * smith(nv, nl, a2w) * nl * (a2 / a2w) * area * cosl / d2 * flag_shadow(p, sp);
+            }
+        }
+    }
+    return (diff * albedo / PI + spec) * radiance;
+}
+
+fn area_lights(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, albedo: vec3<f32>, f0: vec3<f32>, a2: f32, skin: bool, k: f32) -> vec3<f32> {
+    var sum = vec3<f32>(0.0);
+    let count = i32(frame.area.x);
+    for (var i = 0; i < count; i = i + 1) {
+        sum += area_light(i, p, n, v, albedo, f0, a2, skin, k);
+    }
+    return sum;
+}
+
 fn eye_uv(d: vec3<f32>) -> vec2<f32> {
     let theta = acos(clamp(d.z, -1.0, 1.0));
     let xy = d.xy;
@@ -190,6 +290,7 @@ fn fs_mesh(in: MeshOut, @builtin(front_facing) front: bool) -> @location(0) vec4
         color = skin_light(n, v, frame.key_dir.xyz, frame.key_col.rgb, base, curvature, f0s, ab * ab, ao * ao, oil);
         color += skin_light(n, v, frame.fill_dir.xyz, frame.fill_col.rgb, base, curvature, f0s, ab * ab, ao * ao, oil);
         color += skin_light(n, v, frame.rim_dir.xyz, frame.rim_col.rgb, base, curvature, f0s, ab * ab, ao * ao, oil);
+        color += area_lights(in.world, n, v, base, vec3<f32>(f0s), ab * ab, true, curvature);
         color += base * in.params.z * 0.25 * pow(1.0 - nv, 4.0) * frame.key_col.rgb;
         let r = reflect(-v, n);
         let rs = object.look0.y;
@@ -198,6 +299,7 @@ fn fs_mesh(in: MeshOut, @builtin(front_facing) front: bool) -> @location(0) vec4
         color = direct(n, v, frame.key_dir.xyz, frame.key_col.rgb, diffuse, f0, a2);
         color += direct(n, v, frame.fill_dir.xyz, frame.fill_col.rgb, diffuse, f0, a2);
         color += direct(n, v, frame.rim_dir.xyz, frame.rim_col.rgb, diffuse, f0, a2);
+        color += area_lights(in.world, n, v, diffuse, f0, a2, false, 0.0);
         if (mode == 2u) {
             let sa = 0.04 * 0.04;
             color += direct(spec_n, v, frame.key_dir.xyz, frame.key_col.rgb, vec3<f32>(0.0), vec3<f32>(0.025), sa * sa);

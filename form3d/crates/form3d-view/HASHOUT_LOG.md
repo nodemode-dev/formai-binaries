@@ -9,6 +9,14 @@ Context log for what form3d 0.14.0 and later add to `crates/form3d-view`. The re
 - the rendering patent check
 - src/ribbon.rs, src/shaders/ribbons.wgsl · hair fibres as camera-facing strips
 - src/render.rs · the toon pass's outlines from frg-toon
+- src/studio.rs, src/shaders/mesh.wgsl · studio light preview: softboxes, key disks, flags
+
+## src/studio.rs, src/shaders/mesh.wgsl · studio light preview: softboxes, key disks, flags
+- refers-to: src/studio.rs :: StudioLights, AreaLight, AreaShape, Flag, rows; src/render.rs :: Viewport::studio, frame_bytes; src/shaders/common.wgsl :: Frame; src/shaders/mesh.wgsl :: area_lights, area_light, flag_shadow
+- kind: decision
+- logged: v0.14.0 · 2026-12-20
+
+Spec 6 lists studio lights (softbox, key disk, flags) among the renderer's parts and the plan gives form3d-view their preview; FormShot renders them for real. `Viewport::studio` (a new public field; `Style` keeps its fields, law 7) holds up to four area lights and four flags in world space, aimed by a target point; the frame uniform carries them as rows after the existing fields (46 rows in all). With area lights and `keep_rig` off, the style's three-light rig is switched off so the setup reads as it will in the render. Diffuse: each light is a fixed 3 by 3 grid of points on its face (a polar grid on a disk), each point's contribution its cosine at the light over the squared distance times its share of the area, tested against every flag by a segment and rectangle intersection, so flags cast soft-edged shadows from large lights; skin shading takes each point through its curvature lookup like the rig's lights. Specular: the point of the light nearest the reflected view ray (clamped to the rectangle or disk) with the lobe widened by the light's size over twice its distance and renormalised (a2 over the widened a2), tested against the flags at that point. A per-pixel jittered grid was tried and rejected: with nine points on a light close to the body the noise covered the whole figure; the fixed grid shows steps only inside flag penumbrae. Rendered on llvmpipe and looked at: an MPFB2 body with skin shading, a grey ball and a floor under the default rig, under a 1.2 by 1.6 m softbox from the front left and a 0.25 m disk rim from behind right (falloff across the floor, soft shading), and with a 1.2 by 1.0 m flag cutting the softbox off the lower body and part of the floor.
 
 ## src/render.rs · the toon pass's outlines from frg-toon
 - refers-to: src/render.rs :: Viewport::outlines, topologies, outline_ribbons, encode; src/look.rs :: ToonShading
