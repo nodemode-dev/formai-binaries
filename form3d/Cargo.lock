@@ -388,6 +388,7 @@ version = "0.16.0"
 dependencies = [
  "frg-body",
  "frg-facesolve",
+ "frg-gnm",
  "glam",
  "serde",
  "serde_json",
