@@ -9,6 +9,10 @@ use crate::sparse::{invert_blocks, pcg, BlockMatrix};
 /// The soft-tissue regions `region` knows, by name.
 pub const REGIONS: [&str; 9] = ["breast_l", "breast_r", "glute_l", "glute_r", "belly", "thigh_l", "thigh_r", "upperarm_l", "upperarm_r"];
 
+/// The largest external load on a skin node, as the share of its tissue depth the node's own stiffness would yield
+/// to under it: a load cannot press the skin through the deep layer.
+pub const LOAD_SHARE: f64 = 1.0;
+
 /// A patch of the body surface that carries soft tissue: mesh vertices and a weight per vertex (1 where the tissue
 /// is deepest, falling to 0 at the patch border).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -271,6 +275,59 @@ impl SoftTissue {
     /// Advances the tissue by `dt` seconds against the body posed at `posed` (metres, the whole mesh) under
     /// `gravity` (metres per second squared).
     pub fn step(&mut self, posed: &[[f32; 3]], dt: f64, gravity: [f64; 3]) -> Step {
+        self.advance(posed, dt, gravity, &[])
+    }
+
+    /// `step` with external loads on the skin: each entry is a body mesh vertex of this region and a force in
+    /// newtons (world), held constant over the step like gravity (it enters the inertial target, y = x + h v +
+    /// h^2 (g + f / m)). The tissue never sees what makes the load: an app computes it (a garment's pressure from
+    /// its own solver, a hand, a strap) and passes it in, one way. Vertices outside the region are ignored.
+    pub fn step_loaded(&mut self, posed: &[[f32; 3]], dt: f64, gravity: [f64; 3], forces: &[(u32, [f64; 3])]) -> Step {
+        let mut load = vec![DVec3::ZERO; self.x.len()];
+        let column: std::collections::BTreeMap<u32, usize> = self.layers.vertices.iter().enumerate().map(|(c, v)| (*v, c)).collect();
+        for (v, f) in forces {
+            if let Some(c) = column.get(v) {
+                let f = DVec3::from(*f);
+                if f.is_finite() {
+                    load[Layers::node(*c, SKIN)] += f;
+                }
+            }
+        }
+        for (c, t) in self.thickness.iter().enumerate() {
+            let i = Layers::node(c, SKIN);
+            let f = load[i];
+            let Some(dir) = f.try_normalize() else { continue };
+            let k = (self.k1.diagonal(i) * dir).dot(dir).max(0.0);
+            let cap = LOAD_SHARE * t * k;
+            if f.length() > cap {
+                load[i] = dir * cap;
+            }
+        }
+        self.advance(posed, dt, gravity, &load)
+    }
+
+    /// Forces (newtons) for `step_loaded` from pressures on the skin (pascals per body mesh vertex of this region,
+    /// positive pressing in): each vertex's share of its skin triangles' area now, along its inward normal.
+    pub fn pressure_forces(&self, pressures: &[(u32, f64)]) -> Vec<(u32, [f64; 3])> {
+        let skin = |c: u32| self.x[Layers::node(c as usize, SKIN)];
+        let mut area_normal = vec![DVec3::ZERO; self.layers.columns()];
+        for t in &self.layers.triangles {
+            let n = (skin(t[1]) - skin(t[0])).cross(skin(t[2]) - skin(t[0])) * 0.5;
+            for c in t {
+                if let Some(a) = area_normal.get_mut(*c as usize) {
+                    *a += n / 3.0;
+                }
+            }
+        }
+        let column: std::collections::BTreeMap<u32, usize> = self.layers.vertices.iter().enumerate().map(|(c, v)| (*v, c)).collect();
+        pressures
+            .iter()
+            .filter(|(_, p)| p.is_finite())
+            .filter_map(|(v, p)| column.get(v).map(|c| (*v, (-area_normal[*c] * *p).to_array())))
+            .collect()
+    }
+
+    fn advance(&mut self, posed: &[[f32; 3]], dt: f64, gravity: [f64; 3], load: &[DVec3]) -> Step {
         let h = dt.clamp(1e-4, 0.1);
         let h2 = h * h;
         let g = DVec3::from(gravity);
@@ -278,7 +335,9 @@ impl SoftTissue {
         let n = self.x.len();
         let start = self.x.clone();
         let free: Vec<bool> = self.held.iter().map(|h| !*h).collect();
-        let y: Vec<DVec3> = (0..n).map(|i| if self.held[i] { target[i] } else { start[i] + self.v[i] * h + g * h2 }).collect();
+        let y: Vec<DVec3> = (0..n)
+            .map(|i| if self.held[i] { target[i] } else { start[i] + self.v[i] * h + (g + load.get(i).copied().unwrap_or(DVec3::ZERO) / self.mass[i].max(1e-12)) * h2 })
+            .collect();
         let mut x: Vec<DVec3> = (0..n).map(|i| if self.held[i] { target[i] } else { start[i] + self.v[i] * h }).collect();
         let mut report = Step::default();
         let mut energy = self.energy(&x, &y, h2);
