@@ -19,4 +19,4 @@ pub use ik::{aim, solve_body, stance, yaw_pitch, Aim, BodyIk, Effector, Stance};
 pub use index::{Entry, Index, Performer, FORMAT as INDEX_FORMAT};
 pub use loops::crossfade;
 pub use map::{NameMap, FORMAT as MAP_FORMAT, SLOTS};
-pub use retarget::{clip_skeleton, retarget, solved, Contacts, Options, Report, Retargeted};
+pub use retarget::{clip_skeleton, retarget, retarget_planted, solved, Contacts, Options, Report, Retargeted};
