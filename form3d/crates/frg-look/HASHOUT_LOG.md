@@ -16,6 +16,7 @@ Living context log for `crates/frg-look`. In-code comments stay near zero; the r
 - src/eye.rs · the schema and what the ranges measure; the iris palette; the polar atlas and its cached bands; sclera vessels; the eye texture
 - src/noise.rs :: bump · fixed for negative arguments
 - src/record.rs · one record for the whole look; bytes and versions; the OpenPBR mapping
+- examples/bake.rs · the looks pack's generator
 - src/lib.rs · one clippy lint allowed
 
 ## the crate as a whole
@@ -272,6 +273,15 @@ Bytes are `F3LOOK`, the format number and the JSON's length as little-endian u32
 - logged: v0.11.0 · 2026-12-20
 
 For FormShot's `material.skin_from_pigment` (FormShot addendum 3.1 item 6 and 4.1): base colour is the pigment output (or the gained albedo), the broad lobe goes to `specular_*` and the oil lobe to `coat_*` with the same IOR (the spec's "clearcoat-like second lobe for oil"; FormShot's coat layers rather than shares a Fresnel, which the addendum accepts), coat weight is the oil weight plus half the T-zone strength, subsurface colour is the dermis-passed part of the reflectance, `subsurface_radius` is the largest channel's mean free path in millimetres and `subsurface_radius_scale` each channel's over it, anisotropy is the forward scatter, and fuzz carries half the peach-fuzz strength in a light tone of the base. Regional variation (oil, wetness, fuzz, pigment per point) is per-texel data the app bakes from `regions`, not part of this uniform mapping. The eye: the cornea shell at IOR 1.376 (spec 6), clear; the sclera's tint, a subsurface radius of ten times the transmission spread in millimetres (0.3 to 2 mm, our mapping), and a specular roughness of 0.18 for the wet surface.
+
+## examples/bake.rs
+
+### the looks pack's generator
+- refers-to: examples/bake.rs; ../../../form3d-looks/looks.json, pack.py
+- kind: decision
+- logged: v0.11.0 · 2026-12-20
+
+The form3d-looks data pack is baked from this crate, and law 4 keeps file I/O out of library code, so the baker is an example (form3d-view's studio example is the precedent): `cargo run -p frg-look --release --example bake -- <looks.json> <out folder>`. It reads the pack's spec, bakes the tiles, sets, masks and tables, and writes PNGs with its own stored-deflate encoder (no image or zlib crate, and the bytes do not depend on a compressor's version) plus JSON with floats rounded or printed in their own shortest f32 form, and `catalogue.json`. It travels in the form3d archive with the crate, so the pack can be rebaked from any form3d version. Two runs here gave byte-identical output (46 files); the pack's HASHOUT_LOG.md has the platform caveat.
 
 ## src/lib.rs
 

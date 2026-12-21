@@ -28,6 +28,10 @@ Masks live on a face chart (between the eyes, x to the subject's left, y up, the
 
 `EyeLook { iris, pupil, cornea, sclera, seed }` is the eye material with spec 4.6's ranges (clamped on use). `palette(u, v)` is the 2D iris palette. `IrisBands::new(seed, pattern, w, h)` caches the iris structure on the polar atlas (crypts, three fibre bands bent round the crypts, furrows, speckles, sectors, the collarette), and `iris_atlas` shades it into albedo and relief without regenerating noise. `sclera_texture` draws branching vessels with a defocused deep layer; `eye_texture` composes the whole eye on a front-hemisphere projection (texture radius 0.5 is 90 degrees off axis, so the cornea size is the limbus radius there).
 
+## The looks pack
+
+`examples/bake.rs` bakes the form3d-looks data pack (skin tiles, pore and line sets, makeup masks, pigment, spectral, curvature and palette tables) from its `looks.json`: `cargo run -p frg-look --release --example bake -- <looks.json> <out folder>`. It is the only code here that writes files.
+
 ## Look records
 
 `LookRecord { skin, eyes, chart, makeup }` serialises to JSON and to bytes (`F3LOOK`, format, length, JSON), refusing a newer format; `openpbr_skin` and `openpbr_eye` map it onto OpenPBR surface fields (base colour from the pigment, the broad lobe on `specular_*`, oil on `coat_*`, subsurface colour, radius and per-channel scale from the mean free path, fuzz) for FormShot.
