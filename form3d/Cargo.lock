@@ -221,6 +221,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "frg-basemesh"
+version = "0.17.0"
+dependencies = [
+ "frg-core",
+ "glam",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "frg-body"
 version = "0.16.0"
 dependencies = [
