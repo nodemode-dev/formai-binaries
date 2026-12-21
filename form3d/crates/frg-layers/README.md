@@ -22,7 +22,7 @@ Length and width scales also report where the joints should move (`Applied::join
 
 ## Crease clearance
 
-`Crease` finds a contact plane between the two sides of the inner thighs and of each armpit in the pose and moves skin that has crossed it, beyond where that skin sat at rest, back to a margin on its own side along the plane's normal. The rest body is left exactly as it is. The patent record for the method is in this crate's `HASHOUT_LOG.md`.
+`Crease` finds a contact plane between the two sides of the inner thighs and of each armpit in the pose and moves skin that has crossed it, beyond where that skin sat at rest, back to a margin on its own side along the plane's normal. The rest body is left exactly as it is. Since 0.15.0 the plane sits half way between the two skins where they overlap most (stations along the bones), nothing moves unless the pose adds overlap beyond the rest body's, each move is capped at half that overlap plus the margin (at most 30 mm), only skin near the other side moves, and each `Contact` reports the overlap in the pose and at rest (`depth_mm`, `rest_depth_mm`, negative for a gap). The patent record for the method is in this crate's `HASHOUT_LOG.md`.
 
 ## Records
 

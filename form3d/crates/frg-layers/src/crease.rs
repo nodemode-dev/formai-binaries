@@ -54,7 +54,9 @@ pub enum Pair {
     ArmpitR,
 }
 
-/// One crease's plane in the pose (metres), how many vertices it moved and the largest move in millimetres.
+/// One crease's plane in the pose (metres), how many vertices it moved and the largest move in millimetres, and
+/// (since 0.15.0) how far the two sides' skin overlaps across the plane in the pose and at rest, in millimetres
+/// (negative is a gap).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Contact {
     pub pair: Pair,
@@ -62,6 +64,8 @@ pub struct Contact {
     pub normal: Vec3,
     pub moved: usize,
     pub largest_mm: f32,
+    pub depth_mm: f32,
+    pub rest_depth_mm: f32,
 }
 
 /// The posed-space moves of crease clearance per mesh vertex (metres) and the planes that made them.
@@ -76,7 +80,13 @@ struct Plane {
     normal: Vec3,
     a: Axis,
     b: Axis,
+    depth: f32,
+    ta: f32,
+    tb: f32,
 }
+
+const ARM_STATION: f32 = 0.9;
+const THIGH_STATION: f32 = 0.8;
 
 fn sides(pair: Pair) -> (&'static [Segment], &'static [Segment]) {
     match pair {
@@ -113,25 +123,45 @@ fn plane(segments: &Segments, axes: &[Option<Axis>; SEGMENTS], positions: &[Vec3
             Axis::new(low.start, top, 0.0)?
         }
     };
-    let (s, t) = a.closest(&b);
-    let (pa, pb) = (a.at(s), b.at(t));
     let fallback = if pair == Pair::ArmpitR { Vec3::NEG_X } else { Vec3::X };
-    let normal = (pa - pb).try_normalize().unwrap_or(fallback);
-    let reach = |set: &[Segment], axis: &Axis, at: f32, from: Vec3, toward: Vec3| {
-        quantile(
-            (0..positions.len())
-                .filter(|v| weight(segments, *v, set) >= 0.5 && (param(axis, positions[*v]) - at).abs() <= NEAR)
-                .map(|v| (positions[v] - from).dot(toward))
-                .collect(),
-            REACH_QUANTILE,
-        )
+    let members = |set: &[Segment], axis: &Axis| -> Vec<(f32, Vec3)> {
+        (0..positions.len()).filter(|v| weight(segments, *v, set) >= 0.5).map(|v| (param(axis, positions[v]), positions[v])).collect()
     };
-    let ra = reach(sa, &a, s, pa, -normal).unwrap_or(0.0).max(0.0);
-    let rb = reach(sb, &b, t, pb, normal).unwrap_or(0.0).max(0.0);
-    let gap = (pa - pb).length();
-    let share = if ra + rb > 0.0 { rb / (ra + rb) } else { 0.5 };
-    Some(Plane { point: pb + normal * (gap * share), normal, a, b })
+    let (ma, mb) = (members(sa, &a), members(sb, &b));
+    let thickness = |m: &[(f32, Vec3)], axis: &Axis| quantile(m.iter().map(|(_, p)| to_axis(axis, *p)).collect(), REACH_QUANTILE).unwrap_or(0.0);
+    let (ta, tb) = (thickness(&ma, &a), thickness(&mb, &b));
+    let top = if pair == Pair::Thighs { THIGH_STATION } else { ARM_STATION };
+    let mut best: Option<Plane> = None;
+    for k in 0..=STATIONS {
+        let s = 0.1 + (top - 0.1) * k as f32 / STATIONS as f32;
+        let pa = a.at(s);
+        let t = param(&b, pa).clamp(0.0, 1.0);
+        let pb = b.at(t);
+        let across = pa - pb - a.dir * (pa - pb).dot(a.dir);
+        let Some(normal) = across.try_normalize().or((pa - pb).try_normalize()) else { continue };
+        let normal = if normal.is_finite() { normal } else { fallback };
+        let surface = |m: &[(f32, Vec3)], at: f32, q: f32| quantile(m.iter().filter(|(u, _)| (u - at).abs() <= NEAR * 0.5).map(|(_, p)| (*p - pb).dot(normal)).collect(), q);
+        let (Some(inner), Some(outer)) = (surface(&ma, s, 1.0 - REACH_QUANTILE), surface(&mb, t, REACH_QUANTILE)) else { continue };
+        let depth = outer - inner;
+        if best.as_ref().is_none_or(|p| depth > p.depth) {
+            best = Some(Plane { point: pb + normal * (0.5 * (inner + outer)), normal, a, b, depth, ta, tb });
+        }
+    }
+    best
 }
+
+/// Distance from a point to an axis segment.
+fn to_axis(axis: &Axis, p: Vec3) -> f32 {
+    p.distance(axis.at(param(axis, p).clamp(0.0, 1.0)))
+}
+
+/// 1 within `limit` of an axis, easing to 0 over `band` beyond it.
+fn near_axis(axis: &Axis, p: Vec3, limit: f32, band: f32) -> f32 {
+    (1.0 - (to_axis(axis, p) - limit) / band.max(1e-6)).clamp(0.0, 1.0)
+}
+
+const STATIONS: usize = 6;
+const REACH_BAND: f32 = 0.02;
 
 fn ramp(x: f32, band: f32) -> f32 {
     if x <= 0.0 {
@@ -187,6 +217,12 @@ impl Crease {
             let (sa, sb) = sides(pair);
             let mut moved = 0usize;
             let mut largest = 0.0f32;
+            let added = now.depth - before.depth.max(0.0);
+            if added <= 0.0 {
+                out.contacts.push(Contact { pair, point: now.point, normal: now.normal, moved, largest_mm: 0.0, depth_mm: now.depth * 1000.0, rest_depth_mm: before.depth * 1000.0 });
+                continue;
+            }
+            let cap = (0.5 * added + margin).min(MARGIN_MM[1] * 0.001);
             for v in 0..n {
                 let (ma, mb) = (weight(&segments, v, sa), weight(&segments, v, sb));
                 if ma <= 0.0 && mb <= 0.0 {
@@ -197,12 +233,12 @@ impl Crease {
                 let s_rest = (rest_p[v] - before.point).dot(before.normal);
                 let mut push = 0.0;
                 if ma > 0.0 {
-                    let w = window(param(&now.b, p), 0.0, 1.0, EDGE);
-                    push += ramp(margin.min(s_rest) - s, band) * ma * w;
+                    let w = window(param(&now.b, p), 0.0, 1.0, EDGE) * near_axis(&now.b, p, now.tb + cap, REACH_BAND);
+                    push += ramp(margin.min(s_rest) - s, band).min(cap) * ma * w;
                 }
                 if mb > 0.0 {
-                    let w = window(param(&now.a, p), 0.0, 1.0, EDGE);
-                    push -= ramp(margin.min(-s_rest) + s, band) * mb * w;
+                    let w = window(param(&now.a, p), 0.0, 1.0, EDGE) * near_axis(&now.a, p, now.ta + cap, REACH_BAND);
+                    push -= ramp(margin.min(-s_rest) + s, band).min(cap) * mb * w;
                 }
                 let d = now.normal * (push * strength);
                 if d != Vec3::ZERO {
@@ -211,7 +247,7 @@ impl Crease {
                     largest = largest.max(d.length());
                 }
             }
-            out.contacts.push(Contact { pair, point: now.point, normal: now.normal, moved, largest_mm: largest * 1000.0 });
+            out.contacts.push(Contact { pair, point: now.point, normal: now.normal, moved, largest_mm: largest * 1000.0, depth_mm: now.depth * 1000.0, rest_depth_mm: before.depth * 1000.0 });
         }
         Ok(out)
     }
