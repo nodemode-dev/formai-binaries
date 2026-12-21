@@ -1,0 +1,231 @@
+{
+  "schema": 1,
+  "library": "form3d-groom",
+  "version": "0.1.0",
+  "tag": "form3d-groom-0.1.0",
+  "asset": "form3d-groom-0.1.0.tar",
+  "url": "https://github.com/nodemode-dev/formai-binaries/releases/download/form3d-groom-0.1.0/form3d-groom-0.1.0.tar",
+  "sha256": "1aab84d9fc4f7658d6bef1cf766fda68c03f9d9fb45d2c7a2a424a305963bdef",
+  "bytes": 102400,
+  "files": {
+    "LICENSE": {
+      "sha256": "09f0164ed17629bd4af182c3d6bc7de6122396332347d95f0e727a6eb7b868c5",
+      "bytes": 11347
+    },
+    "NOTICE.md": {
+      "sha256": "ed5532ecd4bec186b543b1ad684642674f32e92f2ade4fc33d28770d16b0a64f",
+      "bytes": 1106
+    },
+    "README.md": {
+      "sha256": "14835f43514ec9709ab218c6290be08a057f99a563cd0610be52bd2c90f903bf",
+      "bytes": 5746
+    },
+    "brows/angular.fgroom": {
+      "sha256": "f3a0ccbd629b42e87a5799b7aa2b92ddcf84abb4d09396af5d4a8333a219f851",
+      "bytes": 464
+    },
+    "brows/bold.fgroom": {
+      "sha256": "caf62b47c1d775701cffb3e52bc5c9db92014680c7fe97e9fe1b4750c1bb8ebf",
+      "bytes": 428
+    },
+    "brows/bushy.fgroom": {
+      "sha256": "644fff50a3df95e2a69a47af6d7c602bf70eb339154a4339caa5ef34d88f1ac3",
+      "bytes": 428
+    },
+    "brows/feathered.fgroom": {
+      "sha256": "32bf3aede27bd2a156654a808ab115895cf7c054e6f84a28016b7121869891d0",
+      "bytes": 460
+    },
+    "brows/high_arch.fgroom": {
+      "sha256": "c2fa8cdc724123513dffcf1284fa755931d7be74d535358aac8c8a5b4ebe5dc4",
+      "bytes": 428
+    },
+    "brows/natural.fgroom": {
+      "sha256": "d24c784580ce93782fb1381945b7abc9f98ecc4199b3e19622312ed2f43ddfc8",
+      "bytes": 416
+    },
+    "brows/rounded.fgroom": {
+      "sha256": "7672a8db6d634f7d050f0894878fcadc6ab6868f94157673c553eec48ac27551",
+      "bytes": 420
+    },
+    "brows/soft_arch.fgroom": {
+      "sha256": "6527b0729418f1ef6f36771cedaf3590912044a3daa0d9ecd20b22f0db885005",
+      "bytes": 444
+    },
+    "brows/sparse.fgroom": {
+      "sha256": "69700b6e64e6201236684ad282191ef71d841befad206bc829b51fc629d81dcc",
+      "bytes": 408
+    },
+    "brows/straight.fgroom": {
+      "sha256": "d27bdf83371c6f99436ed7f8eedfbcdd1f95306024fc265c9505ed7167e403e4",
+      "bytes": 416
+    },
+    "brows/tapered.fgroom": {
+      "sha256": "a1c9af7a16eb36fc57a0a7d24492593af7d56d7bc132627e20d59d8e21ec19c2",
+      "bytes": 424
+    },
+    "brows/thin.fgroom": {
+      "sha256": "251aaf4c1177b9652c4136bbfd4c8822709c3b8792dae565c0916ed0aef89f1f",
+      "bytes": 392
+    },
+    "groom.json": {
+      "sha256": "300ce0c4afe4eec778dbe7c4d8218f46832de0842db3b78d3b690cbd4faddb37",
+      "bytes": 228
+    },
+    "hair/afro.fgroom": {
+      "sha256": "477551efe9af1edb51dab0e8b1812637cb619b81b6b07aebad5fdc6dd62e1a07",
+      "bytes": 596
+    },
+    "hair/bob_a_line.fgroom": {
+      "sha256": "37f6dc06f12b957ce6ab277bc23f3bc6f9388873c0b7651e76c5071694c55699",
+      "bytes": 620
+    },
+    "hair/bob_blunt.fgroom": {
+      "sha256": "d0f32c82b3fbce7cf80cbe54f4d5614d5417bc98125a3240bb75f34d880528b5",
+      "bytes": 636
+    },
+    "hair/buzz.fgroom": {
+      "sha256": "8d472480baac3ab0c7382629fc09f2d125de658451e376c7d40c59592af4a6c0",
+      "bytes": 504
+    },
+    "hair/crew.fgroom": {
+      "sha256": "5f2b7b0c36c09931054be028fac44229665cbcfd582be8b0cb21669338a2cf55",
+      "bytes": 524
+    },
+    "hair/curly_top_fade.fgroom": {
+      "sha256": "4514b3d656c595a2b367f966ff1e2e172e6ca8df03ad874f7ca5734ad318e5f0",
+      "bytes": 640
+    },
+    "hair/curtain_mid.fgroom": {
+      "sha256": "bbfdc20d4f2bd5445a7565a2fe29621e0ee388fb1f93a2c5a671db813f522028",
+      "bytes": 732
+    },
+    "hair/lob_wavy.fgroom": {
+      "sha256": "c6bb49c9e5bcd5e8304262bebef462e50b516e5cb1f1e7821d5e65b29651519b",
+      "bytes": 664
+    },
+    "hair/locs.fgroom": {
+      "sha256": "b3222b32725f1d8f06d3e9425d639a556894abe7f0a2fa02de72a26631ca534e",
+      "bytes": 560
+    },
+    "hair/long_curls.fgroom": {
+      "sha256": "693a3624d608ec0ce3d56eba3e90366e9395ae495378bc2dd3d0d680b14cd2c3",
+      "bytes": 616
+    },
+    "hair/long_straight.fgroom": {
+      "sha256": "71dedfb9ab9a8ad340c1180b49f624358b3772571e91ba741a4a6919c7c78ba2",
+      "bytes": 584
+    },
+    "hair/long_waves.fgroom": {
+      "sha256": "b3ae0544f408fbf1477d33b3616dc807aa9bbe78e92dc0ca3a706d90448b879f",
+      "bytes": 636
+    },
+    "hair/low_bun.fgroom": {
+      "sha256": "8020c05babebb715b4acce3e6fdfca668981801cfb203002597f4a344a2cc459",
+      "bytes": 524
+    },
+    "hair/mullet.fgroom": {
+      "sha256": "b93039d09c8659ab01b178b8af4d073a0b1c75f6c1693d215bf2f02075cb50a4",
+      "bytes": 600
+    },
+    "hair/pixie.fgroom": {
+      "sha256": "27214f7d2e6c0d4747d494dfc8b6303b03927c69756316fd93cf3f1b78825298",
+      "bytes": 684
+    },
+    "hair/ponytail_high.fgroom": {
+      "sha256": "7a2dc34835ab3927619e7111d392798ccdd5728c3d5cc123fc631dee02379c1b",
+      "bytes": 556
+    },
+    "hair/ponytail_low.fgroom": {
+      "sha256": "ebeffd8eb91537d6216b455b8213aff7a9e3ff6e4f7177a8195aabba4736b00a",
+      "bytes": 508
+    },
+    "hair/shag.fgroom": {
+      "sha256": "67473d451ae4e449f981ff3ff0f062afd9c2625fed62f79d024e93f8577a1684",
+      "bytes": 776
+    },
+    "hair/short_coils.fgroom": {
+      "sha256": "11e174d17bc93c05bde5ead2acef2f8587852efefad538e9a6ce2514c196d3bb",
+      "bytes": 588
+    },
+    "hair/shoulder_straight.fgroom": {
+      "sha256": "1fbaeafbac381f00ae1c6276ad724a379bbd0d3fe5ec2f83b1decd5dd57dcf6b",
+      "bytes": 576
+    },
+    "hair/shoulder_waves.fgroom": {
+      "sha256": "104c72fc40841c702c642eb9b8f0ef2615d4986e5d7d64e8cea9d40271b6bbc5",
+      "bytes": 644
+    },
+    "hair/side_part_taper.fgroom": {
+      "sha256": "6f922d5148f4bdfb66e20edd7afbf39b4f8a72200d6f9ff45d800cc12a019637",
+      "bytes": 620
+    },
+    "hair/slicked_back.fgroom": {
+      "sha256": "f6b1cde29909bc38dd350679e390e4075c1215253d872c7561a884431cdea1a4",
+      "bytes": 532
+    },
+    "hair/textured_crop.fgroom": {
+      "sha256": "d09fe0c27fe4e7b777a8f4fd4b8ef873bf54b524e5aac5e7e6fd2e18a6b249a5",
+      "bytes": 652
+    },
+    "hair/top_knot.fgroom": {
+      "sha256": "15ba0360efbb27800d53df5eda0d5e4d6e0ceb061733609d08dd26741aa4ee7b",
+      "bytes": 536
+    },
+    "hair/undercut.fgroom": {
+      "sha256": "26175989d0417f6de50eb799b30258730d939efc15f0eb565991d18a32d80f03",
+      "bytes": 632
+    },
+    "lashes/curled.fgroom": {
+      "sha256": "950573b1863d70ab1fa3d3475661b2729c843533639579a95ae5b3c8e53429cd",
+      "bytes": 360
+    },
+    "lashes/dramatic.fgroom": {
+      "sha256": "0c75383bb19b52886be82050283d09b663137f89a92f4400e6c9ef608dafa88e",
+      "bytes": 440
+    },
+    "lashes/long.fgroom": {
+      "sha256": "4d2ae66ef02aaeaef57d88277234d346dda1a87e8d6b6d33eec3c6e17db4ce06",
+      "bytes": 356
+    },
+    "lashes/natural.fgroom": {
+      "sha256": "61ea499732af78d368d1bac7b34e342cd4c3103769ea88fa0a5a65468ec45f19",
+      "bytes": 392
+    },
+    "lashes/short.fgroom": {
+      "sha256": "857b10a73ed21e8426816cc583e3a61a12f221dcfdb6c0cbcf1c1cbd7f40c290",
+      "bytes": 332
+    },
+    "lashes/sparse.fgroom": {
+      "sha256": "b4b8646c5769f9f70c3ecb3e0e422b8904ccc3ab8699a13058278008470de7ef",
+      "bytes": 320
+    },
+    "lashes/straight.fgroom": {
+      "sha256": "c201787ec066f7a25f36a5fe952165383d796765eebbb932eb9da73b9bbb63a2",
+      "bytes": 384
+    },
+    "lashes/wispy.fgroom": {
+      "sha256": "349c3a6b0660a2c25ab486b9cdee109facfeb6f7abb8a59ec2d48619bb45ee02",
+      "bytes": 364
+    },
+    "library.json": {
+      "sha256": "48e3e9bce63958442285d4935d16662660ce14a64cc8fd30fceeb60359a9a0f8",
+      "bytes": 9665
+    }
+  },
+  "styles": {
+    "hair": 26,
+    "brow": 12,
+    "lash": 8
+  },
+  "reader": "form3d frg-groom 0.10.0, .fgroom format 1",
+  "licences": {
+    "*": "Apache-2.0 (LICENSE), Copyright 2026 NodeAgentc, Inc.; every style is our own"
+  },
+  "source": {
+    "repository": "nodemode-dev/formai-binaries",
+    "path": "form3d-groom",
+    "commit": "553da49b20beb173ba955f88b711943cd8de5630",
+    "note": "the commit that last changed a packed or source file when the record was written; a commit signed on merge gets a new hash, the sha256 is what binds the archive"
+  }
+}
