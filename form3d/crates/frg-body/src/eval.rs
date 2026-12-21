@@ -2,7 +2,7 @@ use frg_core::{Document, Joint, Mesh, Node, SkinSet, Skeleton, Units};
 use glam::{Mat4, Quat, Vec3};
 use serde::{Deserialize, Serialize};
 
-use crate::pack::{BodyModel, Kind};
+use crate::pack::BodyModel;
 use crate::pose::{self, Local, Pose};
 use crate::shape::{Rest, Shape};
 
@@ -95,7 +95,7 @@ impl BodyModel {
         let mesh = Mesh { name: self.name.clone(), positions: rest.positions[..m].iter().map(|p| p.to_array()).collect(), skin: self.skin_sets(m, |i| i), ..Default::default() };
         let doc = self.document(mesh, &base);
         let mut positions = rest.positions[..m].to_vec();
-        if self.kind == Kind::Mhr && !shape.parameters.is_empty() {
+        if self.transform.is_some() && !shape.parameters.is_empty() {
             let params = self.parameter_vector(&[&shape.parameters]);
             pose::apply_parameters(self, &mut shaped, &params);
             let mats: Vec<Mat4> = shaped.iter().map(matrix).collect();
@@ -163,7 +163,7 @@ impl BodyModel {
 
     fn posed_locals(&self, rest: &Rest, base: &[Local], shape: &Shape, pose: &Pose) -> Result<Vec<Local>, String> {
         let mut locals = base.to_vec();
-        if self.kind == Kind::Mhr {
+        if self.transform.is_some() {
             for name in pose.parameters.keys() {
                 if !self.parameters.iter().any(|p| p == name) {
                     return Err(format!("{} has no parameter {name}", self.name));
@@ -208,15 +208,57 @@ impl BodyModel {
         Ok(self.standing(shape, &rest).positions)
     }
 
+    /// The standing rest body as a `Rest`: the mesh vertices of `rest_standing` and the joints where its
+    /// proportion channels put them (the model's own units, before the height pin).
+    pub fn rest_frame(&self, shape: &Shape) -> Result<Rest, String> {
+        self.check(shape)?;
+        let rest = self.rest(shape);
+        let s = self.standing(shape, &rest);
+        let joints = pose::world(self, &s.shaped).iter().map(|f| f.p).collect();
+        Ok(Rest { positions: s.positions, joints, coefficients: rest.coefficients })
+    }
+
+    /// How much wider than the default body of this model the shaped body is where the arms and thighs hang:
+    /// the torso's half-width over the shoulder joints' half-spacing, and the thigh's mean radius over the hip
+    /// joints' half-spacing, each divided by the default body's (1 is the default, above 1 the limbs need more
+    /// abduction to clear the body).
+    pub fn clearance(&self, shape: &Shape) -> Result<[f32; 2], String> {
+        let (arm, leg) = pose::widths(self, &self.rest_frame(shape)?);
+        Ok([arm / self.width_default.0, leg / self.width_default.1])
+    }
+
     /// `evaluate` with extra rest-space offsets per mesh vertex (the model's own units, before the height pin),
     /// added after the shape and before the correctives and skinning, the way a face layer from frg-facesolve
     /// is posed with the body. Offsets do not move the skeleton or the height pin; missing entries add nothing.
     pub fn evaluate_with(&self, shape: &Shape, pose: &Pose, opts: &Options, offsets: &[Vec3]) -> Result<Evaluated, String> {
+        self.evaluate_moved(shape, pose, opts, offsets, None)
+    }
+
+    /// `evaluate` with rest-space offsets per mesh vertex and per joint (the model's own units, before the
+    /// height pin), as an edit layer that changes proportions gives them (frg-layers' `Applied::joints`): both
+    /// are added to the shaped rest body before the skeleton is built, so the joints move with the layer, the
+    /// skinning bends about the moved joints and the height pin measures the layered body. Missing entries add
+    /// nothing; with no offsets it equals `evaluate`.
+    pub fn evaluate_layered(&self, shape: &Shape, pose: &Pose, opts: &Options, offsets: &[Vec3], joints: &[Vec3]) -> Result<Evaluated, String> {
+        self.evaluate_moved(shape, pose, opts, offsets, Some(joints))
+    }
+
+    fn evaluate_moved(&self, shape: &Shape, pose: &Pose, opts: &Options, offsets: &[Vec3], joints: Option<&[Vec3]>) -> Result<Evaluated, String> {
         self.check(shape)?;
-        let rest = self.rest(shape);
+        let mut rest = self.rest(shape);
+        if let Some(moved) = joints {
+            for (p, x) in rest.positions.iter_mut().zip(offsets) {
+                *p += *x;
+            }
+            for (p, x) in rest.joints.iter_mut().zip(moved) {
+                *p += *x;
+            }
+        }
         let Standing { base, mut doc, positions: standing, .. } = self.standing(shape, &rest);
-        for (p, x) in doc.meshes[0].positions.iter_mut().zip(offsets) {
-            *p = (Vec3::from(*p) + *x).to_array();
+        if joints.is_none() {
+            for (p, x) in doc.meshes[0].positions.iter_mut().zip(offsets) {
+                *p = (Vec3::from(*p) + *x).to_array();
+            }
         }
         let posed = self.posed_locals(&rest, &base, shape, pose)?;
         let (floor, extent, scale) = self.scale_for(&standing, opts)?;

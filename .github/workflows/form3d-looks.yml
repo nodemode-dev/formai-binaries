@@ -1,0 +1,94 @@
+name: form3d-looks
+
+# form3d-looks, the look data form3d's frg-look bakes. On a pull request that
+# touches it or its generator: install the toolchain form3d names, bake
+# looks.json with frg-look's bake example and pack it, and check that the
+# result is the archive the committed record names. On a tag
+# form3d-looks-<version>: the same check, then pack and publish the release
+# with the archive, the record and SHA256SUMS. A published release is never
+# replaced: a tag whose release exists fails here.
+on:
+  pull_request:
+    paths:
+      - form3d-looks/**
+      - form3d/crates/frg-look/**
+      - .github/workflows/form3d-looks.yml
+  push:
+    tags: ['form3d-looks-*']
+
+concurrency:
+  group: form3d-looks-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - name: Install the toolchain rust-toolchain.toml names
+        working-directory: form3d
+        run: rustup toolchain install
+      - name: The record matches a fresh bake and pack
+        run: python3 form3d-looks/pack.py --check
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/form3d-looks-')
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - name: Install the toolchain rust-toolchain.toml names
+        working-directory: form3d
+        run: rustup toolchain install
+      - name: The tag names the version in looks.json
+        run: |
+          version=$(python3 -c 'import json; print(json.load(open("form3d-looks/looks.json"))["version"])')
+          if [ "$TAG" != "form3d-looks-$version" ]; then
+            echo "::error title=Wrong tag::$TAG does not match form3d-looks/looks.json version $version"
+            exit 1
+          fi
+      - name: Refuse a release that exists
+        run: |
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error title=Already published::$TAG is published and is never replaced; new data needs a new version"
+            exit 1
+          fi
+      - name: Pack, and compare with the committed record
+        run: |
+          python3 form3d-looks/pack.py --check
+          python3 form3d-looks/pack.py --out "$RUNNER_TEMP/release"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: form3d-looks-release
+          path: |
+            ${{ runner.temp }}/release/*.tar
+            ${{ runner.temp }}/release/*.json
+            ${{ runner.temp }}/release/SHA256SUMS
+            ${{ runner.temp }}/release/RELEASE_NOTES.md
+          if-no-files-found: error
+      - name: Publish
+        run: |
+          find "$RUNNER_TEMP/release" -maxdepth 1 -type f ! -name RELEASE_NOTES.md -print0 | xargs -0 \
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --verify-tag \
+              --title "form3d-looks ${TAG#form3d-looks-} for the Form apps" --notes-file "$RUNNER_TEMP/release/RELEASE_NOTES.md"
+          echo "::notice title=Published::$TAG with its archive, record and SHA256SUMS"

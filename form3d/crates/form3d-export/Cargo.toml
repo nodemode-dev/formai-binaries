@@ -1,0 +1,22 @@
+[package]
+name = "form3d-export"
+version = "0.14.0"
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+frg-body.workspace = true
+frg-core.workspace = true
+frg-groom.workspace = true
+frg-look.workspace = true
+frg-measure.workspace = true
+frg-motion.workspace = true
+frg-mouth.workspace = true
+frg-pose.workspace = true
+frg-weights.workspace = true
+glam.workspace = true
+serde.workspace = true
+serde_json.workspace = true

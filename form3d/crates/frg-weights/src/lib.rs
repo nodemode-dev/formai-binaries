@@ -1,14 +1,27 @@
 mod dq;
 mod edit;
+mod garment;
 mod infl;
 mod layers;
 mod ops;
+mod reduce;
+mod shaped;
 mod sparse;
 mod sym;
 mod topo;
 mod uvisl;
 mod wfile;
 mod xfer;
+
+pub mod shape {
+    pub use crate::shaped::{FitOptions, FitReport, ShapeInfluence, ShapeWeights, FORMAT, MAGIC, MAX_INFLUENCES};
+}
+
+pub mod four {
+    pub use crate::reduce::{error_of, reduce, reduce_vertex, sample_poses, ReduceOptions, Reduced};
+}
+
+pub use garment::{transfer_garment, GarmentOptions, GarmentReport};
 
 pub mod blend {
     pub use crate::dq::{edit, Dab, Op};

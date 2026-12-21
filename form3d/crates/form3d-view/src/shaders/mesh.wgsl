@@ -6,25 +6,37 @@ struct Object {
     emissive: vec4<f32>,
     highlight: vec4<f32>,
     pick: vec4<u32>,
+    look0: vec4<f32>,
+    look1: vec4<f32>,
+    look2: vec4<f32>,
 };
 
 @group(1) @binding(0) var<uniform> object: Object;
+@group(2) @binding(0) var look_lut: texture_2d<f32>;
+@group(2) @binding(1) var look_tex: texture_2d<f32>;
+@group(2) @binding(2) var look_sampler: sampler;
 
 struct MeshOut {
     @builtin(position) clip: vec4<f32>,
     @location(0) world: vec3<f32>,
     @location(1) normal: vec3<f32>,
     @location(2) uv: vec2<f32>,
+    @location(3) color: vec4<f32>,
+    @location(4) params: vec4<f32>,
+    @location(5) local: vec3<f32>,
 };
 
 @vertex
-fn vs_mesh(@location(0) p: vec3<f32>, @location(1) n: vec3<f32>, @location(2) uv: vec2<f32>) -> MeshOut {
+fn vs_mesh(@location(0) p: vec3<f32>, @location(1) n: vec3<f32>, @location(2) uv: vec2<f32>, @location(3) color: vec4<f32>, @location(4) params: vec4<f32>) -> MeshOut {
     var out: MeshOut;
     let w = object.model * vec4<f32>(p, 1.0);
     out.clip = frame.view_proj * w;
     out.world = w.xyz;
     out.normal = (object.normal * vec4<f32>(n, 0.0)).xyz;
     out.uv = uv;
+    out.color = color;
+    out.params = params;
+    out.local = p;
     return out;
 }
 
@@ -73,33 +85,230 @@ fn checker(uv: vec2<f32>) -> f32 {
     return fract((c.x + c.y) * 0.5) * 2.0;
 }
 
+fn skin_delta(nl: f32, k: f32) -> vec3<f32> {
+    let uv = vec2<f32>(clamp(nl * 0.5 + 0.5, 0.0, 1.0), clamp(k / max(object.look1.x, 1e-4), 0.0, 1.0));
+    let s = textureSampleLevel(look_lut, look_sampler, uv, 0.0).rgb;
+    return (s - vec3<f32>(0.5)) * 2.0 * object.look1.y;
+}
+
+fn skin_light(n: vec3<f32>, v: vec3<f32>, l_in: vec3<f32>, radiance: vec3<f32>, albedo: vec3<f32>, k: f32, f0: f32, a2b: f32, a2o: f32, oil: f32) -> vec3<f32> {
+    let l = normalize(l_in);
+    let nl = dot(n, l);
+    let diff = max(vec3<f32>(max(nl, 0.0)) + skin_delta(nl, k), vec3<f32>(0.0));
+    var spec = 0.0;
+    var fres = f0;
+    if (nl > 0.0) {
+        let h = normalize(v + l);
+        let nv = max(dot(n, v), 1e-4);
+        let nh = max(dot(n, h), 0.0);
+        fres = f0 + (1.0 - f0) * pow(1.0 - max(dot(v, h), 0.0), 5.0);
+        spec = fres * (ggx(nh, a2b) * smith(nv, nl, a2b) + oil * ggx(nh, a2o) * smith(nv, nl, a2o)) * nl;
+    }
+    return (diff * albedo / PI * (1.0 - fres) + vec3<f32>(spec)) * radiance;
+}
+
+fn flag_shadow(p: vec3<f32>, q: vec3<f32>) -> f32 {
+    let count = i32(frame.area.y);
+    for (var i = 0; i < count; i = i + 1) {
+        let c = frame.flags[i * 3].xyz;
+        let u = frame.flags[i * 3 + 1];
+        let w = frame.flags[i * 3 + 2];
+        let nrm = cross(u.xyz, w.xyz);
+        let d = q - p;
+        let den = dot(d, nrm);
+        if (abs(den) > 1e-6) {
+            let t = dot(c - p, nrm) / den;
+            if (t > 0.0 && t < 1.0) {
+                let h = p + d * t - c;
+                if (abs(dot(h, u.xyz)) < u.w && abs(dot(h, w.xyz)) < w.w) {
+                    return 0.0;
+                }
+            }
+        }
+    }
+    return 1.0;
+}
+
+fn area_light(i: i32, p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, albedo: vec3<f32>, f0: vec3<f32>, a2: f32, skin: bool, k: f32) -> vec3<f32> {
+    let c = frame.lights[i * 4];
+    let u = frame.lights[i * 4 + 1];
+    let w = frame.lights[i * 4 + 2];
+    let radiance = frame.lights[i * 4 + 3].rgb;
+    let ln = cross(u.xyz, w.xyz);
+    let disk = c.w > 0.5;
+    let area = select(4.0 * u.w * w.w, PI * u.w * w.w, disk);
+    var diff = vec3<f32>(0.0);
+    for (var sx = 0; sx < 3; sx = sx + 1) {
+        for (var sy = 0; sy < 3; sy = sy + 1) {
+            let fa = (f32(sx) + 0.5) / 3.0;
+            let fb = (f32(sy) + 0.5) / 3.0;
+            var off = u.xyz * (fa * 2.0 - 1.0) * u.w + w.xyz * (fb * 2.0 - 1.0) * w.w;
+            if (disk) {
+                let r = sqrt(fa);
+                let ang = fb * 6.2831853 + fa * 2.1;
+                off = u.xyz * r * cos(ang) * u.w + w.xyz * r * sin(ang) * w.w;
+            }
+            let s = c.xyz + off;
+            let lv = s - p;
+            let d2 = max(dot(lv, lv), 1e-6);
+            let l = lv / sqrt(d2);
+            let cosl = max(dot(-l, ln), 0.0);
+            let nl = dot(n, l);
+            let g = cosl * (area / 9.0) / d2 * flag_shadow(p, s);
+            if (skin) {
+                diff += max(vec3<f32>(max(nl, 0.0)) + skin_delta(nl, k), vec3<f32>(0.0)) * g;
+            } else {
+                diff += vec3<f32>(max(nl, 0.0) * g);
+            }
+        }
+    }
+    var spec = vec3<f32>(0.0);
+    let r = reflect(-v, n);
+    let rd = dot(r, ln);
+    if (rd < -1e-4) {
+        let t = dot(c.xyz - p, ln) / rd;
+        if (t > 0.0) {
+            let local = p + r * t - c.xyz;
+            var cu = clamp(dot(local, u.xyz), -u.w, u.w);
+            var cv = clamp(dot(local, w.xyz), -w.w, w.w);
+            if (disk) {
+                let len = length(vec2<f32>(cu / u.w, cv / w.w));
+                if (len > 1.0) {
+                    cu = cu / len;
+                    cv = cv / len;
+                }
+            }
+            let sp = c.xyz + u.xyz * cu + w.xyz * cv;
+            let lv = sp - p;
+            let d2 = max(dot(lv, lv), 1e-6);
+            let l = lv / sqrt(d2);
+            let nl = dot(n, l);
+            if (nl > 0.0) {
+                let h = normalize(v + l);
+                let nv = max(dot(n, v), 1e-4);
+                let alpha = sqrt(sqrt(a2));
+                let widened = clamp(alpha + sqrt(area / PI) / (2.0 * sqrt(d2)), 0.0, 1.0);
+                let a2w = max(widened * widened * widened * widened, 1e-6);
+                let f = schlick(f0, max(dot(v, h), 0.0));
+                let cosl = max(dot(-l, ln), 0.0);
+                spec = f * ggx(max(dot(n, h), 0.0), a2w) * smith(nv, nl, a2w) * nl * (a2 / a2w) * area * cosl / d2 * flag_shadow(p, sp);
+            }
+        }
+    }
+    return (diff * albedo / PI + spec) * radiance;
+}
+
+fn area_lights(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, albedo: vec3<f32>, f0: vec3<f32>, a2: f32, skin: bool, k: f32) -> vec3<f32> {
+    var sum = vec3<f32>(0.0);
+    let count = i32(frame.area.x);
+    for (var i = 0; i < count; i = i + 1) {
+        sum += area_light(i, p, n, v, albedo, f0, a2, skin, k);
+    }
+    return sum;
+}
+
+fn eye_uv(d: vec3<f32>) -> vec2<f32> {
+    let theta = acos(clamp(d.z, -1.0, 1.0));
+    let xy = d.xy;
+    let len = length(xy);
+    if (len < 1e-6) {
+        return vec2<f32>(0.5, 0.5);
+    }
+    return vec2<f32>(0.5, 0.5) + vec2<f32>(xy.x, -xy.y) / len * min(theta / PI, 0.5);
+}
+
 @fragment
 fn fs_mesh(in: MeshOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     var n = normalize(in.normal);
     if (!front) {
         n = -n;
     }
+    let curvature = length(fwidth(in.normal)) / max(length(fwidth(in.world)), 1e-7) * 0.001;
+    let mode = object.pick.y;
     let v = view_dir(in.world);
-    var base = object.base.rgb;
+    var base = object.base.rgb * in.color.rgb;
     let check = object.surface.w;
     if (check > 0.0) {
         base = base * mix(1.0, mix(0.35, 1.0, checker(in.uv)), check);
     }
     let metallic = clamp(object.base.w, 0.0, 1.0);
-    let roughness = clamp(object.surface.x, 0.045, 1.0);
+    var roughness = clamp(object.surface.x, 0.045, 1.0);
+    var reflectance = object.surface.y;
+    var spec_n = n;
+    if (mode == 2u) {
+        let radius = max(object.look0.x, 1e-6);
+        let limbus = object.look0.y;
+        let inv = transpose(mat3x3<f32>(object.normal[0].xyz, object.normal[1].xyz, object.normal[2].xyz));
+        let d = normalize(in.local / radius);
+        let vl = normalize(inv * v);
+        var albedo = textureSampleLevel(look_tex, look_sampler, eye_uv(d), 0.0).rgb;
+        let r_uv = acos(clamp(d.z, -1.0, 1.0)) / PI;
+        let inside = 1.0 - smoothstep(limbus * 0.92, limbus * 1.08, r_uv);
+        if (inside > 0.0) {
+            let nc = normalize(d + vec3<f32>(0.0, 0.0, object.look1.x));
+            let t = refract(-vl, nc, 1.0 / max(object.look0.z, 1.0));
+            let plane = cos(limbus * PI) - object.look0.w;
+            let s = (plane - d.z) / min(t.z, -1e-3);
+            let h = d + t * max(s, 0.0);
+            let rho = min(length(h.xy), sin(limbus * PI));
+            let dir = select(vec2<f32>(0.0, 0.0), h.xy / max(length(h.xy), 1e-6), length(h.xy) > 1e-6);
+            let uv2 = vec2<f32>(0.5, 0.5) + vec2<f32>(dir.x, -dir.y) * asin(rho) / PI;
+            let iris = textureSampleLevel(look_tex, look_sampler, uv2, 0.0).rgb;
+            albedo = mix(albedo, iris, inside);
+            spec_n = normalize((object.normal * vec4<f32>(nc, 0.0)).xyz);
+        }
+        base = albedo;
+        roughness = mix(0.25, 0.04, inside);
+        reflectance = 0.45;
+    }
     let a = roughness * roughness;
     let a2 = a * a;
-    let reflectance = object.surface.y;
     let f0 = mix(vec3<f32>(0.16 * reflectance * reflectance), base, metallic);
     let diffuse = base * (1.0 - metallic);
-    var color = direct(n, v, frame.key_dir.xyz, frame.key_col.rgb, diffuse, f0, a2);
-    color += direct(n, v, frame.fill_dir.xyz, frame.fill_col.rgb, diffuse, f0, a2);
-    color += direct(n, v, frame.rim_dir.xyz, frame.rim_col.rgb, diffuse, f0, a2);
+    var color = vec3<f32>(0.0);
     let nv = max(dot(n, v), 1e-4);
-    let irradiance = environment(n);
-    let r = reflect(-v, n);
-    let prefiltered = mix(environment(r), irradiance, a);
-    color += (diffuse * irradiance + prefiltered * env_brdf(f0, roughness, nv)) * frame.sky.w;
+    if (mode == 3u) {
+        let t = dot(n, normalize(frame.key_dir.xyz)) * 0.5 + 0.5;
+        let bands = max(object.look0.x, 1.0);
+        let q = clamp(floor(t * bands) / max(bands - 1.0, 1.0), 0.0, 1.0);
+        var toon = mix(object.look1.rgb * base, base, q);
+        toon += base * object.look0.y * smoothstep(0.62, 0.78, 1.0 - nv);
+        var shown_t = clamp(toon, vec3<f32>(0.0), vec3<f32>(1.0));
+        let lit_t = object.highlight.w;
+        if (lit_t > 0.0) {
+            shown_t = mix(shown_t, object.highlight.rgb, clamp(lit_t * 0.3, 0.0, 1.0));
+        }
+        return vec4<f32>(present(shown_t), 1.0);
+    }
+    if (mode == 1u) {
+        let ior = object.look0.x;
+        let f0s = pow((ior - 1.0) / (ior + 1.0), 2.0);
+        let ab = object.look0.y * object.look0.y;
+        let wet = in.params.y;
+        let ao = mix(object.look0.z, 0.08, wet) * mix(object.look0.z, 0.08, wet);
+        let oil = clamp(object.look0.w + in.params.x + wet, 0.0, 1.0) * 0.5;
+        color = skin_light(n, v, frame.key_dir.xyz, frame.key_col.rgb, base, curvature, f0s, ab * ab, ao * ao, oil);
+        color += skin_light(n, v, frame.fill_dir.xyz, frame.fill_col.rgb, base, curvature, f0s, ab * ab, ao * ao, oil);
+        color += skin_light(n, v, frame.rim_dir.xyz, frame.rim_col.rgb, base, curvature, f0s, ab * ab, ao * ao, oil);
+        color += area_lights(in.world, n, v, base, vec3<f32>(f0s), ab * ab, true, curvature);
+        color += base * in.params.z * 0.25 * pow(1.0 - nv, 4.0) * frame.key_col.rgb;
+        let r = reflect(-v, n);
+        let rs = object.look0.y;
+        color += (base * environment(n) + mix(environment(r), environment(n), rs * rs) * env_brdf(vec3<f32>(f0s), rs, nv)) * frame.sky.w;
+    } else {
+        color = direct(n, v, frame.key_dir.xyz, frame.key_col.rgb, diffuse, f0, a2);
+        color += direct(n, v, frame.fill_dir.xyz, frame.fill_col.rgb, diffuse, f0, a2);
+        color += direct(n, v, frame.rim_dir.xyz, frame.rim_col.rgb, diffuse, f0, a2);
+        color += area_lights(in.world, n, v, diffuse, f0, a2, false, 0.0);
+        if (mode == 2u) {
+            let sa = 0.04 * 0.04;
+            color += direct(spec_n, v, frame.key_dir.xyz, frame.key_col.rgb, vec3<f32>(0.0), vec3<f32>(0.025), sa * sa);
+        }
+        let irradiance = environment(n);
+        let r = reflect(-v, spec_n);
+        let prefiltered = mix(environment(r), irradiance, a);
+        color += (diffuse * irradiance + prefiltered * env_brdf(f0, roughness, nv)) * frame.sky.w;
+    }
     color += object.emissive.rgb;
     var shown = tonemap(color);
     let lit = object.highlight.w;

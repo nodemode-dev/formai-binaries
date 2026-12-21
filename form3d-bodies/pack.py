@@ -47,7 +47,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
 FOLDER = "form3d-bodies"
-TEXT = ("README.md", "NOTICE.md", "LICENSE", "bodies.json")
+TEXT = ("README.md", "NOTICE.md", "LICENSE", "bodies.json", "sliders.json")
 RELEASES = "https://github.com/nodemode-dev/formai-binaries/releases/download"
 CHECKED = ("version", "asset", "sha256", "files")
 
@@ -77,12 +77,12 @@ def sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def fetch(url: str, want: str, cache: Path, local: Path | None) -> Path:
+def fetch(url: str, want: str | None, cache: Path, local: Path | None) -> Path:
     cache.parent.mkdir(parents=True, exist_ok=True)
-    if cache.is_file() and sha(cache.read_bytes()) == want:
+    if cache.is_file() and (want is None or sha(cache.read_bytes()) == want):
         return cache
     if local is not None and local.is_file():
-        if sha(local.read_bytes()) != want:
+        if want is not None and sha(local.read_bytes()) != want:
             raise SystemExit(f"{local}: its SHA-256 is not the one bodies.json names")
         shutil.copyfile(local, cache)
         return cache
@@ -91,7 +91,7 @@ def fetch(url: str, want: str, cache: Path, local: Path | None) -> Path:
     with urllib.request.urlopen(url, timeout=120) as response, open(part, "wb") as out:
         shutil.copyfileobj(response, out, 1 << 20)
     got = sha(part.read_bytes())
-    if got != want:
+    if want is not None and got != want:
         part.unlink()
         raise SystemExit(f"{url}: SHA-256 {got}, bodies.json names {want}; nothing is packed")
     part.replace(cache)
@@ -109,11 +109,21 @@ def sources(spec: dict, cache: Path, local_mhr: Path | None, local_mpfb2: Path |
     m = spec["mpfb2"]
     root = cache / "mpfb2" / m["commit"]
     wanted = {m["prefix"] + rel: digest for rel, digest in m["files"].items()}
+    pinned = m.get("pinned", {"count": 0, "sha256": sha(b"")})
+    grouped = sorted(set(convert.mpfb2_files()) - set(wanted))
     wanted[m["licence_file"]["path"]] = m["licence_file"]["sha256"]
-    if sorted(set(wanted) - {m["licence_file"]["path"]}) != convert.mpfb2_files():
+    if len(grouped) != pinned["count"] or sorted(set(wanted) - {m["licence_file"]["path"]} | set(grouped)) != convert.mpfb2_files():
         raise SystemExit("bodies.json does not list exactly the MPFB2 files convert.py reads")
     for rel, digest in sorted(wanted.items()):
         fetch(m["raw"] + rel, digest, root / rel, local_mpfb2 / rel if local_mpfb2 else None)
+    lines = []
+    for rel in grouped:
+        path = fetch(m["raw"] + rel, None, root / rel, local_mpfb2 / rel if local_mpfb2 else None)
+        lines.append(f"{rel}  {sha(path.read_bytes())}\n")
+    if sha("".join(lines).encode("utf-8")) != pinned["sha256"]:
+        for rel in grouped:
+            (root / rel).unlink(missing_ok=True)
+        raise SystemExit(f"the {len(grouped)} MPFB2 files bodies.json pins by digest do not match it; nothing is packed (their copies in the cache were removed)")
     return mhr, root
 
 
@@ -167,6 +177,16 @@ def summary(data: bytes) -> dict:
         "joints": len(info["joints"]), "components": groups, "controls": len(info["controls"]), "parameters": len(info["parameters"]),
         "correctives": bool(info.get("correctives")), "licence": info["source"]["licence"],
     }
+
+
+def sliders(data: bytes) -> dict:
+    table = json.loads(data)
+    if table.get("format") != 1 or len({s["id"] for s in table["sliders"]}) != len(table["sliders"]):
+        raise SystemExit("sliders.json is not a format 1 slider table with unique ids")
+    age = next((s for s in table["sliders"] if s["id"] == "age"), None)
+    if age is not None and age["min"] < 18:
+        raise SystemExit("sliders.json lets the age go below 18 years")
+    return {"format": table["format"], "version": table["version"], "sliders": [s["id"] for s in table["sliders"]], "rows": len(table["rows"]), "limits": len(table.get("limits", []))}
 
 
 def source_commit(ref: str) -> str:
@@ -234,12 +254,13 @@ def main() -> int:
         "bytes": len(archive),
         "files": {name: {"sha256": sha(data), "bytes": len(data)} for name, data in sorted(files.items())},
         "bodies": bodies,
-        "reader": "form3d frg-body, F3BODY format " + str(convert.FORMAT),
+        "reader": "form3d frg-body, F3BODY format " + str(convert.FORMAT) + "; sliders.json through frg-body's SliderTable (form3d 0.5.0 or later)",
         "sources": {
             "mhr": {k: spec["mhr"][k] for k in ("name", "repository", "release", "commit", "licence")} | {"files": {n: {"url": r["url"], "sha256": r["sha256"]} for n, r in spec["mhr"]["files"].items() if n in mhr}},
-            "mpfb2": {k: spec["mpfb2"][k] for k in ("name", "repository", "commit", "licence")} | {"files": len(spec["mpfb2"]["files"])},
+            "mpfb2": {k: spec["mpfb2"][k] for k in ("name", "repository", "commit", "licence")} | {"files": len(spec["mpfb2"]["files"]) + spec["mpfb2"].get("pinned", {}).get("count", 0), "pinned": spec["mpfb2"].get("pinned")},
         },
-        "licences": {"bodies/mhr-*.f3body": "Apache-2.0, NOTICE.md and licences/MHR-LICENSE.txt", "bodies/mpfb2.f3body": "CC0-1.0, licences/MPFB2-LICENSE.ASSETS.md", "README.md, NOTICE.md, bodies.json": "Apache-2.0 (LICENSE), Copyright 2026 NodeAgentc, Inc."},
+        "sliders": sliders(files["sliders.json"]),
+        "licences": {"bodies/mhr-*.f3body": "Apache-2.0, NOTICE.md and licences/MHR-LICENSE.txt", "bodies/mpfb2.f3body": "CC0-1.0, licences/MPFB2-LICENSE.ASSETS.md", "README.md, NOTICE.md, bodies.json, sliders.json": "Apache-2.0 (LICENSE), Copyright 2026 NodeAgentc, Inc."},
         "source": {
             "repository": "nodemode-dev/formai-binaries",
             "path": FOLDER,

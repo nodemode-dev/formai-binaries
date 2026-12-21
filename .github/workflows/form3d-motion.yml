@@ -1,0 +1,93 @@
+name: form3d-motion
+
+# form3d-motion, the motion library form3d's frg-motion reads. On a pull request
+# that touches it: check what the committed text decides (formats, the pinned
+# licence copy, the text files against the record). The archive is built from an
+# intermediate no workflow can fetch, so a release goes through a draft: the
+# archive is uploaded to a draft release named by the tag, and on the tag
+# form3d-motion-<version> this workflow checks that archive against the committed
+# record file by file, adds the record, SHA256SUMS and the notes, and publishes it.
+# A published release is never replaced: a tag whose release is published fails.
+on:
+  pull_request:
+    paths:
+      - form3d-motion/**
+      - .github/workflows/form3d-motion.yml
+  push:
+    tags: ['form3d-motion-*']
+
+concurrency:
+  group: form3d-motion-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - name: The committed text matches the record
+        run: python3 form3d-motion/pack.py --check --text-only
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/form3d-motion-')
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - name: The tag names the version in motion.json
+        run: |
+          version=$(python3 -c 'import json; print(json.load(open("form3d-motion/motion.json"))["version"])')
+          if [ "$TAG" != "form3d-motion-$version" ]; then
+            echo "::error title=Wrong tag::$TAG does not match form3d-motion/motion.json version $version"
+            exit 1
+          fi
+      - name: Refuse a release that is published, and find the draft
+        run: |
+          draft=$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null || echo missing)
+          if [ "$draft" = "false" ]; then
+            echo "::error title=Already published::$TAG is published and is never replaced; new data needs a new version"
+            exit 1
+          fi
+          if [ "$draft" != "true" ]; then
+            echo "::error title=No draft::create the draft release $TAG with $TAG.tar (pack.py --clips) before pushing the tag"
+            exit 1
+          fi
+      - name: Check the draft's archive against the committed record
+        run: |
+          mkdir -p "$RUNNER_TEMP/draft" "$RUNNER_TEMP/release"
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" --pattern "$TAG.tar" --dir "$RUNNER_TEMP/draft"
+          python3 form3d-motion/pack.py --verify "$RUNNER_TEMP/draft/$TAG.tar" --out "$RUNNER_TEMP/release"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: form3d-motion-release
+          path: |
+            ${{ runner.temp }}/release/*.json
+            ${{ runner.temp }}/release/SHA256SUMS
+            ${{ runner.temp }}/release/RELEASE_NOTES.md
+          if-no-files-found: error
+      - name: Publish
+        run: |
+          gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber "$RUNNER_TEMP/release/$TAG.json" "$RUNNER_TEMP/release/SHA256SUMS"
+          gh release edit "$TAG" -R "$GITHUB_REPOSITORY" --verify-tag --draft=false \
+            --title "form3d-motion ${TAG#form3d-motion-} for the Form apps" --notes-file "$RUNNER_TEMP/release/RELEASE_NOTES.md"
+          echo "::notice title=Published::$TAG with its archive, record and SHA256SUMS"

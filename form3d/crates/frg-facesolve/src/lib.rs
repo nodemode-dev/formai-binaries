@@ -1,14 +1,24 @@
 //! Face solving on a frg-body head: our landmarks on each base, marker sculpting as a regularised solve over a face
 //! shape basis with pinned markers held exactly and depth-only dragging, the radial-kernel precision layer, and
-//! fairing of the result.
+//! fairing of the result; and the face rig: named controls over MHR's expression basis, jaw edits on the neutral
+//! face, eye joints and the eye motion channels.
 
+mod controls;
 mod fair;
+mod fairing;
 mod head;
+mod jaw;
 mod linalg;
 mod marker;
 mod precision;
+mod rig;
+
+pub use controls::{capture_schemes, controls, from_capture, mirror_control, pose, pose_names, Control};
+pub use jaw::{JawEdit, JawMotion, JawRig, JAW_LIMITS};
+pub use rig::{FaceInput, FaceRig};
 
 pub use fair::fair;
+pub use fairing::{FairOptions, Fairing};
 pub use head::{basis, landmarks, Basis, Head, Landmark};
 pub use linalg::{Cholesky, Lu};
 pub use marker::{drag_delta, MarkerSolve, LAMBDA, SPEED};
@@ -32,6 +42,12 @@ impl Face {
         let landmarks = landmarks(model, &head)?;
         let basis = basis(model, &head)?;
         Ok(Face { head, landmarks, basis, vertices: model.vertex_count() })
+    }
+
+    /// A fairing operator over this head, built once from the base's default rest mesh and its head mask.
+    pub fn fairing(&self, model: &BodyModel, opts: &FairOptions) -> Fairing {
+        let rest = model.rest(&frg_body::Shape::default()).positions;
+        Fairing::new(&rest, model.triangles(), &self.head.mask, opts)
     }
 
     /// The marker index by name.

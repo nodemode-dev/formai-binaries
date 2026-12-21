@@ -209,8 +209,27 @@ FormRig's `frg-core`, `frg-drive`, `frg-skin`, `frg-weights`, `frg-control`,
 `frg-face`, `frg-facefit` and `frg-morph`, with `frg-anim`, `frg-analyze` and
 `frg-rig`, which they need, as one Cargo workspace under FormRig's crate names,
 and `form3d-view`, the real-time 3D viewport on wgpu (since 0.2.0), `frg-body`, the
-parametric body (since 0.3.0), and `frg-measure` and `frg-facesolve`, the tape
-measures with their pinned-measurement solve and the face solving (since 0.4.0). It holds no
+parametric body (since 0.3.0, with the 30 body sliders, region blending and
+layered evaluation since 0.5.0), `frg-measure` and `frg-facesolve`, the tape
+measures with their pinned-measurement solve and the face solving (since 0.4.0;
+the fat adjustment since 0.5.0, the face rig, jaw edits and fairing operator
+since 0.8.0), `frg-layers`, the edit layers and crease clearance (since 0.6.0),
+`frg-pose` and `frg-attach`, posing with stances, IK and joint limits and
+accessory bindings (since 0.7.0, with shape-dependent weights, the
+four-influence reduction and garment weight transfer added to `frg-weights`),
+the eye motion generator in `frg-face` (since 0.8.0), and `frg-mouth`, teeth,
+gums, tongue, lip strips and their placement in the heads (since 0.9.0), and
+`frg-groom` and `frg-hairsim`, hair grooming with brows and lashes and hair
+dynamics (since 0.10.0, with its style library in the form3d-groom pack), and
+`frg-look` and `frg-toon`, skin, makeup and eye looks and the stylised head
+with outlines (since 0.11.0, with baked data in the form3d-looks pack), and
+`frg-tissue`, `frg-photofit` and `frg-dna`, body and facial soft tissue, photo
+fitting and bring-your-own DNA files (since 0.12.0, with the form3d-anatomy and
+form3d-vision packs), and `frg-motion`, clips, retargeting with full-body IK
+and a procedural idle (since 0.13.0, with the Rocketbox clips in the
+form3d-motion pack), and `form3d-export`, rigged, animation and game GLB, OBJ,
+CSV and Alembic hair exports, with skin, eye, toon, hair and studio light
+previews in `form3d-view` (since 0.14.0). It holds no
 C code and no build script; only `form3d-view` does I/O, to the GPU. It is source, not a build,
 and it is published like formvector: the tag `form3d-<version>` carries
 `form3d-<version>.tar`, uncompressed (one top folder `form3d-<version>/` with

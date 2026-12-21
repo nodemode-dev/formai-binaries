@@ -1,0 +1,20 @@
+{
+  "styles": [
+    {"id": "natural", "name": "Natural", "description": "Medium length, lifting toward the outer corner.",
+     "length": [6, 9, 10], "curl": [20, 32, 38], "density": 4.0, "clump": 0.2, "thickness": 0.1, "lower": 0.45, "pigment": {"melanin": 0.85, "redness": 0.08}, "seed": 301},
+    {"id": "long", "name": "Long", "description": "Long lashes across the whole lid.",
+     "length": [8, 12, 13], "curl": [22, 35, 40], "density": 4.2, "clump": 0.25, "thickness": 0.11, "lower": 0.5, "pigment": {"melanin": 0.9, "redness": 0.05}, "seed": 302},
+    {"id": "short", "name": "Short", "description": "Short, fine lashes.",
+     "length": [4, 6, 6.5], "curl": [15, 22, 25], "density": 3.6, "clump": 0.1, "thickness": 0.08, "lower": 0.4, "pigment": {"melanin": 0.6, "redness": 0.15}, "seed": 303},
+    {"id": "curled", "name": "Curled", "description": "Strong upward curl from the root.",
+     "length": [7, 10, 11], "curl": [40, 55, 60], "density": 4.0, "clump": 0.2, "thickness": 0.1, "lower": 0.4, "pigment": {"melanin": 0.88, "redness": 0.06}, "seed": 304},
+    {"id": "dramatic", "name": "Dramatic", "description": "Dense, dark and long, flared at the outer corner.",
+     "length": [8, 12, 15], "curl": [30, 42, 50], "density": 5.5, "clump": 0.35, "thickness": 0.13, "lower": 0.55, "pigment": {"melanin": 0.95, "redness": 0.03, "dye": [0.05, 0.05, 0.06], "dye_amount": 0.6}, "seed": 305},
+    {"id": "sparse", "name": "Sparse", "description": "Light and few.",
+     "length": [5, 7, 8], "curl": [18, 25, 28], "density": 2.2, "clump": 0.1, "thickness": 0.08, "lower": 0.3, "pigment": {"melanin": 0.4, "redness": 0.2}, "seed": 306},
+    {"id": "wispy", "name": "Wispy", "description": "Uneven lengths gathered into spikes.",
+     "length": [6, 10, 12], "curl": [25, 35, 40], "density": 4.5, "clump": 0.7, "thickness": 0.1, "lower": 0.45, "pigment": {"melanin": 0.9, "redness": 0.05}, "seed": 307},
+    {"id": "straight", "name": "Straight", "description": "Lashes that stand forward with little lift.",
+     "length": [6, 9, 9], "curl": [5, 10, 12], "density": 3.8, "clump": 0.15, "thickness": 0.1, "lower": 0.4, "pigment": {"melanin": 0.92, "redness": 0.05}, "seed": 308}
+  ]
+}

@@ -11,7 +11,7 @@ rust-version = "1.88"
 publish = false
 
 [workspace.metadata.form3d]
-version = "0.4.0"
+version = "0.14.0"
 origin = "nodemode-dev/formrig native/crates at ed87c64"
 
 [workspace.dependencies]
@@ -29,7 +29,20 @@ frg-morph = { path = "crates/frg-morph" }
 frg-body = { path = "crates/frg-body" }
 frg-measure = { path = "crates/frg-measure" }
 frg-facesolve = { path = "crates/frg-facesolve" }
+frg-layers = { path = "crates/frg-layers" }
+frg-pose = { path = "crates/frg-pose" }
+frg-attach = { path = "crates/frg-attach" }
+frg-mouth = { path = "crates/frg-mouth" }
+frg-groom = { path = "crates/frg-groom" }
+frg-hairsim = { path = "crates/frg-hairsim" }
+frg-tissue = { path = "crates/frg-tissue" }
+frg-photofit = { path = "crates/frg-photofit" }
+frg-dna = { path = "crates/frg-dna" }
+frg-motion = { path = "crates/frg-motion" }
 form3d-view = { path = "crates/form3d-view" }
+frg-look = { path = "crates/frg-look" }
+frg-toon = { path = "crates/frg-toon" }
+form3d-export = { path = "crates/form3d-export" }
 glam = "0.34"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }

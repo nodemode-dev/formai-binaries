@@ -162,14 +162,35 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 
 [[package]]
+name = "form3d-export"
+version = "0.14.0"
+dependencies = [
+ "frg-body",
+ "frg-core",
+ "frg-groom",
+ "frg-look",
+ "frg-measure",
+ "frg-motion",
+ "frg-mouth",
+ "frg-pose",
+ "frg-weights",
+ "glam",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "form3d-view"
-version = "0.2.0"
+version = "0.14.0"
 dependencies = [
  "frg-body",
  "frg-core",
  "frg-drive",
  "frg-facesolve",
+ "frg-groom",
+ "frg-look",
  "frg-measure",
+ "frg-toon",
  "glam",
  "wgpu",
 ]
@@ -191,8 +212,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "frg-attach"
+version = "0.7.0"
+dependencies = [
+ "glam",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "frg-body"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "frg-core",
  "frg-drive",
@@ -219,6 +249,13 @@ version = "0.17.1"
 dependencies = [
  "glam",
  "serde_json",
+]
+
+[[package]]
+name = "frg-dna"
+version = "0.12.0"
+dependencies = [
+ "glam",
 ]
 
 [[package]]
@@ -256,16 +293,58 @@ dependencies = [
 
 [[package]]
 name = "frg-facesolve"
-version = "0.4.0"
+version = "0.8.0"
 dependencies = [
  "frg-body",
+ "frg-core",
+ "frg-face",
+ "glam",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "frg-groom"
+version = "0.10.0"
+dependencies = [
+ "frg-body",
+ "frg-facesolve",
+ "glam",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "frg-hairsim"
+version = "0.10.0"
+dependencies = [
+ "frg-groom",
  "glam",
  "serde",
 ]
 
 [[package]]
+name = "frg-layers"
+version = "0.6.0"
+dependencies = [
+ "frg-body",
+ "glam",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "frg-look"
+version = "0.11.0"
+dependencies = [
+ "glam",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "frg-measure"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "frg-body",
  "glam",
@@ -278,6 +357,46 @@ name = "frg-morph"
 version = "0.17.1"
 dependencies = [
  "frg-core",
+ "glam",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "frg-motion"
+version = "0.13.0"
+dependencies = [
+ "frg-pose",
+ "glam",
+]
+
+[[package]]
+name = "frg-mouth"
+version = "0.9.0"
+dependencies = [
+ "frg-body",
+ "frg-facesolve",
+ "glam",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "frg-photofit"
+version = "0.12.0"
+dependencies = [
+ "frg-body",
+ "frg-facesolve",
+ "frg-mouth",
+ "glam",
+ "serde",
+]
+
+[[package]]
+name = "frg-pose"
+version = "0.7.0"
+dependencies = [
+ "frg-body",
  "glam",
  "serde",
  "serde_json",
@@ -298,6 +417,25 @@ dependencies = [
  "frg-analyze",
  "frg-core",
  "glam",
+]
+
+[[package]]
+name = "frg-tissue"
+version = "0.12.0"
+dependencies = [
+ "frg-body",
+ "frg-facesolve",
+ "glam",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "frg-toon"
+version = "0.11.0"
+dependencies = [
+ "glam",
+ "serde",
 ]
 
 [[package]]

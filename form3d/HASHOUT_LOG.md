@@ -10,10 +10,23 @@ form3d/
 ├── Cargo.lock            crates.io versions pinned to FormRig's native/Cargo.lock
 ├── rust-toolchain.toml   Rust 1.99.1, FormRig's
 ├── crates/               FormRig's crates, unchanged, without their tests
-│   ├── frg-body/         form3d's own parametric body over the form3d-bodies data pack: src/, README.md
-│   ├── frg-measure/      form3d's own tape measures and pinned-measurement solve: src/, data/tapes.json, README.md
-│   ├── frg-facesolve/    form3d's own face solving (markers, marker sculpt, precision layer, fairing): src/, README.md
-│   └── form3d-view/      form3d's own wgpu viewport: src/, src/shaders/*.wgsl, examples/studio.rs, README.md
+│   ├── frg-body/         form3d's own parametric body over the form3d-bodies data pack: src/, README.md, HASHOUT_LOG.md
+│   ├── frg-measure/      form3d's own tape measures and pinned-measurement solve: src/, data/tapes.json, README.md, HASHOUT_LOG.md
+│   ├── frg-facesolve/    form3d's own face solving and face rig (markers, marker sculpt, precision layer, fairing, controls, jaw): src/, data/, README.md, HASHOUT_LOG.md
+│   ├── frg-layers/       form3d's own edit layers and crease clearance: src/, README.md, HASHOUT_LOG.md
+│   ├── frg-pose/         form3d's own posing: src/, data/stances.json, data/mhr.json, data/mpfb.json, HASHOUT_LOG.md
+│   ├── frg-attach/       form3d's own accessory bindings: src/, HASHOUT_LOG.md
+│   ├── frg-motion/       form3d's own motion: clip format, retargeting, full-body IK, stance pass, idle: src/, HASHOUT_LOG.md
+│   ├── frg-mouth/        form3d's own teeth, gums, tongue, lip strips and mouth placement: src/, data/crowns.json, README.md, HASHOUT_LOG.md
+│   ├── frg-groom/        form3d's own hair grooming, brows, lashes and the .fgroom file: src/, HASHOUT_LOG.md
+│   ├── frg-hairsim/      form3d's own hair guide dynamics: src/, HASHOUT_LOG.md
+│   ├── frg-look/         form3d's own skin, makeup, eye and look records: src/, examples/bake.rs, README.md, HASHOUT_LOG.md
+│   ├── frg-toon/         form3d's own stylised head and outlines: src/, README.md, HASHOUT_LOG.md
+│   ├── frg-tissue/       form3d's own body and facial soft tissue: src/, HASHOUT_LOG.md
+│   ├── frg-photofit/     form3d's own photo fitting and TensorFlow Lite reader: src/, HASHOUT_LOG.md
+│   ├── frg-dna/          form3d's own DNA reader and writer, bring-your-own only: src/, HASHOUT_LOG.md
+│   ├── form3d-export/    form3d's own exports: GLB (rigged, animation, game), OBJ, CSV, Alembic: src/, data/game.json, README.md, HASHOUT_LOG.md
+│   └── form3d-view/      form3d's own wgpu viewport: src/, src/shaders/*.wgsl, examples/studio.rs, README.md, HASHOUT_LOG.md
 ├── pack.py               the archive, the record, SHA256SUMS, release notes
 ├── records/              form3d-<version>.json
 ├── LICENSE, NOTICE.md, THIRD-PARTY-NOTICES.txt, CLAUDE.md, README.md, CHANGELOG.md, HASHOUT_LOG.md
@@ -24,9 +37,28 @@ form3d/
 - the pack as a whole · where it comes from; which crates; why the crates keep version 0.17.1; why the tests stay in FormRig
 - crates/frg-core/src/host.rs · the browser seam for time and threads
 - crates/frg-body · the solver hooks; why a new crate, and its name and version; the data stays outside; the evaluation order; skeleton from shape; skinning only through frg-drive; the presets and their constants; the height pin and grounding; MHR bone proportions and the rigged document; what is not there yet
+- crates/frg-body/HASHOUT_LOG.md · 0.5.0 on: the joins for frg-layers and frg-facesolve; the slider table as data; the MHR rows by tape transfer from MPFB2; the narrow-shoulder limit and the abduction hint; adults only; MPFB2 joint rotations through the parameter transform; the blend; patents (none engaged); what is not there yet
 - crates/frg-measure · why a new crate, and what it builds on; tapes by anatomy, resolved into fixed samples; the solve; what is not there yet
+- crates/frg-measure/HASHOUT_LOG.md · 0.5.0 on: the fat adjustment; the shoulder height tape; the macros the solve moves; what is not there yet
+- crates/frg-layers · why a new crate; segments from roles and skin weights; bind space through evaluate_with and the fixed order; joint moves through evaluate_layered; millimetres at the pinned height; proportions with carry; contours; arm, shin, back and foot; patches in material coordinates; crease clearance with its patent check; the F3LAYR record (its own `crates/frg-layers/HASHOUT_LOG.md`)
+- crates/frg-pose · posing: why a new crate; the pose model (stance, deltas, limits, followers, placement); stances by direction and the library; hinges; the floor, the seat and the soles; two-link IK and the view-plane clamp; hip, chest and head drags; mirroring; joint limits (MHR's own, ours for MPFB2); the abduction hint; the joins with frg-body 0.5.0; patents and law 9; what is not there yet (its own `HASHOUT_LOG.md`)
+- crates/frg-attach · accessories: why a new crate; joint and surface bindings; what survives shape and pose; the record; patents and law 9; what is not there yet (its own `HASHOUT_LOG.md`)
+- crates/frg-face/HASHOUT_LOG.md · eye motion: why in frg-face; determinism without a clock; the constants and their sources; the twelve channels; patent note (US 9,786,082 differs)
+- crates/frg-facesolve/HASHOUT_LOG.md · the face rig: why here and its version; our control names and the capture lists as data; evaluation order, eyes and morph targets; morph targets through frg-body's seam map; jaw edits in the neutral frame; the lower jaw's rigid motion; the fairing operator and law 9; the patent check (US 10,740,968 B2) and why there is no delta-mush interpolation
+- crates/frg-mouth · its own `HASHOUT_LOG.md`: our crown templates and the crown builder; the arch form, placement by contact width, tooth frames, default offsets and settle; the gingival cuff; the exact occlusion contact and the hinge closure; the dental CAD patent search; the tongue corridor and fit; the crown shadow; the tints; determinism; the lip strips, furrows and chapping; the lip contour model, strip coordinates and fit; placement in the MHR and MPFB2 heads, the jaw ride, the face rig's jaw driving the lower arch, and the first lip contour; what is not there yet
+- crates/frg-groom · why a new crate; units and frames; determinism; the head (anchors, hairline, scalp skin, two fields from the closed body, capsules); root sampling and Horn's fit; the closest-point transform; recipes (regions, combing, holding hair off the body, fringe and hem, updos, texture); edit records and their units; followers, the curl and its GroomLab licence check; pigment; brows; lashes and lid lines; mesh-to-groom; the `.fgroom` format (its own `crates/frg-groom/HASHOUT_LOG.md`)
+- crates/frg-hairsim · why a new crate; the patent record (US 11,270,041 B2, US 7,616,204 B2, US 9,785,729 B2, US 9,443,341 B2, US 9,449,417 B1, US 8,803,887 B2) and the method chosen; head frame and inertia; forces and constants; the implicit step; contact; hair-to-hair contact; hold, mass ramp, pin and balance; the shake test; what was checked (its own `crates/frg-hairsim/HASHOUT_LOG.md`)
+- crates/frg-look · why a new crate, its name, version and dependencies; no patent area; the Wyman fits and the licence check; equal-energy white and the matrices; the licence check of the spectra; our hemoglobin bands; two layers by Kubelka-Munk; the gain and its chroma compression; the profile fitted by six Gaussians; the curvature lookup; mean free path; two GGX lobes; regional modifiers by anchors; skin detail on a torus; detail from a photo; makeup on a face chart; the eye schema, palette, atlas, vessels and texture; look records and the OpenPBR mapping; the bake example (its own `crates/frg-look/HASHOUT_LOG.md`)
+- crates/frg-toon · why a new crate; sections in head heights; eye apertures cut and snapped; the eyeballs; the painted mouth; outlines from a welded topology; four kinds of edge; smooth silhouettes; lifting and the inverted hull (its own `crates/frg-toon/HASHOUT_LOG.md`)
+- crates/frg-tissue · patents (XPBD and stable Neo-Hookean claims in force, how each method differs); implicit Euler, the energy, the regions and constants; skull registration; the facial cage, sliding layer, cable spread, solve, fade and fairing; the reduced brow model; the jaw: mandible nodes follow the face rig's lower jaw, counted once; what is not there yet (its own `crates/frg-tissue/HASHOUT_LOG.md`)
+- crates/frg-photofit · the runtime licence choice (our own TensorFlow Lite reader, no new dependency); the interpreter and its check against the reference runtime; MediaPipe's pre- and post-processing; the marker table; camera, pose fit, marker moves; the lip model fit is frg-mouth's; the lip contour (its own `crates/frg-photofit/HASHOUT_LOG.md`)
+- crates/frg-dna · the source licence check (OpenRigLogic MIT used, DNA Calibration not); the warning and acceptance; versions and kept layers; the frame; the cross-check with OpenRigLogic (its own `crates/frg-dna/HASHOUT_LOG.md`)
+- crates/frg-motion · motion: why a new crate; the patent check (retargeting, full-body IK, stance, aim, loops, idle; NVIDIA US11270041B2, EA US11113860B2, Autodesk US9959655B2, Adobe US11170551B1, EA US12524943B2 and US12444115B2); F3CLIP and sampling; name maps and slots; calibration, transfer, chains by length fraction, root scaling; contacts and holds; the full-body IK; the stance pass and the swing-foot lift; aim goals; MHR's forearm twist; loop crossfade; the procedural idle; the index; measured; what is not there yet (its own `crates/frg-motion/HASHOUT_LOG.md`)
+- crates/frg-weights · form3d's additions to FormRig's crate: the patent check for shape-dependent weights, the four-influence reduction and garment transfer; each method's design and measurements (its own `HASHOUT_LOG.md`, new in 0.7.0)
 - crates/frg-facesolve · why a new crate; the face basis: each base's own targets, not ICT-FaceKit's identity modes; markers by profile and probes; the marker solve; the precision layer and fairing; what is not there yet
 - crates/form3d-view · the example's measured body and sculpted face; the example's bodies; which presentation path and why; wgpu 30 and its features; skinning only through frg-drive; the shading; picking; uniforms and uploads; what is not there yet
+- crates/form3d-view/HASHOUT_LOG.md (new, 0.14.0 on) · the version and dependencies; the rendering patent check (US 7,536,047 B2, US 8,515,157 B2, US 9,142,055 B1, US 12,033,274 B2); per-vertex colour and the scene-keyed cache; skin, eye and toon shading; fibres as strips; toon outlines; studio lights
+- crates/form3d-export · why a new crate and its name; the GLB container; the character as skeleton and parts; the rigged GLB (palettes, morphs, the pose, inverse binds, readers of application attributes); the animation GLB; the game skeleton and its names; OBJ and CSV; hair curves and the Alembic writer; the groom join (curves, lock cards, brows, lashes); materials and PNG; the mouth; patents (its own `crates/form3d-export/HASHOUT_LOG.md`)
 - Cargo.toml · wgpu in the table; the pack's version in workspace metadata
 - Cargo.lock · wgpu's packages added, FormRig's pins kept; versions pinned to FormRig's
 - pack.py · widened for wgpu; what it refuses; a reproducible archive from a commit
@@ -323,6 +355,13 @@ Textures (the material is scalar), shadows and contact shadow, an orientation gi
 `cargo generate-lockfile` picked itoa 1.0.19, memchr 2.8.4 and syn 3.0.10; `cargo update --precise` took them back to FormRig's 1.0.18, 2.8.3 and 3.0.9, so all twelve crates.io packages are the versions FormRig's `native/Cargo.lock` has at ed87c64 and the notices name exactly what FormRig ships. An app's own lock decides what it builds with.
 
 ## pack.py
+
+### frg-pose's MHR limits in the record's data
+- refers-to: pack.py :: DATA
+- kind: decision
+- logged: v0.7.0 · 2026-12-20
+
+`DATA` gains `crates/frg-pose/data/mhr.json`, the second piece of third-party material compiled into a crate (Momentum Human Rig joint limits and twist shares, Apache-2.0). The pose lane left `pack.py` unchanged because its refusal only asks for rows for `assets/*.bin`, so the file would have packed with no row; but an app's notices script reads bundled data from the record's `data` (README, How an app uses it, item 6), so without a row an app linking `frg-pose` would not learn it must carry the MHR notice. The row names the licence, the source and where the notice is, like `ict_face.bin`'s. Added by the integrator in its own commit before the 0.7.0 record.
 
 ### widened for wgpu
 - refers-to: pack.py :: REGISTRY, LOCKED, locked

@@ -17,6 +17,9 @@ struct Frame {
     axis_x: vec4<f32>,
     axis_z: vec4<f32>,
     grid: vec4<f32>,
+    area: vec4<f32>,
+    lights: array<vec4<f32>, 16>,
+    flags: array<vec4<f32>, 12>,
 };
 
 @group(0) @binding(0) var<uniform> frame: Frame;

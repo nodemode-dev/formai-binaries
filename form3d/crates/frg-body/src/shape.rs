@@ -23,6 +23,43 @@ pub struct Shape {
     pub parameters: BTreeMap<String, f32>,
 }
 
+/// The youngest age any body may have, in years.
+pub const ADULT_YEARS: f32 = 18.0;
+
+const AGE_KNOTS: [(f32, f32); 4] = [(1.0, 0.0), (11.0, 0.1875), (25.0, 0.5), (90.0, 1.0)];
+const MINOR_CORNERS: [&str; 2] = ["baby", "child"];
+
+fn piecewise(knots: &[(f32, f32)], x: f32, flip: bool) -> f32 {
+    let pick = |k: &(f32, f32)| if flip { (k.1, k.0) } else { *k };
+    let first = pick(&knots[0]);
+    let last = pick(&knots[knots.len() - 1]);
+    if x <= first.0 {
+        return first.1;
+    }
+    for w in knots.windows(2) {
+        let (a, b) = (pick(&w[0]), pick(&w[1]));
+        if x <= b.0 {
+            return a.1 + (b.1 - a.1) * (x - a.0) / (b.0 - a.0);
+        }
+    }
+    last.1
+}
+
+/// MPFB's age macro for an age in years (1 year at 0, 11 at 0.1875, 25 at 0.5, 90 at 1, linear between).
+pub fn age_macro(years: f32) -> f32 {
+    piecewise(&AGE_KNOTS, years, false)
+}
+
+/// The age in years an MPFB age macro value stands for.
+pub fn age_years(value: f32) -> f32 {
+    piecewise(&AGE_KNOTS, value, true)
+}
+
+/// The lowest age macro any shape evaluates with: `age_macro(ADULT_YEARS)`.
+pub fn adult_age_macro() -> f32 {
+    age_macro(ADULT_YEARS)
+}
+
 /// The shaped rest body in the model's own units: every vertex (helpers included) and every joint's rest position.
 #[derive(Debug, Clone, Default)]
 pub struct Rest {
@@ -91,10 +128,28 @@ impl BodyModel {
         out
     }
 
+    fn minor(comp: &crate::pack::Component) -> bool {
+        comp.group == "macro" && comp.corner.get("age").is_some_and(|a| MINOR_CORNERS.contains(&a.as_str()))
+    }
+
+    /// The range a macro may take: the pack's breakpoints, with `age` starting at `adult_age_macro()`.
+    pub fn macro_range(&self, axis: &str) -> [f32; 2] {
+        let points = self.axes.iter().find(|a| a.name == axis).map_or(&[][..], |a| a.points.as_slice());
+        let lo = points.first().map_or(0.0, |p| p.1);
+        let hi = points.last().map_or(1.0, |p| p.1);
+        if axis == "age" {
+            [lo.max(adult_age_macro()).min(hi), hi]
+        } else {
+            [lo, hi]
+        }
+    }
+
     pub fn check(&self, shape: &Shape) -> Result<(), String> {
         for name in shape.components.keys() {
-            if !self.components.iter().any(|c| &c.name == name) {
-                return Err(format!("{} has no shape component {name}", self.name));
+            match self.components.iter().find(|c| &c.name == name) {
+                None => return Err(format!("{} has no shape component {name}", self.name)),
+                Some(c) if Self::minor(c) => return Err(format!("{name} is a corner below adult age and cannot be set directly; bodies start at {ADULT_YEARS} years")),
+                Some(_) => {}
             }
         }
         for name in shape.controls.keys() {
@@ -116,7 +171,12 @@ impl BodyModel {
     }
 
     pub fn macro_value(&self, shape: &Shape, axis: &str) -> f32 {
-        shape.macros.get(axis).or_else(|| self.macro_default.get(axis)).copied().unwrap_or(0.5)
+        let v = shape.macros.get(axis).or_else(|| self.macro_default.get(axis)).copied().unwrap_or(0.5);
+        if axis == "age" {
+            v.max(adult_age_macro())
+        } else {
+            v
+        }
     }
 
     pub fn coefficients(&self, shape: &Shape) -> Vec<f32> {
@@ -130,7 +190,7 @@ impl BodyModel {
                 }
                 out[c] = w;
             }
-            if let Some(v) = shape.components.get(&comp.name) {
+            if let Some(v) = shape.components.get(&comp.name).filter(|_| !Self::minor(comp)) {
                 out[c] += *v;
             }
         }
