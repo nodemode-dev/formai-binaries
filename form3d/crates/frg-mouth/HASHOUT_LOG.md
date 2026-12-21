@@ -40,7 +40,7 @@ frg-mouth/
 - src/rng.rs · determinism
 - src/lips.rs · the strips and their channels; the furrows; chapping
 - src/contour.rs · the contour model; strip coordinates; the fit
-- src/place.rs · the mouth frame in a head; the jaw and the ride; the first lip contour; why frg-body and frg-facesolve
+- src/place.rs · the face rig's jaw drives the lower arch; the mouth frame in a head; the jaw and the ride; the first lip contour; why frg-body and frg-facesolve
 - the crate as a whole · what is not there yet
 
 ## the crate as a whole
@@ -234,6 +234,13 @@ u is the normalised x from the right corner to the left; v is the fraction of th
 Damped Gauss-Newton (Levenberg-Marquardt) on the point-to-curve offsets: every traced rim point is matched to its closest point on the current outer rim (96 samples a side, cosine-spaced so the corners are dense) and every opening point to the opening line, each evaluation, with central-difference derivatives (steps 0.01 mm, 0.001 for shape exponents, fractions and roll), the damping scaled to the normal matrix's diagonal, divided by 3 on success and multiplied by 4 on failure, parameters clamped after each step, stopping when the cost falls by less than 1e-10 relatively. The start is `guess`: corners at the trace's extreme points, heights from the highest and lowest. Checked on a synthetic trace (a known contour, 120 rim and 21 opening points, each jittered by up to 0.15 mm): recovered every parameter to within the noise (half-width 25.497 against 25.5, notch 2.084 against 2.1, opening -0.913 against -0.9), RMS 0.081 mm, 6 iterations. Without opening points the opening stays where it starts, as it should: the rim does not constrain it.
 
 ## src/place.rs
+
+### the face rig's jaw drives the lower arch
+- refers-to: src/place.rs :: Placement::rest_map, Placement::jaw_from; ../frg-facesolve/src/jaw.rs :: JawMotion
+- kind: decision
+- logged: v0.9.0 · 2026-12-20
+
+The join with the face lane, made on the integration branch once frg-facesolve 0.8.0 sat under this crate. MHR opens its jaw through the `jawDrop` expression shape, not `c_jaw`, and MPFB2 has no jaw joint, so without it a jaw opened by an expression or a jaw edit left the teeth shut. frg-facesolve's `FaceRig::jaw_motion` already gives the mandible's rigid motion (`total`: the edit's rigid part, then the best rigid fit of the jaw controls), in the model's rest space and units. `rest_map` fits a uniform scale and translation from that space to the rest body `fit` placed the mouth in, by least squares over the vertices the head joint carries (measured residual 3.9e-6 m on MHR LOD 1, 5.1e-7 m on MPFB2), so it holds whatever the height pin and grounding did. `jaw_from` takes `total` into the mouth frame through it and reads off a `Jaw`: the turn about the frame's x axis (the axis both crates open about) is `open`, and where the motion carries this placement's hinge is `forward` and `side`, so the arch lands where the fitted mandible goes even when the fit's pivot is not our hinge (MPFB2's hinge is ours, the face rig's is its own; MHR's is `c_jaw` on both sides). Turns about other axes and a vertical shift of the hinge have no slot in `Jaw` and are dropped. On MHR the skinned opening (`FaceInput::jaw_joint_deg`) turns `c_jaw`, which `lower` already rides; `jaw_motion` does not include it, so nothing is counted twice. `Jaw`'s millimetres are mouth-frame millimetres (the placement's `scale` applies). Checked with a scratch program on form3d-bodies 0.3.0 at 1.75 m: a neutral face gives a zero `Jaw` on both bases; `jaw_open` 1 on MHR gives 16.09 degrees (the face lane's measured 16.1) with the hinge carried 10.7 mm back; a jaw edit of 10 degrees gives 10.00 on both; a 3 mm forward edit gives 3.11 mouth-frame mm on MHR and 3.22 on MPFB2 (3 mm at their scales).
 
 ### why frg-body and frg-facesolve
 - refers-to: Cargo.toml :: dependencies

@@ -181,6 +181,43 @@ impl Placement {
         ride * self.mouth * self.jaw_motion(jaw)
     }
 
+    /// The map from `model`'s rest space and units (where frg-facesolve's `JawMotion` lives) to the rest body
+    /// `fit` placed the mouth in (metres, at `options`): a uniform scale and a translation fitted by least squares
+    /// over the vertices the head joint carries. Pass the shape and options given to `fit`; compute it once per shape.
+    pub fn rest_map(&self, model: &BodyModel, shape: &Shape, options: &Options) -> Result<Mat4, String> {
+        let rest = model.rest(shape);
+        let placed = model.evaluate(shape, &Pose::default(), options)?;
+        let pairs: Vec<(Vec3, Vec3)> = (0..model.vertex_count().min(rest.positions.len()).min(placed.positions.len()))
+            .filter(|v| model.influences_of(*v).first().is_some_and(|d| model.descends_from(d.0, self.head)))
+            .map(|v| (rest.positions[v], Vec3::from(placed.positions[v])))
+            .collect();
+        if pairs.len() < 3 {
+            return Err(format!("{}: too few head vertices to map the rest space", model.name));
+        }
+        let n = pairs.len() as f32;
+        let (xm, ym) = pairs.iter().fold((Vec3::ZERO, Vec3::ZERO), |(a, b), (x, y)| (a + *x / n, b + *y / n));
+        let (num, den) = pairs.iter().fold((0.0f32, 0.0f32), |(u, w), (x, y)| (u + (*x - xm).dot(*y - ym), w + (*x - xm).length_squared()));
+        if den <= 0.0 {
+            return Err(format!("{}: the head vertices do not span a volume", model.name));
+        }
+        let s = num / den;
+        Ok(Mat4::from_translation(ym - xm * s) * Mat4::from_scale(Vec3::splat(s)))
+    }
+
+    /// The `Jaw` that makes the lower arch follow the face rig's lower-jaw rigid motion (frg-facesolve's
+    /// `FaceRig::jaw_motion`, its `total`), so a jaw opened through expressions or a jaw edit opens the teeth. The
+    /// motion is taken into the mouth frame through `rest_map`; its turn about the frame's x axis is `open`, and
+    /// where it moves this placement's hinge gives `forward` and `side`. On MHR this adds to the ride on `c_jaw`
+    /// (which only a skinned opening turns); on MPFB2 the lower arch turns about `hinge`. A turn about other axes
+    /// and a vertical shift of the hinge are not carried.
+    pub fn jaw_from(&self, rest_map: &Mat4, motion: &frg_facesolve::JawMotion) -> Jaw {
+        let m = self.mouth.inverse() * *rest_map * motion.total * rest_map.inverse() * self.mouth;
+        let y = m.transform_vector3(Vec3::Y);
+        let open = y.z.atan2(y.y);
+        let moved = m.transform_point3(self.hinge) - self.hinge;
+        Jaw { open: open.to_degrees(), forward: moved.z, side: moved.x }
+    }
+
     /// The lip frame's matrix for an evaluated body: it rides the head.
     pub fn lips_world(&self, joints: &[Mat4]) -> Mat4 {
         joints.get(self.head).map_or(Mat4::IDENTITY, |h| *h * self.head_rest.inverse()) * self.lip_frame
