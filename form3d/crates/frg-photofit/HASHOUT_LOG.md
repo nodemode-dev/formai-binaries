@@ -14,7 +14,9 @@ crates/frg-photofit/
 ├── src/landmark.rs   the face landmark model: regions from a detection or from landmarks
 ├── src/fit.rs        the camera, the marker table, the head pose fit, marker moves, the fit loop with frg-facesolve
 ├── src/lips.rs       the lip contour from a trace, and its marker moves
-└── data/calibration.json  where the detector puts our markers on MHR and MPFB2, measured on their renders (0.16.0)
+├── src/gnm.rs        the direct GNM fit, and where MediaPipe's landmarks lie on GNM (0.17.0)
+├── data/calibration.json  where the detector puts our markers on MHR and MPFB2, measured on their renders (0.16.0)
+└── data/gnm-mediapipe.json  312 landmarks' measured places on GNM's surface (0.17.0)
 ```
 
 ## Table of contents
@@ -24,7 +26,7 @@ crates/frg-photofit/
 - src/detect.rs, src/landmark.rs · the decoding and the regions, from MediaPipe's published graph settings
 - src/fit.rs · the calibration on renders it was not tuned on, and what binds it (J-M1); a face fits back to its own render: the per-base calibration (S-formcharacter-005); the marker table; the camera; the pose fit; marker moves; the loop
 - src/lips.rs · the contour and its moves
-- src/gnm.rs · fitting GNM's identity and expression to landmarks (0.17.0)
+- src/gnm.rs · MediaPipe's landmarks measured on GNM (review G-M3); the adult range in the fit; fitting GNM's identity and expression to landmarks (0.17.0)
 - what is not there yet
 
 ## the runtime
@@ -133,12 +135,32 @@ The user (or the landmarks' outer lip ring) traces the lips' outer edge; every p
 
 ## src/gnm.rs
 
+### MediaPipe's landmarks measured on GNM (review G-M3)
+- refers-to: src/gnm.rs :: GnmLandmarkMap, gnm_mediapipe, GnmMatches, gnm_mediapipe_markers, GnmFitOptions::mediapipe, GnmView; src/landmark.rs :: Landmarks::model; data/gnm-mediapipe.json
+- kind: fix
+- logged: v0.17.0 · 2026-12-21
+
+`gnm_mediapipe` put the mean pixel of MediaPipe's points for each of our 20 markers on GNM's own marker vertex, two definitions of a marker that sit millimetres apart, and had only been tried on synthetic landmarks. On renders of GNM heads through the real detector it was far worse than doing nothing: the face came out 6.4 mm from the truth where GNM's mean face is 2.9, every fit ran into the adult range's edge, and the pictures show one heavy-browed face for everyone.
+
+On GNM the gap can be closed better than with offsets, because the topology is fixed: `GnmLandmarkMap::measure` casts the ray through each of the 468 landmarks' pixels onto the head that was drawn, carries the point it meets to the same place on GNM's template, and averages those over the views. The shipped map is from 48 renders (32 sampler identities, 16 random ones, half with a sampled expression at 0.8, yaw to 0.5 rad, pitch to 0.22, field of view 20 to 50 degrees, six skin tones, random lights): the 312 landmarks that meet the skin in at least 80 percent of the views and stray under 5 mm, median 3.2 mm (a 3 mm limit keeps 129 and fits about as well). MediaPipe's errors are millimetres on the face, not a pixel, so the priors had to grow: `GnmFitOptions::mediapipe` sets them to 0.001 and 0.002 of the face region's squared width, chosen among eight pairs on the same 48 renders. `gnm_mediapipe` returns the pairs with those options.
+
+Held out: 24 renders of other identities, expressions, cameras and lights, rendered after everything above was fixed (RMS over GNM's `hockey_mask`, rigid alignment, millimetres). The face as shown, expression included: old route 6.90, now 3.21, mean face 3.64; with the size freed (a single picture barely gives it) 6.47, 2.55 and 3.14. Identity alone: 6.39, 2.84 and 2.85, size freed 5.98, 2.23 and 2.35. Head turn error 7.3 degrees, now 4.1. A second set of 30 agrees. So the route now reads the expression and the head's pose and no longer harms the face, and it recovers only a little of the person: an app should offer it as a starting point, not a likeness. The 68-point route with a pixel-good detector stays the better one. No photograph of a person with known GNM parameters exists to test on. Renders: shots5/gnm/photofit-heldout-after-review.png (six faces: drawn, old route, new route, mean face).
+
+The map names the GNM version and the landmark model's digest it was measured with. With another of either, `gnm_mediapipe` falls back to the old markers (with the wider priors, which alone keep them near the mean face: 2.87 mm identity) and `fallback` says why. `measure` makes a map for another detector.
+
+### the adult range in the fit
+- refers-to: src/gnm.rs :: fit_gnm, GnmFit::held_adult; ../frg-gnm/src/adult.rs
+- kind: decision
+- logged: v0.17.0 · 2026-12-21
+
+A photograph of a child must not become a child's head. `fit_gnm` passes the identity through frg-gnm's `adult_identity` before the first step and after every one (the pose is then fitted to the face that is left), so what it returns always evaluates; `held_adult` tells the app that it was held. A point naming a vertex GNM does not have is an error.
+
 ### fitting GNM's identity and expression to landmarks
 - refers-to: src/gnm.rs :: fit_gnm, GnmFitOptions, gnm_landmarks68, gnm_mediapipe; ../frg-gnm
 - kind: decision
 - logged: v0.17.0 · 2026-12-21
 
-On MHR and MPFB2 the photo fit drags frg-facesolve's markers through `MarkerSolve`, identity only. GNM is a linear model with unit-variance coefficients, so it is fitted directly, the classic way for a morphable model: points on GNM's surface (barycentric, like its landmarks) and their pixels; rounds of `fit_pose` (unchanged) and one Gauss-Newton step on the coefficients through the pinhole projection, with a ridge prior that pulls each coefficient toward 0 by its weight in pixels squared (identity 4, expression 8 by default; tried 0.25 to 20 on the synthetic case below: weaker priors fit the pixels better and the shape worse, stronger ones the reverse), over the first 80 head identity components and every expression component. GNM's neck and head joints stay at rest; the head pose carries the head, as `HeadPose` does for the bodies. Correspondences: `gnm_landmarks68` for any 68-point detector (GNM's own head_sparse_68 definitions), `gnm_mediapipe` for frg-photofit's MediaPipe landmarks through `MARKERS` on GNM's own marker vertices (frg-gnm finds them).
+On MHR and MPFB2 the photo fit drags frg-facesolve's markers through `MarkerSolve`, identity only. GNM is a linear model with unit-variance coefficients, so it is fitted directly, the classic way for a morphable model: points on GNM's surface (barycentric, like its landmarks) and their pixels; rounds of `fit_pose` (unchanged) and one Gauss-Newton step on the coefficients through the pinhole projection, with a ridge prior that pulls each coefficient toward 0 by its weight in pixels squared (identity 4, expression 8 by default; tried 0.25 to 20 on the synthetic case below: weaker priors fit the pixels better and the shape worse, stronger ones the reverse), over the first 80 head identity components and every expression component. GNM's neck and head joints stay at rest; the head pose carries the head, as `HeadPose` does for the bodies. Correspondences: `gnm_landmarks68` for any 68-point detector (GNM's own head_sparse_68 definitions), `gnm_mediapipe` for frg-photofit's MediaPipe landmarks (first through `MARKERS` on GNM's own marker vertices, now `gnm_mediapipe_markers`; the entry above replaced it).
 
 Checked on a synthetic photograph, since no labelled photograph with known GNM parameters exists: a sampled identity (female, black, seed 5) with a sampled happy expression at 0.6, turned 20 degrees and pitched 4.6 at 0.85 m before a 30 degree, 1024 pixel camera, its 68 landmarks projected with 0.5 px noise. From the mean face, in 0.6 s: reprojection 8.43 px before, 0.82 px after; pose within 1.4 degrees and 3.6 mm; in the head's own frame the landmarks are 1.41 mm rms from the truth (3.86 mm for the mean face) and the front of the face 1.51 mm rms (3.34 mm). Depth along the camera axis is the weak direction a single view leaves, which is why camera-frame errors stay near 6 mm. Rendered truth, fit and mean face side by side (`/home/claude/shots5/gnm/photofit_truth_fit_mean.png`). Additive (law 7): `fit_face` and the marker path are unchanged; frg-photofit now depends on frg-gnm.
 
