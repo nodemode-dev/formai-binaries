@@ -231,11 +231,34 @@ impl BodyModel {
     /// added after the shape and before the correctives and skinning, the way a face layer from frg-facesolve
     /// is posed with the body. Offsets do not move the skeleton or the height pin; missing entries add nothing.
     pub fn evaluate_with(&self, shape: &Shape, pose: &Pose, opts: &Options, offsets: &[Vec3]) -> Result<Evaluated, String> {
+        self.evaluate_moved(shape, pose, opts, offsets, None)
+    }
+
+    /// `evaluate` with rest-space offsets per mesh vertex and per joint (the model's own units, before the
+    /// height pin), as an edit layer that changes proportions gives them (frg-layers' `Applied::joints`): both
+    /// are added to the shaped rest body before the skeleton is built, so the joints move with the layer, the
+    /// skinning bends about the moved joints and the height pin measures the layered body. Missing entries add
+    /// nothing; with no offsets it equals `evaluate`.
+    pub fn evaluate_layered(&self, shape: &Shape, pose: &Pose, opts: &Options, offsets: &[Vec3], joints: &[Vec3]) -> Result<Evaluated, String> {
+        self.evaluate_moved(shape, pose, opts, offsets, Some(joints))
+    }
+
+    fn evaluate_moved(&self, shape: &Shape, pose: &Pose, opts: &Options, offsets: &[Vec3], joints: Option<&[Vec3]>) -> Result<Evaluated, String> {
         self.check(shape)?;
-        let rest = self.rest(shape);
+        let mut rest = self.rest(shape);
+        if let Some(moved) = joints {
+            for (p, x) in rest.positions.iter_mut().zip(offsets) {
+                *p += *x;
+            }
+            for (p, x) in rest.joints.iter_mut().zip(moved) {
+                *p += *x;
+            }
+        }
         let Standing { base, mut doc, positions: standing, .. } = self.standing(shape, &rest);
-        for (p, x) in doc.meshes[0].positions.iter_mut().zip(offsets) {
-            *p = (Vec3::from(*p) + *x).to_array();
+        if joints.is_none() {
+            for (p, x) in doc.meshes[0].positions.iter_mut().zip(offsets) {
+                *p = (Vec3::from(*p) + *x).to_array();
+            }
         }
         let posed = self.posed_locals(&rest, &base, shape, pose)?;
         let (floor, extent, scale) = self.scale_for(&standing, opts)?;

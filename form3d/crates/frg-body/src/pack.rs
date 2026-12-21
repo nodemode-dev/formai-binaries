@@ -492,6 +492,13 @@ impl BodyModel {
         self.roles.get(role).map(|v| v.as_slice())
     }
 
+    /// The seam map: for each vertex of `render_mesh` and of `rigged`'s mesh (in their order), the body vertex
+    /// it comes from and its texture coordinate index. Morph targets and layers made on the body map onto the
+    /// rendered or rigged mesh by `seam_map()[i].0`.
+    pub fn seam_map(&self) -> &[(u32, u32)] {
+        &self.render
+    }
+
     /// The crown vertices the height pin measures to.
     pub fn crown(&self) -> &[u32] {
         &self.crown
