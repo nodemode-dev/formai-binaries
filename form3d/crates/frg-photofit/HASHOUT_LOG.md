@@ -68,6 +68,13 @@ frg-facesolve finds its markers on each body by rules (turning points of the mid
 
 A pinhole looking down minus z with image y down, from a vertical field of view or a 35 mm equivalent focal length (43.27 mm full-frame diagonal), since photographs rarely carry calibration and the EXIF focal length is what an app has. A wrong focal length mostly changes how deep the face sits; the marker moves are taken in the plane facing the camera, so they change little.
 
+### the pose fit refuses a head behind the camera (P-027)
+- refers-to: src/fit.rs :: fit_pose
+- kind: fix
+- logged: v0.15.0 · 2026-12-21
+
+`fit_pose` returned whatever pose Levenberg-Marquardt stopped at, so a mismatched set of landmarks could place the head behind the camera or at an infinite depth and the photo fit carried on. It now refuses, with a message the app can show, a pose whose error is not finite or whose posed landmark centroid is not in front of the camera (z below 0 in the camera frame, the side `Camera::ray` looks to). A good fit is unchanged. The registration of points in a plane is frg-tissue's `similarity_checked`.
+
 ### the pose fit
 - refers-to: src/fit.rs :: fit_pose
 - kind: decision

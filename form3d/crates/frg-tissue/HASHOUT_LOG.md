@@ -87,6 +87,13 @@ Ours, chosen from published adipose and glandular stiffness ranges (about 0.5 to
 
 ## src/register.rs
 
+### sanity limits on a registration (P-027)
+- refers-to: src/register.rs :: similarity_checked, SCALE_RANGE, register
+- kind: fix
+- logged: v0.15.0 · 2026-12-21
+
+`similarity` (Horn's closed form) answers any point sets, so degenerate or extreme input registered silently: round 4's replay (unit photo-fit-core) gave a scale of 1000 where the reference refuses with a message an app can show (case 7), and a far-shifted view (case 8). `similarity` is unchanged (law 7); `similarity_checked` refuses fewer than three matched points, non-finite points, a source or destination that is one point or one line (its largest distance off the line through its centroid and farthest point below a millionth of its size), a scale outside the caller's range (default `SCALE_RANGE`, 0.2 to 5, for point sets in the same units) and, when the caller gives one, a translation longer than a limit. `register` now uses it for both of its fits, so a skull atlas that does not fit a head is an error naming the body; checked on form3d-bodies 0.3.0 with form3d-anatomy 0.1.0: MHR registers at scale 0.949 and MPFB2 at 0.903, as before. Replay with the checked form (same units, translation limit 10 frame units for normalised photo coordinates): 4 of 4 before (cases 7 and 8 were not comparable), 6 of 6 after (both refused). Our words, not the reference's.
+
 ### landmark pairs with tissue depths
 - refers-to: src/register.rs :: register
 - kind: decision

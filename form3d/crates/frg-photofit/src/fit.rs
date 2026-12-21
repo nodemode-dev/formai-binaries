@@ -175,6 +175,10 @@ pub fn fit_pose(points: &[DVec3], seen: &[[f64; 2]], camera: &Camera, start: Opt
             break;
         }
     }
+    let centre = pose.apply(c3);
+    if !(best.is_finite() && centre.is_finite() && centre.z < 0.0) {
+        return Err("could not register this view: the head does not land in front of the camera; check the angle and crop".into());
+    }
     Ok((pose, best))
 }
 

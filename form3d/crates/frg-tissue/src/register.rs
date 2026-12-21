@@ -109,6 +109,46 @@ pub fn similarity(src: &[DVec3], dst: &[DVec3]) -> (f64, DMat3, DVec3) {
     (scale, rotation, md - rotation * ms * scale)
 }
 
+/// The scales `similarity_checked` accepts by default when both point sets are in the same units.
+pub const SCALE_RANGE: [f64; 2] = [0.2, 5.0];
+
+/// `similarity` with sanity limits, for an app that must tell the user a view could not be registered: at least
+/// three matched finite points, a source that is not one point or one line, a scale inside `scale_range` (for
+/// points in different units, give the range in those units' ratio) and, when given, a translation no longer than
+/// `max_offset` (in the destination's units; for normalised photo coordinates a few frame sizes).
+pub fn similarity_checked(src: &[DVec3], dst: &[DVec3], scale_range: [f64; 2], max_offset: Option<f64>) -> Result<(f64, DMat3, DVec3), String> {
+    if src.len() != dst.len() || src.len() < 3 {
+        return Err("registration needs at least three matched points".into());
+    }
+    if src.iter().chain(dst).any(|p| !p.is_finite()) {
+        return Err("registration points must be finite".into());
+    }
+    let n = src.len() as f64;
+    let spread = |pts: &[DVec3]| -> (f64, f64) {
+        let c = pts.iter().copied().sum::<DVec3>() / n;
+        let size = pts.iter().map(|p| (*p - c).length_squared()).sum::<f64>().sqrt();
+        let far = pts.iter().copied().max_by(|a, b| (*a - c).length_squared().total_cmp(&(*b - c).length_squared())).unwrap_or(c);
+        let axis = (far - c).normalize_or_zero();
+        let off = pts.iter().map(|p| { let d = *p - c; (d - axis * d.dot(axis)).length() }).fold(0.0f64, f64::max);
+        (size, off)
+    };
+    let (size_s, off_s) = spread(src);
+    let (size_d, _) = spread(dst);
+    if size_s <= 1e-12 || size_d <= 1e-12 || off_s <= 1e-6 * size_s {
+        return Err("the points do not spread enough to register (they are one point or one line)".into());
+    }
+    let (scale, rotation, translation) = similarity(src, dst);
+    if !(scale.is_finite() && translation.is_finite()) || scale < scale_range[0] || scale > scale_range[1] {
+        return Err(format!("the registration's scale {scale:.4} is outside {:.3} to {:.3}; check the points match", scale_range[0], scale_range[1]));
+    }
+    if let Some(limit) = max_offset {
+        if translation.length() > limit {
+            return Err(format!("the registration moves the points by {:.3}, more than {limit:.3}; check the view and crop", translation.length()));
+        }
+    }
+    Ok((scale, rotation, translation))
+}
+
 impl Registration {
     fn similar(&self, atlas_mm: DVec3) -> DVec3 {
         self.rotation * (atlas_mm * MM) * self.scale + self.translation
@@ -157,7 +197,7 @@ pub fn register(model: &BodyModel, shape: &Shape, atlas: &SkullAtlas) -> Result<
         return Err(format!("{}: only {} atlas landmarks have a face marker", model.name, src.len()));
     }
     let to_m: Vec<DVec3> = src.iter().map(|p| *p * MM).collect();
-    let (s0, r0, t0) = similarity(&to_m, &dst);
+    let (s0, r0, t0) = similarity_checked(&to_m, &dst, SCALE_RANGE, None).map_err(|e| format!("{}: the skull atlas does not fit this head: {e}", model.name))?;
     for l in later {
         let outward = match l.marker.as_str() {
             "head_back" => DVec3::NEG_Z,
@@ -181,7 +221,7 @@ pub fn register(model: &BodyModel, shape: &Shape, atlas: &SkullAtlas) -> Result<
         }
     }
     let to_m: Vec<DVec3> = src.iter().map(|p| *p * MM).collect();
-    let (scale, rotation, translation) = similarity(&to_m, &dst);
+    let (scale, rotation, translation) = similarity_checked(&to_m, &dst, SCALE_RANGE, None).map_err(|e| format!("{}: the skull atlas does not fit this head: {e}", model.name))?;
     let mut reg = Registration { scale, rotation, translation, centres: Vec::new(), weights: Vec::new(), affine: [DVec3::ZERO; 4], skull: Vec::new(), pairs: Vec::new(), metres_per_unit: mpu };
     let centres: Vec<DVec3> = src.iter().map(|p| reg.similar(*p)).collect();
     let n = centres.len();
