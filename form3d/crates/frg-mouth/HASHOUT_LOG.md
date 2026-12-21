@@ -15,7 +15,8 @@ frg-mouth/
     ├── crown.rs        ToothKind, FDI numbers, the templates and the crown builder
     ├── teeth.rs        TeethParams, the arch curves, placement by contact widths, Dentition, settle
     ├── gum.rs          the gingival cuff of each arch
-    └── occlusion.rs    the exact contact, by translation and on a hinge
+    ├── occlusion.rs    the exact contact, by translation and on a hinge
+    └── tongue.rs       the lingual support lines, the corridor and the fitted tongue
 ```
 
 ## Table of contents
@@ -25,6 +26,7 @@ frg-mouth/
 - src/teeth.rs · the arch form; placing teeth by contact width; the frame of a tooth; the default offsets; settle
 - src/gum.rs · the cuff: stations, extents, scallop and walls
 - src/occlusion.rs · the exact contact; the hinge closure; patents
+- src/tongue.rs · the corridor; the tongue in it
 
 ## the crate as a whole
 
@@ -126,3 +128,19 @@ A real jaw closes on a hinge, not a slide. `close_on_hinge` finds the rotation a
 - logged: v0.9.0 · 2026-12-20
 
 Not one of the round's mandatory areas (no skinning, deformer, corrective, relaxation, hair or soft tissue method here; the arches move rigidly and law 9 is not engaged), but dental CAD is patent-dense, so we searched Google Patents before writing (20 December 2026). Found: US9848958B2 (Align Technology, active, adjusted expiry 2031-05-04), dynamic three-dimensional occlusograms from a patient's scanned teeth displayed with occlusal data, from recorded jaw motion; US12082987B2 (Align Technology, active, anticipated expiry 2028-03-25), fitting a scanned clinical crown mesh to a parametric tooth model averaged from reference teeth and morphing it; US7160110 (OraMetrix, expired 2020-04-23), occlusal and interproximal contact detection on virtual tooth models. Ours differs from both live ones: no patient scan or reference-tooth average, no fitting or morphing of a scanned crown, no recorded jaw motion or occlusogram; crowns are generated from our own templates and the contact is a static geometric minimum of two generated meshes under one translation or one hinge angle. This is an engineering record, not legal clearance.
+
+## src/tongue.rs
+
+### the corridor
+- refers-to: src/tongue.rs :: supports, corridor, Support
+- kind: decision
+- logged: v0.9.0 · 2026-12-20
+
+The spec's convex corridor bounded by lingual crown support lines, built as half-planes: each crown (both arches) contributes the line facing its own outward direction in the bite plane that touches its most lingual point within `band` (4 mm) of its occlusal reference, the band where a resting tongue's border meets the crowns. The corridor is a large box cut by every line, closed 14 mm behind the last lower tooth; cutting a convex polygon by half-planes keeps it convex, so the corridor is convex by construction. The upper arch's lines count too, so a tongue that rises above the bite plane still clears the upper palatal cusps.
+
+### the tongue in it
+- refers-to: src/tongue.rs :: Tongue::fit, TongueParams
+- kind: decision
+- logged: v0.9.0 · 2026-12-20
+
+A loft of 48 stations from tip to root, 36 points round. At each station the half-width is the corridor's half-width at that depth less `clearance` (0.4 mm), so the lateral border lies along the lingual faces of the crowns; the border sits `border_drop` (1.5 mm) below the mean lower occlusal reference. The tip is an elliptic cap `tip_radius` long (13 mm) as wide as the corridor where it ends, clipped by the corridor where the incisors' lines meet at the front. An inscribed circle was tried first: it left the tip narrower than the corridor behind it and the outline stepped out to the corridor (a waist at the premolars); a cap pushed back until it fitted wholly inside could never fit the V of the incisors' lines and ran 40 mm back. The dorsum is a superellipse arch (exponent `flatness`, 2.6) `dorsum` (9 mm) high at its fullest, lower at the tip and the root, with a median groove `groove` deep; the underside is `underside` (8 mm) deep and slightly narrower, joined to the dorsum at the border without a step. `tip_lift` raises the tip, `root_drop` (7 mm) lowers the back toward the throat. Per vertex, `along` (tip 0 to root 1) and `dorsal` drive the tints. Checked on the default dentition: closed (no open edge), 0.399 mm kept from every support line at the border (0.4 asked), about 19.7 cm3. The tongue sits in the mouth frame like the lower arch and rides the jaw with it.
