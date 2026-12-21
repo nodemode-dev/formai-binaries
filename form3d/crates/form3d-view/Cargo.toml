@@ -12,6 +12,7 @@ frg-core.workspace = true
 frg-drive.workspace = true
 frg-groom.workspace = true
 frg-look.workspace = true
+frg-toon.workspace = true
 glam.workspace = true
 wgpu.workspace = true
 

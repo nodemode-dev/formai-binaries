@@ -145,6 +145,8 @@ pub struct Viewport {
     lines_module: wgpu::ShaderModule,
     ribbons_module: wgpu::ShaderModule,
     ribbons: HashMap<StrandsId, GpuRibbons>,
+    topologies: HashMap<ObjectId, (usize, usize, frg_toon::Topology)>,
+    outline_ribbons: Vec<GpuRibbons>,
     pipelines: HashMap<(wgpu::TextureFormat, u32), Pipelines>,
     pick_pipeline: wgpu::RenderPipeline,
     frame_buffer: wgpu::Buffer,
@@ -414,6 +416,8 @@ impl Viewport {
             lines_module,
             ribbons_module,
             ribbons: HashMap::new(),
+            topologies: HashMap::new(),
+            outline_ribbons: Vec::new(),
             pipelines: HashMap::new(),
             pick_pipeline,
             frame_buffer,
@@ -571,6 +575,7 @@ impl Viewport {
             self.lines.clear();
             self.looks.clear();
             self.ribbons.clear();
+            self.topologies.clear();
         }
         self.meshes.retain(|id, _| scene.object(*id).is_some());
         self.looks.retain(|id, _| scene.object(*id).is_some_and(|o| o.shading != Shading::Standard));
@@ -639,6 +644,43 @@ impl Viewport {
                 None => {
                     self.ribbons.remove(&id);
                 }
+            }
+        }
+    }
+
+    /// The frg-toon outlines of every visible toon object for this view, as pixel-wide unlit strips: the welded
+    /// topology is built once per mesh layout, the lines extracted from the object's current shape every frame
+    /// (silhouettes depend on the eye) and lifted toward the viewer so the depth test keeps them.
+    fn outlines(&mut self, gpu: &Gpu, scene: &Scene, camera: &Camera) {
+        self.outline_ribbons.clear();
+        self.topologies.retain(|id, _| scene.object(*id).is_some_and(|o| matches!(o.shading, Shading::Toon(_))));
+        let view = if camera.orthographic { frg_toon::View::Orthographic { direction: camera.forward().to_array() } } else { frg_toon::View::Perspective { eye: camera.eye().to_array() } };
+        for (id, object) in scene.objects().filter(|(_, o)| o.visible) {
+            let Shading::Toon(toon) = &object.shading else { continue };
+            if toon.outline_px <= 0.0 {
+                continue;
+            }
+            let mesh = &object.mesh;
+            let key = (mesh.positions.len(), mesh.indices.len());
+            if self.topologies.get(&id).is_none_or(|t| (t.0, t.1) != key) {
+                self.topologies.insert(id, (key.0, key.1, frg_toon::Topology::new(&mesh.positions, &mesh.indices, None)));
+            }
+            let Some((_, _, topo)) = self.topologies.get(&id) else { continue };
+            let world: Vec<[f32; 3]> = mesh.positions.iter().map(|p| object.transform.transform_point3(Vec3::from(*p)).to_array()).collect();
+            let params = frg_toon::OutlineParams { crease_deg: toon.crease_deg, boundaries: false, borders: false, ..Default::default() };
+            let mut lines = topo.extract(&world, &view, &params);
+            frg_toon::lift(&mut lines, &view, 0.0015 * camera.distance.max(0.01));
+            let c = toon.outline.linear();
+            let mut buffers = RibbonBuffers::default();
+            for l in &lines {
+                let mut pts: Vec<Vec3> = l.points.iter().map(|p| Vec3::from(*p)).collect();
+                if l.closed && pts.len() > 2 {
+                    pts.push(pts[0]);
+                }
+                buffers.strip(&pts, &|_| -toon.outline_px, &|_| [c[0], c[1], c[2], 1.0]);
+            }
+            if let Some(g) = ribbon_upload(gpu, &buffers, 0) {
+                self.outline_ribbons.push(g);
             }
         }
     }
@@ -743,6 +785,7 @@ impl Viewport {
         self.ensure_pipelines(gpu, format, samples);
         self.ensure_targets(gpu, width, height, format, samples);
         self.sync(gpu, scene);
+        self.outlines(gpu, scene, camera);
         let view_proj = camera.view_projection(width as f32 / height as f32);
         let frame = self.frame_bytes(camera, view_proj, width, height, !format.is_srgb());
         gpu.queue().write_buffer(&self.frame_buffer, 0, &frame);
@@ -793,6 +836,11 @@ impl Viewport {
                 pass.set_index_buffer(g.index.slice(..), wgpu::IndexFormat::Uint32);
                 pass.draw_indexed(0..g.count, 0, 0..1);
             }
+        }
+        for g in &self.outline_ribbons {
+            pass.set_vertex_buffer(0, g.vertices.slice(..));
+            pass.set_index_buffer(g.index.slice(..), wgpu::IndexFormat::Uint32);
+            pass.draw_indexed(0..g.count, 0, 0..1);
         }
         if self.style.show_grid {
             pass.set_pipeline(&pipes.grid);

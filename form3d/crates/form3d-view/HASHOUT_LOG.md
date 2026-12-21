@@ -8,6 +8,14 @@ Context log for what form3d 0.14.0 and later add to `crates/form3d-view`. The re
 - src/look.rs, src/shaders/mesh.wgsl · skin, eye and toon shading previews
 - the rendering patent check
 - src/ribbon.rs, src/shaders/ribbons.wgsl · hair fibres as camera-facing strips
+- src/render.rs · the toon pass's outlines from frg-toon
+
+## src/render.rs · the toon pass's outlines from frg-toon
+- refers-to: src/render.rs :: Viewport::outlines, topologies, outline_ribbons, encode; src/look.rs :: ToonShading
+- kind: decision
+- logged: v0.14.0 · 2026-12-20
+
+The look lane left `frg_toon::lift` and the outline extraction ready for this pass. Every visible object with toon shading and an outline width gets frg-toon's silhouettes and creases (sharper than `crease_deg`, 70 degrees by default; boundaries and region borders off, visible side only) for the current camera each frame, since silhouettes move with the eye; the welded `Topology` is built once per mesh layout (vertex and index counts) and kept, the lines are taken from the object's current shape in world space, lifted toward the viewer by 0.15 % of the camera distance (frg-toon's `lift`) and drawn through the fibre strip pipeline with a negative width, which it reads as pixels and unlit colour, so lines keep the same screen width at any distance and the depth test hides lines behind the head. frg-toon's inverted hull stays available to apps; the screen-width lines were chosen because the hull's width changes with distance and breaks at creases. First looked at against the dark default background, where the outer silhouette (ink 30, 24, 32) disappears into it; against a light background the head's and an MPFB2 body's silhouettes, the eye openings and the creases show as even 2-pixel lines with three toon bands.
 
 ## src/ribbon.rs, src/shaders/ribbons.wgsl · hair fibres as camera-facing strips
 - refers-to: src/ribbon.rs :: Fibres, Fibres::from_groom, RibbonBuffers::strip, RibbonBuffers::fibres; src/scene.rs :: Strands::fibres, Strands::budget, Scene::add_fibres, set_fibres; src/render.rs :: GpuRibbons, ribbon_upload, sync, encode; src/shaders/ribbons.wgsl

@@ -190,6 +190,7 @@ dependencies = [
  "frg-groom",
  "frg-look",
  "frg-measure",
+ "frg-toon",
  "glam",
  "wgpu",
 ]
