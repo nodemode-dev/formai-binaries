@@ -38,6 +38,7 @@ frg-hairsim = { path = "crates/frg-hairsim" }
 frg-tissue = { path = "crates/frg-tissue" }
 frg-photofit = { path = "crates/frg-photofit" }
 frg-dna = { path = "crates/frg-dna" }
+frg-motion = { path = "crates/frg-motion" }
 form3d-view = { path = "crates/form3d-view" }
 frg-look = { path = "crates/frg-look" }
 frg-toon = { path = "crates/frg-toon" }

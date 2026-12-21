@@ -342,6 +342,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "frg-motion"
+version = "0.13.0"
+dependencies = [
+ "frg-pose",
+ "glam",
+]
+
+[[package]]
 name = "frg-mouth"
 version = "0.9.0"
 dependencies = [
