@@ -35,6 +35,7 @@ frg-attach = { path = "crates/frg-attach" }
 frg-mouth = { path = "crates/frg-mouth" }
 frg-groom = { path = "crates/frg-groom" }
 frg-hairsim = { path = "crates/frg-hairsim" }
+frg-tissue = { path = "crates/frg-tissue" }
 form3d-view = { path = "crates/form3d-view" }
 frg-look = { path = "crates/frg-look" }
 frg-toon = { path = "crates/frg-toon" }
