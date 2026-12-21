@@ -159,6 +159,13 @@ Group `warp`, order 61 (after Bloat, so the group's default slot stays Warp), sh
 
 A FormMorpheus tester could not find 0.90.0's Dynamic Palettes on 0.93.0: every kind was there, but behind two selects in the Linked Palette panel. The styles now have their own panel, Style Palette (Alt+Mod+Y), with thumbnails as 0.90.0's Palette showed them: the document's styles on top (a click picks one and shows its settings; a second click lets go), and every kind under New Style, where a click makes a style of that kind and gives it to the selection at once. A new stamp style goes on the line of objects that draw one (a Vector Brush stroke, or an object with a visible stroke) and on the fill of the others. Apply to Stroke, Apply to Fill and Remove from Fill stay for a choice. The Linked Palette keeps the swatches only. The option bar gained a `tiles` kind (a grid of thumbnail buttons, kept in place by id, so a repaint does not rebuild the grid). Thumbnails are plain SVG strings in currentColor, made once per style object: a sample wave run through the kind, or a patch of a tile's pattern. A registered panel's rows that `when` hides now stay hidden in a kit host: the kit's `.cv-opt { display: flex }` had beaten `[hidden]`, so FormMorpheus's Studio showed the rows of every kind at once.
 
+### styles/list.ts · a host's own styles for drawing
+- refers-to: styles/list.ts :: setDrawStyles, drawStyles, drawStyleById; styles/line.ts :: styledLine; vbrush/node.ts :: strokePath, strokeLook
+- kind: rationale
+- logged: v0.3.6 · 2026-12-21
+
+A FormMorpheus tester asked for Line boil Start and Stop keys, each Start with its own copy of the whole Style Palette. The same drawing is then drawn with different styles on different frames, and writing them into the document would change it, its undo and its caches on every frame. So drawing looks a style up through `drawStyleById`: the list the host set first, then the document's. Only drawing reads it; panels, edits, thumbnails and `styleUse` keep `styleById`. The outline caches compare the style object, so a host that passes the same objects for the same key keeps the cache. The list is module state, as `setBoilFrame` is: a host sets it before a synchronous draw and puts it back after.
+
 ### styles/kinds.ts, styles/line.ts, vbrush/node.ts · stamps as Moho's Stroke Brushes, stamps on fills, Line boil
 - refers-to: styles/kinds.ts :: stampParams, vary, placesOf, areaPlaces, looksOf, stampKind, StampLook, setBoilFrame, enableLineBoil, boilKey, BOIL_PARAMS, MIXED; styles/line.ts :: FILL_STYLE, fillStyleOf, isFillStyle, stampedFill, styledLine; styles/store.ts :: applyFillStyle, fillsWith, withFillStyle, applyStyle; vbrush/node.ts :: lookItem, coloredStamps, strokeLook, strokePath
 - kind: rationale
