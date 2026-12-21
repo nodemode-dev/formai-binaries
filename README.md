@@ -225,7 +225,9 @@ dynamics (since 0.10.0, with its style library in the form3d-groom pack), and
 with outlines (since 0.11.0, with baked data in the form3d-looks pack), and
 `frg-tissue`, `frg-photofit` and `frg-dna`, body and facial soft tissue, photo
 fitting and bring-your-own DNA files (since 0.12.0, with the form3d-anatomy and
-form3d-vision packs). It holds no
+form3d-vision packs), and `frg-motion`, clips, retargeting with full-body IK
+and a procedural idle (since 0.13.0, with the Rocketbox clips in the
+form3d-motion pack). It holds no
 C code and no build script; only `form3d-view` does I/O, to the GPU. It is source, not a build,
 and it is published like formvector: the tag `form3d-<version>` carries
 `form3d-<version>.tar`, uncompressed (one top folder `form3d-<version>/` with

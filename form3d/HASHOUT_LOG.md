@@ -16,6 +16,7 @@ form3d/
 │   ├── frg-layers/       form3d's own edit layers and crease clearance: src/, README.md, HASHOUT_LOG.md
 │   ├── frg-pose/         form3d's own posing: src/, data/stances.json, data/mhr.json, data/mpfb.json, HASHOUT_LOG.md
 │   ├── frg-attach/       form3d's own accessory bindings: src/, HASHOUT_LOG.md
+│   ├── frg-motion/       form3d's own motion: clip format, retargeting, full-body IK, stance pass, idle: src/, HASHOUT_LOG.md
 │   ├── frg-mouth/        form3d's own teeth, gums, tongue, lip strips and mouth placement: src/, data/crowns.json, README.md, HASHOUT_LOG.md
 │   ├── frg-groom/        form3d's own hair grooming, brows, lashes and the .fgroom file: src/, HASHOUT_LOG.md
 │   ├── frg-hairsim/      form3d's own hair guide dynamics: src/, HASHOUT_LOG.md
@@ -51,6 +52,7 @@ form3d/
 - crates/frg-tissue · patents (XPBD and stable Neo-Hookean claims in force, how each method differs); implicit Euler, the energy, the regions and constants; skull registration; the facial cage, sliding layer, cable spread, solve, fade and fairing; the reduced brow model; what is not there yet (its own `crates/frg-tissue/HASHOUT_LOG.md`)
 - crates/frg-photofit · the runtime licence choice (our own TensorFlow Lite reader, no new dependency); the interpreter and its check against the reference runtime; MediaPipe's pre- and post-processing; the marker table; camera, pose fit, marker moves; the lip model fit is frg-mouth's; the lip contour (its own `crates/frg-photofit/HASHOUT_LOG.md`)
 - crates/frg-dna · the source licence check (OpenRigLogic MIT used, DNA Calibration not); the warning and acceptance; versions and kept layers; the frame; the cross-check with OpenRigLogic (its own `crates/frg-dna/HASHOUT_LOG.md`)
+- crates/frg-motion · motion: why a new crate; the patent check (retargeting, full-body IK, stance, aim, loops, idle; NVIDIA US11270041B2, EA US11113860B2, Autodesk US9959655B2, Adobe US11170551B1, EA US12524943B2 and US12444115B2); F3CLIP and sampling; name maps and slots; calibration, transfer, chains by length fraction, root scaling; contacts and holds; the full-body IK; the stance pass and the swing-foot lift; aim goals; MHR's forearm twist; loop crossfade; the procedural idle; the index; measured; what is not there yet (its own `crates/frg-motion/HASHOUT_LOG.md`)
 - crates/frg-weights · form3d's additions to FormRig's crate: the patent check for shape-dependent weights, the four-influence reduction and garment transfer; each method's design and measurements (its own `HASHOUT_LOG.md`, new in 0.7.0)
 - crates/frg-facesolve · why a new crate; the face basis: each base's own targets, not ICT-FaceKit's identity modes; markers by profile and probes; the marker solve; the precision layer and fairing; what is not there yet
 - crates/form3d-view · the example's measured body and sculpted face; the example's bodies; which presentation path and why; wgpu 30 and its features; skinning only through frg-drive; the shading; picking; uniforms and uploads; what is not there yet
