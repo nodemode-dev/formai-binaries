@@ -16,6 +16,7 @@ form3d/
 │   ├── frg-layers/       form3d's own edit layers and crease clearance: src/, README.md, HASHOUT_LOG.md
 │   ├── frg-pose/         form3d's own posing: src/, data/stances.json, data/mhr.json, data/mpfb.json, HASHOUT_LOG.md
 │   ├── frg-attach/       form3d's own accessory bindings: src/, HASHOUT_LOG.md
+│   ├── frg-mouth/        form3d's own teeth, gums, tongue, lip strips and mouth placement: src/, data/crowns.json, README.md, HASHOUT_LOG.md
 │   └── form3d-view/      form3d's own wgpu viewport: src/, src/shaders/*.wgsl, examples/studio.rs, README.md
 ├── pack.py               the archive, the record, SHA256SUMS, release notes
 ├── records/              form3d-<version>.json
@@ -35,6 +36,7 @@ form3d/
 - crates/frg-attach · accessories: why a new crate; joint and surface bindings; what survives shape and pose; the record; patents and law 9; what is not there yet (its own `HASHOUT_LOG.md`)
 - crates/frg-face/HASHOUT_LOG.md · eye motion: why in frg-face; determinism without a clock; the constants and their sources; the twelve channels; patent note (US 9,786,082 differs)
 - crates/frg-facesolve/HASHOUT_LOG.md · the face rig: why here and its version; our control names and the capture lists as data; evaluation order, eyes and morph targets; morph targets through frg-body's seam map; jaw edits in the neutral frame; the lower jaw's rigid motion; the fairing operator and law 9; the patent check (US 10,740,968 B2) and why there is no delta-mush interpolation
+- crates/frg-mouth · its own `HASHOUT_LOG.md`: our crown templates and the crown builder; the arch form, placement by contact width, tooth frames, default offsets and settle; the gingival cuff; the exact occlusion contact and the hinge closure; the dental CAD patent search; the tongue corridor and fit; the crown shadow; the tints; determinism; the lip strips, furrows and chapping; the lip contour model, strip coordinates and fit; placement in the MHR and MPFB2 heads, the jaw ride, the face rig's jaw driving the lower arch, and the first lip contour; what is not there yet
 - crates/frg-weights · form3d's additions to FormRig's crate: the patent check for shape-dependent weights, the four-influence reduction and garment transfer; each method's design and measurements (its own `HASHOUT_LOG.md`, new in 0.7.0)
 - crates/frg-facesolve · why a new crate; the face basis: each base's own targets, not ICT-FaceKit's identity modes; markers by profile and probes; the marker solve; the precision layer and fairing; what is not there yet
 - crates/form3d-view · the example's measured body and sculpted face; the example's bodies; which presentation path and why; wgpu 30 and its features; skinning only through frg-drive; the shading; picking; uniforms and uploads; what is not there yet
