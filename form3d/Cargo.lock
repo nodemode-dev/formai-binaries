@@ -346,6 +346,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "frg-photofit"
+version = "0.12.0"
+dependencies = [
+ "frg-body",
+ "frg-facesolve",
+ "glam",
+ "serde",
+]
+
+[[package]]
 name = "frg-pose"
 version = "0.7.0"
 dependencies = [
