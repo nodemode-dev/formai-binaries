@@ -15,6 +15,7 @@ Living context log for `crates/frg-look`. In-code comments stay near zero; the r
 - src/makeup.rs · a face chart instead of a UV layout; masks as soft shapes; how layers composite
 - src/eye.rs · the schema and what the ranges measure; the iris palette; the polar atlas and its cached bands; sclera vessels; the eye texture
 - src/noise.rs :: bump · fixed for negative arguments
+- src/record.rs · one record for the whole look; bytes and versions; the OpenPBR mapping
 - src/lib.rs · one clippy lint allowed
 
 ## the crate as a whole
@@ -248,6 +249,29 @@ One texture per eye for the renderer: the front hemisphere in an azimuthal equid
 - logged: v0.11.0 · 2026-12-20
 
 `bump` tested `t >= 1` instead of `|t| >= 1`, so a negative argument far from zero returned a huge value (an iris rendered with a white ring inside its collarette showed it). Every earlier caller passed a distance, which is never negative, so their results do not change.
+
+## src/record.rs
+
+### one record for the whole look
+- refers-to: src/record.rs :: LookRecord, SkinLook, Subsurface
+- kind: decision
+- logged: v0.11.0 · 2026-12-20
+
+The lane asks for look records that serialise, for FormShot to render. One record holds the skin (pigment, the reference pigment an authored albedo belongs to, the albedo itself if any, the chroma compression, regional modifiers, specular, subsurface and the detail sample's parameters or a looks-pack tile name), the eyes, the face chart and the makeup layers with their mask recipes. Everything in it is parameters and recipes, never baked pixels, so a record is a few kilobytes, re-fits to a new face and re-bakes at any resolution. Every struct takes serde defaults, so a field added later reads from an older record. The subsurface block carries the spec's raster-preview transmission values (penetration 0.5 to 10 mm, forward scatter, the 32 mm thickness cap) with `transmittance`, exponential attenuation per channel; the thickness bake itself belongs to the viewport that draws it.
+
+### bytes and versions
+- refers-to: src/record.rs :: to_bytes, from_bytes, FORMAT, MAGIC
+- kind: decision
+- logged: v0.11.0 · 2026-12-20
+
+Bytes are `F3LOOK`, the format number and the JSON's length as little-endian u32, then compact JSON: the same body as `to_json`, with a header an app can sniff and a length that catches a cut file. A newer format is refused with its number; an older one reads through the defaults. Checked in scratch: a record with an albedo and a lipstick layer is 2,231 bytes and round-trips equal; a changed format byte and a cut buffer are refused with their messages.
+
+### the OpenPBR mapping
+- refers-to: src/record.rs :: openpbr_skin, openpbr_eye, OpenPbrSkin, OpenPbrEye
+- kind: decision
+- logged: v0.11.0 · 2026-12-20
+
+For FormShot's `material.skin_from_pigment` (FormShot addendum 3.1 item 6 and 4.1): base colour is the pigment output (or the gained albedo), the broad lobe goes to `specular_*` and the oil lobe to `coat_*` with the same IOR (the spec's "clearcoat-like second lobe for oil"; FormShot's coat layers rather than shares a Fresnel, which the addendum accepts), coat weight is the oil weight plus half the T-zone strength, subsurface colour is the dermis-passed part of the reflectance, `subsurface_radius` is the largest channel's mean free path in millimetres and `subsurface_radius_scale` each channel's over it, anisotropy is the forward scatter, and fuzz carries half the peach-fuzz strength in a light tone of the base. Regional variation (oil, wetness, fuzz, pigment per point) is per-texel data the app bakes from `regions`, not part of this uniform mapping. The eye: the cornea shell at IOR 1.376 (spec 6), clear; the sclera's tint, a subsurface radius of ten times the transmission spread in millimetres (0.3 to 2 mm, our mapping), and a specular roughness of 0.18 for the wet surface.
 
 ## src/lib.rs
 
