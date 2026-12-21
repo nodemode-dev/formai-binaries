@@ -33,6 +33,7 @@ frg-layers = { path = "crates/frg-layers" }
 frg-pose = { path = "crates/frg-pose" }
 frg-attach = { path = "crates/frg-attach" }
 frg-mouth = { path = "crates/frg-mouth" }
+frg-groom = { path = "crates/frg-groom" }
 form3d-view = { path = "crates/form3d-view" }
 glam = "0.34"
 serde = { version = "1", features = ["derive"] }
