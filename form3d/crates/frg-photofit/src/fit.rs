@@ -247,8 +247,15 @@ pub fn marker_points(face: &Face, rest: &[Vec3], metres_per_unit: f64, coefficie
 
 /// Fits the face of `model` with `shape` to landmarks found in a photograph: rounds of a head pose fit and a marker
 /// solve (frg-facesolve's `MarkerSolve` over the face basis, every observed marker dragged to its move), each round
-/// starting from the last. The photograph should show a neutral expression; the result is identity only.
+/// starting from the last. The photograph should show a neutral expression; the result is identity only. The
+/// detector's landmarks and our markers are corrected by the base's built-in `Calibration` when it has one (MHR and
+/// MPFB2), so a render of the base fits back to the base; `fit_face_calibrated` takes another.
 pub fn fit_face(model: &BodyModel, shape: &Shape, face: &Face, landmarks: &Landmarks, camera: &Camera, options: &FitOptions) -> Result<PhotoFit, String> {
+    fit_face_calibrated(model, shape, face, landmarks, camera, options, Calibration::builtin(&model.name).as_ref())
+}
+
+/// `fit_face` with the given calibration, or none (the uncorrected fit, as before 0.16.0).
+pub fn fit_face_calibrated(model: &BodyModel, shape: &Shape, face: &Face, landmarks: &Landmarks, camera: &Camera, options: &FitOptions, calibration: Option<&Calibration>) -> Result<PhotoFit, String> {
     let rest = model.rest_standing(shape)?;
     let mpu = model.metres_per_unit as f64;
     let seen_pairs = observed(face, landmarks);
@@ -257,19 +264,111 @@ pub fn fit_face(model: &BodyModel, shape: &Shape, face: &Face, landmarks: &Landm
     }
     let markers: Vec<usize> = seen_pairs.iter().map(|p| p.0).collect();
     let seen: Vec<[f64; 2]> = seen_pairs.iter().map(|p| p.1).collect();
+    let (offset, noise): (Vec<DVec3>, Vec<f64>) = markers
+        .iter()
+        .map(|m| {
+            let name = face.landmarks[*m].name.as_str();
+            calibration.and_then(|c| c.of(name)).map_or((DVec3::ZERO, 0.0), |(o, n)| (DVec3::from(o.map(f64::from)), f64::from(n)))
+        })
+        .unzip();
+    let corrected = |coefficients: &[f32]| -> Vec<DVec3> { marker_points(face, &rest, mpu, coefficients, &markers).into_iter().zip(&offset).map(|(p, o)| p + *o).collect() };
     let solve = MarkerSolve::new(&face.basis, &face.landmarks, &markers, &[], options.lambda)?;
     let k = face.basis.columns.len();
     let mut coefficients = options.start.clone().filter(|s| s.len() == k).unwrap_or_else(|| vec![0.0; k]);
-    let mut points = marker_points(face, &rest, mpu, &coefficients, &markers);
+    let mut points = corrected(&coefficients);
     let (mut pose, before) = fit_pose(&points, &seen, camera, None)?;
     let mut moves = Vec::new();
     for _ in 0..options.rounds.max(1) {
-        moves = marker_moves(&points, &seen, camera, &pose);
+        moves = marker_moves(&points, &seen, camera, &pose).into_iter().zip(&noise).map(|(d, n)| d * (1.0 - n / d.length().max(1e-12)).max(0.0)).collect();
         let targets: Vec<Vec3> = moves.iter().map(|d| (*d / mpu).as_vec3()).collect();
         coefficients = solve.solve(&face.basis, &coefficients, &targets);
-        points = marker_points(face, &rest, mpu, &coefficients, &markers);
+        points = corrected(&coefficients);
         pose = fit_pose(&points, &seen, camera, Some(pose))?.0;
     }
     let after = rms(&points, &seen, camera, &pose);
     Ok(PhotoFit { pose, coefficients, markers, moves: moves.iter().map(|d| (*d / mpu).as_vec3().to_array()).collect(), error_before_px: before, error_after_px: after })
+}
+
+const BUILTIN: &str = include_str!("../data/calibration.json");
+
+/// Where MediaPipe's face mesh puts each of our markers on a base, as measured on that base's own renders: per
+/// marker (frg-facesolve's name) the offset from our marker to the point the detector finds (metres, the head frame
+/// `fit_face` uses), and the detector's scatter about it (metres; moves smaller than this are not sculpted).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Calibration {
+    pub base: String,
+    pub markers: Vec<String>,
+    pub offsets: Vec<[f32; 3]>,
+    pub noise: Vec<f32>,
+}
+
+impl Calibration {
+    /// The calibration shipped for a base, by its body name (form3d-bodies' `mhr-lod1` and `mpfb2`; another level of
+    /// detail of the same base, `mhr-lod0`, takes its family's), if any.
+    pub fn builtin(base: &str) -> Option<Calibration> {
+        let all: Vec<Calibration> = serde_json::from_str(BUILTIN).ok()?;
+        let family = |n: &str| n.split('-').next().unwrap_or(n).to_string();
+        let exact = all.iter().position(|c| c.base == base);
+        let at = exact.or_else(|| all.iter().position(|c| family(&c.base) == family(base)))?;
+        all.into_iter().nth(at)
+    }
+
+    /// A marker's offset and scatter.
+    pub fn of(&self, marker: &str) -> Option<([f32; 3], f32)> {
+        let i = self.markers.iter().position(|m| m == marker)?;
+        Some((*self.offsets.get(i)?, self.noise.get(i).copied().unwrap_or(0.0)))
+    }
+
+    /// Measures a base's calibration from landmarks found on renders of the base itself (its face at `shape`, no
+    /// sculpt), one per view with the camera that made it: each view's head pose is fitted to the uncorrected
+    /// markers, the move that would bring each marker onto its landmark is taken into the head frame (it lies in the
+    /// plane facing that view's camera), and the offset is the point whose projections onto those planes are nearest
+    /// the moves (least squares; a view direction no view covers keeps 0). The scatter is the root mean square of what
+    /// is left. Views of different angles pin the depth; three or more are best.
+    pub fn measure(model: &BodyModel, shape: &Shape, face: &Face, views: &[(Landmarks, Camera)]) -> Result<Calibration, String> {
+        let rest = model.rest_standing(shape)?;
+        let mpu = model.metres_per_unit as f64;
+        let mut rows: Vec<Vec<(DVec3, DVec3)>> = vec![Vec::new(); face.landmarks.len()];
+        for (landmarks, camera) in views {
+            let seen_pairs = observed(face, landmarks);
+            if seen_pairs.len() < 6 {
+                continue;
+            }
+            let markers: Vec<usize> = seen_pairs.iter().map(|p| p.0).collect();
+            let seen: Vec<[f64; 2]> = seen_pairs.iter().map(|p| p.1).collect();
+            let points = marker_points(face, &rest, mpu, &vec![0.0; face.basis.columns.len()], &markers);
+            let (pose, _) = fit_pose(&points, &seen, camera, None)?;
+            let view = pose.quat().inverse() * DVec3::Z;
+            for (m, d) in markers.iter().zip(marker_moves(&points, &seen, camera, &pose)) {
+                rows[*m].push((view, d));
+            }
+        }
+        let mut out = Calibration { base: model.name.clone(), markers: Vec::new(), offsets: Vec::new(), noise: Vec::new() };
+        for (m, r) in rows.iter().enumerate() {
+            if r.is_empty() {
+                continue;
+            }
+            let mut a = [0.0f64; 9];
+            let mut b = DVec3::ZERO;
+            for (v, d) in r {
+                let p = glam::DMat3::IDENTITY - glam::DMat3::from_cols(*v * v.x, *v * v.y, *v * v.z);
+                for (i, x) in p.to_cols_array().iter().enumerate() {
+                    a[i] += x;
+                }
+                b += p * *d;
+            }
+            for i in [0, 4, 8] {
+                a[i] += 1e-6 * r.len() as f64;
+            }
+            let o = glam::DMat3::from_cols_array(&a).inverse() * b;
+            let left: f64 = r.iter().map(|(v, d)| ((glam::DMat3::IDENTITY - glam::DMat3::from_cols(*v * v.x, *v * v.y, *v * v.z)) * o - *d).length_squared()).sum();
+            out.markers.push(face.landmarks[m].name.clone());
+            out.offsets.push(o.as_vec3().to_array());
+            out.noise.push((left / r.len() as f64).sqrt() as f32);
+        }
+        if out.markers.is_empty() {
+            return Err("no view had enough markers to calibrate".into());
+        }
+        Ok(out)
+    }
 }

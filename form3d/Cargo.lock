@@ -390,6 +390,7 @@ dependencies = [
  "frg-mouth",
  "glam",
  "serde",
+ "serde_json",
 ]
 
 [[package]]

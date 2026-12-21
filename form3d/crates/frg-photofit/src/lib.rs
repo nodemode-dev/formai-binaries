@@ -14,7 +14,7 @@ mod lips;
 mod tflite;
 
 pub use detect::{Detection, Detector};
-pub use fit::{fit_face, fit_pose, marker_moves, marker_points, observed, Camera, FitOptions, HeadPose, PhotoFit, MARKERS};
+pub use fit::{fit_face, fit_face_calibrated, fit_pose, marker_moves, marker_points, observed, Calibration, Camera, FitOptions, HeadPose, PhotoFit, MARKERS};
 pub use image::{Image, Rect};
 pub use landmark::{region_from_detection, region_from_points, Landmarker, Landmarks, POINTS};
 pub use lips::{lip_contour, lip_fit, lip_moves, LipContour};
