@@ -5,24 +5,24 @@
   "tag": "form3d-basemeshes-0.1.0",
   "asset": "form3d-basemeshes-0.1.0.tar",
   "url": "https://github.com/nodemode-dev/formai-binaries/releases/download/form3d-basemeshes-0.1.0/form3d-basemeshes-0.1.0.tar",
-  "sha256": "35d80b492d57e3db39936424567d9e8245afefff67283c6471028b296bf7a156",
-  "bytes": 56360960,
+  "sha256": "9096ef87bce93679aba17f2dfa620ba94f8b601cfe5e3bba88d44551c42be956",
+  "bytes": 45916160,
   "files": {
     "LICENSE": {
       "sha256": "09f0164ed17629bd4af182c3d6bc7de6122396332347d95f0e727a6eb7b868c5",
       "bytes": 11347
     },
     "NOTICE.md": {
-      "sha256": "1de1320fe425b4bbf7122779597196edbf5a108255ac03b0caf6c18440b41ed2",
-      "bytes": 3192
+      "sha256": "69efc6e4635d0622ad6383ba23bcb1c6a218cebdc089d28f20a27c372e6eca4f",
+      "bytes": 3125
     },
     "README.md": {
-      "sha256": "f33b8d5d6c01e31316c4ab38f93b02fdfa8bb2c4ad9ae997a2cbaddebdf393c7",
-      "bytes": 8446
+      "sha256": "e8c99fd1849569e6e4b8a41e9adc0b46c6d36dfff9a21a09a34b7df09bc92976",
+      "bytes": 8417
     },
     "basemeshes.json": {
-      "sha256": "508d7dcef3e320b7c57c87f57d75778047f4833da9dc0471e717cca40ba924d6",
-      "bytes": 10643
+      "sha256": "26d4eac2d4004a9e63592956cf97be0a4a8b3050c0d0201e87fd402ecf14268c",
+      "bytes": 8319
     },
     "export/body-female-primitive-realistic.glb": {
       "sha256": "1437d9f80e952cf23efa9d2bdebbfa14a0628571d428c3f8be3f825dc7899ef1",
@@ -32,14 +32,6 @@
       "sha256": "232624af8f1cacaa932ea3951e57e2793c25eaa7ab7da9d64a8572942b64b081",
       "bytes": 303503
     },
-    "export/body-female-primitive-stylized.glb": {
-      "sha256": "aea8c651d7c0226b331babc23925205d6f40aa4388955a076a0080a83abc0c12",
-      "bytes": 578544
-    },
-    "export/body-female-primitive-stylized.obj": {
-      "sha256": "bb4133e9c5564b975951a4843e720626d34790c195674ffa6b5234dda7693d0d",
-      "bytes": 286830
-    },
     "export/body-female-realistic.glb": {
       "sha256": "eeae46927ad9e121d069913d9de19275826ae8d60dc3f41b13192117ccecc49d",
       "bytes": 704224
@@ -47,14 +39,6 @@
     "export/body-female-realistic.obj": {
       "sha256": "1dfe7a8db134d15bb9671082f9b23059822d9ea4e38958bd2994023a100d8a05",
       "bytes": 1124939
-    },
-    "export/body-female-stylized.glb": {
-      "sha256": "4f7581e1bce4b097b966bb27316b09706ce271770269007e33efb191001adcf1",
-      "bytes": 850856
-    },
-    "export/body-female-stylized.obj": {
-      "sha256": "b9f7476748d3725346b09aecda4ec6f1fcb6e6fe18160ab3da4c7649a58295f0",
-      "bytes": 1376824
     },
     "export/body-male-primitive-realistic.glb": {
       "sha256": "42d4a01b007b8d8826e96ba8a7d7dfbed35da21e0d1fa0184f28c8165fb89903",
@@ -64,14 +48,6 @@
       "sha256": "440c9cdb9dd158531a98dedc8b2df0f6b74be5d2b983871bcfac74d2ad1cbb70",
       "bytes": 297919
     },
-    "export/body-male-primitive-stylized.glb": {
-      "sha256": "beb2582ecb7c3e39caab727e79849767354fa0d9f9ef956f6b0f1331751b3c17",
-      "bytes": 535472
-    },
-    "export/body-male-primitive-stylized.obj": {
-      "sha256": "dbc902f95f4e1571c4c81b7debf7b0c819fc7414db4c21691380e1949b843850",
-      "bytes": 264289
-    },
     "export/body-male-realistic.glb": {
       "sha256": "6f5727d655481596092e904659010ca27f610cb1c930f031fe65be54548e549d",
       "bytes": 704224
@@ -79,14 +55,6 @@
     "export/body-male-realistic.obj": {
       "sha256": "c035b3a1ea1959fa2e78cb307af76e11af65d9ab6c7efc54b56cb4698e9c5e61",
       "bytes": 1125051
-    },
-    "export/body-male-stylized.glb": {
-      "sha256": "9d9600f5405a112af54ea45f93fc2d88e747ce1dc78b41ad6280d0f4e66b79e2",
-      "bytes": 850856
-    },
-    "export/body-male-stylized.obj": {
-      "sha256": "29d8d13d74b3d05c293503afee7ba93c7311c746dcdf47ce0a8ea83738b47ae7",
-      "bytes": 1377536
     },
     "export/eye-realistic.glb": {
       "sha256": "816c329e51b57edb1d66ae15a1bdaec27185f22b0f35724530f738b034c9ce80",
@@ -145,8 +113,8 @@
       "bytes": 474823
     },
     "export/head-generic.glb": {
-      "sha256": "9d4455a226967ed85d425fc0960201d641045c7e100b4576565917eb4b0039bf",
-      "bytes": 51592
+      "sha256": "ee0c68940ea5ec7122420339ef35e32d87db962b04ee12eae722108c53dd9d96",
+      "bytes": 36540
     },
     "export/head-generic.obj": {
       "sha256": "e8dbfcf263efde44ad806d93908ac0dcfb8945338ab659b74d3819cdf92be415",
@@ -175,14 +143,6 @@
     "export/head-sculpting-realistic.obj": {
       "sha256": "c61826dc1c4ea5e58ef7ecf7d178ca74d2470bcbf7de8f6e537985a8d3de17ad",
       "bytes": 481294
-    },
-    "export/head-stylized.glb": {
-      "sha256": "b97b4d72d3c5864d744dbe38132c0e926e89661041a8cef6582edee87c7e49e8",
-      "bytes": 343324
-    },
-    "export/head-stylized.obj": {
-      "sha256": "60549400373065a28ba8274a85e138be80617221131e886b6823129a07a25539",
-      "bytes": 536725
     },
     "export/jaw-realistic.glb": {
       "sha256": "485d62a1d9031772acf60dfec7522bab282c1f34b9a46b7d04a0420862f81a28",
@@ -225,8 +185,8 @@
       "bytes": 1148210
     },
     "index.json": {
-      "sha256": "e62d366b74e15634d1d8ea14141752146a0d3a2e2148e421d6f15e1034846e09",
-      "bytes": 21587
+      "sha256": "d5ba65b6f9c81a5a9590c1a05e5d0686771769d1f17e907fb26a5dc82b0667e4",
+      "bytes": 17004
     },
     "licences/CC0-1.0.md": {
       "sha256": "f6089cba01cb570a24712b41ab8a586ccd3cc5ef53dc266ca50b95c288956d2c",
@@ -236,33 +196,17 @@
       "sha256": "d73f0e1356dd2c05fdb1526da3e3ea1161e9f56f21f53b03edd8d85cf56ece45",
       "bytes": 666840
     },
-    "meshes/body-female-primitive-stylized.f3base": {
-      "sha256": "3be34c4e860e3fd58abbdd54ff3a891a0408c6e7c4e598b6dd8020c3dceacffa",
-      "bytes": 630768
-    },
     "meshes/body-female-realistic.f3base": {
       "sha256": "cbbd19945a515152ffdd6df0b7b3ea82a950878e9cc6d39d4cacf0b188b4abb1",
       "bytes": 4729324
-    },
-    "meshes/body-female-stylized.f3base": {
-      "sha256": "5ecd54a6927cfaa92a2a102fbae53cb5f629aa3add4962e7b3b2f63f74868eb4",
-      "bytes": 792796
     },
     "meshes/body-male-primitive-realistic.f3base": {
       "sha256": "ec2441ed23038902cbd515301a0e75413e841dc61d5686fed558b1a785880858",
       "bytes": 652512
     },
-    "meshes/body-male-primitive-stylized.f3base": {
-      "sha256": "6ae9574bdb1a68baa72eb25aac3f021b71dcadc2494d96ffe78faf8864b476de",
-      "bytes": 583436
-    },
     "meshes/body-male-realistic.f3base": {
       "sha256": "d64f4fec4de09f04f9dd2bfe2e2e07764a3d4aae2a3be56a2cb29dafbd7863b4",
       "bytes": 4729364
-    },
-    "meshes/body-male-stylized.f3base": {
-      "sha256": "2ef270c8589f0c946c109680e4bf6a6713d129a451ac92a4d40613f8953544f6",
-      "bytes": 792836
     },
     "meshes/eye-realistic.f3base": {
       "sha256": "5e4def214489798bc557c345a58cbeac96377201073d66f3e8ec501ef67ab83b",
@@ -293,8 +237,8 @@
       "bytes": 358984
     },
     "meshes/head-generic.f3base": {
-      "sha256": "a5ebde564b0823ec2c3afcf3047a1cb212c60e8bfb388f5ed998988ffa2d18e0",
-      "bytes": 94556
+      "sha256": "51d015388daefcde154f132443da67ba7ac4044de87b5407e16ff6826f58ff9b",
+      "bytes": 59992
     },
     "meshes/head-planar.f3base": {
       "sha256": "4d841bd911455d466a4ce3b186deb7b52b042174b57a04345862626dedc3a58f",
@@ -307,10 +251,6 @@
     "meshes/head-sculpting-realistic.f3base": {
       "sha256": "7ae45a60e0e007528bfebff4767cd55fb36d4b0333ac29fbc2d436f4c554c456",
       "bytes": 364256
-    },
-    "meshes/head-stylized.f3base": {
-      "sha256": "294746184f4522c3a44bc394ad39c984fa195a875d689344f8e6855d1ebf02ef",
-      "bytes": 322372
     },
     "meshes/jaw-realistic.f3base": {
       "sha256": "023ee11651b8327d8964f242ec0d0d1a238292efa7b8776c9580b84619aa4f5d",
@@ -336,33 +276,17 @@
       "sha256": "9468731e11168005f99e6c4dffbc7c8b8fb5a138b4f1fb5258f73e98fe692432",
       "bytes": 64344
     },
-    "thumbnails/body-female-primitive-stylized.png": {
-      "sha256": "93f0106a5668813009ff5427f9d560a3fb9ae91972c5e25265f79f410f9d804f",
-      "bytes": 61869
-    },
     "thumbnails/body-female-realistic.png": {
       "sha256": "65376817a4920f4a296203c047daa415940a58abf8a898253ab747a9046b6145",
       "bytes": 32548
-    },
-    "thumbnails/body-female-stylized.png": {
-      "sha256": "f191195d68b022fb17a0bbee533b2a28ec50de9ab8c8527fff77e17eeef62c09",
-      "bytes": 31134
     },
     "thumbnails/body-male-primitive-realistic.png": {
       "sha256": "d25e1fc6972aa55743ccfc0bd94db9336b57b88cca891f6ee7256cf2e3821480",
       "bytes": 65643
     },
-    "thumbnails/body-male-primitive-stylized.png": {
-      "sha256": "f9583518ea5629de707633b189aa71299cdbb063fc0dc72666a96d2f1b9e56d1",
-      "bytes": 65756
-    },
     "thumbnails/body-male-realistic.png": {
       "sha256": "05dc03b62a9e76216217f2026103accdd823894e0d0f7d7bfbe930359efb9c44",
       "bytes": 66179
-    },
-    "thumbnails/body-male-stylized.png": {
-      "sha256": "615f3f74dd47403689b3132ee2f6c163c5012d422513edbbba6afdb975171104",
-      "bytes": 33545
     },
     "thumbnails/eye-realistic.png": {
       "sha256": "600a723105c7c5e92ea5670954c75cab0b959f9d4abf4c66aff0b9d14092517e",
@@ -407,10 +331,6 @@
     "thumbnails/head-sculpting-realistic.png": {
       "sha256": "e179b6aba8385b270a24d3b030b3cae6e3d826e16c5c1134707905fd78d73f61",
       "bytes": 56695
-    },
-    "thumbnails/head-stylized.png": {
-      "sha256": "ca88ee174b22a2d433fbcf4e7b0149a2fbeffdf205339a82d67c8d5bf8e1ab65",
-      "bytes": 64317
     },
     "thumbnails/jaw-realistic.png": {
       "sha256": "dd4e660be8b2ade390ed185928c6f4d5bc2eb0b924637d45332b38fd09979693",
@@ -471,42 +391,6 @@
       "keys": [],
       "joints": 55
     },
-    "body-female-stylized": {
-      "name": "Female body, stylized",
-      "category": "body",
-      "style": "stylized",
-      "sex": "female",
-      "authors": [
-        "Julien Kaspar"
-      ],
-      "height": 1.6169147761538625,
-      "parts": 3,
-      "levels": 0,
-      "vertices": 14106,
-      "faces": 14164,
-      "detail_vertices": 14106,
-      "detail_faces": 14164,
-      "keys": [],
-      "joints": 55
-    },
-    "body-male-stylized": {
-      "name": "Male body, stylized",
-      "category": "body",
-      "style": "stylized",
-      "sex": "male",
-      "authors": [
-        "Julien Kaspar"
-      ],
-      "height": 1.7979613542556763,
-      "parts": 3,
-      "levels": 0,
-      "vertices": 14106,
-      "faces": 14164,
-      "detail_vertices": 14106,
-      "detail_faces": 14164,
-      "keys": [],
-      "joints": 55
-    },
     "body-female-primitive-realistic": {
       "name": "Female body, primitives, realistic",
       "category": "body",
@@ -545,42 +429,6 @@
       "keys": [],
       "joints": 0
     },
-    "body-female-primitive-stylized": {
-      "name": "Female body, primitives, stylized",
-      "category": "body",
-      "style": "primitive",
-      "sex": "female",
-      "authors": [
-        "Paul Kotelevets"
-      ],
-      "height": 1.619667874649167,
-      "parts": 51,
-      "levels": 2,
-      "vertices": 4412,
-      "faces": 4344,
-      "detail_vertices": 69334,
-      "detail_faces": 69232,
-      "keys": [],
-      "joints": 0
-    },
-    "body-male-primitive-stylized": {
-      "name": "Male body, primitives, stylized",
-      "category": "body",
-      "style": "primitive",
-      "sex": "male",
-      "authors": [
-        "Paul Kotelevets"
-      ],
-      "height": 1.7853180086240172,
-      "parts": 49,
-      "levels": 2,
-      "vertices": 4075,
-      "faces": 4010,
-      "detail_vertices": 63994,
-      "detail_faces": 63896,
-      "keys": [],
-      "joints": 0
-    },
     "head-sculpting-realistic": {
       "name": "Head for sculpting, realistic",
       "category": "head",
@@ -614,24 +462,6 @@
       "faces": 5122,
       "detail_vertices": 14842,
       "detail_faces": 14836,
-      "keys": [],
-      "joints": 0
-    },
-    "head-stylized": {
-      "name": "Head, stylized",
-      "category": "head",
-      "style": "stylized",
-      "sex": null,
-      "authors": [
-        "Julien Kaspar"
-      ],
-      "height": 0.3756723999977112,
-      "parts": 3,
-      "levels": 0,
-      "vertices": 5722,
-      "faces": 5798,
-      "detail_vertices": 5722,
-      "detail_faces": 5798,
       "keys": [],
       "joints": 0
     },
@@ -690,10 +520,7 @@
       "keys": [
         "male_realistic",
         "female_realistic",
-        "male_toon",
-        "animal_toon",
-        "orc",
-        "monkey"
+        "orc"
       ],
       "joints": 0
     },
@@ -911,7 +738,7 @@
       "bytes": 50805476,
       "licence": "CC0-1.0",
       "supplied": "by the owner, 20 December 2026",
-      "converted_sha256sums": "8c83f9ba8c64a1bf6f06c102d568804af9397fb08202753be74019625fd7f5d0",
+      "converted_sha256sums": "927178e4a7691eb6fa32ae094dc8d7d1b240010657944032e4120aa0a54d7685",
       "tool": "convert.py with bpy 5.0.1 on Python 3.11"
     }
   },
@@ -922,7 +749,7 @@
   "source": {
     "repository": "nodemode-dev/formai-binaries",
     "path": "form3d-basemeshes",
-    "commit": "fa2b39b45c51d26208bdea64ce9e5e75c6676abf",
+    "commit": "c005cdb44a314bc79b2216e7b7faabfa12cd424e",
     "note": "the commit that last changed a packed or conversion file when the record was written; a commit signed on merge gets a new hash, the sha256 is what binds the archive"
   }
 }
