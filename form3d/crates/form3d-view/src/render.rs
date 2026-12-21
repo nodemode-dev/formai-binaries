@@ -6,6 +6,7 @@ use glam::{Mat4, Vec3, Vec4};
 use crate::bytes::{floats, words, Bytes};
 use crate::camera::Camera;
 use crate::device::Gpu;
+use crate::look::{Image, Shading};
 use crate::mesh::MeshData;
 use crate::pick::{self, Pick};
 use crate::scene::{ObjectId, Scene, Strands, StrandsId};
@@ -22,7 +23,7 @@ const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 const OFFSCREEN: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
 const PICK: wgpu::TextureFormat = wgpu::TextureFormat::Rg32Uint;
 const FRAME_BYTES: u64 = 64 + 17 * 16;
-const OBJECT_BYTES: u64 = 128 + 5 * 16;
+const OBJECT_BYTES: u64 = 128 + 8 * 16;
 const LINE_STRIDE: u64 = 28;
 const ROW_ALIGN: u32 = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
 
@@ -55,6 +56,7 @@ struct GpuMesh {
     normals: wgpu::Buffer,
     uvs: wgpu::Buffer,
     colors: wgpu::Buffer,
+    params: wgpu::Buffer,
     index: wgpu::Buffer,
 }
 
@@ -103,6 +105,10 @@ pub struct Viewport {
     pub style: Style,
     samples_wanted: u32,
     object_layout: wgpu::BindGroupLayout,
+    look_layout: wgpu::BindGroupLayout,
+    look_sampler: wgpu::Sampler,
+    look_default: wgpu::BindGroup,
+    looks: HashMap<ObjectId, (u64, wgpu::BindGroup)>,
     mesh_layout: wgpu::PipelineLayout,
     flat_layout: wgpu::PipelineLayout,
     mesh_module: wgpu::ShaderModule,
@@ -172,6 +178,7 @@ const POSITION: [wgpu::VertexAttribute; 1] = [wgpu::VertexAttribute { format: wg
 const NORMAL: [wgpu::VertexAttribute; 1] = [wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x3, offset: 0, shader_location: 1 }];
 const UV: [wgpu::VertexAttribute; 1] = [wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x2, offset: 0, shader_location: 2 }];
 const COLOR: [wgpu::VertexAttribute; 1] = [wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x4, offset: 0, shader_location: 3 }];
+const PARAMS: [wgpu::VertexAttribute; 1] = [wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x4, offset: 0, shader_location: 4 }];
 const LINE: [wgpu::VertexAttribute; 2] = [
     wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x3, offset: 0, shader_location: 0 },
     wgpu::VertexAttribute { format: wgpu::VertexFormat::Float32x4, offset: 12, shader_location: 1 },
@@ -183,6 +190,7 @@ fn layouts(with_uv: bool) -> Vec<Option<wgpu::VertexBufferLayout<'static>>> {
     if with_uv {
         out.push(one(8, &UV));
         out.push(one(16, &COLOR));
+        out.push(one(16, &PARAMS));
     }
     out
 }
@@ -232,6 +240,47 @@ fn color_target(format: wgpu::TextureFormat, blend: Option<wgpu::BlendState>) ->
     wgpu::ColorTargetState { format, blend, write_mask: wgpu::ColorWrites::ALL }
 }
 
+fn image_view(gpu: &Gpu, image: &Image) -> wgpu::TextureView {
+    let (w, h) = (image.width.max(1), image.height.max(1));
+    let format = if image.srgb { wgpu::TextureFormat::Rgba8UnormSrgb } else { wgpu::TextureFormat::Rgba8Unorm };
+    let t = texture(gpu, "form3d-view look image", (w, h), format, 1, wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST);
+    let mut bytes = image.rgba.clone();
+    bytes.resize((w * h * 4) as usize, 255);
+    gpu.queue().write_texture(
+        wgpu::TexelCopyTextureInfo { texture: &t, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
+        &bytes,
+        wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(w * 4), rows_per_image: Some(h) },
+        wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
+    );
+    t.create_view(&Default::default())
+}
+
+fn look_bind(gpu: &Gpu, layout: &wgpu::BindGroupLayout, sampler: &wgpu::Sampler, lut: &Image, tex: &Image) -> wgpu::BindGroup {
+    let (a, b) = (image_view(gpu, lut), image_view(gpu, tex));
+    gpu.device().create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("form3d-view look"),
+        layout,
+        entries: &[
+            wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&a) },
+            wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&b) },
+            wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::Sampler(sampler) },
+        ],
+    })
+}
+
+/// The shading mode and its three parameter rows for the object uniform.
+fn look_rows(shading: &Shading) -> (u32, [Vec4; 3]) {
+    match shading {
+        Shading::Standard => (0, [Vec4::ZERO; 3]),
+        Shading::Skin(s) => (1, [Vec4::new(s.ior, s.broad_roughness, s.oil_roughness, s.oil_weight), Vec4::new(s.curvature_max, s.lut_range, 0.0, 0.0), Vec4::ZERO]),
+        Shading::Eye(e) => (2, [Vec4::new(e.radius, e.limbus, e.cornea_ior, e.iris_depth), Vec4::new(e.cornea_bulge, 0.0, 0.0, 0.0), Vec4::ZERO]),
+        Shading::Toon(t) => {
+            let s = t.shadow.linear();
+            (3, [Vec4::new(t.bands.max(1) as f32, t.rim, 0.0, 0.0), Vec4::new(s[0], s[1], s[2], 1.0), Vec4::ZERO])
+        }
+    }
+}
+
 fn pick_matrix(x: f32, y: f32, width: f32, height: f32) -> Mat4 {
     let cx = (x + 0.5) / width * 2.0 - 1.0;
     let cy = 1.0 - (y + 0.5) / height * 2.0;
@@ -263,7 +312,27 @@ impl Viewport {
         let device = gpu.device();
         let frame_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: Some("form3d-view frame"), entries: &[uniform_entry(false, FRAME_BYTES)] });
         let object_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: Some("form3d-view object"), entries: &[uniform_entry(true, OBJECT_BYTES)] });
-        let mesh_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("form3d-view mesh"), bind_group_layouts: &[Some(&frame_layout), Some(&object_layout)], immediate_size: 0 });
+        let tex_entry = |binding: u32| wgpu::BindGroupLayoutEntry {
+            binding,
+            visibility: wgpu::ShaderStages::FRAGMENT,
+            ty: wgpu::BindingType::Texture { sample_type: wgpu::TextureSampleType::Float { filterable: true }, view_dimension: wgpu::TextureViewDimension::D2, multisampled: false },
+            count: None,
+        };
+        let look_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("form3d-view look"),
+            entries: &[tex_entry(0), tex_entry(1), wgpu::BindGroupLayoutEntry { binding: 2, visibility: wgpu::ShaderStages::FRAGMENT, ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering), count: None }],
+        });
+        let look_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("form3d-view look"),
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            address_mode_u: wgpu::AddressMode::ClampToEdge,
+            address_mode_v: wgpu::AddressMode::ClampToEdge,
+            ..Default::default()
+        });
+        let white = Image { width: 1, height: 1, rgba: vec![255, 255, 255, 255], srgb: false };
+        let look_default = look_bind(gpu, &look_layout, &look_sampler, &white, &white);
+        let mesh_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("form3d-view mesh"), bind_group_layouts: &[Some(&frame_layout), Some(&object_layout), Some(&look_layout)], immediate_size: 0 });
         let flat_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("form3d-view flat"), bind_group_layouts: &[Some(&frame_layout)], immediate_size: 0 });
         let mesh_module = module(gpu, "form3d-view mesh", MESH);
         let grid_module = module(gpu, "form3d-view grid", GRID);
@@ -302,6 +371,10 @@ impl Viewport {
             style,
             samples_wanted: if options.msaa >= 4 { 4 } else { 1 },
             object_layout,
+            look_layout,
+            look_sampler,
+            look_default,
+            looks: HashMap::new(),
             mesh_layout,
             flat_layout,
             mesh_module,
@@ -407,11 +480,15 @@ impl Viewport {
         self.targets = Some(Targets { key, color, depth });
     }
 
-    fn upload_mesh(gpu: &Gpu, mesh: &MeshData, colors: Option<&[[f32; 4]]>, revision: u64, old: Option<GpuMesh>) -> GpuMesh {
+    fn upload_mesh(gpu: &Gpu, mesh: &MeshData, colors: Option<&[[f32; 4]]>, params: Option<&[[f32; 4]]>, revision: u64, old: Option<GpuMesh>) -> GpuMesh {
         let uvs: Vec<[f32; 2]> = if mesh.uvs.len() == mesh.positions.len() { mesh.uvs.clone() } else { vec![[0.0; 2]; mesh.positions.len()] };
         let colors: Vec<[f32; 4]> = match colors {
             Some(c) if c.len() == mesh.positions.len() => c.to_vec(),
             _ => vec![[1.0; 4]; mesh.positions.len()],
+        };
+        let params: Vec<[f32; 4]> = match params {
+            Some(c) if c.len() == mesh.positions.len() => c.to_vec(),
+            _ => vec![[0.0; 4]; mesh.positions.len()],
         };
         let vertex = wgpu::BufferUsages::VERTEX;
         if let Some(g) = old.filter(|g| g.vertices == mesh.positions.len() && g.indices == mesh.indices.len()) {
@@ -421,6 +498,7 @@ impl Viewport {
                 q.write_buffer(&g.normals, 0, &floats(&mesh.normals));
                 q.write_buffer(&g.uvs, 0, &floats(&uvs));
                 q.write_buffer(&g.colors, 0, &floats(&colors));
+                q.write_buffer(&g.params, 0, &floats(&params));
             }
             if !mesh.indices.is_empty() {
                 q.write_buffer(&g.index, 0, &words(&mesh.indices));
@@ -435,6 +513,7 @@ impl Viewport {
             normals: data_buffer(gpu, "form3d-view normals", &floats(&mesh.normals), vertex),
             uvs: data_buffer(gpu, "form3d-view uvs", &floats(&uvs), vertex),
             colors: data_buffer(gpu, "form3d-view colours", &floats(&colors), vertex),
+            params: data_buffer(gpu, "form3d-view params", &floats(&params), vertex),
             index: data_buffer(gpu, "form3d-view indices", &words(&mesh.indices), wgpu::BufferUsages::INDEX),
         }
     }
@@ -444,14 +523,39 @@ impl Viewport {
             self.scene = scene.uid();
             self.meshes.clear();
             self.lines.clear();
+            self.looks.clear();
         }
         self.meshes.retain(|id, _| scene.object(*id).is_some());
+        self.looks.retain(|id, _| scene.object(*id).is_some_and(|o| o.shading != Shading::Standard));
         for (id, object) in scene.objects() {
             if self.meshes.get(&id).is_some_and(|g| g.revision == object.revision) {
                 continue;
             }
             let old = self.meshes.remove(&id);
-            self.meshes.insert(id, Viewport::upload_mesh(gpu, &object.mesh, object.colors.as_ref().map(|c| c.as_slice()), object.revision, old));
+            let params = match &object.shading {
+                Shading::Skin(s) => s.params.as_ref().map(|p| p.as_slice()),
+                _ => None,
+            };
+            self.meshes.insert(id, Viewport::upload_mesh(gpu, &object.mesh, object.colors.as_ref().map(|c| c.as_slice()), params, object.revision, old));
+            let image = match &object.shading {
+                Shading::Skin(s) => Some((s.lut.clone(), true)),
+                Shading::Eye(e) => Some((e.texture.clone(), false)),
+                _ => None,
+            };
+            match image {
+                Some((img, lut)) => {
+                    let key = std::sync::Arc::as_ptr(&img) as usize as u64;
+                    if self.looks.get(&id).is_some_and(|(k, _)| *k == key) {
+                        continue;
+                    }
+                    let white = Image { width: 1, height: 1, rgba: vec![255; 4], srgb: false };
+                    let b = if lut { look_bind(gpu, &self.look_layout, &self.look_sampler, &img, &white) } else { look_bind(gpu, &self.look_layout, &self.look_sampler, &white, &img) };
+                    self.looks.insert(id, (key, b));
+                }
+                None => {
+                    self.looks.remove(&id);
+                }
+            }
         }
         let live: Vec<StrandsId> = scene.strands().map(|(id, _)| id).collect();
         self.lines.retain(|id, _| live.contains(id));
@@ -520,6 +624,7 @@ impl Viewport {
             } else {
                 (s.selection, 0.0, 0.0)
             };
+            let (mode, rows) = look_rows(&object.shading);
             let mut b = Bytes::default();
             b.mat4(&object.transform)
                 .mat4(&object.transform.inverse().transpose())
@@ -528,9 +633,12 @@ impl Viewport {
                 .rgb(m.emissive.scaled(m.emissive_strength), 0.0)
                 .rgb(highlight.linear(), amount)
                 .u32(if object.pickable { id } else { 0 })
+                .u32(mode)
                 .u32(0)
                 .u32(0)
-                .u32(0)
+                .vec4(rows[0])
+                .vec4(rows[1])
+                .vec4(rows[2])
                 .pad_to(self.object_stride as usize);
             draws.push(Draw { id, offset: bytes.len() as u32, outline: amount > 0.0 && width > 0.0 });
             bytes.extend_from_slice(&b.0);
@@ -549,11 +657,13 @@ impl Viewport {
     fn draw_mesh<'p>(&'p self, pass: &mut wgpu::RenderPass<'p>, draw: &Draw, with_uv: bool) -> bool {
         let Some(g) = self.meshes.get(&draw.id).filter(|g| g.indices > 0) else { return false };
         pass.set_bind_group(1, &self.object_bind, &[draw.offset]);
+        pass.set_bind_group(2, self.looks.get(&draw.id).map_or(&self.look_default, |l| &l.1), &[]);
         pass.set_vertex_buffer(0, g.positions.slice(..));
         pass.set_vertex_buffer(1, g.normals.slice(..));
         if with_uv {
             pass.set_vertex_buffer(2, g.uvs.slice(..));
             pass.set_vertex_buffer(3, g.colors.slice(..));
+            pass.set_vertex_buffer(4, g.params.slice(..));
         }
         pass.set_index_buffer(g.index.slice(..), wgpu::IndexFormat::Uint32);
         pass.draw_indexed(0..g.indices as u32, 0, 0..1);

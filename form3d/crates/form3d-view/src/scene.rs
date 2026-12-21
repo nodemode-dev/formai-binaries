@@ -6,6 +6,7 @@ use frg_core::Document;
 use glam::{Mat4, Vec3};
 
 use crate::color::Rgb;
+use crate::look::Shading;
 use crate::mesh::{Bounds, MeshData};
 use crate::{Error, Result};
 
@@ -79,6 +80,8 @@ pub struct Object {
     pub skin: Option<SkinBinding>,
     /// Linear RGBA per vertex, multiplying the material's base colour (alpha unused); None is white.
     pub colors: Option<Arc<Vec<[f32; 4]>>>,
+    /// How the object is shaded: the standard look or a skin, eye or toon preview.
+    pub shading: Shading,
     pub(crate) revision: u64,
 }
 
@@ -156,6 +159,20 @@ impl Scene {
         Ok(())
     }
 
+    /// Sets how an object is shaded (a skin's per-vertex parameters must match its vertex count).
+    pub fn set_shading(&mut self, id: ObjectId, shading: Shading) -> Result<()> {
+        let revision = self.tick();
+        let object = self.objects.get_mut(&id).ok_or_else(|| Error::Scene(format!("there is no object {id}")))?;
+        if let Shading::Skin(s) = &shading {
+            if s.params.as_ref().is_some_and(|p| p.len() != object.mesh.positions.len()) {
+                return Err(Error::Scene(format!("skin parameters for {} vertices on an object of {}", s.params.as_ref().map_or(0, |p| p.len()), object.mesh.positions.len())));
+            }
+        }
+        object.shading = shading;
+        object.revision = revision;
+        Ok(())
+    }
+
     fn tick(&mut self) -> u64 {
         self.clock += 1;
         self.clock
@@ -173,7 +190,7 @@ impl Scene {
             mesh.compute_normals();
         }
         let (id, revision) = (self.id(), self.tick());
-        let object = Object { name: name.into(), mesh: Arc::new(mesh), transform: Mat4::IDENTITY, material, visible: true, pickable: true, skin: None, colors: None, revision };
+        let object = Object { name: name.into(), mesh: Arc::new(mesh), transform: Mat4::IDENTITY, material, visible: true, pickable: true, skin: None, colors: None, shading: Shading::Standard, revision };
         self.objects.insert(id, object);
         Ok(id)
     }
