@@ -2,7 +2,7 @@ use frg_core::{Document, Joint, Mesh, Node, SkinSet, Skeleton, Units};
 use glam::{Mat4, Quat, Vec3};
 use serde::{Deserialize, Serialize};
 
-use crate::pack::{BodyModel, Kind};
+use crate::pack::BodyModel;
 use crate::pose::{self, Local, Pose};
 use crate::shape::{Rest, Shape};
 
@@ -95,7 +95,7 @@ impl BodyModel {
         let mesh = Mesh { name: self.name.clone(), positions: rest.positions[..m].iter().map(|p| p.to_array()).collect(), skin: self.skin_sets(m, |i| i), ..Default::default() };
         let doc = self.document(mesh, &base);
         let mut positions = rest.positions[..m].to_vec();
-        if self.kind == Kind::Mhr && !shape.parameters.is_empty() {
+        if self.transform.is_some() && !shape.parameters.is_empty() {
             let params = self.parameter_vector(&[&shape.parameters]);
             pose::apply_parameters(self, &mut shaped, &params);
             let mats: Vec<Mat4> = shaped.iter().map(matrix).collect();
@@ -163,7 +163,7 @@ impl BodyModel {
 
     fn posed_locals(&self, rest: &Rest, base: &[Local], shape: &Shape, pose: &Pose) -> Result<Vec<Local>, String> {
         let mut locals = base.to_vec();
-        if self.kind == Kind::Mhr {
+        if self.transform.is_some() {
             for name in pose.parameters.keys() {
                 if !self.parameters.iter().any(|p| p == name) {
                     return Err(format!("{} has no parameter {name}", self.name));
@@ -206,6 +206,25 @@ impl BodyModel {
         self.check(shape)?;
         let rest = self.rest(shape);
         Ok(self.standing(shape, &rest).positions)
+    }
+
+    /// The standing rest body as a `Rest`: the mesh vertices of `rest_standing` and the joints where its
+    /// proportion channels put them (the model's own units, before the height pin).
+    pub fn rest_frame(&self, shape: &Shape) -> Result<Rest, String> {
+        self.check(shape)?;
+        let rest = self.rest(shape);
+        let s = self.standing(shape, &rest);
+        let joints = pose::world(self, &s.shaped).iter().map(|f| f.p).collect();
+        Ok(Rest { positions: s.positions, joints, coefficients: rest.coefficients })
+    }
+
+    /// How much wider than the default body of this model the shaped body is where the arms and thighs hang:
+    /// the torso's half-width over the shoulder joints' half-spacing, and the thigh's mean radius over the hip
+    /// joints' half-spacing, each divided by the default body's (1 is the default, above 1 the limbs need more
+    /// abduction to clear the body).
+    pub fn clearance(&self, shape: &Shape) -> Result<[f32; 2], String> {
+        let (arm, leg) = pose::widths(self, &self.rest_frame(shape)?);
+        Ok([arm / self.width_default.0, leg / self.width_default.1])
     }
 
     /// `evaluate` with extra rest-space offsets per mesh vertex (the model's own units, before the height pin),

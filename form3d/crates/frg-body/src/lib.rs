@@ -5,8 +5,10 @@ mod eval;
 mod pack;
 mod pose;
 mod shape;
+mod sliders;
 
 pub use eval::{Evaluated, Options, RenderMesh};
 pub use pack::{Axis, BodyModel, Component, Control, Kind, FORMAT, MAGIC};
 pub use pose::{Pose, Preset};
-pub use shape::{Rest, Shape};
+pub use shape::{adult_age_macro, age_macro, age_years, Rest, Shape, ADULT_YEARS};
+pub use sliders::{Abduction, Drive, Limit, Row, Side, SliderBody, SliderDef, SliderGroup, SliderTable, SliderValues};
