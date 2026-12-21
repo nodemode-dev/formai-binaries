@@ -24,7 +24,8 @@ frg-mouth/
     ├── rng.rs          SplitMix64, lattice hash, value noise, its fractal sum, cell distance
     ├── lips.rs         the two lip strips as RGBA8
     ├── contour.rs      the lip contour, its strip coordinates and the fit to a traced outline
-    └── place.rs        the mouth frame in a frg-body head, the jaw hinge and the ride
+    ├── opening.rs      MouthOpening: where a closed mouth's lips part, and the mouth bag (0.15.0)
+    └── place.rs        the mouth frame in a frg-body head, the jaw hinge and the ride, seat_inside (0.15.0)
 ```
 
 ## Table of contents
@@ -40,7 +41,8 @@ frg-mouth/
 - src/rng.rs · determinism
 - src/lips.rs · the strips and their channels; the furrows; chapping
 - src/contour.rs · the contour model; strip coordinates; the fit
-- src/place.rs · the face rig's jaw drives the lower arch; the mouth frame in a head; the jaw and the ride; the first lip contour; why frg-body and frg-facesolve
+- src/opening.rs · MHR's mouth opens: the band where the lips part and the mouth bag (0.15.0)
+- src/place.rs · teeth seated inside the skin of every expression (0.15.0); no lingual relief (P-026); the face rig's jaw drives the lower arch; the mouth frame in a head; the jaw and the ride; the first lip contour; why frg-body and frg-facesolve
 - the crate as a whole · what is not there yet
 
 ## the crate as a whole
@@ -233,7 +235,30 @@ u is the normalised x from the right corner to the left; v is the fraction of th
 
 Damped Gauss-Newton (Levenberg-Marquardt) on the point-to-curve offsets: every traced rim point is matched to its closest point on the current outer rim (96 samples a side, cosine-spaced so the corners are dense) and every opening point to the opening line, each evaluation, with central-difference derivatives (steps 0.01 mm, 0.001 for shape exponents, fractions and roll), the damping scaled to the normal matrix's diagonal, divided by 3 on success and multiplied by 4 on failure, parameters clamped after each step, stopping when the cost falls by less than 1e-10 relatively. The start is `guess`: corners at the trace's extreme points, heights from the highest and lowest. Checked on a synthetic trace (a known contour, 120 rim and 21 opening points, each jittered by up to 0.15 mm): recovered every parameter to within the noise (half-width 25.497 against 25.5, notch 2.084 against 2.1, opening -0.913 against -0.9), RMS 0.081 mm, 6 iterations. Without opening points the opening stays where it starts, as it should: the rim does not constrain it.
 
+## src/opening.rs
+
+### MHR's mouth opens: the band where the lips part and the mouth bag
+- refers-to: src/opening.rs :: MouthOpening::find, MouthOpening::open, MouthOpening::open_render, MouthOpening::bag, BAG_DEPTH_MM, BAG_HALF_HEIGHT_MM
+- kind: fix
+- logged: v0.15.0 · 2026-12-21
+
+The engine side of S-formsculpt-014 and the round's "MHR mouth cavity" item: an open mouth on MHR showed a closed skin cup and no teeth. Measured on form3d-bodies 0.3.0 (rays along -z through the mouth line, at rest and in `wide_open`): MHR's LOD 1 head has no slit at all; the only surfaces there are the front skin (9 to 13 mm ahead of the incisal point) and the back of the head; its jaw-opening shape pulls a band of skin between the lips into a cup. So the earlier assumption in the entry "the mouth frame in a head" (a lip's thickness of solid head) was right about depth and wrong about what an app needs: teeth can never show. `MouthOpening::find` opens the jaw fully through the face rig (`jaw_open` 1) and measures how far every vertex moves: the upper lip's contact row barely moves (about 2.5 mm), the lower lip's row moves with the chin (about 34 mm), and the rows are neighbours, so the triangles that join a vertex moving less than half way to one moving more (half way: the mean of the `lip_upper` and `lip_lower` landmarks' moves) are exactly the band that stretches into the cup. Those triangles between the mouth corners, within 35 % of the mouth's width above and below the mouth line and the connected piece nearest the `mouth` landmark, are left out (55 on MHR LOD 1 at 1.75 m); the edge of that hole is one closed loop (57 vertices), each vertex marked upper or lower lip by its move. A first try cut a slit along an edge path through vertices that move half way; on MHR the two rows sit side by side with no vertex between them, the path zigzagged between them and the slit opened as hanging spikes, so it was dropped for the band. `bag` hangs a mouth bag from the loop: ten rings back to a rounded end 62 mm behind (scaled by the mouth's width over 47 mm), at least 22 mm above and below the middle, built in the head's posed frame each evaluation, its lower half starting on the lower lip so it follows the jaw. `open` and `open_render` (the seam-split render mesh, whose triangles are the body's in order) leave the band out and give the bag as its own mesh for a dark interior material. Display only: the body's evaluation, vertex count and skinning are untouched. Renders (scratch program, MHR at 1.75 m, form3d-view): /home/claude/shots5/engine/mouth-before-0.png and -1.png (wide_open: a skin cup, gum points through the skin under the nose), mouth-after-0.png and -1.png (the lips parted over the lower teeth and the bag), mouth-after-rest-0.png and mouth-after-smile-0.png (closed and smiling: a thin dark lip line, no hole). Left: small specks at the mouth corners where the band's edge meets the corner in wide_open. MPFB2 keeps its own pocket (`find` refuses a body with no expression basis). No skinning, deformer or relaxation method: a mesh cut and a generated surface; law 9 not engaged.
+
 ## src/place.rs
+
+### teeth seated inside the skin of every expression
+- refers-to: src/place.rs :: Placement::seat_inside, near_triangles, front_at, SKIN_CLEARANCE_MM, SEAT_LIMIT_MM, SKIN_WINDOW_M
+- kind: fix
+- logged: v0.15.0 · 2026-12-21
+
+S-formsculpt-014's gum points under the nose: at rest no crown or cuff vertex is outside MHR's skin (the 0.9.0 check), but expressions draw the skin under the nose back over the upper cuff's fold (`wide_open` by 1.3 mm, `grin` by 1.9 mm). `seat_inside` takes evaluations of the face in the rest pose (the rest face and the expressions an app offers, each with the `Jaw` its lower arch takes) and moves the mouth frame straight back until no arch vertex is in front of any of them by more than minus 1 mm (`SKIN_CLEARANCE_MM`), at most 8 mm, keeping the hinge where it was; skin more than 12 mm behind a vertex does not count (otherwise the back of the head showed through a parted mouth and every vertex looked outside), nor does a `MouthOpening`'s band. On MHR with the 18 built-in expressions: 1.9 mm (grin decides; fear 0.5, frown 0.8, sadness 0.3, wide_open 1.3, the rest 0), 23 to 30 s on this machine for all 19 faces, so an app runs it once per shape; the gum points are gone in the renders above.
+
+### no lingual relief (P-026)
+- refers-to: src/occlusion.rs :: contact_meshes; src/teeth.rs :: Dentition::settle
+- kind: decision
+- logged: v0.15.0 · 2026-12-21
+
+Round 4's replay (unit teeth-occlusion-and-lips) agreed with the reference's contact to 0.002 mm in 9 of 10 cases once its constant clearance is added; in case 5 (taller cusps) the reference moves each lower crown 2.57 to 2.70 mm after up to three lingual relief passes, ours the full intrusion plus clearance, 3.105 mm. Kept on purpose: our arches are seated by exact first contact and then `settle` lets each lower tooth rise on its own to its first contact within 0.6 mm, so no crown is left standing proud of its neighbours, which is what a relief pass corrects; our crown templates have no cusp that reaches past the opposing fossa, and a relief that leaves a crown intruding would put two crowns through each other. If a later template needs it, a relief belongs in `settle`.
 
 ### the face rig's jaw drives the lower arch
 - refers-to: src/place.rs :: Placement::rest_map, Placement::jaw_from; ../frg-facesolve/src/jaw.rs :: JawMotion
