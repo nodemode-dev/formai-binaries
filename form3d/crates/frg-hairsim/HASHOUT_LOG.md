@@ -16,6 +16,7 @@ frg-hairsim/
 
 ## Table of contents
 
+- form3d 0.16.0 · stretch held in fast swings; colliders that move; the patent record for the changes; what was measured
 - the crate as a whole · why a new crate; what it depends on
 - patents · what was searched, what is in force, the method chosen and why it is clearly different
 - src/sim.rs · the head frame and inertia; the forces and their constants; the implicit step; contact; hair-to-hair contact; hold, mass ramp, pin and balance; the clippy allowance
@@ -23,6 +24,36 @@ frg-hairsim/
 - src/shake.rs · the test
 - what was checked
 - what is not there yet
+
+## form3d 0.16.0
+
+### stretch held in fast swings
+- refers-to: src/sim.rs :: Sim::step, Sim::advance, K_STRETCH, K_STRETCH_DAMP, MAX_SUBSTEPS, SUBSTEP_TRAVEL; Cargo.toml :: version
+- kind: decision
+- logged: v0.16.0 · 2026-12-21
+
+Round 5's bar: stable at 1/120 s, at most 2 % stretch on a still head and 10 % in a fast swing. 0.10.0 measured 1.8 % at rest and 15 % (long hair) to 48 % (ponytail tail) in the shake. Three changes, all inside the same force-based, linearised backward Euler step: span-1 springs 6e6 instead of 2e6 per unit mass; an axial damping force on span-1 springs, -c ((v_i - v_j) . u) u with c = 1e4 per unit mass, with its h c u u^T term in the same banded matrix (the damping forces of Baraff and Witkin 1998, section 4), so stretching velocity is damped while bending and swinging are not; and substeps: a step of 1/120 s is split into 2, 4 or up to 8 equal substeps along the head's path (rotation by spherical interpolation) when the head turns faster than 3 rad/s or moves faster than 0.6 m/s, when any particle moved more than 6 mm a substep in the last step, or when the last step stretched a span more than 3 %; a calm step stays one. The step's contract (one call per 1/120 s, positions from solved velocities) is unchanged. The crate moves to version 0.16.0.
+
+### colliders that move
+- refers-to: src/sim.rs :: touching, HEAD_DOWN_TO, BODY_UP_TO, MAX_PUSH
+- kind: fix
+- logged: v0.16.0 · 2026-12-21
+
+Measured with the shake test on a long straight groom: with no colliders the worst stretch was 2 %; with colliders 15 to 600 %. Three causes, each fixed: the upper body and capsules stay in the world while the particles live in the head frame, so in the head frame they move at -(w x x) - R^T v; contact damping, friction and the velocity guard now use the particle's velocity relative to the collider (it used the absolute one, so a turning head drove the shoulders through the hair). The head field's grid ends inside the shoulders, and a particle crossing that edge met a surface the other side did not have; the head field now counts only above 2 cm below the head joint and the upper-body field only below it, and capsules only outside both fields (they were rough and doubled the true surface). A station authored inside a rough collider carried that allowance wherever it swung; the allowance is now no deeper than 5 mm. The velocity guard may push up to 4 m/s (0.6 before) so a fast collider cannot pass through.
+
+### the patent record for the changes
+- refers-to: src/sim.rs
+- kind: decision
+- logged: v0.16.0 · 2026-12-21
+
+Rechecked against the claims listed under "patents" (21 December 2026): the step is still a force-based implicit integration of velocities by one linear solve per guide per substep. No estimated position is projected (US 7,616,204), no constraint multiplier is accumulated (US 11,270,041, XPBD), no follow-the-leader correction (US 9,785,729), no projected Gauss-Seidel contact or preconditioner (US 9,443,341). Damping forces and substepping are textbook parts of implicit cloth and hair integration (Baraff and Witkin 1998). No XPBD.
+
+### what was measured
+- refers-to: src/sim.rs; src/shake.rs
+- kind: rationale
+- logged: v0.16.0 · 2026-12-21
+
+A scratch program (not committed) ran library styles on both heads with the head field, upper-body field and capsules at default settings: 2 s at rest, the default shake (30 degrees, 1.6 Hz), a fast turn (45 degrees, 2 Hz, peak 565 degrees per second), a violent turn (60 degrees, 2.5 Hz) and a nod (25 degrees, 2 Hz). The numbers are in the lane notes. Cost on this shared two-core machine: 15 to 25 ms a calm step for 440 guides without hair-to-hair contact and about 50 ms with it (the contact grid is most of it), two to four times that while substeps run; on a desktop core about a fifth of that, so real time needs the guide count cut to about 150, hair-to-hair contact off, or the step run off the frame on its own thread through `frg_core::host`.
 
 ## the crate as a whole
 

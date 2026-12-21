@@ -8,7 +8,7 @@ use crate::band::Band;
 pub const DT: f32 = 1.0 / 120.0;
 
 const SPANS: [usize; 3] = [1, 2, 4];
-const K_STRETCH: f32 = 2.0e6;
+const K_STRETCH: f32 = 6.0e6;
 const K_BEND: f32 = 2.4;
 const K_TARGET: f32 = 900.0;
 const K_TARGET_FLOOR: f32 = 1.5;
@@ -16,7 +16,12 @@ const K_BALANCE: f32 = 700.0;
 const MASS_RAMP: f32 = 0.15;
 const WIND_ACCEL: f32 = 6.0;
 const MARGIN: f32 = 0.0015;
-const MAX_PUSH: f32 = 0.6;
+const MAX_PUSH: f32 = 4.0;
+const HEAD_DOWN_TO: f32 = -0.02;
+const BODY_UP_TO: f32 = -0.02;
+const K_STRETCH_DAMP: f32 = 1.0e4;
+const MAX_SUBSTEPS: usize = 8;
+const SUBSTEP_TRAVEL: f32 = 0.006;
 const CONTACT_RADIUS: f32 = 0.006;
 const K_CONTACT: f32 = 4.0e4;
 const FRICTION_DAMP: f32 = 60.0;
@@ -153,29 +158,42 @@ pub struct Colliders<'a> {
     pub capsules: &'a [Capsule],
 }
 
-/// Every collider within 2 cm of `x` (head frame): its signed distance, its outward direction (head frame) and
-/// the same distance at the authored station `rest`.
-fn touching(c: &Colliders, pose: &HeadPose, caps: &[Capsule], x: Vec3, rest: Vec3) -> Vec<(f32, Vec3, f32)> {
+/// Every collider within 2 cm of `x` (head frame): its signed distance, its outward direction (head frame), the
+/// same distance at the authored station `rest` (no lower than -5 mm, so a station authored inside a rough
+/// collider does not carry that allowance wherever it swings), and the collider's own velocity in the head frame
+/// at `x`: zero for the head, `moving(x)` for the body and capsules, which stay in the world while the head turns.
+/// The head field (carried with the head) counts inside its grid above 2 cm below the head joint, the upper-body
+/// field (the neck, shoulders and back where they are in the world) below that: the head field's grid ends inside
+/// the shoulders, where a particle crossing that edge was thrown out of a surface the other side did not have.
+/// Capsules count only outside both fields.
+fn touching(c: &Colliders, pose: &HeadPose, caps: &[Capsule], x: Vec3, rest: Vec3, moving: &dyn Fn(Vec3) -> Vec3) -> Vec<(f32, Vec3, f32, Vec3)> {
     let mut out = Vec::new();
-    if let Some(f) = c.head.filter(|f| f.contains(x)) {
+    let mut in_field = false;
+    if let Some(f) = c.head.filter(|f| f.contains(x) && (x.y > HEAD_DOWN_TO || c.body.is_none())) {
+        in_field = true;
         let d = f.distance(x);
         if d < 0.02 {
-            out.push((d, f.gradient(x), f.distance(rest)));
+            out.push((d, f.gradient(x), f.distance(rest).max(-0.005), Vec3::ZERO));
         }
     }
-    if let Some(f) = c.body {
+    let mut in_body = in_field;
+    if let Some(f) = c.body.filter(|_| x.y < BODY_UP_TO || c.head.is_none()) {
         let w = pose.to_world(x);
         if f.contains(w) {
+            in_body = true;
             let d = f.distance(w);
             if d < 0.02 {
-                out.push((d, pose.q().inverse() * f.gradient(w), f.distance(rest)));
+                out.push((d, pose.q().inverse() * f.gradient(w), f.distance(rest).max(-0.005), moving(x)));
             }
         }
+    }
+    if in_body {
+        return out;
     }
     for cap in caps {
         let (d, n) = cap.distance(x);
         if d < 0.02 {
-            out.push((d, n, cap.distance(rest).0));
+            out.push((d, n, cap.distance(rest).0.max(-0.005), moving(x)));
         }
     }
     out
@@ -211,6 +229,7 @@ pub struct Sim {
     time: f64,
     pose: Option<(HeadPose, Vec3, Vec3)>,
     band: Band,
+    substeps: usize,
     seed: u64,
 }
 
@@ -232,7 +251,7 @@ fn spring_hessian(d: Vec3, l: f32, k: f32) -> [[f32; 3]; 3] {
 impl Sim {
     /// A simulation of `groom`'s guides at rest where they were authored.
     pub fn new(groom: &Groom, params: Params) -> Sim {
-        let mut sim = Sim { strands: Vec::new(), params: params.clamped(), time: 0.0, pose: None, band: Band::new(SAMPLES * 3, 14), seed: groom.seed };
+        let mut sim = Sim { strands: Vec::new(), params: params.clamped(), time: 0.0, pose: None, band: Band::new(SAMPLES * 3, 14), substeps: 1, seed: groom.seed };
         sim.set_rest(groom);
         sim
     }
@@ -315,13 +334,39 @@ impl Sim {
             s.v = vec![Vec3::ZERO; s.rest.len()];
         }
         self.pose = None;
+        self.substeps = 1;
         self.time = 0.0;
     }
 
     /// Advances one step of 1/120 s with the head now at `pose`, against `colliders`; `extra` is an extra world
-    /// acceleration on every particle (a scripted force).
+    /// acceleration on every particle (a scripted force). A fast head (over 3 rad/s or 0.6 m/s), hair that moved
+    /// faster than 6 mm a substep in the last step, or a step that stretched the hair more than 3 % splits the
+    /// step into up to eight substeps along the head's path (its rotation interpolated on the sphere), since the
+    /// linearised implicit step stretches springs that turn fast; a calm step takes one.
     pub fn step(&mut self, pose: HeadPose, colliders: &Colliders, extra: Vec3) -> Report {
-        let h = DT;
+        let start = self.pose.map(|p| p.0);
+        let speed = start.map_or(0.0, |s| {
+            let (_, angle) = (s.q().inverse() * pose.q()).to_axis_angle();
+            let angle = if angle > std::f32::consts::PI { std::f32::consts::TAU - angle } else { angle };
+            (angle / DT / 3.0).max(s.t().distance(pose.t()) / DT / 0.6)
+        });
+        let wanted = if speed > 2.0 { 4 } else if speed > 1.0 { 2 } else { 1 };
+        let n = wanted.max(self.substeps).clamp(1, MAX_SUBSTEPS);
+        let from = start.unwrap_or(pose);
+        let mut report = Report::default();
+        for k in 1..=n {
+            let f = k as f32 / n as f32;
+            let at = if n == 1 { pose } else { HeadPose::new(from.q().slerp(pose.q(), f), from.t().lerp(pose.t(), f)) };
+            let r = self.advance(at, colliders, extra, DT / n as f32);
+            report = Report { time: r.time, stretch: report.stretch.max(r.stretch), penetration: report.penetration.max(r.penetration), tip_speed: r.tip_speed, tip_offset: r.tip_offset };
+        }
+        let fastest = self.strands.iter().flat_map(|s| s.v.iter()).map(|v| v.length()).fold(0.0f32, f32::max);
+        let by_speed = ((fastest * DT / SUBSTEP_TRAVEL).ceil() as usize).clamp(1, MAX_SUBSTEPS);
+        self.substeps = if report.stretch > 1.03 { (n * 2).min(MAX_SUBSTEPS) } else { by_speed };
+        report
+    }
+
+    fn advance(&mut self, pose: HeadPose, colliders: &Colliders, extra: Vec3, h: f32) -> Report {
         let p = self.params;
         let q = pose.q();
         let inv = q.inverse();
@@ -342,8 +387,10 @@ impl Sim {
         let extra = inv * extra;
         let wind_dir = inv * Vec3::from(p.wind_direction).normalize_or_zero();
         let local_caps: Vec<Capsule> = colliders.capsules.iter().map(|c| c.transformed(|x| pose.to_head(x))).collect();
-        let touching = |x: Vec3, rest: Vec3| touching(colliders, &pose, &local_caps, x, rest);
-        let damping = -(1.0 - p.damping).ln() / h;
+        let head_vel = inv * vel_world;
+        let moving = move |x: Vec3| -(omega.cross(x)) - head_vel;
+        let touching = |x: Vec3, rest: Vec3| touching(colliders, &pose, &local_caps, x, rest, &moving);
+        let damping = -(1.0 - p.damping).ln() / DT;
         let tau = self.time as f32;
         let mut report = Report { time: tau + h, ..Default::default() };
         let (mut tip_speed, mut tip_offset) = (0.0f32, 0.0f32);
@@ -362,13 +409,13 @@ impl Sim {
                 let wind = wind_dir * (p.wind * WIND_ACCEL * gust * (0.4 + 0.6 * s.t[i]));
                 force[i] = (gravity + extra + fict + wind) * s.mass[i] - s.target[i] * (r - s.rest[i]) - damping * s.mass[i] * v;
             }
-            let mut contacts: Vec<(usize, Vec3)> = Vec::new();
+            let mut contacts: Vec<(usize, Vec3, Vec3)> = Vec::new();
             for i in s.fixed..n {
-                for (d, nrm, at_rest) in touching(s.x[i], s.rest[i]) {
+                for (d, nrm, at_rest, vc) in touching(s.x[i], s.rest[i]) {
                     let margin = MARGIN.min(at_rest - 0.0005);
                     if d < margin {
                         force[i] += nrm * (K_CONTACT * s.mass[i] * (margin - d));
-                        contacts.push((i, nrm));
+                        contacts.push((i, nrm, vc));
                     }
                 }
             }
@@ -383,9 +430,9 @@ impl Sim {
             let mut rhs = vec![0.0f64; 3 * m];
             let mut hv = vec![Vec3::ZERO; n];
             let friction = FRICTION_DAMP * p.friction;
-            for &(i, nrm) in &contacts {
+            for &(i, nrm, vc) in &contacts {
                 let (kc, cf) = (K_CONTACT * s.mass[i], friction * s.mass[i]);
-                let v = s.v[i];
+                let v = s.v[i] - vc;
                 hv[i] += nrm * (kc * nrm.dot(v));
                 force[i] -= (v - nrm * nrm.dot(v)) * cf;
                 for r in 0..3 {
@@ -407,11 +454,16 @@ impl Sim {
                 let dv = s.v[i] - s.v[j];
                 hv[i] += mul(&hm, dv);
                 hv[j] -= mul(&hm, dv);
+                let u = d / len;
+                let axial = if j == i + 1 { K_STRETCH_DAMP } else { 0.0 };
+                let fd = u * (axial * dv.dot(u));
+                force[i] -= fd;
+                force[j] += fd;
                 let free_i = i >= s.fixed;
                 let free_j = j >= s.fixed;
                 for r in 0..3 {
                     for c in 0..3 {
-                        let e = (h * h * hm[r][c]) as f64;
+                        let e = (h * h * hm[r][c] + h * axial * u[r] * u[c]) as f64;
                         if free_i {
                             self.band.add(at(i) + r, at(i) + c, if r >= c { e } else { 0.0 });
                         }
@@ -441,9 +493,9 @@ impl Sim {
             }
             for i in s.fixed..n {
                 let mut v = vnew[i];
-                for (d, nrm, at_rest) in touching(s.x[i], s.rest[i]) {
+                for (d, nrm, at_rest, vc) in touching(s.x[i], s.rest[i]) {
                     let floor = 0.5 * MARGIN.min(at_rest - 0.0005);
-                    let vn = v.dot(nrm);
+                    let vn = (v - vc).dot(nrm);
                     if d + h * vn < floor && vn < 0.0 {
                         let need = ((floor - d) / h).min(MAX_PUSH);
                         if vn < need {
@@ -469,7 +521,7 @@ impl Sim {
                 }
             }
             for (x, r) in s.x[s.fixed..].iter().zip(&s.rest[s.fixed..]) {
-                for (d, _, at_rest) in touching(*x, *r) {
+                for (d, _, at_rest, _) in touching(*x, *r) {
                     report.penetration = report.penetration.max(at_rest.min(0.0) - d);
                 }
             }
