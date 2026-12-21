@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use crate::curve;
 use crate::fibre::Fibres;
 use crate::field::{Capsule, Field};
-use crate::groom::{Curl, Followers, Groom, LockGroup, Selection, Sweep, Tint, View, Zone};
+use crate::groom::{Curl, CurlShape, Followers, Groom, LockGroup, Selection, Sweep, Tint, View, Zone};
 use crate::head::Head;
 use crate::pigment::Pigment;
 use crate::rng::{hash, Rng};
@@ -15,6 +15,8 @@ pub const ROOT_LENGTH_LIMIT_MM: f32 = 120.0;
 /// The unit of recorded displacements: a hundredth of a millimetre.
 pub const UNIT_M: f32 = 1.0e-5;
 const REFIT_CLEARANCE: f32 = 0.0015;
+/// The shortest part line an `Edit::Part` acts on (metres); a shorter stroke is a click, not a parting.
+pub const PART_MIN: f32 = 0.002;
 
 fn one() -> f32 {
     1.0
@@ -97,6 +99,7 @@ pub enum Edit {
     Scissors { ends: Vec<[u32; 2]> },
     Trim { #[serde(default)] select: Selection, amount: f32 },
     Curl { #[serde(default)] select: Selection, curl: Curl, #[serde(default)] variance: f32, #[serde(default)] seed: u64 },
+    Coil { #[serde(default)] select: Selection, curl: Curl, #[serde(default)] shape: CurlShape, #[serde(default)] variance: f32, #[serde(default)] seed: u64 },
     Tint { #[serde(default)] select: Selection, zone: Zone, colour: [f32; 3], amount: f32 },
     Untint { #[serde(default)] select: Selection, zone: Zone, amount: f32 },
     Pin { #[serde(default)] select: Selection, value: f32 },
@@ -113,7 +116,10 @@ pub enum Edit {
         soften: f32,
         #[serde(default)]
         stagger: f32,
+        #[serde(default)]
+        stagger_mm: f32,
     },
+    CutHeight { height: f32, #[serde(default)] tip_variation: f32, #[serde(default)] select: Selection, #[serde(default)] seed: u64 },
     Blend { other: Vec<Vec<[i32; 3]>>, t: f32, #[serde(default)] protect: Vec<String> },
     Fit { #[serde(default)] select: Selection, fit: Fit },
     Group { name: String, #[serde(default)] guides: Vec<u32>, mode: GroupMode },
@@ -232,10 +238,10 @@ pub fn apply(groom: &mut Groom, edit: &Edit, ctx: &Context) -> Result<(), String
             }
         }
         Edit::Part { line, mode, amount, width } => {
-            if line.is_empty() {
+            let line: Vec<Vec3> = line.iter().map(|p| Vec3::from(*p)).collect();
+            if curve::length(&line) < PART_MIN {
                 return Ok(());
             }
-            let line: Vec<Vec3> = line.iter().map(|p| Vec3::from(*p)).collect();
             let width = width.max(1e-4);
             for g in groom.guides.iter_mut() {
                 let pts = g.stations();
@@ -334,6 +340,20 @@ pub fn apply(groom: &mut Groom, edit: &Edit, ctx: &Context) -> Result<(), String
                 g.curl = g.curl.mix(&lock, w);
             }
         }
+        Edit::Coil { select, curl, shape, variance, seed } => {
+            let weights = select.weights(groom);
+            for (g, w) in groom.guides.iter_mut().zip(weights) {
+                if w <= 0.0 {
+                    continue;
+                }
+                let mut rng = Rng::derive(hash(*seed, 0xC1), g.lock as u64);
+                let v = variance.clamp(0.0, 1.0);
+                let lock = Curl { radius: curl.radius * (1.0 + 0.4 * v * rng.signed()), frequency: curl.frequency * (1.0 + 0.3 * v * rng.signed()), phase: curl.phase + v * rng.unit(), ramp: curl.ramp };
+                let form = CurlShape { start: (shape.start + 0.08 * v * rng.signed()).clamp(0.0, 0.95), ..*shape };
+                g.curl = g.curl.mix(&lock, w);
+                g.shape = g.shape.mix(&form, w);
+            }
+        }
         Edit::Tint { select, zone, colour, amount } => {
             let weights = select.weights(groom);
             for (g, w) in groom.guides.iter_mut().zip(weights) {
@@ -377,7 +397,29 @@ pub fn apply(groom: &mut Groom, edit: &Edit, ctx: &Context) -> Result<(), String
                 g.set_stations(&moved);
             }
         }
-        Edit::Refine { select, thickness, gather, soften, stagger } => {
+        Edit::CutHeight { height, tip_variation, select, seed } => {
+            let weights = select.weights(groom);
+            for (i, (g, w)) in groom.guides.iter_mut().zip(weights).enumerate() {
+                if w <= 0.0 {
+                    continue;
+                }
+                let v = (hash(*seed, i as u64) >> 40) as f32 / (1u64 << 24) as f32;
+                let line = height - tip_variation.max(0.0) * v;
+                let pts = curve::truncate(&g.stations(), g.end);
+                let cum = curve::arc_lengths(&pts);
+                let total = *cum.last().unwrap_or(&0.0);
+                if total <= 0.0 {
+                    continue;
+                }
+                if let Some(k) = (1..pts.len()).find(|k| pts[*k].y < line) {
+                    let (a, b) = (pts[k - 1], pts[k]);
+                    let f = if (a.y - b.y).abs() > 1e-9 { ((a.y - line) / (a.y - b.y)).clamp(0.0, 1.0) } else { 0.0 };
+                    let at = (cum[k - 1] + (cum[k] - cum[k - 1]) * f) / total;
+                    g.end = (g.end * (1.0 - w + w * at)).max(0.02);
+                }
+            }
+        }
+        Edit::Refine { select, thickness, gather, soften, stagger, stagger_mm } => {
             let weights = select.weights(groom);
             for (g, w) in groom.guides.iter_mut().zip(weights) {
                 if w <= 0.0 {
@@ -385,7 +427,8 @@ pub fn apply(groom: &mut Groom, edit: &Edit, ctx: &Context) -> Result<(), String
                 }
                 g.thickness = (g.thickness * (1.0 + (thickness - 1.0) * w)).clamp(0.05, 5.0);
                 g.gather = (g.gather + gather * w).clamp(-1.0, 1.0);
-                g.stagger = g.stagger.max(stagger.clamp(0.0, 1.0) * w);
+                let mm = if *stagger_mm > 0.0 { 0.001 * stagger_mm / (0.2 * g.length() * g.end).max(1e-4) } else { 0.0 };
+                g.stagger = g.stagger.max(stagger.clamp(0.0, 1.0) * w).max((mm * w).clamp(0.0, 1.0));
                 if *soften > 0.0 {
                     let mut pts = g.stations();
                     curve::soften(&mut pts, (soften * w).clamp(0.0, 1.0), 3);
@@ -611,6 +654,25 @@ pub fn root_length_trace(groom: &Groom, fibres: &Fibres, view: &View, stroke: &[
         offsets.push([g as i32, (mm * 100.0).round() as i32]);
     }
     Edit::RootLength { offsets }
+}
+
+/// The range an `Edit::CutHeight` can use (head frame, metres): from the lowest guide end, where a cut does
+/// nothing, up to the highest root, above which every guide would be cut to its shortest.
+pub fn cut_bounds(groom: &Groom) -> (f32, f32) {
+    let mut lo = f32::INFINITY;
+    let mut hi = f32::NEG_INFINITY;
+    for g in &groom.guides {
+        let pts = curve::truncate(&g.stations(), g.end);
+        if let (Some(r), Some(t)) = (pts.first(), pts.last()) {
+            lo = lo.min(t.y);
+            hi = hi.max(r.y);
+        }
+    }
+    if lo.is_finite() && hi.is_finite() {
+        (lo, hi)
+    } else {
+        (0.0, 0.0)
+    }
 }
 
 /// The groom's guide stations in hundredths of a millimetre, for a blend record.

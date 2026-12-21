@@ -153,13 +153,46 @@ fn brow_width() -> f32 {
 }
 
 /// Grown brows: each hair's points (head frame, metres), its side (0 left, 1 right) and root binding to a head
-/// skin triangle, and the ribbon geometry with tapered silhouettes and vertex alpha.
+/// skin triangle, its root radius (m) and colour, and the ribbon geometry with tapered silhouettes and vertex
+/// alpha. `fibres` gives the hairs as strands for a strand renderer.
 #[derive(Debug, Clone, Default)]
 pub struct Brows {
     pub hairs: Vec<Vec<[f32; 3]>>,
     pub sides: Vec<u8>,
     pub bindings: Vec<Binding>,
     pub ribbons: Ribbons,
+    pub radius: Vec<f32>,
+    pub colours: Vec<[f32; 3]>,
+}
+
+impl Brows {
+    /// The hairs as tapered strands of eight points each.
+    pub fn fibres(&self) -> crate::fibre::Fibres {
+        crate::strands::short_fibres(&self.hairs, &self.radius, &self.colours, 8)
+    }
+
+    /// These brows carried from `before` to `after`, two shapes of the same head (after a photo fit, a face
+    /// sculpt or a body change): every hair rides its root triangle, and the ribbons are rebuilt.
+    pub fn follow(&self, before: &Head, after: &Head) -> Brows {
+        let hairs = crate::strands::carry(&self.hairs, &self.bindings, before, after);
+        let mut ribbons = Ribbons::default();
+        for (i, h) in hairs.iter().enumerate() {
+            let spine: Vec<Vec3> = h.iter().map(|p| Vec3::from(*p)).collect();
+            let n = spine.len();
+            if n < 2 {
+                continue;
+            }
+            let normal = self.bindings.get(i).and_then(|b| after.skin_triangles.get(b.triangle as usize)).map_or(Vec3::Z, |t| {
+                let (a, b, c) = (after.skin[t[0] as usize], after.skin[t[1] as usize], after.skin[t[2] as usize]);
+                (b - a).cross(c - a).normalize_or_zero()
+            });
+            let r = self.radius.get(i).copied().unwrap_or(3.5e-5);
+            let width: Vec<f32> = (0..n).map(|k| 2.0 * r * (1.0 - (k as f32 / (n - 1) as f32).powf(1.5))).collect();
+            let alpha: Vec<f32> = (0..n).map(|k| 0.95 - 0.6 * k as f32 / (n - 1) as f32).collect();
+            ribbons.strip(&spine, &vec![normal; n], &width, self.colours.get(i).copied().unwrap_or([0.05; 3]), &alpha);
+        }
+        Brows { hairs, ribbons, ..self.clone() }
+    }
 }
 
 fn profile(v: [f32; 3], s: f32) -> f32 {
@@ -184,7 +217,7 @@ impl BrowStyle {
     /// Grows both brows on `head`.
     pub fn grow(&self, head: &Head) -> Result<Brows, String> {
         let mut out = Brows::default();
-        let colour = self.pigment.colour();
+        let colour = self.pigment.coarse_colour();
         for side in 0..2usize {
             let sign = if side == 0 { 1.0 } else { -1.0 };
             let origin = Vec2::new(head.anchors.eye[side][0], head.anchors.brow[side][1]);
@@ -228,6 +261,8 @@ impl BrowStyle {
                 out.hairs.push(hair.iter().map(|q| q.to_array()).collect());
                 out.sides.push(side as u8);
                 out.bindings.push(binding);
+                out.radius.push(0.0005 * self.width * (1.0 + 0.2 * jitter * rng.signed()));
+                out.colours.push(colour.map(|c| c * (1.0 + 0.15 * rng.signed())));
             }
         }
         if out.hairs.is_empty() {

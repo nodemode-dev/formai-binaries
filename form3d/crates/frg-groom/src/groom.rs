@@ -16,8 +16,8 @@ fn half() -> f32 {
     0.5
 }
 
-/// A helical offset along a lock: radius (m), turns per metre of travelled length, phase (turns), and the length
-/// from the root over which the radius grows in (m).
+/// A helical offset along a lock: radius (m), turns per metre of hair, phase (turns), and the length over which
+/// the radius grows in (m) once the curl starts. Where it starts and how it is shaped is the guide's `CurlShape`.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 pub struct Curl {
     pub radius: f32,
@@ -26,6 +26,48 @@ pub struct Curl {
     pub phase: f32,
     #[serde(default)]
     pub ramp: f32,
+}
+
+/// How a lock's curl is laid along it: `start`, the fraction of the length kept as combed before the curl
+/// begins; `tip`, the radius scale at the tip (1 keeps it); `flatness`, from a round helix (0) to a wave in one
+/// plane (1); `left`, wound the other way; `keep_length` (the default), the hair keeps its length and draws up
+/// as it curls, where without it the curl is added on the hanging hair and lengthens it.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct CurlShape {
+    #[serde(default)]
+    pub start: f32,
+    #[serde(default = "one")]
+    pub tip: f32,
+    #[serde(default)]
+    pub flatness: f32,
+    #[serde(default)]
+    pub left: bool,
+    #[serde(default = "yes")]
+    pub keep_length: bool,
+}
+
+fn yes() -> bool {
+    true
+}
+
+impl Default for CurlShape {
+    fn default() -> Self {
+        CurlShape { start: 0.0, tip: 1.0, flatness: 0.0, left: false, keep_length: true }
+    }
+}
+
+impl CurlShape {
+    pub fn mix(&self, other: &CurlShape, w: f32) -> CurlShape {
+        let w = w.clamp(0.0, 1.0);
+        let lerp = |a: f32, b: f32| a + (b - a) * w;
+        CurlShape {
+            start: lerp(self.start, other.start),
+            tip: lerp(self.tip, other.tip),
+            flatness: lerp(self.flatness, other.flatness),
+            left: if w >= 0.5 { other.left } else { self.left },
+            keep_length: if w >= 0.5 { other.keep_length } else { self.keep_length },
+        }
+    }
 }
 
 impl Curl {
@@ -41,6 +83,27 @@ impl Curl {
         }
         Curl { radius: lerp(self.radius, other.radius), frequency: lerp(self.frequency, other.frequency), phase: lerp(self.phase, other.phase), ramp: lerp(self.ramp, other.ramp) }
     }
+
+    /// A named curl and its shape: `blowout` (a soft bend), `waves` (loose S waves in a plane), `beach` (looser
+    /// waves), `hollywood` (big rounded curls), `curls` (defined curls), `ringlets` (spirals), `coils` (tight
+    /// coils) and `kinks` (very tight coils with flattened turns), each starting a little way down the hair.
+    pub fn preset(name: &str) -> Option<(Curl, CurlShape)> {
+        let c = |radius: f32, frequency: f32, start: f32, ramp: f32, tip: f32, flatness: f32| (Curl { radius, frequency, phase: 0.0, ramp }, CurlShape { start, tip, flatness, ..Default::default() });
+        Some(match name {
+            "blowout" => c(0.012, 2.5, 0.45, 0.06, 1.2, 0.6),
+            "waves" => c(0.011, 6.5, 0.12, 0.05, 0.9, 0.75),
+            "beach" => c(0.014, 5.0, 0.2, 0.06, 1.1, 0.55),
+            "hollywood" => c(0.016, 6.0, 0.3, 0.05, 1.15, 0.2),
+            "curls" => c(0.009, 14.0, 0.05, 0.03, 0.9, 0.1),
+            "ringlets" => c(0.007, 18.0, 0.08, 0.025, 0.85, 0.0),
+            "coils" => c(0.0035, 45.0, 0.0, 0.008, 0.9, 0.05),
+            "kinks" => c(0.0022, 80.0, 0.0, 0.004, 1.0, 0.45),
+            _ => return None,
+        })
+    }
+
+    /// The names `preset` knows.
+    pub const PRESETS: [&'static str; 8] = ["blowout", "waves", "beach", "hollywood", "curls", "ringlets", "coils", "kinks"];
 }
 
 /// A key colour (linear RGB) painted onto a zone of a lock with a weight (0 to 1).
@@ -83,11 +146,26 @@ pub struct Guide {
     pub stagger: f32,
     #[serde(default)]
     pub tint: [Tint; 4],
+    #[serde(default)]
+    pub plait: Option<Plait>,
+    #[serde(default)]
+    pub shape: CurlShape,
+}
+
+/// A three-strand plait along a lock: from `start` (a fraction of the length) the lock is strand `strand` (0 to
+/// 2) of a plait `width` metres across that crosses over once every `period` metres of hair; its followers keep
+/// to the guides of their own strand.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Plait {
+    pub start: f32,
+    pub strand: u32,
+    pub width: f32,
+    pub period: f32,
 }
 
 impl Guide {
     pub fn new(root: Binding, points: &[Vec3], lock: u32, hold: f32) -> Guide {
-        Guide { root, points: points.iter().map(|p| p.to_array()).collect(), lock, hold, end: 1.0, pin: 0.0, curl: Curl::default(), thickness: 1.0, gather: 0.0, stagger: 0.0, tint: [Tint::default(); 4] }
+        Guide { root, points: points.iter().map(|p| p.to_array()).collect(), lock, hold, end: 1.0, pin: 0.0, curl: Curl::default(), thickness: 1.0, gather: 0.0, stagger: 0.0, tint: [Tint::default(); 4], plait: None, shape: CurlShape::default() }
     }
 
     pub fn stations(&self) -> Vec<Vec3> {
@@ -114,10 +192,16 @@ pub struct LockGroup {
     pub guides: Vec<u32>,
 }
 
-/// How followers (the rendered fibres) are made from each guide: fibres per guide, the share kept (density),
-/// clumping toward the guide at the tip (0 to 1.5), strays (0 to 2), a fibre width scale (0.2 to 3), how far the
-/// lock fans across its tangent plane (fill, 0 to 1), the lock radius as a share of the guide spacing (spread),
-/// and fine per-fibre waviness (frizz, 0 to 1).
+/// How followers (the rendered fibres) are made: with a scalp, roots spread over it at `per_cm2` strands per
+/// square centimetre (0 gives `children` per guide), each interpolated from the nearby guides that comb the same
+/// way, then gathered into clumps. `density` keeps a share; `clump` (0 to 1.5) pulls each fibre toward its clump,
+/// rising from the root by `clump_profile` (0 at the tips only, 1 from the root) and varied by `clump_noise`;
+/// `clumps` sets how many clumps (0: one per guide); `sub_clumps` per clump with their own pull `sub_clump`;
+/// `plies` (2 or 3) winds each clump into that many plies at `twist` turns per metre of hair (twists, ropes);
+/// `rope` (metres, 0 for none) holds every fibre of a clump inside a cylinder of that radius round the clump past
+/// the first few centimetres, rounded at the tip, so locs and twists read as ropes.
+/// `flyaways` (0 to 2) and `frizz` (0 to 1) are sparse and fine; `radius_scale` scales the fibre width (0.2 to 3);
+/// without a scalp, `fill` and `spread` shape the fan of each guide's followers across its root.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Followers {
     pub children: u32,
@@ -135,11 +219,33 @@ pub struct Followers {
     pub spread: f32,
     #[serde(default)]
     pub frizz: f32,
+    #[serde(default)]
+    pub per_cm2: f32,
+    #[serde(default)]
+    pub clumps: u32,
+    #[serde(default)]
+    pub clump_profile: f32,
+    #[serde(default = "noise")]
+    pub clump_noise: f32,
+    #[serde(default)]
+    pub sub_clumps: u32,
+    #[serde(default)]
+    pub sub_clump: f32,
+    #[serde(default)]
+    pub plies: u32,
+    #[serde(default)]
+    pub twist: f32,
+    #[serde(default)]
+    pub rope: f32,
+}
+
+fn noise() -> f32 {
+    0.3
 }
 
 impl Default for Followers {
     fn default() -> Self {
-        Followers { children: 24, density: 1.0, clump: 0.3, flyaways: 0.3, radius_scale: 1.0, fill: 0.5, spread: 1.0, frizz: 0.0 }
+        Followers { children: 24, density: 1.0, clump: 0.3, flyaways: 0.3, radius_scale: 1.0, fill: 0.5, spread: 1.0, frizz: 0.0, per_cm2: 0.0, clumps: 0, clump_profile: 0.0, clump_noise: 0.3, sub_clumps: 0, sub_clump: 0.0, plies: 0, twist: 0.0, rope: 0.0 }
     }
 }
 

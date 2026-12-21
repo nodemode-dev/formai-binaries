@@ -5,19 +5,23 @@
 #![forbid(unsafe_code)]
 
 mod brow;
+mod coil;
 mod curve;
 mod edit;
 mod fibre;
 mod field;
 mod file;
+mod follow;
 mod groom;
 mod head;
 mod lash;
 mod mesh;
 mod pigment;
 mod recipe;
+mod rider;
 mod rng;
 mod scalp;
+mod strands;
 
 /// Stations per guide.
 pub const SAMPLES: usize = 24;
@@ -25,16 +29,18 @@ pub const SAMPLES: usize = 24;
 pub const MAX_GUIDES: usize = 480;
 
 pub use brow::{BrowStyle, Brows, Frontal, Ribbons};
+pub use coil::{curl_path, length_ratio};
 pub use curve::{arc_lengths, frames, resample, smooth_resample, soften, spline, truncate, Frame};
-pub use edit::{apply, refit, replay, root_length_trace, scissors, sculpt, snapshot, Context, Edit, Fit, GroupMode, PartMode, Station, ROOT_LENGTH_LIMIT_MM, UNIT_M};
-pub use fibre::{fibres, FibreOptions, Fibres, MAX_CHILDREN};
+pub use edit::{apply, cut_bounds, refit, replay, root_length_trace, scissors, sculpt, snapshot, Context, Edit, Fit, GroupMode, PartMode, Station, PART_MIN, ROOT_LENGTH_LIMIT_MM, UNIT_M};
+pub use fibre::{fibres, fibres_on, FibreOptions, Fibres, MAX_CHILDREN};
 pub use field::{Capsule, Field};
 pub use file::{GroomFile, Kind, FORMAT, MAGIC};
-pub use groom::{Brush, Curl, Followers, Groom, Guide, LockGroup, Section, Selection, Side, Sweep, Tint, View, Zone, WIDTH};
+pub use groom::{Brush, Curl, CurlShape, Followers, Groom, Guide, LockGroup, Plait, Section, Selection, Side, Sweep, Tint, View, Zone, WIDTH};
 pub use head::{chart_centre, hairline_density, Anchors, Head};
 pub use lash::{lids, LashStyle, Lashes, Lids};
 pub use mesh::{mesh_to_groom, Converted, MeshOptions, PartKind, Parting};
 pub use pigment::{Pigment, GREY};
-pub use recipe::{Flow, Fringe, Hem, Lengths, Part, Recipe, Texture, Updo};
+pub use recipe::{Flow, Fringe, Hem, Lengths, Part, Recipe, Texture, Updo, Whorl};
+pub use rider::Rider;
 pub use rng::{hash, Rng};
 pub use scalp::{closest_on_triangle, rigid_fit, vertex_normals, Binding, Scalp};

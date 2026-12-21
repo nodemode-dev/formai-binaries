@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::curve;
 use crate::edit::{apply, Context, Edit};
-use crate::groom::{Curl, Followers, Groom, Guide, WIDTH};
+use crate::groom::{Curl, CurlShape, Followers, Groom, Guide, Plait, WIDTH};
 use crate::head::Head;
 use crate::pigment::Pigment;
 use crate::rng::{hash, Rng};
@@ -124,9 +124,10 @@ pub struct Hem {
     pub slope: f32,
 }
 
-/// The lock texture a recipe gives every guide: a helix radius (m), turns per metre, and how much both vary
-/// from lock to lock (0 to 1).
-#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+/// The lock texture a recipe gives every guide: a helix radius (m), turns per metre of hair, how much both vary
+/// from lock to lock (0 to 1), the grow-in length (m), and as in `Curl` the start fraction, the tip scale and the
+/// flatness (0 round to 1 a flat wave).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Texture {
     pub radius: f32,
     pub frequency: f32,
@@ -134,15 +135,46 @@ pub struct Texture {
     pub variance: f32,
     #[serde(default)]
     pub ramp: f32,
+    #[serde(default)]
+    pub start: f32,
+    #[serde(default = "one")]
+    pub tip: f32,
+    #[serde(default)]
+    pub flatness: f32,
+}
+
+impl Default for Texture {
+    fn default() -> Self {
+        Texture { radius: 0.0, frequency: 0.0, variance: 0.0, ramp: 0.0, start: 0.0, tip: 1.0, flatness: 0.0 }
+    }
 }
 
 /// Hair gathered to one point of the head, given by chart azimuth and elevation (degrees): a ponytail hangs
 /// `tail` metres from the band; a bun coils `tail` metres of hair into a knot of `size` metres radius.
+/// Braids gather each side's hair to the point at `azimuth` (mirrored for the right side) and `elevation` and plait
+/// it in three strands `width` metres across, one crossing every `period` metres, for `tail` metres.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Updo {
     Ponytail { azimuth: f32, elevation: f32, tail: f32, #[serde(default)] lift: f32 },
     Bun { azimuth: f32, elevation: f32, tail: f32, size: f32 },
+    Braids { azimuth: f32, elevation: f32, tail: f32, width: f32, period: f32 },
+}
+
+/// The crown whorl: hair near the point at chart `azimuth` and `elevation` (degrees) turns round it within about
+/// `radius` metres, by `strength` (0 to 1), clockwise seen from above unless `anticlockwise`.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Whorl {
+    pub azimuth: f32,
+    pub elevation: f32,
+    pub radius: f32,
+    pub strength: f32,
+    #[serde(default)]
+    pub anticlockwise: bool,
+}
+
+fn d_whorl() -> Option<Whorl> {
+    Some(Whorl { azimuth: 165.0, elevation: 58.0, radius: 0.035, strength: 0.7, anticlockwise: false })
 }
 
 /// A hairstyle as a recipe: the procedural cut, then edit records replayed in order. It grows the same on any
@@ -167,6 +199,8 @@ pub struct Recipe {
     pub texture: Texture,
     #[serde(default)]
     pub updo: Option<Updo>,
+    #[serde(default = "d_whorl")]
+    pub whorl: Option<Whorl>,
     #[serde(default = "d_volume")]
     pub volume: f32,
     #[serde(default)]
@@ -205,13 +239,16 @@ struct Grower<'a> {
     chin_y: f32,
     half_width: f32,
     crown_z: f32,
+    whorl_at: Option<Vec3>,
 }
 
 impl<'a> Grower<'a> {
     fn new(head: &'a Head, recipe: &'a Recipe) -> Grower<'a> {
         let a = &head.anchors;
         let half_width = head.skin.iter().map(|p| p.x.abs()).fold(0.0f32, f32::max).max(0.05);
-        Grower { head, recipe, centre: head.scalp.centre, brow_y: 0.5 * (a.brow[0][1] + a.brow[1][1]), chin_y: a.chin[1], half_width, crown_z: head.scalp.centre.z - 0.3 * half_width }
+        let mut g = Grower { head, recipe, centre: head.scalp.centre, brow_y: 0.5 * (a.brow[0][1] + a.brow[1][1]), chin_y: a.chin[1], half_width, crown_z: head.scalp.centre.z - 0.3 * half_width, whorl_at: None };
+        g.whorl_at = recipe.whorl.map(|w| g.anchor(w.azimuth, w.elevation));
+        g
     }
 
     fn surface_normal(&self, p: Vec3) -> Vec3 {
@@ -255,6 +292,18 @@ impl<'a> Grower<'a> {
                 let front = ((p.z - self.centre.z) / (0.7 * self.half_width)).clamp(0.0, 1.0);
                 let side = if p.x.abs() < 1e-4 { 1.0 } else { p.x.signum() };
                 v += Vec3::new(side * 0.8, 0.25, -0.7) * (FACE_AVOID * front);
+            }
+            if let Some(w) = r.whorl {
+                let c = self.whorl_at.unwrap_or(self.centre);
+                let d = p - c;
+                let dist = d.length();
+                if dist < 3.0 * w.radius.max(1e-3) && w.strength > 0.0 {
+                    let up = (c - self.centre).normalize_or_zero();
+                    let turn = if w.anticlockwise { -1.0 } else { 1.0 };
+                    let swirl = up.cross(d).normalize_or_zero() * turn;
+                    let k = w.strength.clamp(0.0, 1.0) * (-(dist / w.radius.max(1e-3)).powi(2)).exp();
+                    v = v * (1.0 - 0.6 * k) + (swirl * 1.6 + d.normalize_or_zero() * 0.2) * (k * v.length().max(0.5));
+                }
             }
         }
         tangent(v, n)
@@ -301,7 +350,10 @@ impl<'a> Grower<'a> {
             let pull = self.comb(p, n, fringe) * (0.9 * near) + Vec3::NEG_Y * (r.gravity * (s / 0.06).min(1.0) * (1.0 - 0.6 * lift));
             t = (t + pull * (ds / 0.012)).try_normalize().unwrap_or(t);
             let clearance = 0.0012 + (full + r.texture.radius.max(0.0)) * ((s / 0.02).min(1.0));
-            let q = self.push_out(p + t * ds, clearance);
+            let mut q = self.push_out(p + t * ds, clearance);
+            if !fringe {
+                q = self.off_face(q);
+            }
             t = (q - p).try_normalize().unwrap_or(t);
             p = q;
             out.push(p);
@@ -310,6 +362,22 @@ impl<'a> Grower<'a> {
             }
         }
         out
+    }
+
+    /// Keeps hair that is not a fringe out of the space in front of the face, between the temples from the brow
+    /// line to below the chin: such a point is moved sideways to the nearer temple, so a deep side part sweeps
+    /// across the forehead and falls beside the face, not over the eyes.
+    fn off_face(&self, q: Vec3) -> Vec3 {
+        let a = &self.head.anchors;
+        let temple = 0.6 * self.half_width + 0.5 * (a.eye[0][0] - a.eye[1][0]).abs() * 0.5;
+        let front = 0.5 * (a.eye[0][2] + a.eye[1][2]) - 0.025;
+        if q.z < front || q.y > self.brow_y + 0.006 || q.y < self.chin_y - 0.03 || q.x.abs() >= temple {
+            return q;
+        }
+        let depth = ((q.z - front) / 0.02).clamp(0.0, 1.0) * (((self.brow_y + 0.006) - q.y) / 0.015).clamp(0.0, 1.0);
+        let side = if q.x >= 0.0 { 1.0 } else { -1.0 };
+        let x = q.x + (side * temple - q.x) * depth;
+        Vec3::new(x, q.y, q.z)
     }
 
     fn anchor(&self, azimuth: f32, elevation: f32) -> Vec3 {
@@ -328,8 +396,17 @@ impl<'a> Grower<'a> {
 
     /// The strand of an updo and its hold: the length up to the band for a ponytail, all of it for a bun.
     fn updo(&self, p0: Vec3, n0: Vec3, updo: &Updo) -> (Vec<Vec3>, f32) {
+        if let Updo::Braids { azimuth, elevation, tail, width, .. } = *updo {
+            let side = if p0.x >= 0.0 { 1.0 } else { -1.0 };
+            let tied = Updo::Ponytail { azimuth: azimuth * side, elevation, tail, lift: -0.3 };
+            return self.gathered(p0, n0, &tied, (0.3 * width / TAIL_BAND).min(1.0), 0.0);
+        }
+        self.gathered(p0, n0, updo, 1.0, 1.0)
+    }
+
+    fn gathered(&self, p0: Vec3, n0: Vec3, updo: &Updo, band_scale: f32, fan_scale: f32) -> (Vec<Vec3>, f32) {
         let (az, el, tail) = match *updo {
-            Updo::Ponytail { azimuth, elevation, tail, .. } | Updo::Bun { azimuth, elevation, tail, .. } => (azimuth, elevation, tail),
+            Updo::Ponytail { azimuth, elevation, tail, .. } | Updo::Bun { azimuth, elevation, tail, .. } | Updo::Braids { azimuth, elevation, tail, .. } => (azimuth, elevation, tail),
         };
         let a = self.anchor(az, el);
         let da = (a - self.centre).normalize();
@@ -354,8 +431,8 @@ impl<'a> Grower<'a> {
                 let mut rng = Rng::derive(self.recipe.seed, hash(p0.x.to_bits() as u64, p0.z.to_bits() as u64));
                 let u = out_dir.cross(Vec3::Y).try_normalize().unwrap_or(Vec3::X);
                 let v = u.cross(out_dir);
-                let spot = rng.disc() * TAIL_BAND;
-                let fan = rng.disc() * TAIL_FAN;
+                let spot = rng.disc() * (TAIL_BAND * band_scale);
+                let fan = rng.disc() * (TAIL_FAN * fan_scale);
                 let mut axis = band;
                 let mut t = (out_dir + Vec3::Y * lift).normalize();
                 let n = ((tail / STEP) as usize).max(8);
@@ -385,6 +462,7 @@ impl<'a> Grower<'a> {
                 }
                 1.0
             }
+            Updo::Braids { .. } => 1.0,
         };
         (out, hold)
     }
@@ -448,7 +526,13 @@ impl Recipe {
                 }
             };
             let pts = curve::resample(&advancing(&path, 0.5 * STEP), SAMPLES);
-            groom.guides.push(Guide::new(*b, &pts, i as u32, hold.max(self.hold)));
+            let mut guide = Guide::new(*b, &pts, i as u32, hold.max(self.hold));
+            if let Some(Updo::Braids { width, period, .. }) = self.updo {
+                let a = az.abs().to_degrees();
+                let strand = if a < 65.0 { 0 } else if a < 125.0 { 1 } else { 2 };
+                guide.plait = Some(Plait { start: (hold + 0.02).min(0.95), strand, width, period });
+            }
+            groom.guides.push(guide);
         }
         let locks = if self.locks == 0 { groom.guides.len() } else { self.locks as usize };
         groom.assign_locks(locks, hash(self.seed, 0x10C5));
@@ -457,7 +541,9 @@ impl Recipe {
             for gd in groom.guides.iter_mut() {
                 let mut rng = Rng::derive(hash(self.seed, 0xC021), gd.lock as u64);
                 let v = tex.variance.clamp(0.0, 1.0);
-                gd.curl = Curl { radius: tex.radius * (1.0 + 0.4 * v * rng.signed()), frequency: tex.frequency * (1.0 + 0.3 * v * rng.signed()), phase: rng.unit(), ramp: if tex.ramp > 0.0 { tex.ramp } else { 0.015 } };
+                let coherent = 1.0 - 0.85 * tex.flatness.clamp(0.0, 1.0);
+                gd.curl = Curl { radius: tex.radius * (1.0 + 0.4 * v * rng.signed()), frequency: tex.frequency * (1.0 + 0.3 * v * rng.signed()), phase: coherent * rng.unit(), ramp: if tex.ramp > 0.0 { tex.ramp } else { 0.015 } };
+                gd.shape = CurlShape { start: (tex.start + 0.06 * v * rng.signed()).clamp(0.0, 0.95), tip: tex.tip, flatness: tex.flatness, ..Default::default() };
             }
         }
         let ctx = Context::of(head);

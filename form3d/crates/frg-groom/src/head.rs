@@ -8,7 +8,7 @@ use crate::scalp::{rigid_fit, vertex_normals, Scalp};
 
 const FIELD_CELL: f32 = 0.004;
 const FIELD_MARGIN: f32 = 0.05;
-const HAIRLINE_SOFT: f32 = 0.005;
+const HAIRLINE_SOFT: f32 = 0.013;
 const BODY_CELL: f32 = 0.008;
 const BODY_REACH: f32 = 0.06;
 const BODY_BOX: [[f32; 3]; 2] = [[-0.34, -0.62, -0.24], [0.34, 0.08, 0.26]];
@@ -99,7 +99,8 @@ pub fn chart_centre(a: &Anchors) -> Vec3 {
 }
 
 /// Hair growth density (0 to 1) at a head-frame point: a hairline by azimuth round the chart centre (our table,
-/// in head-relative heights), soft over 5 mm, with the ears left bare.
+/// in head-relative heights), thinning out over 13 mm so the edge is a falloff of fine hairs, not a line, with the
+/// ears left bare.
 pub fn hairline_density(a: &Anchors, centre: Vec3, p: Vec3) -> f32 {
     let brow = 0.5 * (a.brow[0][1] + a.brow[1][1]);
     let ear = 0.5 * (a.ear[0][1] + a.ear[1][1]);
@@ -119,7 +120,7 @@ pub fn hairline_density(a: &Anchors, centre: Vec3, p: Vec3) -> f32 {
     ];
     let az = p.x.atan2(p.z - centre.z).to_degrees().abs();
     let line = lerp_table(&table, az);
-    let mut d = smoothstep(line, line + HAIRLINE_SOFT, p.y);
+    let mut d = smoothstep(line - 0.4 * HAIRLINE_SOFT, line + 0.6 * HAIRLINE_SOFT, p.y);
     for e in &a.ear {
         let e = Vec3::from(*e);
         let near = Vec3::new(p.x - e.x, (p.y - e.y) * 0.8, p.z - e.z).length();

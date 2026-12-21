@@ -101,7 +101,10 @@ fn mix(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
 /// `fill`, drawn in toward the tip by clump and gather, with strays, frizz, trim stagger, cuts, scissors ends,
 /// the 1 - 0.92 t^4 taper and colour from the pigment, tip lightening, grey and the four tint zones.
 pub fn fibres(groom: &Groom, scalp: Option<&Scalp>, opts: &FibreOptions) -> Fibres {
-    let samples = opts.samples.max(4);
+    if let Some(s) = scalp {
+        return crate::follow::grow(groom, s, opts);
+    }
+    let samples = crate::follow::samples_for(groom, opts.samples);
     let f = groom.followers;
     let children = ((f.children.min(MAX_CHILDREN) as f32) * opts.lod.clamp(0.0, 1.0)).round() as u32;
     let spacing = groom.spacing();
@@ -118,20 +121,7 @@ pub fn fibres(groom: &Groom, scalp: Option<&Scalp>, opts: &FibreOptions) -> Fibr
         let frames = curve::frames(&axis, normal);
         let cum = curve::arc_lengths(&axis);
         let len = *cum.last().unwrap_or(&0.0);
-        let curled: Vec<Vec3> = if g.curl.is_none() {
-            axis.clone()
-        } else {
-            axis.iter()
-                .zip(&frames)
-                .zip(&cum)
-                .map(|((p, fr), s)| {
-                    let chord = p.distance(root);
-                    let amp = g.curl.radius * smoothstep(0.0, g.curl.ramp.max(1e-4), chord.min(*s));
-                    let a = std::f32::consts::TAU * (g.curl.frequency * s + g.curl.phase);
-                    *p + (fr.n * a.cos() + fr.b * a.sin()) * amp
-                })
-                .collect()
-        };
+        let curled: Vec<Vec3> = crate::coil::curl_path(&axis, &frames, &g.curl, &g.shape, samples);
         let uv = scalp.map_or_else(|| {
             let d = root - centre;
             [0.5 + d.x.atan2(d.z) / std::f32::consts::TAU, 0.5 + d.y.atan2((d.x * d.x + d.z * d.z).sqrt()) / std::f32::consts::PI]
@@ -240,4 +230,13 @@ pub fn fibres(groom: &Groom, scalp: Option<&Scalp>, opts: &FibreOptions) -> Fibr
         }
     }
     out
+}
+
+/// The fibres of `groom` grown on `head`'s scalp, then kept out of the head and the upper body: every point after
+/// the root is pushed out of both distance fields to 1.5 mm, keeping each span's length, so interpolated and
+/// clumped fibres rest on the head, shoulders and back as their guides do.
+pub fn fibres_on(groom: &Groom, head: &crate::head::Head, opts: &FibreOptions) -> Fibres {
+    let mut f = fibres(groom, Some(&head.scalp), opts);
+    f.refit(&crate::edit::Context { field: Some(&head.field), body: Some(&head.body), capsules: &[] });
+    f
 }

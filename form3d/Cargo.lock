@@ -181,7 +181,7 @@ dependencies = [
 
 [[package]]
 name = "form3d-view"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "frg-body",
  "frg-core",
@@ -305,7 +305,7 @@ dependencies = [
 
 [[package]]
 name = "frg-groom"
-version = "0.10.0"
+version = "0.16.0"
 dependencies = [
  "frg-body",
  "frg-facesolve",
@@ -316,7 +316,7 @@ dependencies = [
 
 [[package]]
 name = "frg-hairsim"
-version = "0.10.0"
+version = "0.16.0"
 dependencies = [
  "frg-groom",
  "glam",

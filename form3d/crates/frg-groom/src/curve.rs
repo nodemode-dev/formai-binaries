@@ -167,13 +167,29 @@ pub fn soften(p: &mut [Vec3], amount: f32, passes: usize) {
     }
 }
 
-/// The part of `p` up to arc fraction `end` (0 to 1), resampled to the same number of points.
+/// The part of `p` up to arc fraction `end` (0 to 1), resampled to the same number of points by station: the cut
+/// falls at a fractional station, and each new point sits at the same fraction of that station count along the
+/// old points, so points keep the spacing the stations had (on stations at equal arc length, the same as spacing
+/// by arc length).
 pub fn truncate(p: &[Vec3], end: f32) -> Vec<Vec3> {
     if end >= 0.9999 {
         return p.to_vec();
     }
-    let cum = arc_lengths(p);
-    let total = *cum.last().unwrap_or(&0.0) * end.max(0.0);
     let n = p.len();
-    (0..n).map(|i| at(p, &cum, total * i as f32 / (n.max(2) - 1) as f32)).collect()
+    if n < 2 {
+        return p.to_vec();
+    }
+    let cum = arc_lengths(p);
+    let total = *cum.last().unwrap_or(&0.0);
+    let cut = total * end.max(0.0);
+    let k = cum.partition_point(|c| *c < cut).clamp(1, n - 1);
+    let span = (cum[k] - cum[k - 1]).max(1e-12);
+    let station = (k - 1) as f32 + ((cut - cum[k - 1]) / span).clamp(0.0, 1.0);
+    (0..n)
+        .map(|i| {
+            let s = station * i as f32 / (n - 1) as f32;
+            let j = (s.floor() as usize).min(n - 2);
+            p[j].lerp(p[j + 1], s - j as f32)
+        })
+        .collect()
 }
