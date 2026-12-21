@@ -171,6 +171,7 @@ dependencies = [
  "frg-motion",
  "frg-mouth",
  "frg-pose",
+ "frg-weights",
  "glam",
  "serde",
  "serde_json",
