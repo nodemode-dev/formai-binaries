@@ -220,7 +220,9 @@ four-influence reduction and garment weight transfer added to `frg-weights`),
 the eye motion generator in `frg-face` (since 0.8.0), and `frg-mouth`, teeth,
 gums, tongue, lip strips and their placement in the heads (since 0.9.0), and
 `frg-groom` and `frg-hairsim`, hair grooming with brows and lashes and hair
-dynamics (since 0.10.0, with its style library in the form3d-groom pack). It holds no
+dynamics (since 0.10.0, with its style library in the form3d-groom pack), and
+`frg-look` and `frg-toon`, skin, makeup and eye looks and the stylised head
+with outlines (since 0.11.0, with baked data in the form3d-looks pack). It holds no
 C code and no build script; only `form3d-view` does I/O, to the GPU. It is source, not a build,
 and it is published like formvector: the tag `form3d-<version>` carries
 `form3d-<version>.tar`, uncompressed (one top folder `form3d-<version>/` with

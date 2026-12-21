@@ -38,6 +38,13 @@ Momentum Human Rig v1.2.2 (Apache-2.0); its notice and change list follow the
 face template's. An app that links frg-pose carries them. frg-attach and the
 0.7.0 additions to frg-weights add no dependency and no data.
 
+The look crate frg-look and the toon crate frg-toon (form3d's own, since
+0.11.0) add no crates.io dependency and hold no third-party data. frg-look's
+spectral values come from published equations (cited in NOTICE.md) and its
+own hemoglobin band model; the Prahl hemoglobin table (omlc.org, copyright,
+no licence) is not used. The baked look data is the separate form3d-looks
+pack (Apache-2.0, the owner's own).
+
 ==============================================================================
 data: ICT-FaceKit Light, inside the archive
 Licence: MIT
