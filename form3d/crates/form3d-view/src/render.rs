@@ -6,6 +6,7 @@ use glam::{Mat4, Vec3, Vec4};
 use crate::bytes::{floats, words, Bytes};
 use crate::camera::Camera;
 use crate::device::Gpu;
+use crate::hair::HairPass;
 use crate::look::{Image, Shading};
 use crate::mesh::MeshData;
 use crate::ribbon::{RibbonBuffers, RIBBON_STRIDE};
@@ -21,6 +22,7 @@ const MESH: &str = include_str!("shaders/mesh.wgsl");
 const GRID: &str = include_str!("shaders/grid.wgsl");
 const LINES: &str = include_str!("shaders/lines.wgsl");
 const RIBBONS: &str = include_str!("shaders/ribbons.wgsl");
+const HAIR: &str = include_str!("shaders/hair.wgsl");
 
 const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 const OFFSCREEN: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
@@ -79,18 +81,16 @@ struct Pipelines {
 }
 
 struct GpuRibbons {
-    revision: u64,
     vertices: wgpu::Buffer,
     index: wgpu::Buffer,
     count: u32,
 }
 
-fn ribbon_upload(gpu: &Gpu, r: &RibbonBuffers, revision: u64) -> Option<GpuRibbons> {
+fn ribbon_upload(gpu: &Gpu, r: &RibbonBuffers) -> Option<GpuRibbons> {
     if r.indices.is_empty() {
         return None;
     }
     Some(GpuRibbons {
-        revision,
         vertices: data_buffer(gpu, "form3d-view ribbons", &r.vertices, wgpu::BufferUsages::VERTEX),
         index: data_buffer(gpu, "form3d-view ribbon indices", &words(&r.indices), wgpu::BufferUsages::INDEX),
         count: r.indices.len() as u32,
@@ -148,7 +148,7 @@ pub struct Viewport {
     grid_module: wgpu::ShaderModule,
     lines_module: wgpu::ShaderModule,
     ribbons_module: wgpu::ShaderModule,
-    ribbons: HashMap<StrandsId, GpuRibbons>,
+    hair: HairPass,
     topologies: HashMap<ObjectId, (usize, usize, frg_toon::Topology)>,
     outline_ribbons: Vec<GpuRibbons>,
     pipelines: HashMap<(wgpu::TextureFormat, u32), Pipelines>,
@@ -420,7 +420,7 @@ impl Viewport {
             grid_module,
             lines_module,
             ribbons_module,
-            ribbons: HashMap::new(),
+            hair: HairPass::new(gpu, &frame_layout, module(gpu, "form3d-view hair", HAIR)),
             topologies: HashMap::new(),
             outline_ribbons: Vec::new(),
             pipelines: HashMap::new(),
@@ -522,6 +522,7 @@ impl Viewport {
             cache: None,
         });
         self.pipelines.insert((format, samples), Pipelines { mesh, outline, grid, lines, ribbons });
+        self.hair.ensure(gpu, format, samples, depth_state(false, wgpu::CompareFunction::LessEqual));
     }
 
     fn ensure_targets(&mut self, gpu: &Gpu, width: u32, height: u32, format: wgpu::TextureFormat, samples: u32) {
@@ -579,7 +580,7 @@ impl Viewport {
             self.meshes.clear();
             self.lines.clear();
             self.looks.clear();
-            self.ribbons.clear();
+            self.hair.clear();
             self.topologies.clear();
         }
         self.meshes.retain(|id, _| scene.object(*id).is_some());
@@ -632,25 +633,7 @@ impl Viewport {
             };
             self.lines.insert(id, GpuLines { revision: strands.revision, buffer, count });
         }
-        self.ribbons.retain(|id, _| live.contains(id));
-        for (id, strands) in scene.strands() {
-            let Some(f) = &strands.fibres else {
-                self.ribbons.remove(&id);
-                continue;
-            };
-            if self.ribbons.get(&id).is_some_and(|g| g.revision == strands.revision) {
-                continue;
-            }
-            let buffers = RibbonBuffers::fibres(f, &strands.transform, strands.budget);
-            match ribbon_upload(gpu, &buffers, strands.revision) {
-                Some(g) => {
-                    self.ribbons.insert(id, g);
-                }
-                None => {
-                    self.ribbons.remove(&id);
-                }
-            }
-        }
+        self.hair.sync(gpu, scene);
     }
 
     /// The frg-toon outlines of every visible toon object for this view, as pixel-wide unlit strips: the welded
@@ -692,7 +675,7 @@ impl Viewport {
                     }
                 }
             }
-            if let Some(g) = ribbon_upload(gpu, &buffers, 0) {
+            if let Some(g) = ribbon_upload(gpu, &buffers) {
                 self.outline_ribbons.push(g);
             }
         }
@@ -853,13 +836,6 @@ impl Viewport {
             }
         }
         pass.set_pipeline(&pipes.ribbons);
-        for (id, _) in scene.strands().filter(|(_, s)| s.visible) {
-            if let Some(g) = self.ribbons.get(&id) {
-                pass.set_vertex_buffer(0, g.vertices.slice(..));
-                pass.set_index_buffer(g.index.slice(..), wgpu::IndexFormat::Uint32);
-                pass.draw_indexed(0..g.count, 0, 0..1);
-            }
-        }
         for g in &self.outline_ribbons {
             pass.set_vertex_buffer(0, g.vertices.slice(..));
             pass.set_index_buffer(g.index.slice(..), wgpu::IndexFormat::Uint32);
@@ -869,6 +845,7 @@ impl Viewport {
             pass.set_pipeline(&pipes.grid);
             pass.draw(0..6, 0..1);
         }
+        self.hair.draw(&mut pass, scene, format, samples);
     }
 
     /// Draws into any texture view the app owns and submits.
@@ -989,7 +966,7 @@ impl Viewport {
     pub fn release(&mut self) {
         self.meshes.clear();
         self.lines.clear();
-        self.ribbons.clear();
+        self.hair.clear();
         self.looks.clear();
         self.targets = None;
         self.offscreen = None;

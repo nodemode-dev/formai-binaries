@@ -4,6 +4,7 @@ mod bytes;
 mod camera;
 mod color;
 mod device;
+mod hair;
 mod look;
 mod mesh;
 mod pick;
