@@ -12,7 +12,7 @@ form3d/
 ├── crates/               FormRig's crates, unchanged, without their tests
 │   ├── frg-body/         form3d's own parametric body over the form3d-bodies data pack: src/, README.md, HASHOUT_LOG.md
 │   ├── frg-measure/      form3d's own tape measures and pinned-measurement solve: src/, data/tapes.json, README.md, HASHOUT_LOG.md
-│   ├── frg-facesolve/    form3d's own face solving (markers, marker sculpt, precision layer, fairing): src/, README.md
+│   ├── frg-facesolve/    form3d's own face solving and face rig (markers, marker sculpt, precision layer, fairing, controls, jaw): src/, data/, README.md, HASHOUT_LOG.md
 │   ├── frg-layers/       form3d's own edit layers and crease clearance: src/, README.md, HASHOUT_LOG.md
 │   ├── frg-pose/         form3d's own posing: src/, data/stances.json, data/mhr.json, data/mpfb.json, HASHOUT_LOG.md
 │   ├── frg-attach/       form3d's own accessory bindings: src/, HASHOUT_LOG.md
@@ -33,6 +33,8 @@ form3d/
 - crates/frg-layers · why a new crate; segments from roles and skin weights; bind space through evaluate_with and the fixed order; joint moves through evaluate_layered; millimetres at the pinned height; proportions with carry; contours; arm, shin, back and foot; patches in material coordinates; crease clearance with its patent check; the F3LAYR record (its own `crates/frg-layers/HASHOUT_LOG.md`)
 - crates/frg-pose · posing: why a new crate; the pose model (stance, deltas, limits, followers, placement); stances by direction and the library; hinges; the floor, the seat and the soles; two-link IK and the view-plane clamp; hip, chest and head drags; mirroring; joint limits (MHR's own, ours for MPFB2); the abduction hint; the joins with frg-body 0.5.0; patents and law 9; what is not there yet (its own `HASHOUT_LOG.md`)
 - crates/frg-attach · accessories: why a new crate; joint and surface bindings; what survives shape and pose; the record; patents and law 9; what is not there yet (its own `HASHOUT_LOG.md`)
+- crates/frg-face/HASHOUT_LOG.md · eye motion: why in frg-face; determinism without a clock; the constants and their sources; the twelve channels; patent note (US 9,786,082 differs)
+- crates/frg-facesolve/HASHOUT_LOG.md · the face rig: why here and its version; our control names and the capture lists as data; evaluation order, eyes and morph targets; morph targets through frg-body's seam map; jaw edits in the neutral frame; the lower jaw's rigid motion; the fairing operator and law 9; the patent check (US 10,740,968 B2) and why there is no delta-mush interpolation
 - crates/frg-weights · form3d's additions to FormRig's crate: the patent check for shape-dependent weights, the four-influence reduction and garment transfer; each method's design and measurements (its own `HASHOUT_LOG.md`, new in 0.7.0)
 - crates/frg-facesolve · why a new crate; the face basis: each base's own targets, not ICT-FaceKit's identity modes; markers by profile and probes; the marker solve; the precision layer and fairing; what is not there yet
 - crates/form3d-view · the example's measured body and sculpted face; the example's bodies; which presentation path and why; wgpu 30 and its features; skinning only through frg-drive; the shading; picking; uniforms and uploads; what is not there yet
