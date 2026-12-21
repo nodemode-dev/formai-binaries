@@ -34,6 +34,7 @@ frg-groom/
 - src/brow.rs · the brow chart; hairs and their binding; ribbons
 - src/lash.rs · lid lines from the opening or a fitted curve; cards; coverage maps
 - src/mesh.rs · our mesh-to-groom method; its settings; what it was checked on
+- src/file.rs · our own `.fgroom` format, not the reference app's; the layout; what was checked
 - what is not there yet
 
 ## the crate as a whole
@@ -316,6 +317,29 @@ As spec 5.4 lists them: front axis, parting mode, strand count, points per curve
 - logged: v0.10.0 · 2026-12-21
 
 On both heads, in a scratch program not committed: 147 cards of 16 mm built from a long wavy library groom gave 3,000 curves and 200 guides whose middle stations lie on average 11 mm (MHR) and 16 mm (MPFB2) from the nearest source guide, in about 2 s; a closed ellipsoid shell over the head with a centre parting gave 3,000 curves and 260 guides of 3 to 37 cm following the shell, in about 3 s. Rendered and looked at.
+
+## src/file.rs
+
+### our own `.fgroom` format, not the reference app's
+- refers-to: src/file.rs :: GroomFile
+- kind: decision
+- logged: v0.10.0 · 2026-12-21
+
+The spec describes the reference app's `.hair` file (a ZIP of style JSON and solved curves). Form3d law 6 rules out copying another product's format, and a ZIP reader is a dependency we do not need, so `.fgroom` is ours, in the family's container style (F3BODY's): little-endian, the magic `FGROOM\0\0`, a format number (1), a section table of (tag, offset, length), 4-byte aligned sections. `META` is JSON: `{"format": 1, "file": ..., "guides": n}` with the name, description, kind (hair, brow or lash), the recipe, the brow or lash style, the edit records and the groom without its guides; `GUID` holds the solved guides as binary (root triangle and weights, lock, hold, end, pin, curl, thickness, gather, stagger, four tints, 24 stations as f32). A library style is META alone (recipe and edits), which an app grows on the user's head; a saved groom adds GUID. A reader refuses another format number, a section out of range, a guide count that differs between META and GUID, and guides of another station count.
+
+### the layout
+- refers-to: src/file.rs :: GroomFile::to_bytes, GroomFile::from_bytes
+- kind: decision
+- logged: v0.10.0 · 2026-12-21
+
+META nests the struct under `file` instead of flattening it: serde's flatten cannot read integer map keys, and the per-fibre scissors ends are a map keyed by fibre id (found when a round trip of an edited groom failed).
+
+### what was checked
+- refers-to: src/file.rs
+- kind: rationale
+- logged: v0.10.0 · 2026-12-21
+
+In the scratch program on both heads: a groom with a recipe, 19 edit records of every kind and its solved guides (620 to 710 kB) wrote and read back equal; regrowing the read recipe and replaying the read edits gave the saved groom exactly; a file cut in half was refused with "section META is out of range".
 
 ## what is not there yet
 - refers-to: frg-groom
