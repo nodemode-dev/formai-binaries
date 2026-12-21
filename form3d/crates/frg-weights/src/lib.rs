@@ -1,5 +1,6 @@
 mod dq;
 mod edit;
+mod garment;
 mod infl;
 mod layers;
 mod ops;
@@ -19,6 +20,8 @@ pub mod shape {
 pub mod four {
     pub use crate::reduce::{error_of, reduce, reduce_vertex, sample_poses, ReduceOptions, Reduced};
 }
+
+pub use garment::{transfer_garment, GarmentOptions, GarmentReport};
 
 pub mod blend {
     pub use crate::dq::{edit, Dab, Op};
