@@ -158,3 +158,21 @@ In a scratch program (not committed), on both heads with the head field, the upp
 - logged: v0.10.0 · 2026-12-21
 
 Real-time budgets: at 25 to 55 ms a step for 440 guides here, an app runs fewer guides, several steps per frame off the UI thread, or a coarser chain; a future version can run guides in parallel through `frg_core::host`. The ponytail tail stretches up to 48 % in the fastest swing; stiffer stretch springs near the band or substeps would hold it. Collisions with garments (FormFabric) and a GPU path (the spec's macro guides) are not here. Followers ride the simulated guides through `Sim::posed`; they do not collide on their own.
+
+## porting settings (P-025)
+- refers-to: src/sim.rs :: Params, Params::clamped
+- kind: docs
+- logged: v0.15.0 · 2026-12-21
+
+Round 4's replay mapped the reference's hair settings (percentages) onto ours linearly; an app porting saved settings needs the same table. Our values are fractions and physical units, clamped by `Params::clamped`:
+
+| Setting | Ours | A 0 to 100 % control maps to | Note |
+| --- | --- | --- | --- |
+| stiffness | 0 to 1 | percent / 100 | |
+| damping | 0.01 to 0.3 | 0.01 + 0.29 x percent / 100 | below 0.01 the implicit step still damps |
+| wind | 0 to 1.5 | percent / 100, up to 150 % | a strength, with `wind_direction` and `wind_frequency` (Hz) apart |
+| inertia | 0 to 2.5 | percent / 40 | 0 carries the hair rigidly with the head |
+| balance, friction, contact | 0 to 1 | percent / 100 | |
+| gravity | m/s^2, world | not a percentage | default (0, -9.81, 0) |
+
+The hair lane rebuilds this crate for 0.16.0; it should carry this table forward with its own ranges.
