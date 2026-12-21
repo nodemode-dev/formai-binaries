@@ -13,6 +13,7 @@ const MHR_LIMIT: f32 = 3.0;
 const MACRO_SIGMA: f32 = 0.35;
 const CONTROL_SIGMA: f32 = 0.5;
 const DAMPING: [f64; 6] = [0.0, 0.5, 3.0, 20.0, 150.0, 1000.0];
+const BOUND_PASSES: usize = 4;
 const HEAD_SCALE: &str = "head-scale-";
 
 /// One shape value the solver may move: an MHR identity component, an MPFB control or an MPFB macro.
@@ -369,21 +370,34 @@ impl<'a> Measurer<'a> {
             }
             let (now, _) = objective(&x, stage)?;
             for mu in DAMPING {
-                let dinv: Vec<f64> = free.iter().map(|k| (self.variables[*k].sigma as f64).powi(2) / (1.0 + mu)).collect();
-                let centre: Vec<f64> = free.iter().map(|k| (x0[*k] as f64 + mu * x[*k] as f64) / (1.0 + mu)).collect();
-                let mut kmat = vec![0.0f64; m * m];
-                for a in 0..m {
-                    for b in 0..m {
-                        kmat[a * m + b] = (0..n).map(|c| j[a * n + c] * dinv[c] * j[b * n + c]).sum::<f64>() + if a == b { n2 } else { 0.0 };
-                    }
-                }
-                let rhs: Vec<f64> = (0..m).map(|a| (rows[a].2 - rows[a].0) as f64 + (0..n).map(|c| j[a * n + c] * (x[free[c]] as f64 - centre[c])).sum::<f64>()).collect();
-                let Some(y) = cholesky_solve(&kmat, m, &rhs) else { return Err("the tape solve is singular".into()) };
+                let mut at_bound: Vec<Option<f32>> = vec![None; n];
                 let mut trial = x.clone();
-                for (c, k) in free.iter().enumerate() {
-                    let v = &self.variables[*k];
-                    let step = dinv[c] * (0..m).map(|a| j[a * n + c] * y[a]).sum::<f64>();
-                    trial[*k] = ((centre[c] + step) as f32).clamp(v.range[0], v.range[1]);
+                for _ in 0..BOUND_PASSES {
+                    let dinv: Vec<f64> = free.iter().enumerate().map(|(c, k)| if at_bound[c].is_some() { 0.0 } else { (self.variables[*k].sigma as f64).powi(2) / (1.0 + mu) }).collect();
+                    let centre: Vec<f64> = free.iter().enumerate().map(|(c, k)| at_bound[c].map_or((x0[*k] as f64 + mu * x[*k] as f64) / (1.0 + mu), |b| b as f64)).collect();
+                    let mut kmat = vec![0.0f64; m * m];
+                    for a in 0..m {
+                        for b in 0..m {
+                            kmat[a * m + b] = (0..n).map(|c| j[a * n + c] * dinv[c] * j[b * n + c]).sum::<f64>() + if a == b { n2 } else { 0.0 };
+                        }
+                    }
+                    let rhs: Vec<f64> = (0..m).map(|a| (rows[a].2 - rows[a].0) as f64 + (0..n).map(|c| j[a * n + c] * (x[free[c]] as f64 - centre[c])).sum::<f64>()).collect();
+                    let Some(y) = cholesky_solve(&kmat, m, &rhs) else { return Err("the tape solve is singular".into()) };
+                    trial = x.clone();
+                    let mut newly = false;
+                    for (c, k) in free.iter().enumerate() {
+                        let v = &self.variables[*k];
+                        let step = dinv[c] * (0..m).map(|a| j[a * n + c] * y[a]).sum::<f64>();
+                        let want = (centre[c] + step) as f32;
+                        trial[*k] = want.clamp(v.range[0], v.range[1]);
+                        if at_bound[c].is_none() && (want < v.range[0] || want > v.range[1]) {
+                            at_bound[c] = Some(trial[*k]);
+                            newly = true;
+                        }
+                    }
+                    if !newly {
+                        break;
+                    }
                 }
                 if objective(&trial, stage)?.0 <= now {
                     x = trial;

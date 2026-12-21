@@ -4,10 +4,18 @@ The crate's own context log from form3d 0.5.0 on. Earlier entries (0.4.0) are in
 
 ## Table of contents
 
+- variables at their limits during the solve
 - the fat adjustment
 - the shoulder height tape
 - the macros the solve moves
 - what is not there yet
+
+## variables at their limits during the solve (P-014)
+- refers-to: src/solve.rs :: Measurer::solve, BOUND_PASSES
+- kind: fix
+- logged: v0.15.0 · 2026-12-21
+
+Round 4's replay (unit tape-measures-and-pinned-solve) pinned MHR's chest 25 cm up and waist 20 cm down, both with the same noise: the solve met the chest (residual -0.03 cm) and left the waist 23.4 cm off, unchanged by more polish steps, where an even split costs far less (the reference splits about evenly). Root cause: each Gauss-Newton step was solved with every variable free and only then clamped to the variables' ranges (MHR's identity components to plus or minus 3); with the identity components pressed against their limits by the chest, the clamped step raised the objective at every damping level and was rejected, so the solve stopped at the first stage's answer. Now a step that would carry variables past a limit holds them at that limit and is solved again for the rest (up to four passes, a projected Gauss-Newton with an active set), before the damping test. The same conflict now ends at chest +8.7 cm and waist -7.5 cm (sum of squares 131 against 548 before); the twelve other scenarios give the same residuals as before (each to 0.001 cm), and the fat adjustment, which does not use this loop, is unchanged. A pin that cannot be met is still visible in `Solved::pins` (target, reached, residual). Solver change of a least-squares fit, not a deformer; no patent search needed.
 
 ## the fat adjustment
 - refers-to: src/fat.rs :: Measurer::fat_axis, fat_score, adjust_fat, mirrored_modes, mirror_map; src/linalg.rs :: cholesky, symmetric_eigen
