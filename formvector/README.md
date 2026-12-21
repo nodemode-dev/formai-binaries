@@ -69,6 +69,7 @@ Exporters that do not know a kind call `lowerDoc(doc, { guides? })` first: every
 | `setCanvasFactory((w, h) => canvas)` | Where the engine, tools and extras get every canvas; the default makes an `OffscreenCanvas` and throws where there is none. No `document` call is left in them |
 | `engine.pointIds`, `keepPointIds(before, after)` | Stable ids on path anchors (`Anchor.id`) and stroke samples (`StrokeNode.ids`): carried by index when the count is the same, by position otherwise, fresh and unique per node for new points |
 | `LayerNode.clipBelow` | A layer that draws only where the sibling below its run of `clipBelow` layers draws, by alpha; `renderNodes` draws a node list with it |
+| `engine.clipStyle`, `clipUnder` | `'top'` (the default) is Illustrator's clipping mask: the top object clips, and Make strips its paint. `'under'` is Rive's: Make Clipping Mask and the Layers panel's button set `clipUnder`, the bottom object clips the ones above it, its fill draws under them and its stroke over them, and it keeps its paint. `clipIndexOf(node)` and `clipParts(node)` find the clipper of either kind |
 | `setDirectFalloff(on, radius)` | Shows Direct Selection's Falloff field and turns it on; off by default |
 | `vectorLanguage(code)` | Maps `zh-CN`, `zh-SG`, `zh-TW`, `zh-HK`, `pt`, `no`, `sr` and `sr-Latn-RS` to the tables' codes; `vectorStrings` and `extraStrings` accept them |
 | `useVectorLanguage(code, more?)`, `setVectorText(code, table)` | The language of the strings the library makes at run time (see Strings) |

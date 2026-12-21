@@ -32,7 +32,7 @@ function looks(l: LayerNode): boolean {
 
 function carry(l: LayerNode, kids: VNode[]): VNode[] {
   if (!looks(l)) return kids;
-  const g: GroupNode = { id: newId('g'), kind: 'group', name: l.name, children: kids, clip: !!l.clip, opacity: l.opacity, blend: l.blend, ap: l.ap ?? emptyAppearance() };
+  const g: GroupNode = { id: newId('g'), kind: 'group', name: l.name, children: kids, clip: !!l.clip, ...(l.clip && l.clipUnder ? { clipUnder: true } : {}), opacity: l.opacity, blend: l.blend, ap: l.ap ?? emptyAppearance() };
   if (l.hidden) g.hidden = true;
   if (l.locked) g.locked = true;
   return [g];

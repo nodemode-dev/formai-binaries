@@ -14,6 +14,16 @@ export function isContainer(n: VNode): n is ContainerNode {
   return n.kind === 'layer' || n.kind === 'group' || n.kind === 'compound' || n.kind === 'blend' || n.kind === 'envelope' || n.kind === 'repeat';
 }
 export function childrenOf(n: VNode): VNode[] | null { return isContainer(n) ? (n.children as VNode[]) : null; }
+
+/** Where the clip shape sits among the children of a clip group or clip layer: on top (the clipping mask of Illustrator),
+ *  or at the bottom when `clipUnder` is set (clipping as in Rive, where the shape keeps its own fill and stroke). */
+export function clipIndexOf(n: { children: VNode[]; clipUnder?: boolean }): number { return n.clipUnder ? 0 : n.children.length - 1; }
+
+/** A clip group's or clip layer's clip shape, and the children it clips, in drawing order. */
+export function clipParts(n: { children: VNode[]; clipUnder?: boolean }): { shape: VNode; clipped: VNode[] } {
+  const i = clipIndexOf(n);
+  return { shape: n.children[i], clipped: n.children.filter((_, k) => k !== i) };
+}
 export function withChildren<T extends VNode>(n: T, children: VNode[]): T { return { ...n, children } as T; }
 
 export function makeLayer(name: string, index: number): LayerNode {

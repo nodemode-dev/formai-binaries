@@ -27,7 +27,7 @@ export function ungroupNodes(doc: Doc, ids: string[]): OpResult {
     const n = findNode(out, id);
     if (!n || (n.kind !== 'group' && n.kind !== 'repeat' && n.kind !== 'blend' && n.kind !== 'envelope')) { result.push(id); continue; }
     if (n.kind !== 'group') { result.push(id); continue; }
-    const kids = n.children.map((c, i) => (n.clip && i === n.children.length - 1 && c.kind === 'path' ? { ...c, ap: { items: [], effects: [] } } : c));
+    const kids = n.children.map((c, i) => (n.clip && !n.clipUnder && i === n.children.length - 1 && c.kind === 'path' ? { ...c, ap: { items: [], effects: [] } } : c));
     const withGroupFx = n.opacity !== 1 || n.blend !== 'normal' ? kids.map((c) => ({ ...c, opacity: c.opacity * n.opacity, blend: c.blend === 'normal' ? n.blend : c.blend })) : kids;
     out = updateAt(out, pathOf(out, id) as IndexPath, () => withGroupFx);
     result.push(...withGroupFx.map((c) => c.id));
@@ -136,13 +136,17 @@ export function releaseCompound(doc: Doc, ids: string[]): OpResult {
   return { doc: out, ids: res };
 }
 
-export function makeClip(doc: Doc, ids: string[]): OpResult {
+/** A clip group of the selection. By default as in Illustrator: the top object is the clip shape and loses its paint.
+ *  With `under` (clipping as in Rive): the bottom object is the clip shape and keeps its fill and stroke, so the objects
+ *  above it show between them, and Release gives every object back as it was. */
+export function makeClip(doc: Doc, ids: string[], under = false): OpResult {
   const tops = topObjects(doc, ids);
   if (tops.length < 2) return { doc, ids: [] };
   const g = groupNodes(doc, tops);
   if (!g.ids.length) return g;
   const out = updateNodes(g.doc, g.ids, (n) => {
     if (n.kind !== 'group') return n;
+    if (under) return { ...n, clip: true, clipUnder: true };
     const kids = n.children.slice();
     const clip = kids[kids.length - 1];
     kids[kids.length - 1] = clip.kind === 'path' || clip.kind === 'compound' ? { ...clip, ap: { items: [], effects: clip.ap.effects } } : clip;

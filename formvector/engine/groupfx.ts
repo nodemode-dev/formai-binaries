@@ -1,3 +1,4 @@
+import { clipIndexOf } from './doc';
 import { applyOne, effectDef, effectPath, EFFECT_IDS, has3d } from './effects';
 import { emptyRect, isEmptyRect, pathBounds, rectPath, unionRect } from './geometry';
 import { liveChildren } from './live';
@@ -7,7 +8,7 @@ import { instanceArt } from './symbolism';
 import { textEpoch, textOutlineGlyphs } from './text';
 import { VECTOR_3D } from './threed';
 import { transformNode } from './transform';
-import type { Appearance, AppearanceItem, Doc, Effect, FillRule, PathData, Rect, TextNode, VNode } from './types';
+import type { Appearance, AppearanceItem, Doc, Effect, FillRule, GroupNode, PathData, Rect, TextNode, VNode } from './types';
 
 export function isGeomFx(e: Effect): boolean {
   return e.visible && EFFECT_IDS.has(e.id) && !e.id.startsWith('pathfinder.') && !VECTOR_3D.has(e.id) && !effectDef(e.id)?.raster;
@@ -52,7 +53,8 @@ function walk(doc: Doc, c: VNode, st: State, framed: boolean): Slot {
       if (c.trace || c.livePaint || c.shaper || c.intertwine) return { t: 'keep', node: c };
       const base = fxNode(doc, c) ?? c, src = base.kind === 'group' && isLive(base) ? liveArt(base) ?? base.children : (base as { children: VNode[] }).children;
       const clip = base.kind === 'group' && base.clip && src.length > 1;
-      const kids = src.map((k, i) => walk(doc, k, st, framed && (!clip || i === src.length - 1)));
+      const at = clip ? clipIndexOf({ children: src, clipUnder: (base as GroupNode).clipUnder }) : -1;
+      const kids = src.map((k, i) => walk(doc, k, st, framed && (!clip || i === at)));
       return { t: 'box', kids, make: (ks, gen) => ({ ...base, id: suffix(base.id, gen), children: ks, ap: plainAp(base.ap), compoundShape: undefined }) as VNode };
     }
     case 'text': {
@@ -193,7 +195,8 @@ function build(doc: Doc, n: VNode): VNode | null {
     if (n.kind === 'group' && (n.trace || n.livePaint || n.shaper || n.intertwine)) return null;
     const src = n.kind === 'group' && isLive(n) ? liveArt(n) ?? n.children : n.children;
     clip = !!n.clip && src.length > 1;
-    slots = src.map((k, i) => walk(doc, k, st, !clip || i === src.length - 1));
+    const at = clip ? clipIndexOf({ children: src, clipUnder: n.clipUnder }) : -1;
+    slots = src.map((k, i) => walk(doc, k, st, !clip || i === at));
   } else return null;
   if (!st.leaves.length) return null;
   run(st, active);

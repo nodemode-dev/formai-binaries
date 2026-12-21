@@ -1,5 +1,5 @@
 import { geomBounds, selectionBounds, visualBounds } from './bounds';
-import { childrenOf } from './doc';
+import { childrenOf, clipParts } from './doc';
 import { effectPath, strokeOutline } from './effects';
 import { emptyRect, inflate, mul, toSvgD, transformPath, unionRect } from './geometry';
 import { glyphBox, glyphMat, glyphOutline, glyphShape, layoutText, weightOf, type Glyph } from './text';
@@ -191,6 +191,11 @@ class Writer {
       case 'compound': return this.wrap(n, this.shape(n, n.children.flatMap((c) => c.d), n.rule));
       case 'layer': case 'group': {
         const kids = n.children;
+        if (n.clip && kids.length > 1 && n.clipUnder) {
+          const { shape, clipped } = clipParts(n), cp = this.clipId(shape);
+          const only = (strokes: boolean): VNode => ({ ...shape, ap: { ...shape.ap, items: shape.ap.items.filter((i) => (i.kind === 'stroke') === strokes) } }) as VNode;
+          return this.wrap(n, this.node(only(false)) + (cp ? `<g clip-path="url(#${cp})">${this.kids(clipped)}</g>` : this.kids(clipped)) + this.node(only(true)));
+        }
         if (n.clip && kids.length > 1) return this.wrap(n, this.kids(kids.slice(0, -1)), this.clipId(kids[kids.length - 1]));
         return this.wrap(n, this.kids(kids));
       }

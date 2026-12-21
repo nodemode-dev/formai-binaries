@@ -78,6 +78,7 @@ export { keepPointIds } from './point-ids';
 export { pointCorrespondence, type PointMap, type PointRef, type AddedPoint, type DroppedPoint } from './point-map';
 export { setCanvasFactory, type CanvasFactory, type AnyCanvas } from './canvas';
 export { lockedChange } from './guard';
+export { clipIndexOf, clipParts } from './doc';
 export { registerClipboardExt, type ClipboardExt } from './clipboard';
 export { docSvg, type DocSvgOptions } from './svg';
 
@@ -123,6 +124,9 @@ export class Engine extends Emitter<EngineEvents> {
   activeSlot: 'fill' | 'stroke' = 'fill';
   newArtBasic = true;
   maskDefaults = { clip: true, invert: false };
+  /** How Make Clipping Mask and the clipping mask of a layer work: top, as in Illustrator (the top object clips and loses
+   *  its paint), or under, as in Rive (the bottom object clips, its fill under the clipped objects and its stroke over them). */
+  clipStyle: 'top' | 'under' = 'top';
   colorDefaults: ColorSettings = {};
   view: ViewFlags = { outline: false, rulers: true, guides: true, guidesLocked: false, grid: false, smartGuides: true, smartLabels: true, smartMeasure: true, smartHighlight: true, smartSpacing: true, snapGrid: false, snapPoint: true, boundingBox: true, edges: true, artboards: true, threads: true, transparencyGrid: false, previewBounds: false, scaleStrokes: true, transformPatterns: true, scaleCorners: true, cornerWidget: true, gradientAnnotator: true, pixelPreview: false, snapPixel: false, overprintPreview: false, separation: null };
   options: ToolOptions = { polygonSides: 6, starPoints: 5, starRatio: 0.5, cornerRadius: 0, spiralDecay: 0.8, spiralSegments: 10, flareRays: 15, gridRows: 5, gridCols: 5, pencilFidelity: 0.5, pencilSmooth: 0.3, keepSelected: false, brushSize: 3, blobSize: 12, eraserSize: 12, widthPreset: 'uniform', magicTolerance: 32, symbolDensity: 5, symbolIntensity: 5, symbolMethod: 'user', meshRows: 4, meshCols: 4, blendSteps: 8, shapeMode: 'normal', textMode: 'point', vertical: false, arcConvex: true, liquifySize: 60, liquifyKind: 'warp', crafterShow: true, crafterGap: false, crafterGapSize: 'small', crafterGapCustom: 3, crafterOpenClosed: true, crafterSplit: false, crafterColor: 'artwork', crafterSelect: 'freeform', crafterHiFill: true, crafterHiStroke: true, crafterHiColor: { r: 255, g: 79, b: 79 } };
@@ -836,7 +840,7 @@ export class Engine extends Emitter<EngineEvents> {
       return { ...ap, items };
     }), ids);
   }
-  makeClip(ids?: string[]): boolean { return this.run('Make Clipping Mask', makeClip, ids); }
+  makeClip(ids?: string[]): boolean { return this.run('Make Clipping Mask', (d, i) => makeClip(d, i, this.clipStyle === 'under'), ids); }
   releaseClip(ids?: string[]): boolean { return this.run('Release Clipping Mask', releaseClip, ids); }
   pathfinder(op: PathfinderOp, ids?: string[], live = false): boolean { return this.run(live ? 'Make Compound Shape' : `Pathfinder ${op.replace(/_/g, ' ')}`, (d, t) => pathfinder(d, t, op, live), ids); }
   makeCompoundShape(ids?: string[]): boolean { return this.run('Make Compound Shape', (d, t) => pathfinder(d, t, 'unite', true), ids); }
