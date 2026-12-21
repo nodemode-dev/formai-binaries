@@ -1,0 +1,1971 @@
+{
+  "schema": 1,
+  "library": "form3d-motion",
+  "version": "0.1.0",
+  "tag": "form3d-motion-0.1.0",
+  "asset": "form3d-motion-0.1.0.tar",
+  "url": "https://github.com/nodemode-dev/formai-binaries/releases/download/form3d-motion-0.1.0/form3d-motion-0.1.0.tar",
+  "sha256": "841593b315fda075690b250c171afa0c9acb262e4082f13bada262a2208478b5",
+  "bytes": 85340160,
+  "files": {
+    "LICENSE": {
+      "sha256": "09f0164ed17629bd4af182c3d6bc7de6122396332347d95f0e727a6eb7b868c5",
+      "bytes": 11347
+    },
+    "NOTICE.md": {
+      "sha256": "858a6b38466cf60423414a6b2e5edbc5e60c85c656fa35013b167b666acdf02e",
+      "bytes": 3374
+    },
+    "README.md": {
+      "sha256": "4b1a676a4d126da32795a764f370bd8d1b7df85451a14ebe02c7301351d8f5ee",
+      "bytes": 7633
+    },
+    "clips/static/f_cell_phone_textmessage.f3clip": {
+      "sha256": "a5baf7ddf309a9dc4055cdb96ca3cea389ea50058c743e7f9b88f718f8c4309f",
+      "bytes": 207494
+    },
+    "clips/static/f_cheer_01.f3clip": {
+      "sha256": "31ca84174d6576b39dd748856312fcb4bc1cf9903719a96042fd90eda2c690c8",
+      "bytes": 183242
+    },
+    "clips/static/f_cheer_02.f3clip": {
+      "sha256": "5a6db72df2f77fc692ee5ca3df67b254ca601dce349bc5c53fc4bc4e26eca04d",
+      "bytes": 229090
+    },
+    "clips/static/f_cheer_03.f3clip": {
+      "sha256": "3ee0765e83550bf2f22cfc8fbf5f9163ee81e1a520fec7ae0f631baff2ad426e",
+      "bytes": 41259
+    },
+    "clips/static/f_cheer_04.f3clip": {
+      "sha256": "1720ca4ec3b084056a6088a075c5b83bdeccc574179b1553aef0f6fb260af908",
+      "bytes": 83441
+    },
+    "clips/static/f_cheer_05.f3clip": {
+      "sha256": "0abbf6b1f2b367f87307e2f11db15c8df9a53ec7912e53a3d8b796a1c2ae9d20",
+      "bytes": 84650
+    },
+    "clips/static/f_claphands_01.f3clip": {
+      "sha256": "13ae9e95ee71bf3b95f97f9d90b744a2d83e3ac6ebf9320d682f4c7345dd34dc",
+      "bytes": 190633
+    },
+    "clips/static/f_claphands_02.f3clip": {
+      "sha256": "b77293cbfb4dd778865db6e6229a7b1e64c2e50cd95504e911b607fd32470334",
+      "bytes": 246224
+    },
+    "clips/static/f_crouch_gestic.f3clip": {
+      "sha256": "f025f1548c0f4ff1dd73226bbd94b26e13a30aea8e13e6f748cef3526cac3909",
+      "bytes": 271373
+    },
+    "clips/static/f_crouch_idle.f3clip": {
+      "sha256": "59e56022e05354365495d2592e0c9ec5ce6247404c880199966d2bc629a92511",
+      "bytes": 66605
+    },
+    "clips/static/f_crouch_in.f3clip": {
+      "sha256": "337b4f3d7c26de1078c8449ac13b56eabbe20255f39fc7c89e69ce4449d45d64",
+      "bytes": 33437
+    },
+    "clips/static/f_crouch_out.f3clip": {
+      "sha256": "12cb69869ce19b42adeffe286f9781a565b323964b1bf5e551bb163ecbf6bed8",
+      "bytes": 35388
+    },
+    "clips/static/f_dancing_affective.f3clip": {
+      "sha256": "cff728066c892f4cc3fe65585908f7d46638491f77763cd0ff7b6c730e94bf67",
+      "bytes": 382507
+    },
+    "clips/static/f_dancing_aggressive.f3clip": {
+      "sha256": "f8bba76ccd211f1079a4c99474ac5adc1f25f1cdea9b882ddfa0d37bfe45ce32",
+      "bytes": 302132
+    },
+    "clips/static/f_dancing_cool.f3clip": {
+      "sha256": "b536fe91b4b1fd6f91e36b3679aaac57ed51164329819d77df895f4b26af3366",
+      "bytes": 292742
+    },
+    "clips/static/f_dancing_neutral.f3clip": {
+      "sha256": "42927db20227c149a8c3b6c0769b168e7382466914e88254576a9b6b5ce5aa76",
+      "bytes": 296303
+    },
+    "clips/static/f_dancing_silly.f3clip": {
+      "sha256": "8651bf8a2ec611612da542a84b95b40a8268944c5cdaced069804d963755b1de",
+      "bytes": 429831
+    },
+    "clips/static/f_documentfile_idle.f3clip": {
+      "sha256": "e8bf0985ceae0f7ab988ad47c042857a81c687055cfb7fda4681548bc3651c88",
+      "bytes": 258554
+    },
+    "clips/static/f_documents_check.f3clip": {
+      "sha256": "415bf0feaec6bec4e2f95d9bc7731a4dc1386d25d4a9b34d5e8e1c4319ca82c9",
+      "bytes": 146176
+    },
+    "clips/static/f_documents_idle.f3clip": {
+      "sha256": "d9e4e2b9c0981c39529c2094c0b9c175b5f6222ffc947d698e6ce8a33ddeeb3a",
+      "bytes": 319040
+    },
+    "clips/static/f_documents_in.f3clip": {
+      "sha256": "263dc6ea959b45bff0473572bb27781a65b3ee5c71fcfc3bb58314f17193fec1",
+      "bytes": 45086
+    },
+    "clips/static/f_documents_note.f3clip": {
+      "sha256": "832f882cdcaf6ac13fbccdee0b81b429081ccddb597251355ad100212f04e07e",
+      "bytes": 105638
+    },
+    "clips/static/f_documents_out.f3clip": {
+      "sha256": "4fee0d0b507281fa3828f53dc50c3553e3cc9c5d0718d3232f0288b44e024d2d",
+      "bytes": 44455
+    },
+    "clips/static/f_documents_take.f3clip": {
+      "sha256": "06177a11d464deb3e2cb3abe04cd6ff0830694350246b5622e583ada7e92e7fa",
+      "bytes": 94931
+    },
+    "clips/static/f_drink_drinking.f3clip": {
+      "sha256": "589387597d014b00b49f268f5c1d553a2de73663b7fe9625be3c01e87ebd0e97",
+      "bytes": 122016
+    },
+    "clips/static/f_drink_idle.f3clip": {
+      "sha256": "92522e5c516a9efd9f0c73eb530a93271dc5e06fabbcbc0b52b6fdcb5e5f8db7",
+      "bytes": 341323
+    },
+    "clips/static/f_gestic_laugh_extreme.f3clip": {
+      "sha256": "6ffbcfc8024cb989ce15810b2fec132c643fcaa0f3245caa7fd1170d036b0b7a",
+      "bytes": 259696
+    },
+    "clips/static/f_gestic_laugh_loud.f3clip": {
+      "sha256": "53bbbc034e063e13f08cc10fbbd58b4283cbf716a705b781eb8ff1003f9c0a26",
+      "bytes": 127033
+    },
+    "clips/static/f_gestic_laugh_low.f3clip": {
+      "sha256": "ab989c1132868287c5e91ad06c03f3886ec5c4b8afc86445d43a9055043e9a5f",
+      "bytes": 138192
+    },
+    "clips/static/f_gestic_listen_accept_01.f3clip": {
+      "sha256": "25260f4e27fcc170c67ba2f01ad537d7f36ab3add853668c7453a22032e77ed6",
+      "bytes": 25315
+    },
+    "clips/static/f_gestic_listen_accept_02.f3clip": {
+      "sha256": "545af126c882d9e72653e360f8a1ce3970a21fb36920af0af859f1a381877ca6",
+      "bytes": 27543
+    },
+    "clips/static/f_gestic_listen_accept_03.f3clip": {
+      "sha256": "a7145e968fb24cecf51f1e4a649a43ec97e7c093be1da1dbcc6235b1a4f30ddd",
+      "bytes": 44543
+    },
+    "clips/static/f_gestic_listen_accept_04.f3clip": {
+      "sha256": "7d1950113f07a038e75d23cfee44033654f3afbc9db76d93a19104e4e5607845",
+      "bytes": 62991
+    },
+    "clips/static/f_gestic_listen_accept_05.f3clip": {
+      "sha256": "daa3d747253c5f413a181cb9e7c550ea89c023715098848b15155a3acd43a83a",
+      "bytes": 167667
+    },
+    "clips/static/f_gestic_listen_angry_01.f3clip": {
+      "sha256": "f8f10b6cf0958799fa7e89c75c71571ef1560a990544986fdb374c3742de9c48",
+      "bytes": 331043
+    },
+    "clips/static/f_gestic_listen_deny_01.f3clip": {
+      "sha256": "8a19848f4b3e294b738a0dc20f9b91ba8a5ca5a9468e1a395d1c70e2b8ee4943",
+      "bytes": 26885
+    },
+    "clips/static/f_gestic_listen_deny_02.f3clip": {
+      "sha256": "1644ba7c813934f2d185f50f2c6f21bfebaacb116c7ecf203601ae6304289d98",
+      "bytes": 29107
+    },
+    "clips/static/f_gestic_listen_deny_03.f3clip": {
+      "sha256": "960c4743665ac1dd3a2eddea024e523a055367932df41055af5877655174ec27",
+      "bytes": 19348
+    },
+    "clips/static/f_gestic_listen_deny_04.f3clip": {
+      "sha256": "ab74a4199fcee7b9377924b52d6f8a542fd73ffa647cc06adbce3882a033c65c",
+      "bytes": 41981
+    },
+    "clips/static/f_gestic_listen_deny_05.f3clip": {
+      "sha256": "c503d09b8be699437a96057f8b0e3d124016ad0dec7db075a8b01e7fd58432fd",
+      "bytes": 183622
+    },
+    "clips/static/f_gestic_listen_excited_01.f3clip": {
+      "sha256": "964a0ad1962a07c1c81e26070091b9945f91632613b2ad4253c135cfe63c9cd4",
+      "bytes": 338296
+    },
+    "clips/static/f_gestic_listen_left_01.f3clip": {
+      "sha256": "3d47d88095e6dfee405a0e2e251559875e98561315e8d342363d313f6c3c6d59",
+      "bytes": 368947
+    },
+    "clips/static/f_gestic_listen_nervous_01.f3clip": {
+      "sha256": "e000831ec1d597c84a8ba5cafa170539de0c62e14c5c887f9c6c7a6566fce2a5",
+      "bytes": 324994
+    },
+    "clips/static/f_gestic_listen_neutral_01.f3clip": {
+      "sha256": "ef2408f30d54953c905073ccacadeb1304f6f3a3b0e8f04395bb5e9e246c4337",
+      "bytes": 224026
+    },
+    "clips/static/f_gestic_listen_neutral_02.f3clip": {
+      "sha256": "425a00c99f82f575420f9387aee96e0696815e5b9114ccc605f9487ccd8dbdb8",
+      "bytes": 282226
+    },
+    "clips/static/f_gestic_listen_neutral_03.f3clip": {
+      "sha256": "58bb6285603005567893d2a34d22a35ad7bdca381548b725418649206b8776d6",
+      "bytes": 237874
+    },
+    "clips/static/f_gestic_listen_relaxed_01.f3clip": {
+      "sha256": "ca3976f9faecb11b703b8abd4df4956d673482397014591a639425164c426c26",
+      "bytes": 338296
+    },
+    "clips/static/f_gestic_listen_right_01.f3clip": {
+      "sha256": "500fc38da50dce81f0b665f3ccf2af3183fa6438ee4660d44dfa71f8357a9d51",
+      "bytes": 371213
+    },
+    "clips/static/f_gestic_listen_sad_01.f3clip": {
+      "sha256": "8e3ae95c36f460444f0226d402c4135b588abcfb8c074efea333852a323a9984",
+      "bytes": 227912
+    },
+    "clips/static/f_gestic_listen_self-assured_01.f3clip": {
+      "sha256": "2f5eb4da58c1987838f650ae244d8ba4b94125345ebb3f99d7b5822ac9071d19",
+      "bytes": 327540
+    },
+    "clips/static/f_gestic_presentation_left_01.f3clip": {
+      "sha256": "2377b93230cc63fcdac476fb2074411695b593b9bb5b2fdf0b49d4cb8dd8c80c",
+      "bytes": 194317
+    },
+    "clips/static/f_gestic_presentation_right_01.f3clip": {
+      "sha256": "289a9068dee3d0093a7875e785164f567029e96d106cb3d4d67da5f11801830c",
+      "bytes": 172584
+    },
+    "clips/static/f_gestic_shrug_01.f3clip": {
+      "sha256": "2984d7e0f32446ad55c1428fdfa2a6d84bc8364a4e1692a109469683c8d5c230",
+      "bytes": 17980
+    },
+    "clips/static/f_gestic_shrug_02.f3clip": {
+      "sha256": "1d713ec302be5abfcb84f0ea63698d9ac3cd26e0680d00d6a21e3e655cd2850a",
+      "bytes": 54479
+    },
+    "clips/static/f_gestic_talk_angry_01.f3clip": {
+      "sha256": "e57a3de4b99b531ff73739fd3624c2084c63f06527920876c6c3c97a86108914",
+      "bytes": 393498
+    },
+    "clips/static/f_gestic_talk_cool.f3clip": {
+      "sha256": "3ba6070b87cf6f25756bd2601cc1c3a9ef87cefb5e52fdc1681af18f0d2dcf36",
+      "bytes": 390666
+    },
+    "clips/static/f_gestic_talk_excited_01.f3clip": {
+      "sha256": "bc6c8deb498218b0b7be0e856d668297dbdd901e0e9392366c80ba6d9dd7dcca",
+      "bytes": 343913
+    },
+    "clips/static/f_gestic_talk_excited_02.f3clip": {
+      "sha256": "88a9285d4fc4e3e3cbe676a25ee84cd29a03c4a94aeba513f48eae8d12969939",
+      "bytes": 342134
+    },
+    "clips/static/f_gestic_talk_femalestressed_01.f3clip": {
+      "sha256": "736109ca52f098c7db1dc5239e7f4d238b9ab574cb013d5dd435284271d5cf95",
+      "bytes": 520831
+    },
+    "clips/static/f_gestic_talk_left_01.f3clip": {
+      "sha256": "372a0ec5df88ef5ced1e09a7d58a17d5968b4e93689faaf7f14586de1e64fab3",
+      "bytes": 371210
+    },
+    "clips/static/f_gestic_talk_nervous_01.f3clip": {
+      "sha256": "fa4d271e66c176da08abdd97fa33bc8c2ef10a42c875007ea6ae2c4bf27fccea",
+      "bytes": 337910
+    },
+    "clips/static/f_gestic_talk_nervous_02.f3clip": {
+      "sha256": "fd8141df3ba8daaaef46fa8f1a076f20864862a05d17e954b830fe08b7949ac8",
+      "bytes": 297590
+    },
+    "clips/static/f_gestic_talk_neutral_01.f3clip": {
+      "sha256": "f961a2cdfcdce43262a7ea1354be2a6f7e1346fe4665ef2815b05dbf92e7142e",
+      "bytes": 309190
+    },
+    "clips/static/f_gestic_talk_neutral_02.f3clip": {
+      "sha256": "35a8124d4d187fabb3d8c8a76f850d33ec0ff8fc44583690656367961b27de06",
+      "bytes": 327923
+    },
+    "clips/static/f_gestic_talk_neutral_03.f3clip": {
+      "sha256": "350799d93141691aa438f9e1bf058cc0363ef2da527599f9ec85852ad8df19e2",
+      "bytes": 416864
+    },
+    "clips/static/f_gestic_talk_relaxed_01.f3clip": {
+      "sha256": "7c8d6cdf0030aa9b84cc68eddb1ba55697cf2584053a9ca90e27b7cc32afca30",
+      "bytes": 325973
+    },
+    "clips/static/f_gestic_talk_relaxed_02.f3clip": {
+      "sha256": "b614dfcc0b4887c2a948d78a8e54c66f66ec9bc3c3b89e82020d30d38ed3790e",
+      "bytes": 325973
+    },
+    "clips/static/f_gestic_talk_right_01.f3clip": {
+      "sha256": "99b5266dcecc216cb6aebeaa0fd8ac20de1103f58f799bad726bddad6d9e2d77",
+      "bytes": 359412
+    },
+    "clips/static/f_gestic_talk_sad_01.f3clip": {
+      "sha256": "84e4c9266c7a7101a45ad4c287eca10277c47b12fd836e08fad8073ff132a446",
+      "bytes": 342130
+    },
+    "clips/static/f_gestic_talk_self-assured_01.f3clip": {
+      "sha256": "bde222f408b93a66386a261d81b0420e7a9639e0d0f93a956652ebe76114f350",
+      "bytes": 391525
+    },
+    "clips/static/f_gestic_talk_self-assured_02.f3clip": {
+      "sha256": "2954925080944895b16e280e5b3756e6aaebf8fa86ceb7ce144d5ff71ab9ba79",
+      "bytes": 369019
+    },
+    "clips/static/f_gestic_thoughtful_01.f3clip": {
+      "sha256": "3a3c54a4b44c07cac6953cd3bcee0bab869e201d69ac4bdd61a5858103ad6f17",
+      "bytes": 111131
+    },
+    "clips/static/f_headphones_idle.f3clip": {
+      "sha256": "7f7b6c0fed73abb53f33e127dca18c3b88dc33523fff288ab25abe9ff92e77ae",
+      "bytes": 384344
+    },
+    "clips/static/f_hold_bag_idle_01.f3clip": {
+      "sha256": "29cd758690c631cf9f374a00f267170dbe4744a04fb37506e2ec6912137115a2",
+      "bytes": 270016
+    },
+    "clips/static/f_hold_bag_listen.f3clip": {
+      "sha256": "1478c688e88f656415bd4c1483a89925287b06702fd5e9d0a803698957e12e13",
+      "bytes": 220305
+    },
+    "clips/static/f_hold_bag_talk.f3clip": {
+      "sha256": "7819fc73844dd66b6b00a3c504b56c0ebd1fd1f7f813d7baebf0bb7f84baf5b8",
+      "bytes": 272517
+    },
+    "clips/static/f_idle_angry_01.f3clip": {
+      "sha256": "456e6fdfdd4cb0e48584d064c743e98b048463151898c432d2d56f9fa0335989",
+      "bytes": 287363
+    },
+    "clips/static/f_idle_breathe_01.f3clip": {
+      "sha256": "9efa5ff497d33db80f5eb12136ff78dd53e7fa6583cb7d90f4a68dfc92cd0a8a",
+      "bytes": 23279
+    },
+    "clips/static/f_idle_breathe_02.f3clip": {
+      "sha256": "3b5f337aa3fc55ef23622e2464420cb23e0951eaa78edcc9261804df6a4543ec",
+      "bytes": 76079
+    },
+    "clips/static/f_idle_breathe_03.f3clip": {
+      "sha256": "0234b14efc9df65560608be3d67406d427320ef2f7d32dccc7fa64e53a38c66c",
+      "bytes": 88079
+    },
+    "clips/static/f_idle_cough_01.f3clip": {
+      "sha256": "14c1284a46e744e14f349e3e9365ba8f95153b76c3e3521bf3fd523d24bf71ba",
+      "bytes": 46445
+    },
+    "clips/static/f_idle_cough_02.f3clip": {
+      "sha256": "db37ef4e44fbbdad32b408ef779e3043a024c8d0f4feaedcf3a9dd5d363ddd36",
+      "bytes": 43805
+    },
+    "clips/static/f_idle_drunk_01.f3clip": {
+      "sha256": "055d182f5d6b2b1e61ef34fa3cc4ef8d4efbb858bfa4b14c524b74169077451e",
+      "bytes": 364979
+    },
+    "clips/static/f_idle_dust_01.f3clip": {
+      "sha256": "0db14c18292ff361b285199f2b3c97fea6d440dbcaae16d86275440af0275632",
+      "bytes": 63038
+    },
+    "clips/static/f_idle_finger_nail_01.f3clip": {
+      "sha256": "4d2734d633ede043a3ef58bbbbd99e0cdb10a822d9e7a1c1c5218f201a336e9c",
+      "bytes": 67790
+    },
+    "clips/static/f_idle_look_around_01.f3clip": {
+      "sha256": "7fc662dd3838c8872d450b593a44bde91e076962b08ea14e2b688b41963ce6ea",
+      "bytes": 55676
+    },
+    "clips/static/f_idle_look_around_02.f3clip": {
+      "sha256": "ddc4ca4069740fe979243425e7d6adcadf67c71477732f010740cd004eb4875c",
+      "bytes": 47120
+    },
+    "clips/static/f_idle_look_around_03.f3clip": {
+      "sha256": "1fb2677041f7e4346804c0234afdf4594dd9e6f82f61175c5c0d68ae7cf44219",
+      "bytes": 52580
+    },
+    "clips/static/f_idle_move_01.f3clip": {
+      "sha256": "f6cb4ce43d1ded6fb23d600eb92b1fb6186a09c754f0e5f0cc011f614decfe8b",
+      "bytes": 53308
+    },
+    "clips/static/f_idle_move_leg_01.f3clip": {
+      "sha256": "238aba6a1199d47a6ae19846bb80f8729e5b6c00ad64dbc61cba2963a61d64e4",
+      "bytes": 91125
+    },
+    "clips/static/f_idle_nervous_01.f3clip": {
+      "sha256": "0b59cd7dabc0b739390c8e35a6c880120365e2fb8245f277faf76b53769ef318",
+      "bytes": 552685
+    },
+    "clips/static/f_idle_nervous_02.f3clip": {
+      "sha256": "fb5ae16bb8787ae1bbad21e529d9d0a988f10b46c1aa7debf44f62e4611b0a80",
+      "bytes": 552685
+    },
+    "clips/static/f_idle_nervous_03.f3clip": {
+      "sha256": "32efc5184a7b372040361fb3150c5ee99d62d236f57e5c5912a3c7e7d03eb839",
+      "bytes": 78552
+    },
+    "clips/static/f_idle_neutral_01.f3clip": {
+      "sha256": "9d07fb38541a452b26c7abfa59df0ee3e1679ffcb04148267a070cb8a82649cb",
+      "bytes": 180300
+    },
+    "clips/static/f_idle_neutral_02.f3clip": {
+      "sha256": "f7b53f298bf6d971acd0be0bb7eb8741b9ca38437e438eef77196e805277b9af",
+      "bytes": 107233
+    },
+    "clips/static/f_idle_neutral_03.f3clip": {
+      "sha256": "aa8b2ade1f91dd3d1bf5fdce0a8b9899954660661532197a1f0c3cfd261b6838",
+      "bytes": 133120
+    },
+    "clips/static/f_idle_neutral_04.f3clip": {
+      "sha256": "fdbb46bc0c0018cc8b5bd60c665da9f2f18e127ec71e3ae3f37a2c36f176b3df",
+      "bytes": 348132
+    },
+    "clips/static/f_idle_neutral_05.f3clip": {
+      "sha256": "f0017a9a0a58c255a017e432c14cd3be2c56171892838f0175afd6e11b7535bc",
+      "bytes": 257499
+    },
+    "clips/static/f_idle_neutral_06.f3clip": {
+      "sha256": "025251e2c9e7966792e124962625ce70cc14c56ed2e2bc4ce84e6887b3bfdb00",
+      "bytes": 546753
+    },
+    "clips/static/f_idle_neutral_07.f3clip": {
+      "sha256": "a9c84c77706b7057d06f62b27bb215416f30b594f2295b839d72c76952292201",
+      "bytes": 567353
+    },
+    "clips/static/f_idle_neutral_08.f3clip": {
+      "sha256": "fe44b02a4f9f039933921629367888a6d7caf4fd18e504f6c113c2b1fdf12392",
+      "bytes": 341328
+    },
+    "clips/static/f_idle_neutral_09.f3clip": {
+      "sha256": "1be9263f5b8815ae8819260b67d0a1668d0b337bd46a5f21d2ad6e41124229c4",
+      "bytes": 80177
+    },
+    "clips/static/f_idle_roll_head_01.f3clip": {
+      "sha256": "486fc68fa7eda1452344561ac8317a7e92cfe3dd9ec5e28dc5d68496486a81f2",
+      "bytes": 101237
+    },
+    "clips/static/f_idle_roll_head_02.f3clip": {
+      "sha256": "e88ac23585d535d0e6509765d0aa94a23610191c1cf65d26a715b96f5b7a1c18",
+      "bytes": 37215
+    },
+    "clips/static/f_idle_scratch_head_01.f3clip": {
+      "sha256": "fc5177dc3ed35a09b5f0594d5b6c249ce441afd0ef7b65a466e7ba00ef167a0c",
+      "bytes": 48036
+    },
+    "clips/static/f_idle_shake_arms_01.f3clip": {
+      "sha256": "e565fc67c5a2c008dab83f9ce774794372980625ce2ebb1bc4dc35c3cbe15cc3",
+      "bytes": 41138
+    },
+    "clips/static/f_idle_shake_leg_01.f3clip": {
+      "sha256": "aec3657a7992fb0c84a6c8ca7836b73e8210336222384195877626b70ede3804",
+      "bytes": 61859
+    },
+    "clips/static/f_idle_stretch_arms_01.f3clip": {
+      "sha256": "bcb4ecb4d795a8e5daa426dfaa69b4a45e91eb4552cc297e109fe51d13d67bb7",
+      "bytes": 88285
+    },
+    "clips/static/f_idle_touch_face_01.f3clip": {
+      "sha256": "f1fd8567f0584b7dda1235144cde58144001823aa761fe59a0f15a7851b32492",
+      "bytes": 58286
+    },
+    "clips/static/f_idle_touch_hair_01.f3clip": {
+      "sha256": "aef0d83fc73c54a9402b2fce0ad714fc7d9c9a9fce64c21da9561fba795084ad",
+      "bytes": 60792
+    },
+    "clips/static/f_idle_waiting_01.f3clip": {
+      "sha256": "7abecab5d7b46f844fbd3e9ca5bf5b955406d82d5e4bb628523a6661f9eb74fc",
+      "bytes": 568525
+    },
+    "clips/static/f_idle_yawn_01.f3clip": {
+      "sha256": "b12805965c10590b8934546cfcf93628668e09654b33d28d40c314a49e69e17b",
+      "bytes": 79896
+    },
+    "clips/static/f_invite_sit.f3clip": {
+      "sha256": "77608b7d58f2dea7bb1705cd5f3d5efe80410495062265e80e65c2b456334277",
+      "bytes": 52961
+    },
+    "clips/static/f_knock_door.f3clip": {
+      "sha256": "8c534473c1954835c27ad708c1a7e8eebb912cb75b112be5d2bced3c6aeb725a",
+      "bytes": 37312
+    },
+    "clips/static/f_listen_door.f3clip": {
+      "sha256": "42c460d92a061335dac1ec73768cb19fb74fc4a593883cd9692d0a698ae0cb6d",
+      "bytes": 92693
+    },
+    "clips/static/f_moderate_01.f3clip": {
+      "sha256": "76147414569c623777bac2de43e49b8a7855929f77676c7a11c3848217df3bff",
+      "bytes": 370917
+    },
+    "clips/static/f_moderate_02.f3clip": {
+      "sha256": "a542422e8f58f6c4e1e1e2c3bf86f8e833fd737598a350fa601efc647743a857",
+      "bytes": 299796
+    },
+    "clips/static/f_newspaper_arm_idle.f3clip": {
+      "sha256": "c76a8b9543c7c09da928981ae24bf2a6c27035971f7a31c7821a447344602222",
+      "bytes": 253746
+    },
+    "clips/static/f_newspaper_hand_idle.f3clip": {
+      "sha256": "09247068bbdb199ce8229bd14ba908929fabc351c64ccadd128d900fc493326d",
+      "bytes": 389911
+    },
+    "clips/static/f_sit_chair_breathe_01.f3clip": {
+      "sha256": "5405edcd0838bcc1b4daa30f6cd2c51956b5240732394f123ae1fdcc091d51b0",
+      "bytes": 169990
+    },
+    "clips/static/f_sit_chair_gestic_shrug_01.f3clip": {
+      "sha256": "f89cf5b19cd2ea444261ec0b51c3d339b12f0e41457e1bf0035f08f2f6df9cf8",
+      "bytes": 17075
+    },
+    "clips/static/f_sit_chair_gestic_shrug_02.f3clip": {
+      "sha256": "f74b77cd70a83baacba6643548b5e6f9dc4820ee471497b7cf111fbbf9a1bcbd",
+      "bytes": 43755
+    },
+    "clips/static/f_sit_chair_gestic_thoughtful.f3clip": {
+      "sha256": "551a0684d49202ac6fc3138b0814a39d6c84de11f4dd987cbffca56c17b13bc4",
+      "bytes": 113237
+    },
+    "clips/static/f_sit_chair_idle_cough.f3clip": {
+      "sha256": "1d2cbd190a71c97e2dd99240b79d9de436906caca2714c7943c7702bf23ac9b6",
+      "bytes": 40140
+    },
+    "clips/static/f_sit_chair_idle_dust.f3clip": {
+      "sha256": "09deedab542e5df3215360e53390259c787b68bb4bebca5447f5fbbdfd12e3d2",
+      "bytes": 57753
+    },
+    "clips/static/f_sit_chair_idle_finger_nail.f3clip": {
+      "sha256": "a33e683a19ffc6030421ac9ed23805fb009e250771f95e71a552af446bf0b49b",
+      "bytes": 86710
+    },
+    "clips/static/f_sit_chair_idle_look_around.f3clip": {
+      "sha256": "a3c7ff3e0d6468c986a768d48837160659d6ebc56afe01e9b7032cb8a79c5765",
+      "bytes": 71316
+    },
+    "clips/static/f_sit_chair_idle_neutral_01.f3clip": {
+      "sha256": "44151c22adc87ccee72702cdd914ddbaf104b2af2ca88af7da87a154e095ca82",
+      "bytes": 375023
+    },
+    "clips/static/f_sit_chair_idle_neutral_02.f3clip": {
+      "sha256": "59cc1d0c8bf4387caac782629346709fc8a26259326476ef84a8e6f0ceb386f5",
+      "bytes": 410583
+    },
+    "clips/static/f_sit_chair_idle_relaxed_01.f3clip": {
+      "sha256": "a20a08bd303e66a3b70195c042b231aa9c0ecaf1f31385032ddc70ade3a1160c",
+      "bytes": 442173
+    },
+    "clips/static/f_sit_chair_idle_roll_head.f3clip": {
+      "sha256": "da1b2428b862c2f25d4be229e0f38d88c172e494577509b3e8ccb3862c5af03d",
+      "bytes": 75370
+    },
+    "clips/static/f_sit_chair_idle_scratch_head.f3clip": {
+      "sha256": "4f68f0fb8a1ffec251b7924e06a7f49c346a199da7256532c706585aeddd3748",
+      "bytes": 46205
+    },
+    "clips/static/f_sit_chair_idle_touch_face.f3clip": {
+      "sha256": "22b2cc8340b3551315528fd1c9b4cf14e04d9ac19093163960788c344b75e3d5",
+      "bytes": 49259
+    },
+    "clips/static/f_sit_chair_idle_touch_hair.f3clip": {
+      "sha256": "252238cdc62cee33c024f1efb81c3b1822d21c806e9f8a6f07233eeeccd047d6",
+      "bytes": 60665
+    },
+    "clips/static/f_sit_chair_idle_waiting_01.f3clip": {
+      "sha256": "96d089df7daea479737dc2241e230dcc12c9390621691ad8ccc83a510c8e66a8",
+      "bytes": 305643
+    },
+    "clips/static/f_sit_chair_idle_waiting_02.f3clip": {
+      "sha256": "77c91dda00c7efebabfad70ae5822150685a7345f99efc8ea48c86f62d45f588",
+      "bytes": 331897
+    },
+    "clips/static/f_sit_chair_idle_yawn.f3clip": {
+      "sha256": "3e763da0513e3a0ea28e625b2f0af93b779e61847ca93ddf1a2488a9a742f8d7",
+      "bytes": 84213
+    },
+    "clips/static/f_sit_table_breathe_01.f3clip": {
+      "sha256": "f3241089bcd98fb3f3ca9584edb786795343c97022a2cd154b76841e995cb4ba",
+      "bytes": 163046
+    },
+    "clips/static/f_sit_table_gestic_shrug_01.f3clip": {
+      "sha256": "a8ebf3ee5860ee29692f22863543ac544275fef3a819fe94fefa2a4f2ae3d3ec",
+      "bytes": 17307
+    },
+    "clips/static/f_sit_table_gestic_shrug_02.f3clip": {
+      "sha256": "220d1be0c792f27edd69abbf3dbc962b224c76a9971ddf197817394e5a1244e9",
+      "bytes": 52205
+    },
+    "clips/static/f_sit_table_gestic_thoughtful.f3clip": {
+      "sha256": "d491e73284dc208e7ae088ee2ecb9ef36a77e8dfac3eb49e655c22125a00494c",
+      "bytes": 175817
+    },
+    "clips/static/f_sit_table_idle_cough.f3clip": {
+      "sha256": "c1c2c8dd2f239871fefc9d0e114f7969af4262cfdafaa8847b72877d2085fc79",
+      "bytes": 38942
+    },
+    "clips/static/f_sit_table_idle_dust.f3clip": {
+      "sha256": "12f86755d399ac9bdac9019704eaf34f1b17bb0c7f03bedaf17643d0509c5a9e",
+      "bytes": 48837
+    },
+    "clips/static/f_sit_table_idle_look_around.f3clip": {
+      "sha256": "df4d5d3b00e8947769a6f5283e5f0a1d82322d956fb0321b83c66d16a936033e",
+      "bytes": 40924
+    },
+    "clips/static/f_sit_table_idle_neutral_01.f3clip": {
+      "sha256": "400b2936185cd0a51129df193d403ead6f7aa3211f3696703dfa02efebe33013",
+      "bytes": 292149
+    },
+    "clips/static/f_sit_table_idle_neutral_02.f3clip": {
+      "sha256": "bb911962060b2fd5d72a644b07190e51288a97ea6449ca12c2fd842d3f1e46b0",
+      "bytes": 200531
+    },
+    "clips/static/f_sit_table_idle_relaxed_01.f3clip": {
+      "sha256": "f0c746ed3cc2b1dc6f6046cb0969615aa998bcef83ee4c8f0e7b11b9ac59d4ea",
+      "bytes": 322955
+    },
+    "clips/static/f_sit_table_idle_roll_head.f3clip": {
+      "sha256": "f7288e7b58b4626f168be8501f2576b59b025021eea97bad5a886a8745dbb8b1",
+      "bytes": 68038
+    },
+    "clips/static/f_sit_table_idle_scratch_head.f3clip": {
+      "sha256": "082818ac2891f7f035ebb07e827becde9b02d45c60dc92a72b1f5f3febf54637",
+      "bytes": 43077
+    },
+    "clips/static/f_sit_table_idle_stretch_arms.f3clip": {
+      "sha256": "41b614dba8e001738c84d0c3473473114ffd4e9a39f3df73fd3410b447e61751",
+      "bytes": 94717
+    },
+    "clips/static/f_sit_table_idle_touch_face.f3clip": {
+      "sha256": "feb4370c68c3e5d4c8facd5339346e5e73697aed8cfe08dafda695734aeb5013",
+      "bytes": 54935
+    },
+    "clips/static/f_sit_table_idle_touch_hair.f3clip": {
+      "sha256": "1705fc71bdaabe43da63e66b3dde29419330a15d7317e292c10ce1ae056ec55b",
+      "bytes": 77163
+    },
+    "clips/static/f_sit_table_idle_waiting_01.f3clip": {
+      "sha256": "befe1e3a02ffb08fed5f2bd55acc03a40d6bddf0dad6c2734837d41b13c8cb83",
+      "bytes": 302975
+    },
+    "clips/static/f_sit_table_idle_yawn.f3clip": {
+      "sha256": "6dfa8229c5339fb86ba3fbcb642be59057bfa1ba324f1aeba39618ac18ef5ae6",
+      "bytes": 85121
+    },
+    "clips/static/f_take_picture.f3clip": {
+      "sha256": "660455ac5aa0756971ac579a50b329e12cfc04b4d27a4cc3e4a7c7d16319d254",
+      "bytes": 101310
+    },
+    "clips/static/f_trolley_idle.f3clip": {
+      "sha256": "a7fe100619f31b2c412bd802c1251afbfb022a914523845c75d09dffea6834e5",
+      "bytes": 257881
+    },
+    "clips/static/f_trolley_listen.f3clip": {
+      "sha256": "6e8afcc95c1a3e557c985153fada9cd8a5d99d45b8358347c098b2645a9967ad",
+      "bytes": 223976
+    },
+    "clips/static/f_trolley_talk.f3clip": {
+      "sha256": "df83877566678605a12bcb29efce0572ab8d1b004026d79af400984a355ff847",
+      "bytes": 213686
+    },
+    "clips/static/f_try_door_inwards.f3clip": {
+      "sha256": "2637bd9ce750cf69c82f5ce8f56269c67207aad69553da456507f430564768ec",
+      "bytes": 112798
+    },
+    "clips/static/f_try_door_outwards.f3clip": {
+      "sha256": "1bb19d25b764ddf7a943c0f52322313e98dde2bfe8ec821352ebf4ede687ec92",
+      "bytes": 96499
+    },
+    "clips/static/f_umbrella_idle_01.f3clip": {
+      "sha256": "71e2fd28753ba154ef093bb9c3609a517072055ed16bc281e8864dee94858ba8",
+      "bytes": 286960
+    },
+    "clips/static/f_umbrella_idle_02.f3clip": {
+      "sha256": "85795b24c317456054b5291c4222600eef7532237483e0fc6fe089e736b24aa4",
+      "bytes": 389908
+    },
+    "clips/static/f_umbrella_listen_01.f3clip": {
+      "sha256": "14e8b6ad1c4ed00acdf6491116bffc85f222039ebd860c79def904383d8bd744",
+      "bytes": 216204
+    },
+    "clips/static/f_umbrella_talk_01.f3clip": {
+      "sha256": "700aae1308144768033ecb7ba175255b2d92256e3a0b02f3ab492b36cccf3ecf",
+      "bytes": 214906
+    },
+    "clips/static/f_wave_01.f3clip": {
+      "sha256": "46bc5c4e2430459e60bac84e0f72dbc1b68b764100a4170f53aec0ac2f6c089b",
+      "bytes": 59984
+    },
+    "clips/static/f_wave_02.f3clip": {
+      "sha256": "dd3cbfd6fa596098a6e6bc26559f745963040e96c4f868d0988d4f57abaa50ca",
+      "bytes": 104009
+    },
+    "clips/static/f_work_mid.f3clip": {
+      "sha256": "448c0977773aeddf7c390a4e2919e6891d8023e787c5b1dd44e581ce2ff88bd0",
+      "bytes": 255608
+    },
+    "clips/static/f_work_table.f3clip": {
+      "sha256": "8a69f342d6cb0a0f02c552983c7600e3d97e554f29af626c8dc1a41a8e68c904",
+      "bytes": 340470
+    },
+    "clips/static/m_cell_phone_listen_01.f3clip": {
+      "sha256": "f807ddb2cf5f57f768d09b3ee2c91ff478cb2fa55c54928744d1dc94b61f99ee",
+      "bytes": 450918
+    },
+    "clips/static/m_cell_phone_talk_01.f3clip": {
+      "sha256": "34573145578215bc84d55a01ae8be936b318327077a0bdc6a0cea634f0f70f9e",
+      "bytes": 383200
+    },
+    "clips/static/m_cell_phone_textmessage.f3clip": {
+      "sha256": "5f774913a12a472e3810869568bcf852e392e8779a67a8a4ea9236294bbbee3f",
+      "bytes": 413696
+    },
+    "clips/static/m_cheer_01.f3clip": {
+      "sha256": "ebcbf64224e0b43509029a906a8066853b8706fba416b79de1a1439bb69c2f7f",
+      "bytes": 296862
+    },
+    "clips/static/m_cheer_03.f3clip": {
+      "sha256": "07781e9ed2f41aeebe12df149a670653599c70d42da9a3eb5dae486db44cff51",
+      "bytes": 49514
+    },
+    "clips/static/m_cheer_04.f3clip": {
+      "sha256": "b3ae52684d1f27c5095eed4ed8687edf350957b791eda9eb08d6515edd615fd1",
+      "bytes": 82966
+    },
+    "clips/static/m_cheer_05.f3clip": {
+      "sha256": "53d579a871ee412909a66d211cba6f5832ea3bc35d301831b24938bbc0db6e72",
+      "bytes": 79458
+    },
+    "clips/static/m_claphands_01.f3clip": {
+      "sha256": "6e2685a81adcdf55398fbce760afa6069964325c753a784e1d3a56e620baa7f1",
+      "bytes": 84798
+    },
+    "clips/static/m_claphands_02.f3clip": {
+      "sha256": "05388c873beec0ba4738e8c012935e00f14929ec12b76bcd4151f52ba2f7bf04",
+      "bytes": 170542
+    },
+    "clips/static/m_crouch_gestic.f3clip": {
+      "sha256": "b9c5df6d6202b3b271e0443349647f7fcc9f80a804fc92cf1fe305dce05eb1fb",
+      "bytes": 127378
+    },
+    "clips/static/m_crouch_idle.f3clip": {
+      "sha256": "bec6bb425ccdbe23538fa0b951169b9862fc80e8a2a312d6cf947ad450e8ccee",
+      "bytes": 51029
+    },
+    "clips/static/m_dancing_aggressive.f3clip": {
+      "sha256": "53538eb3e86fc2fea26617f25c3f64737673b7d5f765780400cd830f60a94410",
+      "bytes": 320492
+    },
+    "clips/static/m_dancing_cool.f3clip": {
+      "sha256": "67954838c4fe0ebf81808d29ecd3797ab24712831c58f8f54ed5aa35c1071a3e",
+      "bytes": 364958
+    },
+    "clips/static/m_dancing_neutral.f3clip": {
+      "sha256": "71a868d5d0785b1c3f5a6664291255aed7b50636e9a8e997987802cd42bd6507",
+      "bytes": 259645
+    },
+    "clips/static/m_dancing_silly.f3clip": {
+      "sha256": "508ccbfe13fd3db0b87c8966481a02d0bfe5e4c7aed900a281911b6774108f1d",
+      "bytes": 321711
+    },
+    "clips/static/m_documentfile_idle.f3clip": {
+      "sha256": "0a72188128a6566a6810b5715217511806cb25ba675d43251e3646aff9aeedd8",
+      "bytes": 365275
+    },
+    "clips/static/m_documents_check.f3clip": {
+      "sha256": "73189a364d2ca66909449fa82bd76c62fa8aa450282378214f183328fe04cef0",
+      "bytes": 172309
+    },
+    "clips/static/m_documents_idle.f3clip": {
+      "sha256": "ae365b5ea3e79ef695de8508ec41c6f10291b3c66d618c87bb27a2a035699ac5",
+      "bytes": 318954
+    },
+    "clips/static/m_documents_in.f3clip": {
+      "sha256": "99ff523ee3d0d8872ea136496cbbddfb6673d0d0f751c38571f89e83387b14cf",
+      "bytes": 48474
+    },
+    "clips/static/m_documents_note.f3clip": {
+      "sha256": "2d9d66f07670c794dbe98fc0e169293b74bf3fc27f6c13757fcdd373cb245a00",
+      "bytes": 122004
+    },
+    "clips/static/m_documents_out.f3clip": {
+      "sha256": "64951a5aa642f66df9080f4e1b46e935cc83fb893f3b47036f49a0e16ce4a3a1",
+      "bytes": 51743
+    },
+    "clips/static/m_documents_take.f3clip": {
+      "sha256": "e6ae7bb86a91d6ec4f389abed6d8cadc14ced45826eff356dc7b51e73f4095c7",
+      "bytes": 64556
+    },
+    "clips/static/m_drink_drinking.f3clip": {
+      "sha256": "9d42096cfe9701f4a0b63cc170a6e9c255adc5dbcb25676d48e89d685293a777",
+      "bytes": 420024
+    },
+    "clips/static/m_drink_idle.f3clip": {
+      "sha256": "a9a5bc6744edb187ed0768f55cd88a329d779278ce33bd79b836b968a5e68c4b",
+      "bytes": 360200
+    },
+    "clips/static/m_drunk_gestic_01.f3clip": {
+      "sha256": "4ae0c48b4276381740784a7c01a15ca60192bfc9589c119a0ef5ca4d4a13c3c8",
+      "bytes": 885569
+    },
+    "clips/static/m_drunk_gestic_02.f3clip": {
+      "sha256": "33e2ab9ab93ffbecbd5c04a9331e78b1ca8b84db7b3cea1b3870f6a68ce747d9",
+      "bytes": 395153
+    },
+    "clips/static/m_gestic_laugh_extreme.f3clip": {
+      "sha256": "3a48c8f13ea51ffa601ce718fe4142108300d3b859818b77f76bb0b9951cf134",
+      "bytes": 240934
+    },
+    "clips/static/m_gestic_laugh_loud.f3clip": {
+      "sha256": "b90eb189b14f1856c602732c9089a179d05285d33c94f1d0b9c50da5a6f07d28",
+      "bytes": 207067
+    },
+    "clips/static/m_gestic_laugh_low.f3clip": {
+      "sha256": "f887bdbe64e3199c2b90031837951ae671d523be5c359d439e8fe124902e1816",
+      "bytes": 137678
+    },
+    "clips/static/m_gestic_listen_accept_01.f3clip": {
+      "sha256": "a5b34e82df1ed0e8f6794e0c18d25101170cf89a5c67108e9f2dd9bf7a39375b",
+      "bytes": 41433
+    },
+    "clips/static/m_gestic_listen_accept_02.f3clip": {
+      "sha256": "0c5fa692163c37704de09eeed960cba0d077cec12da23efae15a0f467524d5c7",
+      "bytes": 26817
+    },
+    "clips/static/m_gestic_listen_accept_03.f3clip": {
+      "sha256": "7ef39b5633342dd4d22abd445f799430e80407187e88e7f001c945183d5650ab",
+      "bytes": 41181
+    },
+    "clips/static/m_gestic_listen_accept_04.f3clip": {
+      "sha256": "a32131e772bdabf7bfad01ab8891c211151b81f2bb0cc61e4a09d286a4daae5e",
+      "bytes": 43113
+    },
+    "clips/static/m_gestic_listen_accept_05.f3clip": {
+      "sha256": "11896eed2439ed296f72cca8fb82b0d3c5017bef351fe4bff6cd210093d86d2e",
+      "bytes": 115529
+    },
+    "clips/static/m_gestic_listen_angry_01.f3clip": {
+      "sha256": "84631c85fcd0fb61b12305da6ccb644d0123fe0af3bddd510d0b0d8668f52bd4",
+      "bytes": 368552
+    },
+    "clips/static/m_gestic_listen_deny_01.f3clip": {
+      "sha256": "1cbed1c41c7a436fc8c76723d0325dd08029b7d3e8c0c2a34771953087c91b30",
+      "bytes": 30055
+    },
+    "clips/static/m_gestic_listen_deny_02.f3clip": {
+      "sha256": "c483fca40dd949ffed85daf2677f568ad77597d30730f9c8ccebbdf9ce7fbea3",
+      "bytes": 38935
+    },
+    "clips/static/m_gestic_listen_deny_03.f3clip": {
+      "sha256": "c339b2058a039dc5c5af00723e883e9849878fdefd0e1a4c5fe9fd45bd6a63ba",
+      "bytes": 51385
+    },
+    "clips/static/m_gestic_listen_deny_04.f3clip": {
+      "sha256": "e5367b501dbde9ce3ddd03411d9a150e31a0783cba2423c53036b4ab5c64f63d",
+      "bytes": 29269
+    },
+    "clips/static/m_gestic_listen_deny_05.f3clip": {
+      "sha256": "6bf3a460d36f894318ee2bbc3b2cf834e5e07993b4b7fe721658995af67dc13b",
+      "bytes": 40135
+    },
+    "clips/static/m_gestic_listen_deny_06.f3clip": {
+      "sha256": "70716a83275d78bde1743fce449068b6402e79578ea43fb8c973ba4a036944a7",
+      "bytes": 171589
+    },
+    "clips/static/m_gestic_listen_excited_01.f3clip": {
+      "sha256": "cb0b88ce9501e41261f42f96ca80831093cca1b9e26790b9d61b1905fa953f09",
+      "bytes": 332914
+    },
+    "clips/static/m_gestic_listen_left_01.f3clip": {
+      "sha256": "196607ce85932646a9fbb5ca1a5304c4d7596e6505fddc73da4076fc46747afe",
+      "bytes": 301231
+    },
+    "clips/static/m_gestic_listen_nervous_01.f3clip": {
+      "sha256": "da49718de2632c1ccd7e7b82f6b7c0a9220b7f2a6eb76d5493cce922f6d8a684",
+      "bytes": 380038
+    },
+    "clips/static/m_gestic_listen_neutral_01.f3clip": {
+      "sha256": "4991b483cedb827b778ec0e1ca859c83f029d1869516f710f1735060a99454d1",
+      "bytes": 390730
+    },
+    "clips/static/m_gestic_listen_neutral_02.f3clip": {
+      "sha256": "3e8bdbf806ebc0d002eda508b47a3f348f3c24e39f817f415fe5b8cc801dcd10",
+      "bytes": 291242
+    },
+    "clips/static/m_gestic_listen_neutral_03.f3clip": {
+      "sha256": "794a472f7374765ec0be95c3337433b621a21b09664bdc269a15524dd0032ad4",
+      "bytes": 366970
+    },
+    "clips/static/m_gestic_listen_relaxed_01.f3clip": {
+      "sha256": "4a9b0db67b1f8ab095f6b1d9fe35a7dd226c79f67cbb6c051ce4b52682e4fcef",
+      "bytes": 429934
+    },
+    "clips/static/m_gestic_listen_right_01.f3clip": {
+      "sha256": "7492f9673b7051ef8d0fc2f9d6dbdc5d3d57024a214f3ca92fb9e93d7d728f30",
+      "bytes": 374096
+    },
+    "clips/static/m_gestic_listen_sad_01.f3clip": {
+      "sha256": "fa69937c3c63d7c2a6d2de0c8ef4f429c43250802bd0f778716aae5889991037",
+      "bytes": 390726
+    },
+    "clips/static/m_gestic_presentation_left_01.f3clip": {
+      "sha256": "8b24ff845b6bf89db6073a5638ba5aa561eee10e2e0b46d2a2688812e58aec73",
+      "bytes": 269953
+    },
+    "clips/static/m_gestic_presentation_right_01.f3clip": {
+      "sha256": "4d2a31f690984b34c6182b08246696d5688ec3294b3d03a6456ff05d0e883d69",
+      "bytes": 302426
+    },
+    "clips/static/m_gestic_shrug_01.f3clip": {
+      "sha256": "e9ba58b4060b53905d10b6a62d5317f6e3323a72b917508659a6a7daf2b3f589",
+      "bytes": 24227
+    },
+    "clips/static/m_gestic_shrug_02.f3clip": {
+      "sha256": "c813603fa76f939877ece065692ea5dba2b8ca5ae28d2ae14343f2b0f4330b78",
+      "bytes": 42413
+    },
+    "clips/static/m_gestic_talk_cool.f3clip": {
+      "sha256": "6a2544186634451bb98a7a24b0177a87209cc0566f3b4d0e9ed8659382f8ff34",
+      "bytes": 563250
+    },
+    "clips/static/m_gestic_talk_excited_01.f3clip": {
+      "sha256": "fcce9040b8d6a77104d8a43b1dcd366726a74dbe3262f819b0d966079f729548",
+      "bytes": 319448
+    },
+    "clips/static/m_gestic_talk_left_01.f3clip": {
+      "sha256": "1fc6df9cca5e5b1a42f7b4d33f243f2ab4f1b3cedc5bb95e2e41718d3b211bff",
+      "bytes": 356669
+    },
+    "clips/static/m_gestic_talk_nervous_01.f3clip": {
+      "sha256": "f9aac3d1285b9a1b93adc7859fa1c2776cb93b025e26cc4db3c369b1599ace97",
+      "bytes": 311924
+    },
+    "clips/static/m_gestic_talk_neutral_01.f3clip": {
+      "sha256": "dc858e24e6d1bf2cf0fed7268260afba8604554f8435992453ad3a859ed78af1",
+      "bytes": 426764
+    },
+    "clips/static/m_gestic_talk_neutral_02.f3clip": {
+      "sha256": "021114ec29683a830f9ee51002c6594a477a6646493ffdfe4dfa8c741f6e10a9",
+      "bytes": 531704
+    },
+    "clips/static/m_gestic_talk_neutral_03.f3clip": {
+      "sha256": "4c88ed5ca7b7ef5a219e632469875f3143017cf721837e119dcfe4d116e96f2c",
+      "bytes": 773660
+    },
+    "clips/static/m_gestic_talk_relaxed_01.f3clip": {
+      "sha256": "a58e7864bcd7889fdc66ebb7726637d6a4d055771af84aa12807dcd83b44ab7a",
+      "bytes": 388352
+    },
+    "clips/static/m_gestic_talk_relaxed_02.f3clip": {
+      "sha256": "1cd65e84778276e5198dc8639fc6e1d8cfec096430ac22029a71069f7867a5d0",
+      "bytes": 329744
+    },
+    "clips/static/m_gestic_talk_right_01.f3clip": {
+      "sha256": "b9ff1ec2deab560f64d13a6d412393cae59a066447ef91c79930cc64d903562f",
+      "bytes": 350334
+    },
+    "clips/static/m_gestic_talk_sad_01.f3clip": {
+      "sha256": "5a0b959843f8ec4cac3c19be4722ff1b82aac8c92d4bf9f273a2542956af3ae3",
+      "bytes": 388348
+    },
+    "clips/static/m_gestic_thoughtful_01.f3clip": {
+      "sha256": "01d4bb141b107d2f33be70b4d6a62df238dbce8b145992462548749298ac8942",
+      "bytes": 162148
+    },
+    "clips/static/m_headphones_idle.f3clip": {
+      "sha256": "fe29a6786072aa36e38cacb875e60904e20d144b0d6f665d2a442fc10c7418b8",
+      "bytes": 309541
+    },
+    "clips/static/m_hold_bag_idle.f3clip": {
+      "sha256": "d6280d058dc5996f0a220fc42d67183a703e06a70150d92ab19b9e3ac090ecba",
+      "bytes": 380461
+    },
+    "clips/static/m_idle_angry_01.f3clip": {
+      "sha256": "6137d0c14aabbdd84e311cf03118a04b48fcfdbe76e611274000adcd6dfcc499",
+      "bytes": 340823
+    },
+    "clips/static/m_idle_angry_02.f3clip": {
+      "sha256": "fc970defdfbc05f7358eb862ca1bf9c41686a95dc826f93def18c2783e165c8c",
+      "bytes": 204203
+    },
+    "clips/static/m_idle_breathe_01.f3clip": {
+      "sha256": "90245ca7295d68f537220d5be14c70e3a0a8069aa09adea56fd7a123e6c190ab",
+      "bytes": 34109
+    },
+    "clips/static/m_idle_breathe_02.f3clip": {
+      "sha256": "5e3b14626d0c1f22b686e1419bb3422994c5358ccf6bcb8b5397df237f4eff04",
+      "bytes": 115729
+    },
+    "clips/static/m_idle_breathe_03.f3clip": {
+      "sha256": "38e217a6450346d4f94e47715936f3c5e5d907f0b82e85b05d7b1ea1e886053c",
+      "bytes": 190501
+    },
+    "clips/static/m_idle_cough_01.f3clip": {
+      "sha256": "a8ece2cc90239efe82e109488abb2b0656d6a8911690aa962314ee98a4eb729f",
+      "bytes": 46495
+    },
+    "clips/static/m_idle_cough_02.f3clip": {
+      "sha256": "e90191176501f0aa66501a3aa2127a86caa6e380facaaddf2712cdab2fe4232a",
+      "bytes": 60999
+    },
+    "clips/static/m_idle_drunk_01.f3clip": {
+      "sha256": "9bb8c1c192ded5b3604cb950a012ef47704d3677ea401e6baca88945e80b32aa",
+      "bytes": 530505
+    },
+    "clips/static/m_idle_drunk_02.f3clip": {
+      "sha256": "83b1aa5759a96e2bcce36f07bad78be32c7c6509470c38605651f01d0f9059ba",
+      "bytes": 580353
+    },
+    "clips/static/m_idle_dust_01.f3clip": {
+      "sha256": "a4569f3e8257b46b455ce4320a70dc7b04c67c008a3d520b108f7f9afdb88f9b",
+      "bytes": 70584
+    },
+    "clips/static/m_idle_dust_02.f3clip": {
+      "sha256": "f0153f737cc128325e9dcbd2ca958fdf1824e7aa1c694d0f2081a1385f602d3f",
+      "bytes": 71606
+    },
+    "clips/static/m_idle_look_around_01.f3clip": {
+      "sha256": "a913b8265f2b1cd447710cc14cf450107094da4b9e4a069e8f213cdecf75afa6",
+      "bytes": 56771
+    },
+    "clips/static/m_idle_look_around_02.f3clip": {
+      "sha256": "426617eca67ca83d24a07b51427093187a0982cb28d6687f76f13a0f1a7a6c1a",
+      "bytes": 49589
+    },
+    "clips/static/m_idle_look_around_03.f3clip": {
+      "sha256": "8c27c0c89ca74adaf644f21022826205d0002ba7e144017a05dcc514231e2516",
+      "bytes": 102485
+    },
+    "clips/static/m_idle_nervous_01.f3clip": {
+      "sha256": "d0c2d3ba7b14628cd6f27adfc813fae525a9bff2cd5321bef08fc9655ea33a9c",
+      "bytes": 371317
+    },
+    "clips/static/m_idle_nervous_02.f3clip": {
+      "sha256": "8d7fe5a84377870e8916443c479518ce6e2998657c4746fafbedccec29e4b04b",
+      "bytes": 610897
+    },
+    "clips/static/m_idle_nervous_03.f3clip": {
+      "sha256": "0e37b9d8b06e1be1a1688bcd35da7a37d452c26856f1c00f3569a2e97173146d",
+      "bytes": 168545
+    },
+    "clips/static/m_idle_neutral_01.f3clip": {
+      "sha256": "89c147f174e92cfb5d26debf58524d6113a68cf44823418d19c14872ab98adbc",
+      "bytes": 136429
+    },
+    "clips/static/m_idle_neutral_02.f3clip": {
+      "sha256": "9a5e747c9823a369952c1ddd9e9d3295e59cead2b6ceddea2d8bb0f6cdbebb60",
+      "bytes": 177109
+    },
+    "clips/static/m_idle_neutral_03.f3clip": {
+      "sha256": "a679299a316d81000848a794dab5b273e9cdde54d4dee9340db941d68558dc00",
+      "bytes": 382129
+    },
+    "clips/static/m_idle_neutral_04.f3clip": {
+      "sha256": "9022938adb0795df32b97c7f2efa580b944bdc120fbd73afc99525b1d6fd7286",
+      "bytes": 423709
+    },
+    "clips/static/m_idle_neutral_05.f3clip": {
+      "sha256": "afc3f046e6589eff077a0556caf43aba252f93421fbcb64b1dc6be160d151e3e",
+      "bytes": 401985
+    },
+    "clips/static/m_idle_neutral_06.f3clip": {
+      "sha256": "76debe5ee2c4a860bdc6bdc78788de483f756b3c1d262a7e4c76bf5c29ba6dd8",
+      "bytes": 381323
+    },
+    "clips/static/m_idle_neutral_07.f3clip": {
+      "sha256": "a89db429de1dd733c5de33918bbc45c346f553b28453213e976a29de3c29cb6c",
+      "bytes": 353601
+    },
+    "clips/static/m_idle_neutral_08.f3clip": {
+      "sha256": "0f3575260bd7acecf003ddae203d6634cbc4863af18d46c21016371e8d359825",
+      "bytes": 603233
+    },
+    "clips/static/m_idle_neutral_09.f3clip": {
+      "sha256": "f5ec803467bb87c24019be36f6a45a7d1177fba8eee1e4f73f048c3b34ea6b8c",
+      "bytes": 210765
+    },
+    "clips/static/m_idle_roll_head_01.f3clip": {
+      "sha256": "c8c8d78dcb974cd282ada6cc0a064d073adce0a9b532356d0c0f6b9d42cde349",
+      "bytes": 89691
+    },
+    "clips/static/m_idle_scratch_head_01.f3clip": {
+      "sha256": "427076d20c5abab99b1f8feb03d1e2ec90c260b62707852fa7dba2e86160e4fc",
+      "bytes": 53400
+    },
+    "clips/static/m_idle_scratch_head_02.f3clip": {
+      "sha256": "39f3d1edf7cbf9e00f9068a5b1af797f13f00a7b7454c8e573a24595ccd65e5a",
+      "bytes": 53702
+    },
+    "clips/static/m_idle_shake_arms_01.f3clip": {
+      "sha256": "1b9e3d44a263f908b4a3038f13fd7fbe76a392bdd92ea301c76adbca2cd0401a",
+      "bytes": 47096
+    },
+    "clips/static/m_idle_shake_leg_01.f3clip": {
+      "sha256": "d3e27e9d92062833b7600b0c3b83b3fdb9b8cc8096059314ce13d25919ce18f9",
+      "bytes": 41211
+    },
+    "clips/static/m_idle_stretch_arms_01.f3clip": {
+      "sha256": "b3db2d7f8f061784e78d56c8dc755034f3e39d0d4a2d81ceb2c5157f64d73d73",
+      "bytes": 83034
+    },
+    "clips/static/m_idle_touch_face_01.f3clip": {
+      "sha256": "530814caeb09faf00d2407fc3e32dc0a9e5ede715dfc62638785ac558d450f2e",
+      "bytes": 75112
+    },
+    "clips/static/m_idle_touch_face_02.f3clip": {
+      "sha256": "b0c7bed58699f6c808f3be267b715a96951a0e41a3c02b5ce6f1e61e06c89fea",
+      "bytes": 116906
+    },
+    "clips/static/m_idle_touch_hair_01.f3clip": {
+      "sha256": "6c3184d67890d03b6c47a04ecde7ba1602d50ee01a5104d930fdcf4654318eaa",
+      "bytes": 64560
+    },
+    "clips/static/m_idle_waiting_01.f3clip": {
+      "sha256": "93497d98c10a151b9a816e81f0c18a3a35b3a94fc7601d95eab6ed010b4551e2",
+      "bytes": 562585
+    },
+    "clips/static/m_idle_waiting_02.f3clip": {
+      "sha256": "8d378e8a7af106ca12bc43eb4c876ad3546b9a3843d1ef8bdac8e917ba9ae646",
+      "bytes": 403553
+    },
+    "clips/static/m_idle_yawn_01.f3clip": {
+      "sha256": "24f0025440d6d516b504bc6594a8efa4f48e95572b30d706ec197aa55397db66",
+      "bytes": 97294
+    },
+    "clips/static/m_invite_sit.f3clip": {
+      "sha256": "091b6eda764c478f73f1e7debc1184f72182e2f89ae54e8b46bc0b6bd1ff497f",
+      "bytes": 55700
+    },
+    "clips/static/m_knock_door.f3clip": {
+      "sha256": "aa0328384f2b1506afbbc95b177b308fa5938298030ca96f27b1b6c09bb3963d",
+      "bytes": 97788
+    },
+    "clips/static/m_listen_door.f3clip": {
+      "sha256": "962ef285a2934059f6e3c3876bf76add55e5b8417e862f26dd9fa8235171c5bc",
+      "bytes": 98657
+    },
+    "clips/static/m_moderate_01.f3clip": {
+      "sha256": "75b1a54a364b75747a08069d5ca79886fd74642ac728bff8482b55a728162b00",
+      "bytes": 437841
+    },
+    "clips/static/m_moderate_02.f3clip": {
+      "sha256": "83de708876ab2a51b1381ca145fac00239a03a63954f567185553905e78a2230",
+      "bytes": 268149
+    },
+    "clips/static/m_newspaper_arm_idle.f3clip": {
+      "sha256": "beb7fe68b070b3a4118e025d9999855edfd2160ec4e347c96f3607af161cfd2e",
+      "bytes": 416816
+    },
+    "clips/static/m_newspaper_hand_idle.f3clip": {
+      "sha256": "e9e3a51274664d5dc8495ba46c2d07fb9954d4a7ad37a5908bbe24ad44417fb2",
+      "bytes": 360209
+    },
+    "clips/static/m_sit_chair_breathe_01.f3clip": {
+      "sha256": "a32e5b4675a2e1a2a7810da9297b60c093732c8bb622c96c4762b25edba59cc3",
+      "bytes": 116071
+    },
+    "clips/static/m_sit_chair_gestic_shrug_01.f3clip": {
+      "sha256": "bfc614113744ceb15b3735cadf45e30f97f76b250e062dc1e626e0cf8a1d3acb",
+      "bytes": 31117
+    },
+    "clips/static/m_sit_chair_gestic_shrug_02.f3clip": {
+      "sha256": "b28307b2c0d6c2d1947eaa5a83d6a482f7324f6c3b18cff2529a3ebf6a03640a",
+      "bytes": 38976
+    },
+    "clips/static/m_sit_chair_gestic_thoughtful.f3clip": {
+      "sha256": "3c97e4819f805715f4411512ca328dcfafc6be4ed25e508aa7a6d52eeb735b62",
+      "bytes": 195305
+    },
+    "clips/static/m_sit_chair_idle_cough.f3clip": {
+      "sha256": "a8607f870af2db20de10975a650321234640ee3f890471fe3f307c1d6ed21b95",
+      "bytes": 58395
+    },
+    "clips/static/m_sit_chair_idle_dust.f3clip": {
+      "sha256": "de395ed18759c764e4a7f2c3baa009712f0f5e48c121a7720890b51c04097707",
+      "bytes": 107173
+    },
+    "clips/static/m_sit_chair_idle_look_around.f3clip": {
+      "sha256": "9975e9c13f45047ba5fe55ba90d783b10df9bf141b88b7b9a4a69d580244bf96",
+      "bytes": 99369
+    },
+    "clips/static/m_sit_chair_idle_nervous_01.f3clip": {
+      "sha256": "50bcb5689a6b5d3ffffdf582b244607681925dee539f642b3239650fdfc8a5b0",
+      "bytes": 532499
+    },
+    "clips/static/m_sit_chair_idle_neutral_01.f3clip": {
+      "sha256": "e7a6d44c87b88789db9ac1949cc88cb8816d439edf8c4347869ca2cbc4c65fe2",
+      "bytes": 420043
+    },
+    "clips/static/m_sit_chair_idle_neutral_02.f3clip": {
+      "sha256": "271c12abd915411aff75c6a34b7f1978034dc71755be1a6a20bb06e2cdb4c4f1",
+      "bytes": 456523
+    },
+    "clips/static/m_sit_chair_idle_relaxed_01.f3clip": {
+      "sha256": "11f21c98908bd5f818924fe24f195601430ce40d08f23937214d6ea478d9554d",
+      "bytes": 436667
+    },
+    "clips/static/m_sit_chair_idle_roll_head.f3clip": {
+      "sha256": "648bda3ce51bf810f72ff9aada1860e5ab9f129ec4c106a4034e872381619f52",
+      "bytes": 97133
+    },
+    "clips/static/m_sit_chair_idle_scratch_head.f3clip": {
+      "sha256": "91179aeb252408905ad84e4f2265cc02376286bd9984ab57bfd34702fa6c25aa",
+      "bytes": 73658
+    },
+    "clips/static/m_sit_chair_idle_touch_face.f3clip": {
+      "sha256": "4a22eb91c1381787d04e6a2ff586943f199790b727de653e8bfc98c28f4730f7",
+      "bytes": 81936
+    },
+    "clips/static/m_sit_chair_idle_touch_hair.f3clip": {
+      "sha256": "6d1e28c2d73444eab7387c719d145d2f75ef9396d38d192751970b87b62cc51d",
+      "bytes": 86080
+    },
+    "clips/static/m_sit_chair_idle_waiting_01.f3clip": {
+      "sha256": "2e0afa19d63561cf75ae5c871b8a832105ffbdb1f041b53109f33fd262b71c77",
+      "bytes": 592459
+    },
+    "clips/static/m_sit_chair_idle_waiting_02.f3clip": {
+      "sha256": "f61ee078b161c404924d127db353401f507571e2c78a077da20c5fa51cbbd13a",
+      "bytes": 568533
+    },
+    "clips/static/m_sit_chair_idle_yawn.f3clip": {
+      "sha256": "a1d57874407693d985654451cfdd28002ac373f655f2d0b96e533aaa9a8f2af3",
+      "bytes": 91206
+    },
+    "clips/static/m_sit_table_breathe_01.f3clip": {
+      "sha256": "afc8ab4017d1f927fa71dd80224287d4d3669dd14ed25ece1c1123af55307101",
+      "bytes": 102400
+    },
+    "clips/static/m_sit_table_gestic_shrug_01.f3clip": {
+      "sha256": "7521b332b2614fcbf72212cd640bc6cf6e228672e64e29977a65de2ab745d617",
+      "bytes": 32512
+    },
+    "clips/static/m_sit_table_gestic_shrug_02.f3clip": {
+      "sha256": "a40c944f5b47558cfc782454757b6038f18357a8f0cffe0371bfd829e4ab83e2",
+      "bytes": 50613
+    },
+    "clips/static/m_sit_table_gestic_thoughtful.f3clip": {
+      "sha256": "da3e3487b2452b7b2e825c60afc7f47edb4a050f3012920d8cdf6354c23e5b8d",
+      "bytes": 196173
+    },
+    "clips/static/m_sit_table_idle_cough.f3clip": {
+      "sha256": "f071b7c7acf6018a9b1b6c1285b2794f5557495911345df34f19c9d95fd65f4e",
+      "bytes": 50630
+    },
+    "clips/static/m_sit_table_idle_dust.f3clip": {
+      "sha256": "0447714eda7102be716bb92e06452ff92988d31dfc280c8cd3942c1d77c64682",
+      "bytes": 113787
+    },
+    "clips/static/m_sit_table_idle_look_around.f3clip": {
+      "sha256": "f21f1b211a02960421037b505a01e6a376492df4337430f633bc2d0df7f11a64",
+      "bytes": 75964
+    },
+    "clips/static/m_sit_table_idle_nervous_01.f3clip": {
+      "sha256": "3a5f666033bd988cd2bdd6059fe36bd7766f24d80b41bb76ab24af66b8d07cf5",
+      "bytes": 407759
+    },
+    "clips/static/m_sit_table_idle_neutral_01.f3clip": {
+      "sha256": "5f1f3c39433f2f187df68b140b2c883688f0f5cf5b6c19288428b359624e74df",
+      "bytes": 514119
+    },
+    "clips/static/m_sit_table_idle_neutral_02.f3clip": {
+      "sha256": "04c734b59bc9d07f5393131556b9076237029e0b30dc2c10e282a785a47d63c3",
+      "bytes": 423883
+    },
+    "clips/static/m_sit_table_idle_relaxed_01.f3clip": {
+      "sha256": "8d67aaffa4d96b54c3f9498e605ada2050d3206cf66f4ef6fdac9147db507b1e",
+      "bytes": 530915
+    },
+    "clips/static/m_sit_table_idle_roll_head.f3clip": {
+      "sha256": "afa28739502c3f611d47c95d23a88135f659268b81ae61fafb0389b625df4bd6",
+      "bytes": 67574
+    },
+    "clips/static/m_sit_table_idle_scratch_head.f3clip": {
+      "sha256": "b42870d596af27d3a0964d905048345d2e5010815e8836b83f020808afef1607",
+      "bytes": 118437
+    },
+    "clips/static/m_sit_table_idle_touch_face.f3clip": {
+      "sha256": "6736fb5adf79a185631ab704dfd2e59e9989a40e89501dcf960f2d1e3dab9ba1",
+      "bytes": 91953
+    },
+    "clips/static/m_sit_table_idle_touch_hair.f3clip": {
+      "sha256": "dd1d09c3ac25c6f121b92b4c267bba3f6d3717ed63683d5fdf796358d7a83fac",
+      "bytes": 105571
+    },
+    "clips/static/m_sit_table_idle_waiting_01.f3clip": {
+      "sha256": "a3265e32e093fa0e59f5fae52bb38cd2b4f808e46c83d6cb258050fbb0d1004f",
+      "bytes": 385623
+    },
+    "clips/static/m_sit_table_idle_yawn.f3clip": {
+      "sha256": "5c43f81292702dd5e5c70228a35d00f2d4c7414d409faa7c6356cef708cf36c3",
+      "bytes": 82629
+    },
+    "clips/static/m_take_picture.f3clip": {
+      "sha256": "f9239732ddac98fb485fc11276e599fd0445a44dc0ee70e751ec354c7884e849",
+      "bytes": 95958
+    },
+    "clips/static/m_trolley_idle.f3clip": {
+      "sha256": "57b4ae53259353e959fb66532f0be935a5dc04c3a83d1219b6d60b9e0fc8d945",
+      "bytes": 329438
+    },
+    "clips/static/m_try_door_inwards.f3clip": {
+      "sha256": "52047daccc50d0cc2af2eedb647a31b0602d979f103b97a93d005ec4b46810ed",
+      "bytes": 80178
+    },
+    "clips/static/m_try_door_outwards.f3clip": {
+      "sha256": "19d73bf7bf0248f15267cea2f6e1b5ce63537e23d6ee4e63f9bed270ae253c8e",
+      "bytes": 80179
+    },
+    "clips/static/m_umbrella_idle_01.f3clip": {
+      "sha256": "29ec663c6104c14a7379d0733748fd9127bc2b508ceb3f386a7ff77022afed27",
+      "bytes": 481922
+    },
+    "clips/static/m_umbrella_idle_02.f3clip": {
+      "sha256": "60c1d8f606e49dc8d1f45301124d718f14b3a783dc4144e2b33c95fd699de8da",
+      "bytes": 360206
+    },
+    "clips/static/m_wave_01.f3clip": {
+      "sha256": "b4306f9231aced24a82f105ca2e2d5eb3653486225e27efbfc3a8246a4fedb6c",
+      "bytes": 36251
+    },
+    "clips/static/m_wave_02.f3clip": {
+      "sha256": "bbbde02c27a602f9c294a2368054d64e3f78535f86dcee69a4de5e84993819ac",
+      "bytes": 76725
+    },
+    "clips/static/m_work_mid.f3clip": {
+      "sha256": "b2a65555aa1cdbc541d60ad6a14aa2d10becc2a2ac5ba36c47575e33d1b6c272",
+      "bytes": 146674
+    },
+    "clips/static/m_work_table.f3clip": {
+      "sha256": "0050d1511780d33445222c364c5e9a7b3fd4dcbda213b86890630646dd4c0623",
+      "bytes": 140562
+    },
+    "clips/xy/f_run_extremefemale.f3clip": {
+      "sha256": "dc0350a47f3ab7c272773fe4f70535bdfbae6a7841a7a9cf5137a8c833565550",
+      "bytes": 12643
+    },
+    "clips/xy/f_run_fast_01.f3clip": {
+      "sha256": "76646e5c08ed5c3f4dfcf1544042af8851797760093d6ce8f338c22be97cd2f2",
+      "bytes": 11497
+    },
+    "clips/xy/f_run_funny_01.f3clip": {
+      "sha256": "ad26c544b325e24e1ba709ff6ac2dad9d626e486d0fbf1e5294991e438274c9b",
+      "bytes": 10364
+    },
+    "clips/xy/f_run_funny_02.f3clip": {
+      "sha256": "8e26b55929b470a16e132d4bfaecb6de7ff7f94b9a99daea9fd21367538c8fb1",
+      "bytes": 9798
+    },
+    "clips/xy/f_run_injured.f3clip": {
+      "sha256": "3a07211ec066c4dc5796722b69392b9cfbdbc2ce6267b778fce7183f2e11b531",
+      "bytes": 11324
+    },
+    "clips/xy/f_run_neutral.f3clip": {
+      "sha256": "3078d367eba92afb49b653d7db255f8761e4a44b231c0a1e8503af7094edddde",
+      "bytes": 11689
+    },
+    "clips/xy/f_run_neutral_01.f3clip": {
+      "sha256": "af649e6bdccaaabde69537421bba6baabca32208a0139ce95708603677ccabea",
+      "bytes": 13162
+    },
+    "clips/xy/f_run_neutral_02.f3clip": {
+      "sha256": "7801d064c9ed4972b1eed943ef222d9e5a2f6cb4811e577a0878e5f67a622db9",
+      "bytes": 11842
+    },
+    "clips/xy/f_run_slow_01.f3clip": {
+      "sha256": "98e4b25c9d7f3a2159178b7048d738ea90e132e58c3644c077530c3fec1c3e04",
+      "bytes": 13189
+    },
+    "clips/xy/f_run_slow_02.f3clip": {
+      "sha256": "807d35d2b884831535e6e01faa6d2e68f5f85959a361fe92c9a24f991ee674c8",
+      "bytes": 10925
+    },
+    "clips/xy/f_run_start.f3clip": {
+      "sha256": "38c21aa942cb7d7e5f3fe85ac841a1a25d0d241fdacc2553e950ce3bad2b35d6",
+      "bytes": 16667
+    },
+    "clips/xy/f_run_stop.f3clip": {
+      "sha256": "01d2f39574317a6fbe4f47e6625ab57f9bb1a5d74a1370acd986041313f29e9d",
+      "bytes": 23686
+    },
+    "clips/xy/f_run_to_walk.f3clip": {
+      "sha256": "4b66a788c4c0aa74f20d4d11548f63f9e1eaac4c516fd9a9f2c1892951bc7f11",
+      "bytes": 24859
+    },
+    "clips/xy/f_walk_bruised.f3clip": {
+      "sha256": "594a659052ddfcc554a90b4af45c69d76232aadd40a2c8d9c8614ea08cb786e5",
+      "bytes": 15286
+    },
+    "clips/xy/f_walk_cool_01.f3clip": {
+      "sha256": "5896c94ed9c6ad9c2973a9844f1e68cab34f363f3054d307a0b1c3620d9d6734",
+      "bytes": 14958
+    },
+    "clips/xy/f_walk_cool_02.f3clip": {
+      "sha256": "0745a91e8700cb7b251fef12789007adfcb1fd6a362eee7a93f6034732683879",
+      "bytes": 17326
+    },
+    "clips/xy/f_walk_drunk.f3clip": {
+      "sha256": "4f38d26832feefb06c3941875f7feca2af9b67cad5c83fc011f460604eeeaa09",
+      "bytes": 14952
+    },
+    "clips/xy/f_walk_extremefemale.f3clip": {
+      "sha256": "9dac11cd085a3e4ec4f502ecdfedbbeabfed7a7feecc3be14247a41f2f3f2a8c",
+      "bytes": 15504
+    },
+    "clips/xy/f_walk_fast_01.f3clip": {
+      "sha256": "701c91060e1383066074ae2b3b8e7d7556654da87f9515c9d5c5c9ebd3e12372",
+      "bytes": 13086
+    },
+    "clips/xy/f_walk_fast_02.f3clip": {
+      "sha256": "24e40642037049fb8cde8b8e5212356b463a93a36318f688fd27f6d41d8ca7a0",
+      "bytes": 11382
+    },
+    "clips/xy/f_walk_fast_03.f3clip": {
+      "sha256": "a42c396856b209a37b4ed188e89fc3efacf6b9d52958da729de73ff328275ddd",
+      "bytes": 14142
+    },
+    "clips/xy/f_walk_funny_01.f3clip": {
+      "sha256": "d60e531d785fc3ffd8de346bcb64b30e291aac364761d0470b2bd000a0bcc1f7",
+      "bytes": 13931
+    },
+    "clips/xy/f_walk_funny_02.f3clip": {
+      "sha256": "4501fe134ffc701eea185450d261b732e5bcb029e9695e7b194b6cc3a3412c9d",
+      "bytes": 11255
+    },
+    "clips/xy/f_walk_injured.f3clip": {
+      "sha256": "70bf7fed4cdfaf42e14535e7a7d274f3a5bb555a45a22da10eab40a73c02c94d",
+      "bytes": 13950
+    },
+    "clips/xy/f_walk_neutral.f3clip": {
+      "sha256": "038e174a6e420e28adf683eb8bd0ea68f4869e0cf117ec8863b7a3e92830d7d8",
+      "bytes": 17478
+    },
+    "clips/xy/f_walk_neutral_01.f3clip": {
+      "sha256": "5ae5a0d535143d19f839b7e0565afaf934c83e412a45e0e0926c86a554cc5956",
+      "bytes": 13849
+    },
+    "clips/xy/f_walk_neutral_02.f3clip": {
+      "sha256": "2983fc90e6cfbc5589e3c1e52499d108bb2832e22a2d89793258537135160a23",
+      "bytes": 14627
+    },
+    "clips/xy/f_walk_neutral_03.f3clip": {
+      "sha256": "c412d18a34baf2b2aa5065172b7f8ed7bd2657451a9d386d3a341d464424788c",
+      "bytes": 14675
+    },
+    "clips/xy/f_walk_neutral_04.f3clip": {
+      "sha256": "34c4bf939262d622e0603dac5248b4f39d0c208ad3a60b50e3ac2ab744a9cdc3",
+      "bytes": 17481
+    },
+    "clips/xy/f_walk_self-assured.f3clip": {
+      "sha256": "2ec080355d5532de0dde85151449fc8e483c517fa718a08de4b39b4dc740d473",
+      "bytes": 14315
+    },
+    "clips/xy/f_walk_slow_01.f3clip": {
+      "sha256": "3b4d77ad5f5817f1152354ca4f4243e4dec2793a903448ea4ede2003f2a7f12f",
+      "bytes": 16006
+    },
+    "clips/xy/f_walk_slow_02.f3clip": {
+      "sha256": "7d2d43d5bf322e57c88c3ea5b112c3c5d4f3a25c049e205a26488e4d88880604",
+      "bytes": 14672
+    },
+    "clips/xy/f_walk_start.f3clip": {
+      "sha256": "205aceb895fb89c7a76d8f0dd7ffdb38e4598f9f1d270ee66e2d7fa7df5dfdff",
+      "bytes": 14404
+    },
+    "clips/xy/f_walk_stop.f3clip": {
+      "sha256": "e621a00ae058fdc792c5c02bfa96df06d223033eefa83abb903155f3e34972f0",
+      "bytes": 23553
+    },
+    "clips/xy/f_walk_stroll_01.f3clip": {
+      "sha256": "ceca516910383a33b784531a887afb1c7a43a5edc077a6de4fc1c853310ddfb6",
+      "bytes": 15500
+    },
+    "clips/xy/f_walk_stroll_02.f3clip": {
+      "sha256": "19a79dec14fed692a40f2c84ce13daac6c5a0d54b313f6d50d10e62f79ba95f2",
+      "bytes": 20866
+    },
+    "clips/xy/f_walk_to_run.f3clip": {
+      "sha256": "0fb62c2f996be59b5073630653cb45056c6aa01ab24c407add217f70e59457ab",
+      "bytes": 27199
+    },
+    "clips/xy/m_cheer_02.f3clip": {
+      "sha256": "53c8fc48bfc2407a0d7caaee829961ce7075db639c351d0cb630ef7f7804b1b8",
+      "bytes": 275478
+    },
+    "clips/xy/m_crouch_in.f3clip": {
+      "sha256": "da931af4bd120201ec23e767a0b9e168620379b5230ac4cc98332299ea90aba6",
+      "bytes": 40637
+    },
+    "clips/xy/m_crouch_out.f3clip": {
+      "sha256": "21f480f888455940e54176ab1978ed854d5d0ce1c10fbe6e8291d99b215063db",
+      "bytes": 58522
+    },
+    "clips/xy/m_run_fast_01.f3clip": {
+      "sha256": "254b8c913644a70c5a8e7dc755fae8017a50ac45db2a525bac218fe3e612b806",
+      "bytes": 11209
+    },
+    "clips/xy/m_run_fast_02.f3clip": {
+      "sha256": "f74353260bb93d746175e15fd76edc777523d3a4aab88447851d71c9a92089c7",
+      "bytes": 8893
+    },
+    "clips/xy/m_run_funny_02.f3clip": {
+      "sha256": "7f143f7b04eb63f0129ff4069547c11a5a77de2f9f3fa6abbe392db863c43260",
+      "bytes": 12096
+    },
+    "clips/xy/m_run_injured.f3clip": {
+      "sha256": "ebba5a761a27e77603c1dcf7101a08d4c3e1dfacfca4ab8a492c61418fb804b2",
+      "bytes": 9165
+    },
+    "clips/xy/m_run_neutral.f3clip": {
+      "sha256": "a0ba4fcc85ffe71d7e8870ca3d7d1701ae9f0df85409a8a8bdd7344a1ed9e3d4",
+      "bytes": 11779
+    },
+    "clips/xy/m_run_neutral_01.f3clip": {
+      "sha256": "3356336227b11c9bc0cc154c5a56f574367ec26610ccea8f56a979f4b13d90a1",
+      "bytes": 12016
+    },
+    "clips/xy/m_run_neutral_02.f3clip": {
+      "sha256": "1d9c62dd75b75758ff950410e7de8be71906fb86728847eebd91437bc7036b0e",
+      "bytes": 11782
+    },
+    "clips/xy/m_run_slow_01.f3clip": {
+      "sha256": "ebf82a51462d84991076c5f70075d68c79aa3ffa4f39d3199747be5a425c0997",
+      "bytes": 12097
+    },
+    "clips/xy/m_run_slow_02.f3clip": {
+      "sha256": "5794ba4b874e1d3bb6e565c120f3a69ed37460d66093765340211e6a4be25c0d",
+      "bytes": 11069
+    },
+    "clips/xy/m_run_start.f3clip": {
+      "sha256": "925476a53437bf34227010f6bab1e2040e9ba80a64ef322e65ae998800eb0088",
+      "bytes": 11597
+    },
+    "clips/xy/m_run_stop.f3clip": {
+      "sha256": "81819f8b385bd10411cc70aa7c3ea69e5c65b4a14c9c4c1a75606f38faf90c76",
+      "bytes": 19006
+    },
+    "clips/xy/m_run_to_walk.f3clip": {
+      "sha256": "c80486b2c8858383a1b1b8f70eb19808a2a5facd63a2a2dcdf83d08875323556",
+      "bytes": 13549
+    },
+    "clips/xy/m_walk_bruised.f3clip": {
+      "sha256": "88afa0a8e8042453728ecb8c0c12e6de65fda15db4d0491ea15ffea630318a11",
+      "bytes": 27414
+    },
+    "clips/xy/m_walk_cool_01.f3clip": {
+      "sha256": "59fe2be42fb8b8015561e645ff2fc3c370e1d1973b581d76aaafb033a1934768",
+      "bytes": 13962
+    },
+    "clips/xy/m_walk_cool_02.f3clip": {
+      "sha256": "0bdaccae6b18c457039e068d0c58d027cd9f8f17acebf90612cc24582dc36692",
+      "bytes": 12726
+    },
+    "clips/xy/m_walk_drunk.f3clip": {
+      "sha256": "bf9cda9c8c00197ad3045401a3614262b941c9e4fe978519534d0dbff1541dd9",
+      "bytes": 29806
+    },
+    "clips/xy/m_walk_fast_01.f3clip": {
+      "sha256": "928ca9110c78109395d0b4b0d91a704d63bab7fe79002370b9b02c19514ffdfa",
+      "bytes": 12405
+    },
+    "clips/xy/m_walk_fast_02.f3clip": {
+      "sha256": "acc48cc8315a9ddc4f04fe643fe9e7855563b1c6b0df68af69c6962c95990505",
+      "bytes": 11124
+    },
+    "clips/xy/m_walk_funny_01.f3clip": {
+      "sha256": "b85fe1cdd9d1358c1641e77d7b586f9e0085dd0dadf282f52f2022824d1f0f8a",
+      "bytes": 14719
+    },
+    "clips/xy/m_walk_funny_02.f3clip": {
+      "sha256": "cb284eeb719dd822480be7c65a440bf9b8cddbab8da38025531f435f26fe11a1",
+      "bytes": 12125
+    },
+    "clips/xy/m_walk_neutral.f3clip": {
+      "sha256": "51e93993872bee8626bf4c8efd0da78da7e9eedc3cebb1a830a39e1a9fc550bb",
+      "bytes": 16245
+    },
+    "clips/xy/m_walk_neutral_01.f3clip": {
+      "sha256": "4685047526242399ffdb1d8cfce658f8cf748bd1a074de2678b13e52e6bb73f6",
+      "bytes": 13665
+    },
+    "clips/xy/m_walk_neutral_02.f3clip": {
+      "sha256": "b05b921cbf197daa13bab483660e160380cfbceb4ea30956e4932cdc06320762",
+      "bytes": 12193
+    },
+    "clips/xy/m_walk_neutral_03.f3clip": {
+      "sha256": "59f28963c527dad637df775321470a61d23785316f3ae2690711d21da7fb78ef",
+      "bytes": 16248
+    },
+    "clips/xy/m_walk_slow_01.f3clip": {
+      "sha256": "3a66f8300c171a2be5d5274491625cce06bef088cca7e88a5d40b729f198778e",
+      "bytes": 16038
+    },
+    "clips/xy/m_walk_slow_02.f3clip": {
+      "sha256": "b216106c926caed2be389faa70340522677eba120778d420e273a5fcc1af5a66",
+      "bytes": 14190
+    },
+    "clips/xy/m_walk_start.f3clip": {
+      "sha256": "15580e9e971f70a236c31d73505b55f97b81f84d9d02a381829f754378d7ea88",
+      "bytes": 11812
+    },
+    "clips/xy/m_walk_stop.f3clip": {
+      "sha256": "5e220934b9a169a82d4e77c02d97394e9c05acab6200b689839cf5cf9f0f39b1",
+      "bytes": 19995
+    },
+    "clips/xy/m_walk_stroll_01.f3clip": {
+      "sha256": "2d83249a6051b24c56ab033c51924c88c8bb49c1aba2388c567381d6e4f67730",
+      "bytes": 18574
+    },
+    "clips/xy/m_walk_stroll_02.f3clip": {
+      "sha256": "064d44ce81f2b8e0690fab990dfca077b0258139661b0eea03757cf7c3183d23",
+      "bytes": 18712
+    },
+    "clips/xy/m_walk_to_run.f3clip": {
+      "sha256": "a27e71cd293d81700d17288de68b4c4acc88a93dd19f8469237961b82e4530a6",
+      "bytes": 14909
+    },
+    "clips/xyz/f_cell_phone_talk_01.f3clip": {
+      "sha256": "a1d7deeda36db2814c11926176e02e8aabaa9fd595c6782f54a5104569c93c28",
+      "bytes": 485846
+    },
+    "clips/xyz/f_cell_phone_talk_02.f3clip": {
+      "sha256": "5da5c9330bfc30b8869c569dbd43f823e93c9a553dfa8a31d0e79f85ade510d7",
+      "bytes": 412900
+    },
+    "clips/xyz/f_gestic_presentation_left_02.f3clip": {
+      "sha256": "810327307552fa379a16f3df39d7b4ceba9b03fefc69a420514c2e96df17f98b",
+      "bytes": 455549
+    },
+    "clips/xyz/f_gestic_presentation_right_02.f3clip": {
+      "sha256": "d78ecd7bbf6e9970dc5f9be0929ab08bb559b739e3b32b8dffbd74046e52ba6f",
+      "bytes": 344982
+    },
+    "clips/xyz/f_gestic_talk_angry_02.f3clip": {
+      "sha256": "bc0fba6e53260e31b808480caac5f290e2d8d8afbab5d5afe3364f653a8625f7",
+      "bytes": 418446
+    },
+    "clips/xyz/f_gestic_talk_neutral_04.f3clip": {
+      "sha256": "c40e7b196f37aa07dc55ab4266889e42b72f03a2e1cb29a059e52873014eef63",
+      "bytes": 398648
+    },
+    "clips/xyz/f_gestic_talk_neutral_05.f3clip": {
+      "sha256": "3dddf7d364f5b2a128611d71d4b8023fe1fe3d0292b0f26d351b0c4c4f0b52df",
+      "bytes": 391124
+    },
+    "clips/xyz/f_idle_angry_02.f3clip": {
+      "sha256": "63f5246f61bcb9a420b7c12ea69de708de6910680ed32b7d448dce82f54774b1",
+      "bytes": 473487
+    },
+    "clips/xyz/f_idle_waiting_02.f3clip": {
+      "sha256": "e1fe3f87ccb920d0ee70d76dc3b44efcb7b22983b30136134aa778c31c0ea090",
+      "bytes": 619609
+    },
+    "clips/xyz/f_sit_down_chair_01.f3clip": {
+      "sha256": "f46ccf227d32e5059f785f13caaca5620f0bd71114d4373188cb8201c46bf206",
+      "bytes": 64267
+    },
+    "clips/xyz/f_sit_down_chair_02.f3clip": {
+      "sha256": "71c6beb2972ce76a39cfd862aa02947d35eada78da548fce307f3be8aeb4fa9a",
+      "bytes": 54067
+    },
+    "clips/xyz/f_sit_down_chair_left.f3clip": {
+      "sha256": "d387d291221f34fdd984ee8ec0742c369a2373ede3584f076005b57905bdd6b6",
+      "bytes": 54511
+    },
+    "clips/xyz/f_sit_down_chair_right.f3clip": {
+      "sha256": "55b796540a82c40e7b415b15d25af81a50b228503ecaaae35b66e7637876b1d6",
+      "bytes": 50998
+    },
+    "clips/xyz/f_sit_down_table_left.f3clip": {
+      "sha256": "1fa6146728b3bb0530a56584e328f6e09c96417ab35e7417cf79f7ce2060daed",
+      "bytes": 64159
+    },
+    "clips/xyz/f_sit_down_table_right.f3clip": {
+      "sha256": "fbe5180cf4ddb434d25fa39c68a82da3c4542116f290b4a51268ed140931c48d",
+      "bytes": 75286
+    },
+    "clips/xyz/f_sit_stand_up_chair_01.f3clip": {
+      "sha256": "e8eb0929be150e5bf7b7a7d821a4393bdca8605390b2856e6bf6d12624cadde1",
+      "bytes": 43831
+    },
+    "clips/xyz/f_sit_stand_up_chair_left.f3clip": {
+      "sha256": "ba5c855b8b89e48e1a70a96b24b25a2e60fa8e00d4c530ccac2715f939d18874",
+      "bytes": 58801
+    },
+    "clips/xyz/f_sit_stand_up_chair_right.f3clip": {
+      "sha256": "3773487bcd1202ae44ece492fb40786126548669a216cb46f2d7925e577d852e",
+      "bytes": 48770
+    },
+    "clips/xyz/f_sit_stand_up_table_left.f3clip": {
+      "sha256": "ecab2e2db491afd802a0b7c3c1079a5c42bb2bc51c778d97e0134d2bcafe535d",
+      "bytes": 63481
+    },
+    "clips/xyz/f_sit_stand_up_table_right.f3clip": {
+      "sha256": "1924c71a3887dc07a2167438e200d380dd692f9c795016aa8b1f089135cef9bc",
+      "bytes": 53666
+    },
+    "clips/xyz/f_social_loafing_left.f3clip": {
+      "sha256": "0d6ada73547c3f66174dd851e7d827862038078374051e25ac3810219fd52061",
+      "bytes": 713465
+    },
+    "clips/xyz/f_social_loafing_right.f3clip": {
+      "sha256": "92a895eb54d3f3c4537b3df308bb0796fb19366bfa98b658451960b6a8e4c42c",
+      "bytes": 1037698
+    },
+    "clips/xyz/f_turn_left_120.f3clip": {
+      "sha256": "d6484bd31be011377965454f7438349d6ad578b3ca2ede19d77a486e65051b36",
+      "bytes": 17359
+    },
+    "clips/xyz/f_turn_left_120_to_walk.f3clip": {
+      "sha256": "7a922a21d0dd65da5a00dac634490b224d273cdb292be8ef2306bd7a824305bd",
+      "bytes": 26493
+    },
+    "clips/xyz/f_turn_left_180.f3clip": {
+      "sha256": "b813ac37ae07e774974ae5faedb80aaa633903104234c725f782bf8ba6742d82",
+      "bytes": 19647
+    },
+    "clips/xyz/f_turn_left_180_to_walk.f3clip": {
+      "sha256": "8310e91cc95bf48b16407bd9826f9d56386102636484e5fc5b3bdadf30a47950",
+      "bytes": 24089
+    },
+    "clips/xyz/f_turn_left_60.f3clip": {
+      "sha256": "0027f89befe55a2ace52e44fb70ce061e1103c86c27c7bc0b6dcd3e974f5d2a2",
+      "bytes": 13338
+    },
+    "clips/xyz/f_turn_left_60_to_walk.f3clip": {
+      "sha256": "88948b8bbbd71c16154a8c9ad917423d4305be6b3558e5f47760167bbfde83e4",
+      "bytes": 21964
+    },
+    "clips/xyz/f_turn_left_90.f3clip": {
+      "sha256": "41ae37ed1ea5dbf3d310a5b8715bfbf2258b34e5bb32d206fdd98203cfa2de7d",
+      "bytes": 22638
+    },
+    "clips/xyz/f_turn_right_120.f3clip": {
+      "sha256": "e12786a1d391fb8d31407e102d506e5011ba4996eb7d4e1b99a099cba5b4a2af",
+      "bytes": 15996
+    },
+    "clips/xyz/f_turn_right_120_to_walk.f3clip": {
+      "sha256": "5d67b55c046e814f81260c4194dc6f9dc64fd9f4d02414f5db93e4c9e0e7fb29",
+      "bytes": 15732
+    },
+    "clips/xyz/f_turn_right_180.f3clip": {
+      "sha256": "0f8da0721cc7ddad204129fb1085e9e637fdc23350248167d5167da85cf7a818",
+      "bytes": 17856
+    },
+    "clips/xyz/f_turn_right_180_to_walk.f3clip": {
+      "sha256": "91c146e9e152be743d04461fffa52f0a230f080c560feaf086fc26d56fb1410b",
+      "bytes": 18708
+    },
+    "clips/xyz/f_turn_right_60.f3clip": {
+      "sha256": "1a0c58f9d9f92e3f80ea37af14deea1788c62f83233d5998793890221b910de0",
+      "bytes": 14175
+    },
+    "clips/xyz/f_turn_right_60_to_walk.f3clip": {
+      "sha256": "50b2c4cc21d4369516e148b0fbbc21fab5e1e8201b214cb9919f4c24c06d8537",
+      "bytes": 12755
+    },
+    "clips/xyz/f_turn_right_90.f3clip": {
+      "sha256": "c6a5848d0b23151653b3f35f61d11859c70f989a2594fb6b198f11a5a2019578",
+      "bytes": 22639
+    },
+    "clips/xyz/f_waiting_walk.f3clip": {
+      "sha256": "a9a3acb4f7b6649109cf0b17daf02b49e5ca8b00b7aedd2ac3b349c5e3b8956c",
+      "bytes": 749098
+    },
+    "clips/xyz/m_cell_phone_talk_02.f3clip": {
+      "sha256": "b77dfb69df2a9d704953841e3593ffa56a21e665c2a992c92880d022f92bab01",
+      "bytes": 342412
+    },
+    "clips/xyz/m_dancing_sexy.f3clip": {
+      "sha256": "f19c3e5e1baaca4567d941b5289b3551f2fabf9581816da660f25756e3de850a",
+      "bytes": 326962
+    },
+    "clips/xyz/m_gestic_presentation_left_02.f3clip": {
+      "sha256": "8bd7f0423da14c5bbee6f1e00835dd50a825e26b442b4c5432e771cf93c489e0",
+      "bytes": 347021
+    },
+    "clips/xyz/m_gestic_presentation_right_02.f3clip": {
+      "sha256": "de0f610be8f8bd282b47df85d8c9e60713ac4e9f23be47bef6fbbd945ff8cce3",
+      "bytes": 403010
+    },
+    "clips/xyz/m_gestic_talk_angry_01.f3clip": {
+      "sha256": "2e1ee49e515c8f54768c085738a73017ec53c80f13d0ad329b0e51d5b30dbf0c",
+      "bytes": 470718
+    },
+    "clips/xyz/m_gestic_talk_angry_02.f3clip": {
+      "sha256": "a0642b4c23bf24392860c8ac9a23e4d03b73db3941d84398eae61b972ac2837b",
+      "bytes": 398646
+    },
+    "clips/xyz/m_gestic_talk_excited_02.f3clip": {
+      "sha256": "5c76e6db3313be2bf4946ac668ac23ecd9f9949e58355bcb3f640814bb8166a3",
+      "bytes": 553088
+    },
+    "clips/xyz/m_gestic_talk_neutral_04.f3clip": {
+      "sha256": "434862fa117358525550b729ff5f2a6d1729c0cc51602ae202bc9f4ecb9cb3be",
+      "bytes": 627140
+    },
+    "clips/xyz/m_gestic_talk_neutral_05.f3clip": {
+      "sha256": "d3b484285ece3af1de03ff4625e4523743e7284576ae8311855dc3781711381d",
+      "bytes": 406568
+    },
+    "clips/xyz/m_gestic_talk_self_assured_01.f3clip": {
+      "sha256": "4f0dbdd48629fdd3dcf0bb8b19ff091b90ccabd2376a156df7c4b9b7f9db7fdd",
+      "bytes": 687337
+    },
+    "clips/xyz/m_gestic_talk_self_assured_02.f3clip": {
+      "sha256": "474ef693e495e04c333f1bb492ad6d63e60027a1f610e6e9117d1c7ef23fb249",
+      "bytes": 548737
+    },
+    "clips/xyz/m_sit_down_chair_01.f3clip": {
+      "sha256": "d0136c273daf3c578d419ba012525efaec37c16214cb913c36ce2e3120b6a2e6",
+      "bytes": 39787
+    },
+    "clips/xyz/m_sit_down_chair_02.f3clip": {
+      "sha256": "2fb58510e854397628aff182ec42d03f5cf0ea8fd0a7fd589b2db9ec36cbbf95",
+      "bytes": 55707
+    },
+    "clips/xyz/m_sit_down_chair_left.f3clip": {
+      "sha256": "0700034f6483198c9da4119def53b4cde0778f6f15651bd77a7f5f68d9b59576",
+      "bytes": 50561
+    },
+    "clips/xyz/m_sit_down_chair_right.f3clip": {
+      "sha256": "0ee094cf55e147227082afa1324c021ca30097d81d205c2966c469ecdeeb5902",
+      "bytes": 52938
+    },
+    "clips/xyz/m_sit_down_table_left.f3clip": {
+      "sha256": "e02de5e1eca17c688e202abb3c588e3aee7228497cf935f182ff598783e85ab3",
+      "bytes": 53337
+    },
+    "clips/xyz/m_sit_down_table_right.f3clip": {
+      "sha256": "a42ad7ecbcc7dde5ea1c6354aadf823ef74bf84b56df3dbe9f02bad8a1af893e",
+      "bytes": 46998
+    },
+    "clips/xyz/m_sit_stand_up_chair_01.f3clip": {
+      "sha256": "ad988b6ae97239edef53e2b914ca860018f6e878d6255eb0da2e2bef3a249825",
+      "bytes": 33481
+    },
+    "clips/xyz/m_sit_stand_up_chair_left.f3clip": {
+      "sha256": "fab175bd872f49342d8182f6f1b076d276d4b27519e3778cb4e706204ab8bb51",
+      "bytes": 40681
+    },
+    "clips/xyz/m_sit_stand_up_chair_right.f3clip": {
+      "sha256": "ce90645bd424f5b81038b9757ed3e9b7044f747f4019a56811e790d11533cd7c",
+      "bytes": 40682
+    },
+    "clips/xyz/m_sit_stand_up_table_left.f3clip": {
+      "sha256": "2896eb132a485f8566a4976fffd3d25add36350b7aa30185dc5e6ec2357fb211",
+      "bytes": 43981
+    },
+    "clips/xyz/m_sit_stand_up_table_right.f3clip": {
+      "sha256": "a2497924adf0bbdc83b8d500cf4055a346efbd20b9f11f9fb36e89f227f53733",
+      "bytes": 40682
+    },
+    "clips/xyz/m_turn_left_120.f3clip": {
+      "sha256": "e4a8c3b060e60390a30b95b7366872eed724a97700c462b64b7c3a6c35be4248",
+      "bytes": 15855
+    },
+    "clips/xyz/m_turn_left_120_to_walk.f3clip": {
+      "sha256": "bdd492ed4ebc82dc0f969b5280dd93b9c4c80af13b3c20eaa52fdf24b6690030",
+      "bytes": 19379
+    },
+    "clips/xyz/m_turn_left_180.f3clip": {
+      "sha256": "88eadc0583a787eda0c6b8fc521bce23121c10f02fb924d7f57e10918aff31d8",
+      "bytes": 22993
+    },
+    "clips/xyz/m_turn_left_180_to_walk.f3clip": {
+      "sha256": "f44cbeda630973bd58c72ea18ab33effbbfbcc6463d652d7f805539ecb644876",
+      "bytes": 17429
+    },
+    "clips/xyz/m_turn_left_60.f3clip": {
+      "sha256": "664a5a492c97ee4aeb631d09e68278394421e3d681177a4b057ad42c9a8afa45",
+      "bytes": 16062
+    },
+    "clips/xyz/m_turn_left_60_to_walk.f3clip": {
+      "sha256": "bf0f4c0cbd459c0bbd8099893c5fd465f4e6ad99eceff53462bd0c8c544e0d26",
+      "bytes": 13886
+    },
+    "clips/xyz/m_turn_left_90.f3clip": {
+      "sha256": "90fc36868324d94c1145beeeefe390a15056c35bea91df78a3aba99d9b395cad",
+      "bytes": 29714
+    },
+    "clips/xyz/m_turn_right_120.f3clip": {
+      "sha256": "908bf270c0eb92eb227dd3b5566b5eb88b44c609af751b41ddc4baa7209a6c4a",
+      "bytes": 25936
+    },
+    "clips/xyz/m_turn_right_120_to_walk.f3clip": {
+      "sha256": "ea63d2b6d57e06e77467854180a297d58f2291d15a2455ef22e53bbea3de0b1c",
+      "bytes": 11824
+    },
+    "clips/xyz/m_turn_right_180.f3clip": {
+      "sha256": "8d61bacc50cba377ae4acf497b12131377f082c1e61f27b5b3f155327c12912e",
+      "bytes": 31456
+    },
+    "clips/xyz/m_turn_right_180_to_walk.f3clip": {
+      "sha256": "b57d5591d2528571f4c97d78803af4313d0d603449c7a59df08ec47ec00615b6",
+      "bytes": 20940
+    },
+    "clips/xyz/m_turn_right_60.f3clip": {
+      "sha256": "85204c5d1bf3722a43b4b500607f768083564a45aa59a0dce0e8f5d3811e8dc2",
+      "bytes": 13935
+    },
+    "clips/xyz/m_turn_right_60_to_walk.f3clip": {
+      "sha256": "f82e68a6d5393795b7f7fddb9421b084e08d6404b82c61439a593d1104067458",
+      "bytes": 14463
+    },
+    "clips/xyz/m_turn_right_90.f3clip": {
+      "sha256": "4cdc2d0f91a1af582169e52d5d2bb84b1c7429204ddf0279123accccb534bf93",
+      "bytes": 21741
+    },
+    "clips/xyz/m_waiting_walk.f3clip": {
+      "sha256": "b516b06075c8cba0bb631b9de8fac1147cb8fe2dccb669dd5b4f8cf6f65663fb",
+      "bytes": 396140
+    },
+    "index.f3midx": {
+      "sha256": "9d50fa8f229f97e46ffff3e093c9c8cda0bf8d9da26984ddc6ea8c6abcc78cd0",
+      "bytes": 47096
+    },
+    "licences/ROCKETBOX-LICENSE.md": {
+      "sha256": "17474e386e0b9e1a700cc3d06b2b0882a2c376d9c6b49c7f8274409b8f8d2352",
+      "bytes": 1066
+    },
+    "maps/rocketbox.f3map": {
+      "sha256": "63dcb0798c26ed6c113b4e2c7e61671e21615117429cb18d654bb33dde7298bc",
+      "bytes": 1272
+    },
+    "motion.json": {
+      "sha256": "bbde6470b381cecc079089077c1293355f4017bdd8df2c7c3afea280ab0bb3fb",
+      "bytes": 1028
+    }
+  },
+  "clips": {
+    "clips": 471,
+    "frames": 220611,
+    "variants": {
+      "static": 326,
+      "xy": 71,
+      "xyz": 74
+    },
+    "categories": {
+      "gesture": 24,
+      "idle": 98,
+      "other": 24,
+      "pick": 24,
+      "react": 66,
+      "run": 27,
+      "sit": 82,
+      "stand": 10,
+      "talk": 45,
+      "turn": 28,
+      "walk": 43
+    },
+    "seconds": 7338.0
+  },
+  "formats": {
+    "F3CLIP": 1,
+    "F3MAP": 1,
+    "F3MIDX": 1
+  },
+  "reader": "form3d frg-motion (form3d 0.13.0 or later)",
+  "sources": {
+    "rocketbox": {
+      "name": "Microsoft Rocketbox Avatar library, animations",
+      "repository": "microsoft/Microsoft-Rocketbox",
+      "licence": "MIT",
+      "intermediate_sha256sums": "f4ac565523791a030f66930eac3b57fdedeb9156eca93e1944ceec6a19c4e979"
+    }
+  },
+  "licences": {
+    "clips/**, maps/rocketbox.f3map, index.f3midx": "MIT, Copyright (c) 2020 Microsoft, NOTICE.md and licences/ROCKETBOX-LICENSE.md",
+    "README.md, NOTICE.md, motion.json": "Apache-2.0 (LICENSE), Copyright 2026 NodeAgentc, Inc."
+  },
+  "source": {
+    "repository": "nodemode-dev/formai-binaries",
+    "path": "form3d-motion",
+    "commit": "9574537b7765009a56b39e7f49279a0b62ea25da",
+    "note": "the commit that last changed a packed or conversion file when the record was written; a commit signed on merge gets a new hash, the sha256 is what binds the archive"
+  }
+}
