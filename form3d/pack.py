@@ -181,6 +181,11 @@ DATA = {
         "source": "ICT-FaceKit Light, https://github.com/ICT-VGL/ICT-FaceKit, Copyright (c) 2020 USC Institute for Creative Technologies",
         "notice": "THIRD-PARTY-NOTICES.txt and crates/frg-facefit/assets/CREDITS.md; an app that links frg-facefit carries the notice and change list",
     },
+    "crates/frg-pose/data/mhr.json": {
+        "licence": "Apache-2.0",
+        "source": "Momentum Human Rig v1.2.2 joint limits and twist shares, derived from rig.npz, https://github.com/facebookresearch/MHR, Copyright (c) Meta Platforms, Inc. and affiliates",
+        "notice": "THIRD-PARTY-NOTICES.txt and NOTICE.md; an app that links frg-pose carries the notice and change list",
+    },
 }
 NATIVE = re.compile(r"\.(c|h|cc|cpp|cxx|hpp|hh|m|mm|s|S|asm)$")
 INCLUDE = re.compile(r"""\binclude_(?:bytes|str)!\s*\(\s*"([^"]+)"\s*\)""")
