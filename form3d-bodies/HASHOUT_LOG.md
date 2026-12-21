@@ -16,12 +16,20 @@ form3d-bodies/
 
 ## Table of contents
 
-- the pack as a whole · why a separate data pack; which sources and which not
-- convert.py · MPFB2's face targets; reading NumPy without pickle; the quantization; the joint regressor; the crown; MPFB2's corners; what MPFB2 keeps
-- pack.py · text from git, data from checked upstream files; what the record binds
+- the pack as a whole · LOD 0 joins; why a separate data pack; which sources and which not
+- sliders.json · the slider table as data
+- convert.py · adult corners only; the 0.3.0 corners and pairs; MPFB2's joint rotations; MPFB2's face targets; reading NumPy without pickle; the quantization; the joint regressor; the crown; MPFB2's corners; what MPFB2 keeps
+- pack.py · the 0.3.0 files pinned by one digest; text from git, data from checked upstream files; what the record binds
 - bodies.json · pinned release and commits, not latest
 
 ## the pack as a whole
+
+### LOD 0 joins
+- refers-to: bodies.json :: bodies.mhr-lod0; ../.github/workflows/form3d-bodies.yml
+- kind: decision
+- logged: v0.3.0 · 2026-12-21
+
+The round's plan puts MHR LOD 0 in 0.3.0 for final output. It converts with the unchanged MHR path in under two minutes here (98 MB, 73,639 vertices, 32-bit indices); the archive grows from 24 MB to 144 MB, which is why LOD 1 stays the editing body. The pack unpacks the 2.7 GB `lod0.npz` to a temporary file and streams it; the CI runners have the disk for it, and the workflow's limits rise to 45 minutes (check) and 60 (release, which packs twice). The slider rows fitted on LOD 1 apply unchanged, as both LODs share the identity basis.
 
 ### why a separate data pack
 - refers-to: README.md; ../form3d/crates/frg-body
@@ -37,7 +45,37 @@ The lead's brief for form3d 0.3.0: body data does not go inside the form3d sourc
 
 From the workspace provenance record (20 December 2026): MHR v1.2.2, whose release bundles carry their own Apache-2.0 `LICENSE.txt` (which settles the model-licence question the clean-room README left open), and the MPFB2 assets, CC0 1.0 per `LICENSE.ASSETS.md`. MPFB2's add-on code is GPL-3.0 and was not read; the converter reads only the data files, and its own reading of the formats (OBJ, the text target format, the rig and weight JSON) comes from the files themselves. Anny's SMPL-X topology, SMPL, FLAME, MetaHuman data and every item the provenance record or the clean-room pack excludes are not used. The MHR Python package (Apache-2.0) was read only to learn the layout of its own arrays (`_rig_schema.py`, the parameter order, the corrective network's shapes); no code was taken, and frg-body's evaluation is written from the clean-room spec's behaviour.
 
+## sliders.json
+
+### the slider table as data
+- refers-to: sliders.json; ../form3d/crates/frg-body/src/sliders.rs; ../form3d/crates/frg-body/HASHOUT_LOG.md
+- kind: decision
+- logged: v0.3.0 · 2026-12-21
+
+The clean-room `SLIDERS.md` asks for the slider ids, ranges, hints and mapping rows to ship as data, so names translate in each app and the mapping can change without a code release. The table is our own work and holds no upstream data; how each row was chosen (the MPFB2 constants on our renders, the MHR identity rows by tape transfer from MPFB2, the calibrations of each channel) is in frg-body's log, where the code that reads it lives. It is packed as committed text, like `bodies.json`, and `pack.py` refuses a table whose age starts below 18 years.
+
 ## convert.py
+
+### adult corners only
+- refers-to: convert.py :: MPFB_AGES, corner_families
+- kind: decision
+- logged: v0.3.0 · 2026-12-21
+
+The round's rule is that no body, slider, stance or preset produces a person under 18. frg-body floors MPFB's age macro at 18 years (0.34375), where the baby corners' weight is already zero, so dropping them changes no reachable body and keeps the file from holding a shape built for an infant. The child corners stay: MakeHuman puts 11 years at its child corner and 25 at young, so 18 to 24 is their blend. frg-body also refuses a direct weight on a child corner.
+
+### the 0.3.0 corners and pairs
+- refers-to: convert.py :: MPFB_CONTROLS_03, MPFB_NEW_AXES, MPFB_ENDS, corner_families, macro_axes, ends
+- kind: decision
+- logged: v0.3.0 · 2026-12-21
+
+The plan's height, proportion and breast targets: MPFB2's height and proportion corners are by gender, age, muscle and weight with a minimum and a maximum end, the breast corners are female only by age, muscle, weight, cup size and firmness (eight per combination; the average-average corner is the base, so MPFB2 has no file for it). Each is a macro component with its corner; `macro_axes` now reads the four new axes from `macro.json`, whose empty middle label (no target at 0.5) and breakpoints within 0.001 of 0.5 are set to exactly 0.5, so every new axis is neutral at its default and a 0.2.0 shape evaluates the same. The regional pairs are what the slider table needs that 0.2.0 lacked (chest depth, torso width and length, pectorals, hip width, breast spacing, point, height and fullness, forearm girth, wrist and ankle girth, hand scale, finger length, knee alignment, foot length); MPFB2's left and right files stay separate controls so a slider can edit one side. Two of them end in `down` and `up` rather than `decr` and `incr`, which `ends` handles. The MPFB2 file grows from 4.7 to 27 MB, mostly the full-body height and proportion corners.
+
+### MPFB2's joint rotations
+- refers-to: convert.py :: convert_mpfb2 :: rotations, transform
+- kind: decision
+- logged: v0.3.0 · 2026-12-21
+
+MPFB2 has no shoulder slope target, and frg-body's shapes had no way to rotate an MPFB2 joint at rest. The file now carries a parameter transform like MHR's: one parameter per joint and axis (`<joint>_rx`, `_ry`, `_rz`, radians) feeding that joint's Euler channel, which frg-body 0.5.0 applies to the standing body as it does MHR's. MPFB2's joints rest world-aligned, so each channel turns about the body's own axes. frg-body 0.4.0 reads the section and ignores it.
 
 ### MPFB2's face targets
 - refers-to: convert.py :: MPFB_FACE, convert_mpfb2, mpfb2_files; bodies.json :: mpfb2.files
@@ -89,6 +127,13 @@ The base mesh is the neutral body; gender and age live in the ancestry targets (
 The OBJ holds the body (13,380 vertices, the first in the file) and helper geometry (tights, joint cubes). The converter keeps the body and appends the helper vertices of the 53 joint cubes the game engine rig uses (they carry target deltas too), so `mesh_vertices` is the body and the rest only place joints. The game engine rig was picked over the 163-bone default because its names and 53 joints match what the presets and the apps need; its weights have at most 7 influences. Faces stay quads; frg-body triangulates them.
 
 ## pack.py
+
+### the 0.3.0 files pinned by one digest
+- refers-to: pack.py :: sources, fetch, sliders; bodies.json :: mpfb2.pinned
+- kind: decision
+- logged: v0.3.0 · 2026-12-21
+
+0.3.0 reads 474 more MPFB2 files. Listing each with its SHA-256 would add 474 hand-copied 64-digit lines to `bodies.json` (every change here is a hand edit), a large chance of a typo and little a reviewer can use. They are pinned instead by one digest: SHA-256 of their sorted `<path>  <sha256>` lines, with their count. `convert.py` names every one of them explicitly (`mpfb2_files`), so the set is in the code; `pack.py` fetches them (from the cache, a local checkout or the pinned commit), hashes each, and stops before converting if the digest differs, removing their cached copies so a corrupt file is fetched again. A single file cannot be checked on its own this way; the earlier files keep their own rows. The record counts all files and carries the digest.
 
 ### text from git, data from checked upstream files
 - refers-to: pack.py :: committed, sources, fetch, licences
