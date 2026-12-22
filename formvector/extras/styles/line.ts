@@ -7,7 +7,7 @@ import { registerLowering } from '../../engine/kinds';
 import type { CompoundNode, GroupNode, StrokeItem } from '../../engine/types';
 import type { Doc, FillItem, PathData, PathNode, VNode } from '../core';
 import { coloredStamps, lookItem, strokeLook, vstrokeOf, vstrokeOutline } from '../vbrush/node';
-import { styleById } from './list';
+import { drawStyleById } from './list';
 import { boilKey, styleKind, type BrushStyle } from './kinds';
 import type { StrokeGeom } from '../vbrush/outline';
 
@@ -63,8 +63,8 @@ export function styledLine(n: VNode, doc: Doc | null): VNode | null {
   const id = lineStyleOf(n), fid = fillStyleOf(n);
   if ((!id && !fid) || (n.kind !== 'path' && n.kind !== 'compound')) return null;
   const hit = cache.get(n);
-  const style = id ? (doc ? styleById(doc, id) : (hit?.style as BrushStyle | undefined)) : undefined;
-  const fill = fid ? (doc ? styleById(doc, fid) : (hit?.fill as BrushStyle | undefined)) : undefined;
+  const style = id ? (doc ? drawStyleById(doc, id) : (hit?.style as BrushStyle | undefined)) : undefined;
+  const fill = fid ? (doc ? drawStyleById(doc, fid) : (hit?.fill as BrushStyle | undefined)) : undefined;
   const boil = boilKey(style) * 4099 + boilKey(fill);
   if (hit && hit.style === style && hit.fill === fill && hit.boil === boil) return hit.out;
   let out: VNode | null = null;
