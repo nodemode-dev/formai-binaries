@@ -5,18 +5,22 @@ use frg_facesolve::{landmarks, Head};
 use glam::{DMat3, DMat4, DQuat, DVec2, DVec3, Mat4, Vec3};
 use serde::{Deserialize, Serialize};
 
+use crate::adult::Measured;
 use crate::eval::{Evaluated, Params};
 use crate::geom::{boundary_loops, neck_plane, smoothstep};
 use crate::pack::GnmModel;
 
 const ANGLES: usize = 96;
 const LEVELS: usize = 9;
+/// The smallest and largest scale a GNM head may have on a body, as shares of the one that fits the body's face: a head
+/// too large for its body is a child's proportion too.
+pub const SCALE_RANGE: [f64; 2] = [0.85, 1.15];
 
 /// How a GNM head joins a body: the cut plane's height above GNM's neck plane, the seam strip's width (GNM's cut
 /// lies that far above the body's, on the body's own neck surface, so the strip between them is a true band), the
 /// band above the seam over which
 /// GNM's neck blends from the body's neck surface to its own shape and from the body's skinning to riding the
-/// body's head joint, the head's scale (none fits it from the face markers), the radius of the body region the cut
+/// body's head joint, the head's scale (none fits it from the face markers; within `SCALE_RANGE` of that fit), the radius of the body region the cut
 /// removes, and the markers the placement fits.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -99,12 +103,13 @@ struct Binding {
 /// joint and the band follows its neck.
 #[derive(Debug, Clone)]
 pub struct GnmHead {
-    pub scale: f64,
-    pub rotation: DQuat,
-    pub translation: DVec3,
-    pub plane: (DVec3, DVec3),
-    pub marker_rms_m: f64,
-    pub seam_gap_m: f64,
+    scale: f64,
+    rotation: DQuat,
+    translation: DVec3,
+    plane: (DVec3, DVec3),
+    marker_rms_m: f64,
+    seam_gap_m: f64,
+    measured: Measured,
     head_joint: usize,
     rest_head: DMat4,
     body_tris: Vec<[u32; 3]>,
@@ -394,16 +399,25 @@ impl GnmHead {
         let gp = Params { rotations: Vec::new(), translation: [0.0; 3], ..params.clone() };
         let ge = gnm.evaluate(&gp)?;
         let gnm_marks = gnm.markers()?;
-        let (mut src, mut dst) = (Vec::new(), Vec::new());
-        for name in &opts.markers {
-            let (Some(b), Some(g)) = (body_marks.iter().find(|m| &m.name == name), gnm_marks.iter().find(|m| &m.name == name)) else { continue };
-            src.push(v3(ge.positions[g.vertex as usize]));
-            dst.push(v3(rest.positions[b.vertex as usize]));
-        }
-        if src.len() < 6 {
-            return Err(format!("only {} face markers are shared by {} and GNM", src.len(), model.name));
-        }
+        let pairs = |names: &[String]| -> Result<(Vec<DVec3>, Vec<DVec3>), String> {
+            let (mut src, mut dst) = (Vec::new(), Vec::new());
+            for name in names {
+                let (Some(b), Some(g)) = (body_marks.iter().find(|m| &m.name == name), gnm_marks.iter().find(|m| &m.name == name)) else { continue };
+                src.push(v3(ge.positions[g.vertex as usize]));
+                dst.push(v3(rest.positions[b.vertex as usize]));
+            }
+            if src.len() < 6 {
+                return Err(format!("only {} face markers are shared by {} and GNM", src.len(), model.name));
+            }
+            Ok((src, dst))
+        };
+        let (src, dst) = pairs(&opts.markers)?;
         let (scale, rotation, translation, marker_rms_m) = similarity(&src, &dst, opts.scale);
+        let (all_src, all_dst) = pairs(&AttachOptions::default().markers)?;
+        let fitted = similarity(&all_src, &all_dst, None).0;
+        if !(fitted * SCALE_RANGE[0]..=fitted * SCALE_RANGE[1]).contains(&scale) {
+            return Err(format!("a head scale of {scale:.3} is outside {:.3} to {:.3}, the sizes an adult head has on this body", fitted * SCALE_RANGE[0], fitted * SCALE_RANGE[1]));
+        }
         let place = |p: DVec3| rotation * p * scale + translation;
         let (gc, gn) = neck_plane(gnm, &ge.positions)?;
         let origin_g = gc + gn * opts.cut_m;
@@ -530,6 +544,7 @@ impl GnmHead {
             plane: (plane_point, normal),
             marker_rms_m,
             seam_gap_m: seam_gap,
+            measured: gnm.adult.measured.clone(),
             head_joint,
             rest_head: rest.joints[head_joint].as_dmat4(),
             body_tris: bc.tris,
@@ -637,7 +652,8 @@ impl GnmHead {
 
     /// Joins a posed body (an evaluation of the same model and shape, any pose) and a GNM evaluation of the fitted
     /// identity (any expression and eye rotations; neck and head rotations zero) into one mesh: the head rides the
-    /// body's head joint, the band follows the body's skinned neck surface and the seam loops meet exactly.
+    /// body's head joint, the band follows the body's skinned neck surface and the seam loops meet exactly. A sculpted
+    /// layer comes in through `GnmModel::evaluate_with`; an evaluation moved out of the adult range since is refused.
     pub fn evaluate(&self, body: &frg_body::Evaluated, gnm: &Evaluated) -> Result<Joined, String> {
         if body.positions.len() != self.body_vertices || body.normals.len() != self.body_vertices {
             return Err("the body evaluation is not of the fitted model".into());
@@ -656,6 +672,7 @@ impl GnmHead {
         if gv.len() + self.gnm_cut.len() != self.warp.len() {
             return Err("the GNM evaluation is not of the fitted model".into());
         }
+        self.measured.check(&gnm.positions, &gnm.shape)?;
         let gnm_point = |v: usize| -> DVec3 {
             if v < gv.len() {
                 gv[v]
@@ -728,6 +745,26 @@ impl GnmHead {
             sources,
             seam,
         })
+    }
+
+    /// The head's scale on the body (GNM's own size is 1).
+    pub fn scale(&self) -> f64 {
+        self.scale
+    }
+
+    /// The cut plane on the rest body: a point and the normal toward the head.
+    pub fn plane(&self) -> (DVec3, DVec3) {
+        self.plane
+    }
+
+    /// How far the placed face markers lie from the body's, root mean square, in metres.
+    pub fn marker_rms_m(&self) -> f64 {
+        self.marker_rms_m
+    }
+
+    /// The largest distance between GNM's cut loop and the body's neck before the loop was laid on it, in metres.
+    pub fn seam_gap_m(&self) -> f64 {
+        self.seam_gap_m
     }
 
     /// The transform that places GNM's model space on the rest body (metres).

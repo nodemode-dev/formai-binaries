@@ -17,8 +17,8 @@ mod openxr;
 mod pack;
 mod sampler;
 
-pub use adult::{AdultMeasure, AdultScore, ADULT_MEASURES, ADULT_MEASURE_LIMIT, ADULT_SCORE_LIMIT};
-pub use attach::{AttachOptions, GnmHead, Joined, Source, PART_BODY, PART_SKIN};
+pub use adult::{AdultLayer, AdultMeasure, AdultScore, ADULT_MEASURES, ADULT_MEASURE_LIMIT, ADULT_SCORE_LIMIT};
+pub use attach::{AttachOptions, GnmHead, Joined, Source, PART_BODY, PART_SKIN, SCALE_RANGE};
 pub use eval::{axis_angle, Evaluated, Params};
 pub use face::{control_openxr, unmapped_controls, GnmFace, GnmRig, IDENTITY_LIMIT, MASK_BAND_M, MASK_START_M};
 pub use geom::{boundary_loops, neck_plane};

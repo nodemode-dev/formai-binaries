@@ -7,7 +7,7 @@ Living context log for `crates/frg-gnm/`. In-code comments stay near zero; the r
 ```text
 crates/frg-gnm/
 ├── src/lib.rs        the public surface
-├── src/adult.rs      the adult range of an identity: six proportions, the check, the pull toward the mean
+├── src/adult.rs      the adult range of an identity and of a sculpted layer on it: six proportions, the checks, the pull back
 ├── src/mouth.rs      GNM's own teeth, gums and tongue as frg-mouth meshes with its tints
 ├── src/pack.rs       the F3GNM reader, sparse components, the sampler decoders
 ├── src/eval.rs       bind pose, joints, forward kinematics, skinning, normals, landmarks
@@ -23,7 +23,7 @@ crates/frg-gnm/
 
 ## Table of contents
 
-- src/adult.rs · adults only: what is known of the ages, the six proportions, the limits, where it is held
+- src/adult.rs · sculpted layers and head sizes are held to the adult range too (review); adults only: what is known of the ages, the six proportions, the limits, where it is held
 - the crate as a whole · inputs that do not fit are errors (review); the mouth lives here, not in frg-mouth
 - src/mouth.rs · GNM's own teeth when the head is GNM
 - patents · the pose correctives regressor: not applied, not carried
@@ -38,6 +38,21 @@ crates/frg-gnm/
 
 ## src/adult.rs
 
+### sculpted layers and head sizes are held to the adult range too (review)
+- refers-to: src/adult.rs :: Measured, Shape, AdultLayer, GnmModel::adult_score_with, check_adult_with, check_layer, adult_layer; src/eval.rs :: evaluate_with, check_evaluated, Evaluated; src/mesh.rs :: render_mesh; src/attach.rs :: SCALE_RANGE, GnmHead
+- kind: fix
+- logged: v0.17.0 · 2026-12-21
+
+From an independent review of 0.17.0: only the identity was measured, so the offsets of an extreme identity, given to `evaluate_with` as a sculpted layer on the mean face, made a head scoring 3.78 where 0.75 is the limit, with no offset over 22.3 mm. Now the same six proportions are taken from identity and layer together, on the neutral rest head. The expression is left out (a dropped jaw or a closed eye would read as a proportion), and the head's top is the highest outer skin vertex once the layer is on, so raising the skull beside the crown vertex counts.
+
+Refuse or bring back, as for identities: `evaluate_with` refuses, `adult_layer` scales the whole layer by the largest share that passes (bisection). Scaling the whole layer keeps the shape the person sculpted; cutting single vertices would tear it. On an identity already at the edge of the range the share can be 0 for a layer that goes further toward a child's proportions, and a layer that goes the other way passes whole. An unsculpted head takes none of this path, so evaluation without a layer is unchanged.
+
+Three ways round it are closed. `Evaluated` carries what the check needs in a field of the crate's own and cannot be built outside it; `render_mesh` takes the `Evaluated` rather than loose positions and refuses one whose rest shape, transforms or positions were changed; `GnmHead::evaluate` measures the positions again. The re-checks allow 0.001 of slack for float32 rounding. `GnmHead`'s placement is read through functions, since a public scale could be raised after `fit`. `fit` refuses a scale outside 0.85 to 1.15 of the one all shared face markers give, whether it was asked for or came from a chosen subset of markers.
+
+Checked in scratch on the gnm-head file: an identity 6 spreads along the steepest direction, given as offsets, is refused on the mean identity, on one at the edge of the range and on a sampler draw, uncapped and capped at 20 mm; 12 percent of it passes on the mean identity (0.31, share 1) and is refused on the other two (1.07 and 0.93), so the pair is what is measured. A 30 mm rise of the skull around the crown vertex is refused on all three. After `adult_layer` every one evaluates and renders. A precision layer from frg-facesolve (nose, chin and bridge strokes toward a child's face) scores 2.47 and is held to a 0.30 share. 600 posed, smiling sampler heads all pass `render_mesh`; an edge identity joins both bodies; altered evaluations and a scale of 1.5 are refused. 43 of the 48 reference sets are still bit for bit and 5 refused, as before. `adult_layer` and `evaluate_with` cost about 13 and 15 ms each.
+
+Limits, honestly: ten landmarks and the top of the skull are what is measured, so a sculpt that keeps those points still and moves the skin between them is not seen, and `Joined` and `RenderMesh` are finished meshes an app can deform. frg-gnm's README tells apps to hold the rule there.
+
 ### adults only
 - refers-to: src/adult.rs :: ADULT_MEASURES, ADULT_MEASURE_LIMIT, ADULT_SCORE_LIMIT, GnmModel::adult_score, check_adult, adult_identity, toward_adult; src/eval.rs :: GnmModel::check; src/sampler.rs :: IdentitySampler::decode; src/face.rs :: GnmFace::identity; ../frg-photofit/src/gnm.rs :: fit_gnm
 - kind: decision
@@ -49,7 +64,7 @@ So the limit is on what a face looks like. Growth from child to adult lengthens 
 
 Held everywhere an identity enters: `evaluate` and `evaluate_with` refuse one outside (so nothing downstream, joined heads included, can draw it), `adult_identity` brings one inside (coefficients to -3..3, then the whole identity drawn along the line to the mean by the smallest amount that passes, found by bisection), and `GnmFace::identity` (sculpting), `IdentitySampler` and frg-photofit's `fit_gnm` go through it, the fit after every step. The sampler skips the -3..3 step, because the decoder's own coefficients reach 9 and clamping them would change two draws in three. The unchecked steps of the evaluation (`bind_pose`, `joints_bind`, `joint_transforms`, `skin_vertices`) are no longer public. There is no age control, no class or parameter that lowers age, and none may be added.
 
-Checked: the corner of the coefficient box in the child's direction, the steepest direction, six random identities pushed 3.5 spreads along it and the two nearest sampler draws, all after `adult_identity`, rendered front and three-quarter beside the mean face: every one reads as an adult (shots5/gnm/adult-range-extremes.png; from left: the mean, the corner, the steepest direction, the steepest direction the other way; then the six; then the two draws). No proportion there is more than 1.8 spreads from the mean toward a child's. All 4,000 sampler draws evaluate. Limits, honestly: a 16 year old and an 18 year old overlap in every proportion, so no measure of shape can part them; this keeps heads to proportions adults have, and the app's wording and textures must do the rest. A fixed layer sculpted on top (`evaluate_with`'s offsets, at most 20 mm) is not measured, as on the other bases. The spreads and limits are ours and can be tightened; loosening them is the owner's decision.
+Checked: the corner of the coefficient box in the child's direction, the steepest direction, six random identities pushed 3.5 spreads along it and the two nearest sampler draws, all after `adult_identity`, rendered front and three-quarter beside the mean face: every one reads as an adult (shots5/gnm/adult-range-extremes.png; from left: the mean, the corner, the steepest direction, the steepest direction the other way; then the six; then the two draws). No proportion there is more than 1.8 spreads from the mean toward a child's. All 4,000 sampler draws evaluate. Limits, honestly: a 16 year old and an 18 year old overlap in every proportion, so no measure of shape can part them; this keeps heads to proportions adults have, and the app's wording and textures must do the rest. A layer sculpted on top is measured with the identity (the entry above). The spreads and limits are ours and can be tightened; loosening them is the owner's decision.
 
 ## the crate as a whole
 

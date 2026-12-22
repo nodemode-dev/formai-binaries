@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::eval::Evaluated;
 use crate::pack::GnmModel;
 
 // The group expressions and the UDIM tile table in this file are a Rust port of GNM's gnm_common.py and gnm_udim.py,
@@ -160,11 +161,12 @@ impl GnmModel {
         Ok(self.triangle_uvs().into_iter().zip(self.triangle_tiles()?).map(|(u, t)| u.map(|c| offset(c, t))).collect())
     }
 
-    /// The mesh split at texture seams (UDIM coordinates), for positions and normals from an evaluation (one of each
-    /// per GNM vertex).
-    pub fn render_mesh(&self, positions: &[[f32; 3]], normals: &[[f32; 3]]) -> Result<RenderMesh, String> {
-        self.covers(positions.len())?;
-        self.covers(normals.len())?;
+    /// An evaluated head's mesh split at texture seams (UDIM coordinates), to draw or export. An evaluation whose
+    /// vertices were moved since is refused: sculpted changes go through `evaluate_with`, which holds the adult range.
+    pub fn render_mesh(&self, head: &Evaluated) -> Result<RenderMesh, String> {
+        self.check_evaluated(head)?;
+        self.covers(head.normals.len())?;
+        let (positions, normals) = (&head.positions, &head.normals);
         let tris = self.triangles();
         let uvs = self.triangle_uvs_udim()?;
         let mut key: BTreeMap<(u32, u32, u32), u32> = BTreeMap::new();

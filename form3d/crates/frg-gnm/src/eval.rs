@@ -1,6 +1,7 @@
 use glam::{DMat3, DMat4, DVec3, DVec4, Mat4, Vec3};
 use serde::{Deserialize, Serialize};
 
+use crate::adult::Shape;
 use crate::pack::GnmModel;
 
 const EPSILON: f64 = 1e-8;
@@ -23,7 +24,8 @@ pub struct Params {
 
 /// An evaluated GNM head in metres: the posed vertices, their area-weighted unit normals over the triangles, the
 /// bind-pose vertices (identity and expression applied, before skinning), the bind-pose joints and each joint's
-/// posed world transform.
+/// posed world transform. Only `GnmModel::evaluate` and `evaluate_with` make one; `GnmHead::evaluate` and
+/// `GnmModel::render_mesh` measure it again and refuse one whose vertices were since moved out of the adult range.
 #[derive(Debug, Clone, Default)]
 pub struct Evaluated {
     pub positions: Vec<[f32; 3]>,
@@ -31,6 +33,7 @@ pub struct Evaluated {
     pub bind: Vec<[f32; 3]>,
     pub joints: Vec<[f32; 3]>,
     pub transforms: Vec<Mat4>,
+    pub(crate) shape: Shape,
 }
 
 /// Rodrigues' formula as GNM writes it: the angle is the norm floored at the square root of 1e-8, so a zero
@@ -80,12 +83,16 @@ impl GnmModel {
                 c.add_to(&mut out, *w as f64);
             }
         }
+        self.add_expression(&mut out, expression);
+        out
+    }
+
+    fn add_expression(&self, out: &mut [DVec3], expression: &[f32]) {
         for (c, w) in self.expression.iter().zip(expression) {
             if *w != 0.0 {
-                c.add_to(&mut out, *w as f64);
+                c.add_to(out, *w as f64);
             }
         }
-        out
     }
 
     /// The bind-pose joints: template joints plus the joint identity basis at the coefficients given.
@@ -155,10 +162,18 @@ impl GnmModel {
     }
 
     /// `evaluate` with rest-space offsets per vertex (metres) added to the bind pose before skinning, so a sculpted
-    /// layer (frg-facesolve's precision displacement) rides the joints; missing entries add nothing.
+    /// layer (frg-facesolve's precision displacement) rides the joints; missing entries add nothing. A layer that
+    /// takes the head outside the adult proportions, alone or together with the identity, is an error
+    /// (`check_adult_with`): pass layers through `adult_layer` first.
     pub fn evaluate_with(&self, p: &Params, offsets: &[Vec3]) -> Result<Evaluated, String> {
         self.check(p)?;
-        let mut bind = self.bind_pose(&p.identity, &p.expression);
+        let neutral = self.bind_pose(&p.identity, &[]);
+        let mut bind = neutral.clone();
+        self.add_expression(&mut bind, &p.expression);
+        let shape = self.adult.measured.shape(&neutral, &bind);
+        if offsets.iter().any(|o| *o != Vec3::ZERO) {
+            self.check_layer(&neutral, &self.adult.measured.shape(&neutral, &neutral), offsets)?;
+        }
         for (b, o) in bind.iter_mut().zip(offsets) {
             *b += o.as_dvec3();
         }
@@ -172,7 +187,31 @@ impl GnmModel {
             bind: bind.iter().map(|v| v.as_vec3().to_array()).collect(),
             joints: joints.iter().map(|v| v.as_vec3().to_array()).collect(),
             transforms: transforms.iter().map(|m| m.as_mat4()).collect(),
+            shape,
         })
+    }
+
+    /// Whether an evaluation is still what this model made: adult in its bind pose, and posed from it by turns and
+    /// moves alone.
+    pub(crate) fn check_evaluated(&self, e: &Evaluated) -> Result<(), String> {
+        self.covers(e.positions.len())?;
+        self.covers(e.bind.len())?;
+        self.adult.measured.check(&e.bind, &e.shape)?;
+        let rigid = |m: &Mat4| {
+            let r = DMat3::from_mat4(m.as_dmat4());
+            (r * r.transpose()).abs_diff_eq(DMat3::IDENTITY, 1e-3)
+        };
+        if e.joints.len() != self.joint_count() || e.transforms.len() != self.joint_count() || !e.transforms.iter().all(rigid) {
+            return Err("this GNM head was not made by GnmModel::evaluate".into());
+        }
+        let wide = |p: &[f32; 3]| Vec3::from(*p).as_dvec3();
+        let (bind, joints): (Vec<DVec3>, Vec<DVec3>) = (e.bind.iter().map(wide).collect(), e.joints.iter().map(wide).collect());
+        let transforms: Vec<DMat4> = e.transforms.iter().map(|m| m.as_dmat4()).collect();
+        let posed = self.skin_vertices(&bind, &joints, &transforms);
+        if posed.iter().zip(&e.positions).all(|(a, b)| a.distance(wide(b)) < 1e-4) {
+            return Ok(());
+        }
+        Err("this GNM head was changed after its evaluation; give the change to GnmModel::evaluate_with".into())
     }
 
     /// Area-weighted unit vertex normals over the triangles, as GNM computes them (a vertex no triangle uses gets

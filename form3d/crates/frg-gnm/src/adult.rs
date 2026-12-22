@@ -1,4 +1,4 @@
-use glam::DVec3;
+use glam::{DVec3, Vec3};
 use serde::Serialize;
 
 use crate::face::IDENTITY_LIMIT;
@@ -33,6 +33,7 @@ pub const ADULT_SCORE_LIMIT: f64 = 0.75;
 
 const LANDMARKS: [usize; 10] = [1, 8, 15, 27, 30, 33, 36, 39, 42, 45];
 const HELD: f64 = 1.0 - 1e-6;
+const ROUNDING: f64 = 1e-3;
 
 /// How far an identity's proportions lie toward a child's: each of `ADULT_MEASURES` in spreads from the mean (positive
 /// is toward a child's), and their mean.
@@ -44,7 +45,79 @@ pub struct AdultScore {
 
 impl AdultScore {
     pub fn is_adult(&self) -> bool {
-        self.score <= ADULT_SCORE_LIMIT && self.measures.iter().all(|m| *m <= ADULT_MEASURE_LIMIT)
+        self.within(0.0)
+    }
+
+    fn within(&self, slack: f64) -> bool {
+        self.score <= ADULT_SCORE_LIMIT + slack && self.measures.iter().all(|m| *m <= ADULT_MEASURE_LIMIT + slack)
+    }
+
+    fn worst(&self) -> &'static str {
+        ADULT_MEASURES.iter().zip(&self.measures).max_by(|a, b| a.1.total_cmp(b.1)).map_or("", |m| m.0.name)
+    }
+}
+
+/// A sculpted layer held to the adult range: the offsets, and the share of the asked layer they are (1 when all of it
+/// was inside; less when `GnmModel::adult_layer` held it back, for the app to show).
+#[derive(Debug, Clone, PartialEq)]
+pub struct AdultLayer {
+    pub offsets: Vec<Vec3>,
+    pub share: f32,
+}
+
+/// Where the proportions are read on a head's vertices: the ten landmarks and the crown, and the outer skin, whose
+/// highest vertex moves the crown when a layer raises the skull beside it.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Measured {
+    points: Vec<[(u32, f32); 3]>,
+    skin: Vec<u32>,
+}
+
+/// What an evaluation keeps so its shape can be measured again without its expression: how far the expression moved
+/// each measured point, and how far the crown vertex lies under the identity's highest skin.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Shape {
+    expression: Vec<DVec3>,
+    under: f64,
+}
+
+impl Measured {
+    fn points(&self, at: &dyn Fn(u32) -> DVec3) -> Vec<DVec3> {
+        self.points.iter().map(|p| p.iter().map(|(v, w)| at(*v) * f64::from(*w)).sum()).collect()
+    }
+
+    fn top(&self, at: &dyn Fn(u32) -> DVec3) -> f64 {
+        self.skin.iter().map(|v| at(*v).y).fold(f64::NEG_INFINITY, f64::max)
+    }
+
+    pub(crate) fn shape(&self, neutral: &[DVec3], shown: &[DVec3]) -> Shape {
+        let at = |v: u32| neutral[v as usize];
+        let (rest, moved) = (self.points(&at), self.points(&|v| shown[v as usize]));
+        Shape { under: rest.last().map_or(0.0, |c| c.y) - self.top(&at), expression: moved.iter().zip(&rest).map(|(a, b)| *a - *b).collect() }
+    }
+
+    fn score(&self, at: &dyn Fn(u32) -> DVec3, shape: &Shape) -> AdultScore {
+        let mut p = self.points(at);
+        for (q, e) in p.iter_mut().zip(&shape.expression) {
+            *q -= *e;
+        }
+        if let Some(crown) = p.last_mut() {
+            crown.y = crown.y.max(self.top(at) + shape.under);
+        }
+        proportions(&p)
+    }
+
+    /// Whether the vertices of an evaluation, as they are now, keep adult proportions with the expression taken off.
+    /// The slack covers single-precision rounding of a head at the very edge.
+    pub(crate) fn check(&self, positions: &[[f32; 3]], shape: &Shape) -> Result<(), String> {
+        if shape.expression.len() != self.points.len() || self.skin.iter().any(|v| *v as usize >= positions.len()) {
+            return Err("this GNM head was not made by GnmModel::evaluate".into());
+        }
+        let s = self.score(&|v| Vec3::from(positions[v as usize]).as_dvec3(), shape);
+        if s.within(ROUNDING) {
+            return Ok(());
+        }
+        Err(format!("this GNM head was changed after its evaluation and leaves the adult proportions form3d keeps heads within (most by {}); give the change to GnmModel::evaluate_with, through GnmModel::adult_layer", s.worst()))
     }
 }
 
@@ -53,10 +126,11 @@ impl AdultScore {
 pub(crate) struct AdultPoints {
     base: Vec<DVec3>,
     columns: Vec<Vec<DVec3>>,
+    pub(crate) measured: Measured,
 }
 
 impl AdultPoints {
-    pub(crate) fn new(template: &[DVec3], identity: &[Component], landmarks: &[[(u32, f32); 3]], crown: u32) -> Result<AdultPoints, String> {
+    pub(crate) fn new(template: &[DVec3], identity: &[Component], landmarks: &[[(u32, f32); 3]], crown: u32, skin: Vec<u32>) -> Result<AdultPoints, String> {
         let mut points: Vec<[(u32, f32); 3]> = Vec::with_capacity(LANDMARKS.len() + 1);
         for k in LANDMARKS {
             points.push(*landmarks.get(k).ok_or("GNM's head_sparse_68 landmarks are missing")?);
@@ -67,7 +141,7 @@ impl AdultPoints {
             .iter()
             .map(|c| points.iter().map(|p| p.iter().map(|(v, w)| c.at(*v).map_or(DVec3::ZERO, |d| glam::Vec3::from(d).as_dvec3()) * f64::from(*w)).sum()).collect())
             .collect();
-        Ok(AdultPoints { base, columns })
+        Ok(AdultPoints { base, columns, measured: Measured { points, skin } })
     }
 
     fn at(&self, identity: &[f32], scale: f64) -> Vec<DVec3> {
@@ -83,25 +157,28 @@ impl AdultPoints {
     }
 
     fn score(&self, identity: &[f32], scale: f64) -> AdultScore {
-        let p = self.at(identity, scale);
-        let [side_r, chin, side_l, nasion, nose_tip, nose_base, r_out, r_in, l_in, l_out, crown] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(|k| p[k]);
-        let head = (crown.y - chin.y).max(1e-6);
-        let width = side_r.distance(side_l).max(1e-6);
-        let face = nasion.distance(chin);
-        let values = [
-            ((r_out.y + r_in.y + l_in.y + l_out.y) / 4.0 - chin.y) / head,
-            face / head,
-            face / width,
-            (r_out.distance(r_in) + l_in.distance(l_out)) / 2.0 / width,
-            nasion.distance(nose_base) / width,
-            (nose_tip.z - nose_base.z) / width,
-        ];
-        let mut measures = [0.0; 6];
-        for ((m, v), a) in measures.iter_mut().zip(values).zip(&ADULT_MEASURES) {
-            *m = (v - a.mean) / a.spread * a.child;
-        }
-        AdultScore { measures, score: measures.iter().sum::<f64>() / 6.0 }
+        proportions(&self.at(identity, scale))
     }
+}
+
+fn proportions(p: &[DVec3]) -> AdultScore {
+    let [side_r, chin, side_l, nasion, nose_tip, nose_base, r_out, r_in, l_in, l_out, crown] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(|k| p[k]);
+    let head = (crown.y - chin.y).max(1e-6);
+    let width = side_r.distance(side_l).max(1e-6);
+    let face = nasion.distance(chin);
+    let values = [
+        ((r_out.y + r_in.y + l_in.y + l_out.y) / 4.0 - chin.y) / head,
+        face / head,
+        face / width,
+        (r_out.distance(r_in) + l_in.distance(l_out)) / 2.0 / width,
+        nasion.distance(nose_base) / width,
+        (nose_tip.z - nose_base.z) / width,
+    ];
+    let mut measures = [0.0; 6];
+    for ((m, v), a) in measures.iter_mut().zip(values).zip(&ADULT_MEASURES) {
+        *m = (v - a.mean) / a.spread * a.child;
+    }
+    AdultScore { measures, score: measures.iter().sum::<f64>() / 6.0 }
 }
 
 impl GnmModel {
@@ -117,8 +194,70 @@ impl GnmModel {
         if s.is_adult() {
             return Ok(());
         }
-        let worst = ADULT_MEASURES.iter().zip(&s.measures).max_by(|a, b| a.1.total_cmp(b.1)).map_or("", |m| m.0.name);
-        Err(format!("this GNM identity leaves the adult proportions form3d keeps heads within (most by {worst}); bring it inside with GnmModel::adult_identity"))
+        Err(format!("this GNM identity leaves the adult proportions form3d keeps heads within (most by {}); bring it inside with GnmModel::adult_identity", s.worst()))
+    }
+
+    /// How far a head's proportions lie toward a child's with a sculpted layer on its identity (rest-space offsets per
+    /// vertex in metres, missing ones zero).
+    pub fn adult_score_with(&self, identity: &[f32], offsets: &[Vec3]) -> AdultScore {
+        let neutral = self.bind_pose(identity, &[]);
+        self.layered(&neutral, &self.adult.measured.shape(&neutral, &neutral), offsets, 1.0)
+    }
+
+    fn layered(&self, neutral: &[DVec3], shape: &Shape, offsets: &[Vec3], share: f64) -> AdultScore {
+        self.adult.measured.score(&|v| neutral[v as usize] + offsets.get(v as usize).map_or(DVec3::ZERO, |o| o.as_dvec3() * share), shape)
+    }
+
+    /// Whether an identity and the layer sculpted on it keep adult proportions together. Every evaluation asks this.
+    pub fn check_adult_with(&self, identity: &[f32], offsets: &[Vec3]) -> Result<(), String> {
+        self.check_adult(identity)?;
+        if offsets.iter().all(|o| *o == Vec3::ZERO) {
+            return Ok(());
+        }
+        let neutral = self.bind_pose(identity, &[]);
+        self.check_layer(&neutral, &self.adult.measured.shape(&neutral, &neutral), offsets)
+    }
+
+    pub(crate) fn check_layer(&self, neutral: &[DVec3], shape: &Shape, offsets: &[Vec3]) -> Result<(), String> {
+        if offsets.iter().any(|o| !o.is_finite()) {
+            return Err("a sculpted offset is not finite".into());
+        }
+        let s = self.layered(neutral, shape, offsets, 1.0);
+        if s.is_adult() {
+            return Ok(());
+        }
+        Err(format!("this sculpted layer takes the GNM head outside the adult proportions form3d keeps heads within (most by {}); bring it inside with GnmModel::adult_layer", s.worst()))
+    }
+
+    /// The part of a sculpted layer an identity can carry with adult proportions: all of it when it fits, else the
+    /// whole layer scaled back only as far as `check_adult_with` needs (`share` says how far). Offsets that are not
+    /// finite become 0. The identity must be in range itself (`adult_identity`). An app passes the layer through this
+    /// after every stroke, after every change of identity under it, and when it loads one.
+    pub fn adult_layer(&self, identity: &[f32], offsets: &[Vec3]) -> Result<AdultLayer, String> {
+        self.check_adult(identity)?;
+        let asked: Vec<Vec3> = offsets.iter().map(|o| if o.is_finite() { *o } else { Vec3::ZERO }).collect();
+        let neutral = self.bind_pose(identity, &[]);
+        let shape = self.adult.measured.shape(&neutral, &neutral);
+        if asked.iter().all(|o| *o == Vec3::ZERO) || self.layered(&neutral, &shape, &asked, 1.0).is_adult() {
+            return Ok(AdultLayer { offsets: asked, share: 1.0 });
+        }
+        let (mut lo, mut hi) = (0.0f64, 1.0f64);
+        for _ in 0..30 {
+            let mid = 0.5 * (lo + hi);
+            if self.layered(&neutral, &shape, &asked, mid).is_adult() {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        for _ in 0..8 {
+            lo *= 0.999;
+            let held: Vec<Vec3> = asked.iter().map(|o| *o * lo as f32).collect();
+            if self.layered(&neutral, &shape, &held, 1.0).is_adult() {
+                return Ok(AdultLayer { offsets: held, share: lo as f32 });
+            }
+        }
+        Ok(AdultLayer { offsets: vec![Vec3::ZERO; asked.len()], share: 0.0 })
     }
 
     /// The identity nearest this one, on the line to the mean face, with adult proportions: every coefficient held

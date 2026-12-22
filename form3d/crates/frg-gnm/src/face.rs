@@ -166,7 +166,8 @@ pub struct GnmFace {
 
 impl GnmFace {
     /// GNM identity coefficients with the marker solve's coefficients added to `base` (missing values are zero),
-    /// brought inside the adult range (`GnmModel::adult_identity`).
+    /// brought inside the adult range (`GnmModel::adult_identity`). A precision layer sculpted on the old identity
+    /// goes through `GnmModel::adult_layer` with the new one.
     pub fn identity(&self, model: &GnmModel, base: &[f32], coefficients: &[f32]) -> Vec<f32> {
         let mut out: Vec<f32> = (0..model.identity_dim()).map(|k| base.get(k).copied().unwrap_or(0.0)).collect();
         for (k, c) in self.identity.iter().zip(coefficients) {

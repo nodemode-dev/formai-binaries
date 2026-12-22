@@ -405,8 +405,9 @@ impl GnmModel {
         let expression_decoder = s.get(b"DECE").map(|d| decoder(d, "DECE", ne)).transpose()?;
         let group_index: BTreeMap<String, usize> = meta.groups.iter().enumerate().map(|(k, n)| (n.clone(), k)).collect();
         let outer = *group_index.get("skin_exterior").ok_or("F3GNM has no skin_exterior group")?;
-        let crown = group_rows.row(outer).filter(|(_, w)| *w > GROUP_THRESHOLD).map(|(x, _)| x).max_by(|a, b| template[*a as usize].y.total_cmp(&template[*b as usize].y)).ok_or("F3GNM's skin_exterior group is empty")?;
-        let adult = AdultPoints::new(&template, &identity, &landmarks68, crown)?;
+        let outer_skin: Vec<u32> = group_rows.row(outer).filter(|(_, w)| *w > GROUP_THRESHOLD).map(|(x, _)| x).collect();
+        let crown = outer_skin.iter().copied().max_by(|a, b| template[*a as usize].y.total_cmp(&template[*b as usize].y)).ok_or("F3GNM's skin_exterior group is empty")?;
+        let adult = AdultPoints::new(&template, &identity, &landmarks68, crown, outer_skin)?;
         Ok(GnmModel {
             name: meta.name,
             variant: meta.variant,
