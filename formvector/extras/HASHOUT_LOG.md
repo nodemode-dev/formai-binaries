@@ -159,6 +159,13 @@ Group `warp`, order 61 (after Bloat, so the group's default slot stays Warp), sh
 
 A FormMorpheus tester could not find 0.90.0's Dynamic Palettes on 0.93.0: every kind was there, but behind two selects in the Linked Palette panel. The styles now have their own panel, Style Palette (Alt+Mod+Y), with thumbnails as 0.90.0's Palette showed them: the document's styles on top (a click picks one and shows its settings; a second click lets go), and every kind under New Style, where a click makes a style of that kind and gives it to the selection at once. A new stamp style goes on the line of objects that draw one (a Vector Brush stroke, or an object with a visible stroke) and on the fill of the others. Apply to Stroke, Apply to Fill and Remove from Fill stay for a choice. The Linked Palette keeps the swatches only. The option bar gained a `tiles` kind (a grid of thumbnail buttons, kept in place by id, so a repaint does not rebuild the grid). Thumbnails are plain SVG strings in currentColor, made once per style object: a sample wave run through the kind, or a patch of a tile's pattern. A registered panel's rows that `when` hides now stay hidden in a kit host: the kit's `.cv-opt { display: flex }` had beaten `[hidden]`, so FormMorpheus's Studio showed the rows of every kind at once.
 
+### styles/list.ts · draw styles asked for each object
+- refers-to: styles/list.ts :: setDrawStyles, DrawStyleOf, StyleUse, drawStyleById; styles/line.ts :: styledLine; vbrush/node.ts :: strokePath, strokeLook
+- kind: rationale
+- logged: v0.3.7 · 2026-12-22
+
+The v0.3.6 list is one look for the whole drawing. The tester then asked for Line boil keys on single objects: two objects with the same style can be at different places of their own keys, one boiling and one still. A list by style id cannot say that, so `setDrawStyles` also takes a function that gets the object. It gets where the style is used too, since an object can have one style on its line and another on its fill, and a key can remember each. A function that answers undefined leaves the document style. A call without an object (no caller in the library) does not ask the function.
+
 ### styles/list.ts · a host's own styles for drawing
 - refers-to: styles/list.ts :: setDrawStyles, drawStyles, drawStyleById; styles/line.ts :: styledLine; vbrush/node.ts :: strokePath, strokeLook
 - kind: rationale

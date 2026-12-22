@@ -6,6 +6,7 @@
 - A mask on top of its art no longer catches clicks with a fill that is not drawn.
 - A layer clipped to the layer below is picked only where it shows.
 - A line more than 80 pt wide is picked out to its edge.
+- `setDrawStyles` also takes a function, asked for each object drawn with the style id, the object and where it uses the style (`'line'`, `'fill'` or `'brush'`), so a host can draw two objects that share a style in different ways. A list works as in v0.3.6. `drawStyleById` takes the object and the use after the id.
 
 ## v0.3.6 · 2026-12-21
 
