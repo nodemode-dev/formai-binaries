@@ -25,6 +25,8 @@ form3d/
 │   ├── frg-tissue/       form3d's own body and facial soft tissue: src/, HASHOUT_LOG.md
 │   ├── frg-photofit/     form3d's own photo fitting and TensorFlow Lite reader: src/, HASHOUT_LOG.md
 │   ├── frg-dna/          form3d's own DNA reader and writer, bring-your-own only: src/, HASHOUT_LOG.md
+│   ├── frg-gnm/          Google's GNM Head read from form3d-gnm, evaluation ported from its reference: src/, data/controls.json, README.md, NOTICE.md, HASHOUT_LOG.md
+│   ├── frg-basemesh/     form3d's own reader of the form3d-basemeshes pack, rigged and ready to pose: src/, HASHOUT_LOG.md
 │   ├── form3d-export/    form3d's own exports: GLB (rigged, animation, game), OBJ, CSV, Alembic: src/, data/game.json, README.md, HASHOUT_LOG.md
 │   └── form3d-view/      form3d's own wgpu viewport: src/, src/shaders/*.wgsl, examples/studio.rs, README.md, HASHOUT_LOG.md
 ├── pack.py               the archive, the record, SHA256SUMS, release notes
@@ -85,6 +87,13 @@ form3d/
 - crates/form3d-export/HASHOUT_LOG.md · 0.16.0: the mouth follows the face controls in a GLB (S-formrig-012)
 - crates/frg-photofit/HASHOUT_LOG.md · 0.16.0: the per-base calibration (S-formcharacter-005), checked on renders it was not tuned on, and what binds it (J-M1)
 - crates/frg-body/HASHOUT_LOG.md · 0.16.0: a digest of the body file
+- crates/frg-body/HASHOUT_LOG.md · 0.17.0: MHR pose correctives are off by default (the owner's decision, US 10,395,411 B2 and US 11,017,577 B2, the opt-in, the warning), and why the saved name changed
+- crates/frg-gnm (new) · the pose correctives regressor (patent check: not applied, not carried); exactly the reference and how it was checked; what v4.0 does not use; F3GNM without quantization; triangles, UDIM, groups; the OpenXR conversion; GNM's decoders, our latent draw; the markers, the face mask, the basis, the rig table; the GNM head on a body; adults only; inputs that do not fit are errors; GNM's own teeth, and why the mouth lives here (its own `crates/frg-gnm/HASHOUT_LOG.md`)
+- crates/frg-basemesh (new) · refinement numbering, levels as prefixes; shape key weights and the children's heads; joints that follow the sculpt; the eyes follow the skin around them; one call to a posable body; weights to a level; four influences and patents; what is refused (its own `crates/frg-basemesh/HASHOUT_LOG.md`)
+- crates/frg-facesolve/HASHOUT_LOG.md · 0.17.0: the opposed pairs and eye channels for other expression bases
+- crates/frg-photofit/HASHOUT_LOG.md · 0.17.0: fitting GNM to landmarks; MediaPipe's landmarks measured on GNM; the adult range in the fit
+- crates/frg-pose/HASHOUT_LOG.md · 0.17.0: a centre joint's frame lies in the mid-plane; the base meshes' limits and measuring any skinned mesh; pose libraries
+- crates/frg-motion/HASHOUT_LOG.md · 0.17.0: the base meshes' map; a pose library onto a skeleton
 - Cargo.toml · wgpu in the table; the pack's version in workspace metadata
 - Cargo.lock · wgpu's packages added, FormRig's pins kept; versions pinned to FormRig's
 - pack.py · widened for wgpu; what it refuses; a reproducible archive from a commit

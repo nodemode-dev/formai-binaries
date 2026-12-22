@@ -234,7 +234,7 @@ dependencies = [
 
 [[package]]
 name = "frg-body"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "frg-core",
  "frg-drive",
@@ -305,7 +305,7 @@ dependencies = [
 
 [[package]]
 name = "frg-facesolve"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "frg-body",
  "frg-core",
@@ -389,7 +389,7 @@ dependencies = [
 
 [[package]]
 name = "frg-motion"
-version = "0.15.0"
+version = "0.17.0"
 dependencies = [
  "frg-pose",
  "glam",
@@ -408,7 +408,7 @@ dependencies = [
 
 [[package]]
 name = "frg-photofit"
-version = "0.16.0"
+version = "0.17.0"
 dependencies = [
  "frg-body",
  "frg-facesolve",
@@ -421,7 +421,7 @@ dependencies = [
 
 [[package]]
 name = "frg-pose"
-version = "0.15.0"
+version = "0.17.0"
 dependencies = [
  "frg-body",
  "glam",
