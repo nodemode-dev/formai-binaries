@@ -120,14 +120,14 @@ fn scatter(t: vec3<f32>, v: vec3<f32>, l: vec3<f32>, albedo: vec3<f32>, sigma: v
     let tr = asin(sr);
     let th = 0.5 * (ti + tr);
     let td = 0.5 * (tr - ti);
-    let cd = max(cos(td), 0.2);
+    let cd = max(cos(td), 0.6);
     let lp = l - t * si;
     let vp = v - t * sr;
     let cphi = clamp(dot(lp, vp) * inverseSqrt(max(dot(lp, lp) * dot(vp, vp), 1e-10)), -1.0, 1.0);
     let phi = acos(cphi);
     let half_phi = cos(0.5 * phi);
-    let f_r = fresnel(ETA, cd * half_phi);
-    let n_r = 0.16 * half_phi * f_r;
+    let f_r = min(fresnel(ETA, cd * half_phi), 0.2);
+    let n_r = 0.23 * half_phi * f_r;
     let sin_t = sin(td) / ETA;
     let ct = sqrt(max(1.0 - sin_t * sin_t, 0.05));
     let tr_one = exp(-sigma * (20.0 / ct));

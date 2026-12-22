@@ -142,14 +142,23 @@ pub fn hairline_density(a: &Anchors, centre: Vec3, p: Vec3) -> f32 {
     let az = p.x.atan2(p.z - centre.z).to_degrees().abs();
     let line = lerp_table(&table, az);
     let mut d = smoothstep(line - 0.4 * HAIRLINE_SOFT, line + 0.6 * HAIRLINE_SOFT, p.y);
-    for e in &a.ear {
-        let e = Vec3::from(*e);
-        if p.x * e.x > 0.0 && p.x.abs() > 0.6 * e.x.abs() {
-            let out = Vec2::new((p.y - e.y - EAR_MID[0]) / EAR_HALF[0], (p.z - e.z - EAR_MID[1]) / EAR_HALF[1]).length() - 1.0;
-            d *= smoothstep(0.0, 0.3, out);
-        }
+    let off = off_ear(a, p);
+    d *= smoothstep(0.0, 0.3, off);
+    if off < 1.0 {
+        d *= 1.0 - smoothstep(0.89, 0.94, p.x.abs() / ear_x);
     }
     d
+}
+
+/// How far outside the nearer ear's outline `p` is seen from the side, in half-axes of the outline (negative over
+/// the ear, large away from the side of the head).
+fn off_ear(a: &Anchors, p: Vec3) -> f32 {
+    a.ear.iter().map(|e| Vec3::from(*e)).filter(|e| p.x * e.x > 0.0 && p.x.abs() > 0.6 * e.x.abs()).map(|e| Vec2::new((p.y - e.y - EAR_MID[0]) / EAR_HALF[0], (p.z - e.z - EAR_MID[1]) / EAR_HALF[1]).length() - 1.0).fold(10.0, f32::min)
+}
+
+/// Whether hair at `p` lies over an ear, where clipped hair is cut.
+pub(crate) fn over_ear(a: &Anchors, p: Vec3) -> bool {
+    off_ear(a, p) < 0.06
 }
 
 /// The skin the scalp may grow on: vertices at least half weighted to the neck joint or below it, in the connected

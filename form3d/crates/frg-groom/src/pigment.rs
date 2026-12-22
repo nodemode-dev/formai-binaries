@@ -6,7 +6,7 @@ const CONCENTRATION: f32 = 8.0;
 const PREVIEW_DEPTH: f32 = 1.6;
 const DYE_DEPTH: f32 = 1.6;
 const COARSE: f32 = 3.0;
-const SHORT_DEPTH: f32 = 0.9;
+const SHORT_DEPTH: f32 = 1.2;
 const SHEEN_GREY: f32 = 0.08;
 
 /// Fibre colour from pigment: melanin amount (0 to 1), the share of it that is red pheomelanin (0 to 1), and a dye
@@ -55,14 +55,14 @@ impl Pigment {
     /// A linear RGB colour for a renderer (the colour the hair reads as): for light hair the transmittance through
     /// a fixed depth, which gives blonds their yellow; from a melanin of 0.25 to 0.55 it moves to a darker,
     /// less saturated reading (transmittance through a shorter depth with a little grey for the surface's own
-    /// sheen, times 0.95 exp(-2.9 melanin)), since a single pass through a thick depth turned mid and dark browns
+    /// sheen, times 1.15 exp(-2.9 melanin)), since a single pass through a thick depth turned mid and dark browns
     /// red and a very short one turned them olive.
     pub fn colour(&self) -> [f32; 3] {
         let a = self.absorption();
         let m = self.melanin.clamp(0.0, 1.0);
         let t = ((m - 0.25) / 0.3).clamp(0.0, 1.0);
         let t = t * t * (3.0 - 2.0 * t);
-        let dark = 0.95 * (-2.9 * m).exp();
+        let dark = 1.15 *(-2.9 * m).exp();
         [0, 1, 2].map(|k| {
             let light = (-a[k] * PREVIEW_DEPTH).exp() * 0.92;
             let deep = ((-a[k] * SHORT_DEPTH).exp() + SHEEN_GREY) * dark;

@@ -6,7 +6,7 @@ use crate::head::Head;
 const REACH: f32 = 0.03;
 const NEAREST: usize = 4;
 const DEEPEST: f32 = 0.9;
-const FULL_LENGTH: f32 = 0.009;
+const FULL_LENGTH: f32 = 0.0035;
 
 /// How hair darkens the skin it grows from: for each of `points` (a skin mesh's vertices in the body's space, as
 /// `Head::origin` is), the linear colour to multiply the skin's by, white where no hair grows. It stands for the
@@ -20,7 +20,7 @@ pub fn scalp_shade(groom: &Groom, head: &Head, points: &[[f32; 3]]) -> Vec<[f32;
         return out;
     }
     let scalp = &head.scalp;
-    let hair = groom.pigment.colour().map(|c| c.clamp(0.0, 1.0).sqrt());
+    let hair = groom.pigment.colour().map(|c| c.clamp(0.0, 1.0));
     let roots: Vec<(Vec3, f32)> = groom.guides.iter().map(|g| (g.root_point(), g.length() * g.end)).collect();
     let grown: Vec<usize> = (0..scalp.positions.len()).filter(|v| scalp.density[*v] > 0.0).collect();
     let sigma = groom.spacing().max(0.004);

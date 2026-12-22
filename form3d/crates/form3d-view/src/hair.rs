@@ -236,6 +236,7 @@ pub(crate) struct HairData {
     pub patches: Vec<Patch>,
     pub volume: Volume,
     pub roots: Vec3,
+    pub narrow: bool,
 }
 
 const PIECE_SPANS: usize = 8;
@@ -327,8 +328,27 @@ impl HairData {
             let index = gather(&mut pieces, chunks.len(), &mut patches);
             chunks.push((out.0, index));
         }
-        HairData { chunks, patches, volume, roots }
+        let span = |f: fn(Vec3, Vec3) -> Vec3, from: f32| strands.iter().map(|(p, _)| p[0]).fold(Vec3::splat(from), f);
+        let narrow = (span(Vec3::max, f32::NEG_INFINITY) - span(Vec3::min, f32::INFINITY)).min_element() < 0.06;
+        HairData { chunks, patches, volume, roots, narrow }
     }
+}
+
+/// The middle of the visible surface within 12 cm of `at`: for brows and lashes, whose roots all lie on one side of
+/// the head and so do not enclose it, a point inside the head, from which light behind it is told from light before
+/// it (the rim light shone through the head onto the ends of the brows).
+fn body_behind(scene: &Scene, at: Vec3) -> Option<Vec3> {
+    let (mut sum, mut count) = (Vec3::ZERO, 0u32);
+    for (_, o) in scene.objects().filter(|(_, o)| o.visible) {
+        for p in &o.mesh.positions {
+            let p = o.transform.transform_point3(Vec3::from(*p));
+            if p.distance_squared(at) < 0.12 * 0.12 {
+                sum += p;
+                count += 1;
+            }
+        }
+    }
+    (count > 0).then(|| sum / count as f32)
 }
 
 struct Piece {
@@ -448,7 +468,10 @@ impl HairPass {
             if self.strands.get(&id).is_some_and(|g| g.revision == strands.revision) {
                 continue;
             }
-            let data = HairData::build(f, &strands.transform, strands.budget);
+            let mut data = HairData::build(f, &strands.transform, strands.budget);
+            if data.narrow {
+                data.roots = body_behind(scene, data.roots).unwrap_or(data.roots);
+            }
             if data.chunks.is_empty() {
                 self.strands.remove(&id);
                 continue;

@@ -58,8 +58,11 @@ The owner refused the hair, and head and shoulder renders at 1024 pixels showed 
 - Hair splaying over the shoulders. Nothing chose a way, so it ran down the shoulder's slope. Hair coming down in front of the ears is drawn over the front of the shoulder, the rest behind (`over_shoulder`), and long strands are smoothed where they stepped over the ear or shoulder (`drape`: five rounds of 14 smoothing passes, each pushed back out).
 - Single hairs across the neck and far out sideways. A follower turned its guide's whole path by the difference of the two root normals; beside the ear those differ by tens of degrees, which swung the end of a 45 cm hair 15 cm. The turn now acts over the first 4 cm. Followers with no clump that falls their way were pulled halfway into one that fell the other way; they now stay out of clumps. Fibres crossing the front of the neck, long straight on MPFB2 at a third of the density: 136 before, 0 after.
 - Bright scalp between short hairs. A renderer that draws only strands misses the roots under the skin and the light the hair keeps off it. `scalp_shade` gives a colour to multiply the skin by at any skin mesh's vertices, by hairline density, nearby hair length and hair colour.
-- Olive browns. The short reading depth of 0.35 left browns with almost as much green as red; it is 0.9 with a grey floor of 0.08.
-- `Flow::Up` brushes only the top up; the sides lie down.
+- Olive browns. The short reading depth of 0.35 left browns with almost as much green as red; it is 1.2 with a grey floor of 0.08 and a scale of 1.15.
+- Tufts sticking out over the ears on clipped hair. Two causes: skin of the ear's front rim just outside the ellipse grew hair (skin beside an ear and further out than 0.89 to 0.94 of the ear marker now grows none), and short followers took the whole difference of root normals, up to a right angle beside the ear (at most 14 degrees now). Hair under 8 cm, and hair combed back, is cut where it reaches the ear.
+- A net of bare scalp on clipped backs. Clumps gathered hair a few millimetres long into points; the clump and sub-clump pulls now grow in between 1 and 3.5 cm of length. `lift` likewise comes in between 1 and 3 cm, so clipped hair lies down.
+- Loops and tufts standing at the crown. The whorl's swirl nearly cancelled the comb on one side of it, where strands stood on end; it is weaker (0.9, was 1.6). Room for a curl comes in only where the curl starts, also while draping.
+- `Flow::Up` combs as `Back`, with the lift on the top only.
 
 ### the body field reaches below the longest hair
 - refers-to: src/head.rs :: BODY_BOX

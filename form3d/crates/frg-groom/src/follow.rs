@@ -16,6 +16,7 @@ const POINTS_PER_TURN: f32 = 10.0;
 const MAX_SAMPLES: usize = 128;
 const BABY_LENGTH: f32 = 0.02;
 const TURN_OVER: f32 = 0.04;
+const MAX_TURN: f32 = 0.25;
 
 fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {
     let t = ((x - e0) / (e1 - e0).max(1e-9)).clamp(0.0, 1.0);
@@ -93,7 +94,7 @@ fn coherent(a: &Source, b: &Source, gap: f32) -> bool {
 /// A path interpolated at `root` (normal `normal`) from the coherent neighbours among `sources`: the nearest
 /// source and every neighbour whose path stays with the nearest one's, weighted by a Gaussian of root distance,
 /// each turned from its own root normal to this one over the first 4 cm only (a whole long path turned by the
-/// difference in normals beside the ear swung out across the neck and shoulder). Returns the path and the nearest
+/// difference in normals beside the ear swung out across the neck and shoulder) and by at most 14 degrees. Returns the path and the nearest
 /// source.
 fn interpolate(sources: &[Source], roots: &[Vec3], grid: &Grid, root: Vec3, normal: Vec3, sigma: f32, scratch: &mut Vec<(f32, u32)>) -> (Vec<Vec3>, usize) {
     grid.near(roots, root, NEIGHBOURS, scratch);
@@ -109,6 +110,8 @@ fn interpolate(sources: &[Source], roots: &[Vec3], grid: &Grid, root: Vec3, norm
         }
         let w = (-d2 / (sigma * sigma)).exp() + if i == first { 1e-6 } else { 0.0 };
         let q = Quat::from_rotation_arc(s.normal, normal);
+        let (axis, angle) = q.to_axis_angle();
+        let q = if angle > MAX_TURN { Quat::from_axis_angle(axis, MAX_TURN) } else { q };
         for ((a, o), arc) in acc.iter_mut().zip(&s.offsets).zip(&s.arc) {
             *a += (Quat::IDENTITY.slerp(q, 1.0 - smoothstep(0.0, TURN_OVER, *arc)) * *o) * w;
         }
@@ -226,7 +229,7 @@ pub(crate) fn grow(groom: &Groom, scalp: &Scalp, opts: &FibreOptions) -> Fibres 
         let mut rng = Rng::derive(clump_seed, ci as u64);
         let near = sources.iter().enumerate().map(|(i, s)| (s.root.distance_squared(c.root), i)).fold((f32::INFINITY, 0), |m, x| if x.0 < m.0 { x } else { m }).1;
         let g = &groom.guides[near];
-        c.strength = (f.clump * (1.0 + 0.6 * f.clump_noise * rng.signed())).clamp(-0.4, 1.5) * (1.0 - g.gather.clamp(-1.0, 1.0)).max(0.0) + g.gather.clamp(0.0, 1.0);
+        c.strength = (f.clump * (1.0 + 0.6 * f.clump_noise * rng.signed())).clamp(-0.4, 1.5) * (1.0 - g.gather.clamp(-1.0, 1.0)).max(0.0) * smoothstep(0.01, 0.035, curve::length(&c.base)) + g.gather.clamp(0.0, 1.0);
         let frames = curve::frames(&c.base, c.normal);
         let jitter = 1.0 - 0.85 * g.shape.flatness.clamp(0.0, 1.0);
         let curl = if g.curl.is_none() { Curl::default() } else { Curl { phase: g.curl.phase + jitter * rng.unit(), radius: g.curl.radius * (1.0 + 0.15 * rng.signed()), ..g.curl } };
@@ -323,6 +326,7 @@ pub(crate) fn grow(groom: &Groom, scalp: &Scalp, opts: &FibreOptions) -> Fibres 
                 }
             }
         } else if f.sub_clumps > 0 && f.sub_clump.abs() > 0.0 {
+            let grown = smoothstep(0.01, 0.035, curve::length(&c.base));
             let subs = (f.sub_clumps as usize).min(members.len() / 3).max(1);
             let centres: Vec<u32> = (0..subs).map(|k| members[(k * members.len() / subs + rng.below(members.len() / subs)) % members.len()]).collect();
             let fixed: Vec<Vec<Vec3>> = centres.iter().map(|m| paths[*m as usize].clone()).collect();
@@ -333,7 +337,7 @@ pub(crate) fn grow(groom: &Groom, scalp: &Scalp, opts: &FibreOptions) -> Fibres 
                 let p = &mut paths[*m as usize];
                 for (j, q) in p.iter_mut().enumerate() {
                     let t = j as f32 / (n.max(2) - 1) as f32;
-                    let s = (f.sub_clump * smoothstep(0.25, 1.0, t)).clamp(-0.4, 0.95);
+                    let s = (f.sub_clump * grown * smoothstep(0.25, 1.0, t)).clamp(-0.4, 0.95);
                     *q = sub[j.min(sub.len() - 1)] + (*q - sub[j.min(sub.len() - 1)]) * (1.0 - s);
                 }
             }

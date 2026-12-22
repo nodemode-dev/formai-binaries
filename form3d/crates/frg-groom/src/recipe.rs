@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use crate::curve;
 use crate::edit::{apply, Context, Edit};
 use crate::groom::{Curl, CurlShape, Followers, Groom, Guide, Plait, WIDTH};
-use crate::head::Head;
+use crate::head::{over_ear, Head};
 use crate::pigment::Pigment;
 use crate::rng::{hash, Rng};
 use crate::scalp::Binding;
@@ -23,6 +23,7 @@ const PART_STEP: f32 = 0.008;
 const PART_HALF: f32 = 0.003;
 const PART_CLEAR: f32 = 0.006;
 const LIFT_OVER: f32 = 0.045;
+const CLIPPED: f32 = 0.08;
 const DRAPE_FROM: f32 = 0.14;
 const DRAPE_ROUNDS: usize = 5;
 const DRAPE_PASSES: usize = 14;
@@ -100,7 +101,8 @@ pub enum Part {
     },
 }
 
-/// The main combing direction away from the part.
+/// The main combing direction away from the part. `Up` combs as `Back` and lets the recipe's lift act on the top
+/// only, so the sides lie down under brushed-up hair.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Flow {
@@ -320,15 +322,11 @@ impl<'a> Grower<'a> {
         let radial = Vec3::new(p.x - self.centre.x, 0.0, p.z - self.centre.z).normalize_or_zero();
         let base = match r.flow {
             Flow::Down => Vec3::new(0.0, -1.0, -0.25) + radial * (1.5 * n.y.max(0.0)),
-            Flow::Back => {
+            Flow::Back | Flow::Up => {
                 let behind = ((-n.z - 0.1) / 0.5).clamp(0.0, 1.0);
                 (Vec3::new(0.0, -0.35, -1.0) + Vec3::Y * (1.6 * n.z.max(0.0))) * (1.0 - behind) + Vec3::NEG_Y * behind
             }
             Flow::Forward => Vec3::new(0.0, -0.3, 1.0) + Vec3::Y * (1.6 * (-n.z).max(0.0)),
-            Flow::Up => {
-                let top = smoothstep(0.35, 0.75, n.y);
-                Vec3::new(0.0, 0.4, 1.0) * top + Vec3::new(0.0, -1.0, -0.4) * (1.0 - top)
-            }
             Flow::Out => n,
         };
         let mut v = base;
@@ -359,7 +357,7 @@ impl<'a> Grower<'a> {
                     let swirl = up.cross(d).normalize_or_zero() * turn;
                     let k = w.strength.clamp(0.0, 1.0) * (-(dist / w.radius.max(1e-3)).powi(2)).exp();
                     let swirl = swirl - n * swirl.dot(n);
-                    v = v * (1.0 - 0.6 * k) + swirl * (1.6 * k * v.length().max(0.5));
+                    v = v * (1.0 - 0.6 * k) + swirl * (0.9 * k * v.length().max(0.5));
                 }
             }
         }
@@ -399,12 +397,13 @@ impl<'a> Grower<'a> {
         let ds = len / steps as f32;
         let layer = ((el.to_degrees() + 40.0) / 120.0).clamp(0.0, 1.0);
         let full = r.volume * (0.3 + 0.7 * layer);
-        let mut lift = r.lift.clamp(0.0, 1.0);
+        let mut lift = r.lift.clamp(0.0, 1.0) * smoothstep(0.01, 0.03, len);
         if r.flow == Flow::Up {
             lift *= smoothstep(0.35, 0.8, n0.y);
         }
         let side = self.side_of(p0);
-        let mut t = (n0 * (0.25 + 1.5 * lift) + self.comb(p0, n0, fringe, side)).try_normalize().unwrap_or(n0);
+        let by_part = self.part_x().filter(|_| !fringe && p0.z > self.crown_z - PART_FADE).map_or(1.0, |x| smoothstep(0.0, 0.015, (p0.x - x).abs()));
+        let mut t = (n0 * ((0.25 + 1.5 * lift) * (0.15 + 0.85 * by_part)) + self.comb(p0, n0, fringe, side)).try_normalize().unwrap_or(n0);
         let mut p = p0;
         let mut out = vec![p0];
         let mut ahead: Option<f32> = None;
@@ -418,8 +417,7 @@ impl<'a> Grower<'a> {
                 pull += self.over_shoulder(p, to) * r.gravity;
             }
             t = (t + pull * (ds / 0.012)).try_normalize().unwrap_or(t);
-            let curl_from = r.texture.start.clamp(0.0, 0.95) * len;
-            let clearance = 0.0012 + full * smoothstep(0.0, LIFT_OVER, s) + r.texture.radius.max(0.0) * smoothstep(curl_from, curl_from + LIFT_OVER, s);
+            let clearance = self.clearance(s, len, full);
             let mut q = self.push_out(p + t * ds, clearance);
             if !fringe {
                 q = self.push_out(self.off_face(q, side), clearance);
@@ -427,20 +425,28 @@ impl<'a> Grower<'a> {
             t = (q - p).try_normalize().unwrap_or(t);
             p = q;
             out.push(p);
-            if k > 2 && self.below_hem(p, fringe) {
+            if k > 2 && (self.below_hem(p, fringe) || (len < CLIPPED || matches!(r.flow, Flow::Back | Flow::Up)) && over_ear(&self.head.anchors, p)) {
                 break;
             }
         }
         if !fringe && len > DRAPE_FROM {
-            self.drape(&mut out, 0.0012 + full + if r.texture.start < 0.3 { r.texture.radius.max(0.0) } else { 0.0 });
+            self.drape(&mut out, len, full);
         }
         out
+    }
+
+    /// How far off the head hair is held `s` metres along a strand `len` long: the volume coming in over the first
+    /// few centimetres, and room for the curl once it starts.
+    fn clearance(&self, s: f32, len: f32, full: f32) -> f32 {
+        let tex = &self.recipe.texture;
+        let curl_from = tex.start.clamp(0.0, 0.95) * len;
+        0.0012 + full * smoothstep(0.0, LIFT_OVER, s) + tex.radius.max(0.0) * smoothstep(curl_from, curl_from + 2.0 * LIFT_OVER, s)
     }
 
     /// Takes the corners out of a long strand where it met the ear or the shoulder: rounds of smoothing along the
     /// strand, each followed by pushing it back out, so it spans a bump the way hanging hair does instead of
     /// stepping over it. The root and its first centimetre stay as combed.
-    fn drape(&self, path: &mut [Vec3], clearance: f32) {
+    fn drape(&self, path: &mut [Vec3], len: f32, full: f32) {
         let keep = 3;
         for _ in 0..DRAPE_ROUNDS {
             for _ in 0..DRAPE_PASSES {
@@ -449,7 +455,7 @@ impl<'a> Grower<'a> {
                 }
             }
             for (i, p) in path.iter_mut().enumerate().skip(keep) {
-                *p = self.push_out(*p, 0.0012 + (clearance - 0.0012) * smoothstep(0.0, LIFT_OVER, i as f32 * STEP));
+                *p = self.push_out(*p, self.clearance(i as f32 * STEP, len, full));
             }
         }
     }

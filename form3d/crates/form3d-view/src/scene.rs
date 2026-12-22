@@ -79,7 +79,7 @@ pub struct Object {
     pub visible: bool,
     pub pickable: bool,
     pub skin: Option<SkinBinding>,
-    /// Linear RGBA per vertex, multiplying the material's base colour (alpha unused); None is white.
+    /// Linear RGBA per vertex, multiplying the material's base colour (alpha scales its gloss); None is white.
     pub colors: Option<Arc<Vec<[f32; 4]>>>,
     /// How the object is shaded: the standard look or a skin, eye or toon preview.
     pub shading: Shading,
