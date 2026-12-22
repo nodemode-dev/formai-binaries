@@ -10,14 +10,15 @@ const PLANT_LIMIT: f32 = 0.26;
 
 /// How a body is evaluated. `height_m` pins the rest height (floor to crown) exactly; without it the model's own
 /// size is kept. `correctives` runs MHR's pose corrective network and is off unless an app turns it on (since
-/// 0.17.0; the method may be covered by third-party patents, see `CORRECTIVES_WARNING`); a record saved without
-/// the field reads as off. `ground` puts the lowest vertex of the posed body on y = 0; `plant_feet` also rolls the
+/// 0.17.0; the method may be covered by third-party patents, see `CORRECTIVES_WARNING`). In a record it is
+/// `mhr_correctives_opt_in`: records of 0.16.0 and earlier wrote `correctives: true` from the old default, so that
+/// name is no longer read and they load as off. `ground` puts the lowest vertex of the posed body on y = 0; `plant_feet` also rolls the
 /// whole body about the pelvis so both soles touch the floor in the asymmetric presets.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Options {
     #[serde(default)]
     pub height_m: Option<f32>,
-    #[serde(default)]
+    #[serde(default, rename = "mhr_correctives_opt_in")]
     pub correctives: bool,
     #[serde(default = "yes")]
     pub ground: bool,

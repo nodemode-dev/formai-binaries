@@ -4,6 +4,7 @@ The crate's own context log from form3d 0.5.0 on. Earlier entries (0.3.0, 0.4.0)
 
 ## Table of contents
 
+- an old record never turns the correctives on (review)
 - MHR pose correctives are off by default (patents)
 - a digest of the body file (0.16.0)
 - the joins for frg-layers and frg-facesolve
@@ -15,6 +16,13 @@ The crate's own context log from form3d 0.5.0 on. Earlier entries (0.3.0, 0.4.0)
 - the blend
 - patents
 - what is not there yet
+
+## an old record never turns the correctives on (review)
+- refers-to: src/eval.rs :: Options
+- kind: fix
+- logged: v0.17.0 · 2026-12-21
+
+From an independent review of 0.17.0. Until 0.16.0 `Options` was saved with `"correctives": true` because that was the default, not because anyone chose it, so every saved character would have loaded with the correctives on. The field is now saved as `mhr_correctives_opt_in`; the old name is an unknown key, which serde ignores, so an old record loads as off whatever it says. No alias, on purpose: true in an old record cannot be told from the old default, so a person who did choose it is asked once more. The Rust field keeps its name and only `with_correctives(true)`, a struct literal or a record saved by 0.17.0 sets it. A 0.16.0 app reading a 0.17.0 record finds no `correctives` and takes its own default, on. Checked in scratch: an old record with `"correctives": true` and an empty one read false, the new key reads true, and the default writes `"mhr_correctives_opt_in":false`.
 
 ## MHR pose correctives are off by default (patents)
 - refers-to: src/eval.rs :: Options, Options::with_correctives, CORRECTIVES_WARNING, BodyModel::has_correctives, BodyModel::correctives
@@ -29,7 +37,7 @@ Other crates. A search of every crate for anything that applies the network foun
 
 Checked on the form3d-bodies 0.3.0 MHR LOD 1 body with a scratch program outside the repository (an elbow bend of 100 degrees and a shoulder raise of 80 degrees, unpinned and at 1.78 m): with the default options the posed mesh equals the same evaluation with correctives off bit for bit; with the opt-in the posed mesh equals form3d 0.15.0's default evaluation bit for bit. Hash lines are in the lane's notes.
 
-Left as it is: the network's data stays in the F3BODY file, so a body file still carries it; whether a later pack should omit it is for the owner and counsel. MPFB2 bodies were never affected. An app that kept its own saved `Options` with `correctives: true` keeps that opt-in.
+Left as it is: the network's data stays in the F3BODY file, so a body file still carries it; whether a later pack should omit it is for the owner and counsel. MPFB2 bodies were never affected. A saved `Options` with `correctives: true` from before 0.17.0 does not count as an opt-in (the entry above).
 
 ## a digest of the body file
 - refers-to: src/pack.rs :: digest, BodyModel::digest
