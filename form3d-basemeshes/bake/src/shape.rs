@@ -97,16 +97,17 @@ impl<'a> Cage<'a> {
         t * t * (3.0 - 2.0 * t)
     }
 
-    /// Sets the share of an arm (the joints `arm` marks) around the seam where its face set meets the torso's,
-    /// fading over the reaches on each side. `fill` takes what a vertex without other weights gives up. Returns each
+    /// Sets the share of an arm (the joints `arm` marks) around the seam where its face set meets the torso's, on its
+    /// side of the body only (the stylized bodies number both arms' sets alike), fading over the reaches on each side. `fill` takes what a vertex without other weights gives up. Returns each
     /// vertex's distance from the seam, infinite past the reaches.
     pub fn seat_arm(&self, weights: &mut [Vec<f32>], arm: &[bool], joints: [[f32; 3]; 3], upper: usize, fill: [usize; 2]) -> Vec<f32> {
         let own = self.set_at(middle(joints[0], joints[1]));
         let lower = self.set_at(middle(joints[1], joints[2]));
-        let seam: Vec<usize> = (0..self.sets.len()).filter(|v| self.sets[*v].contains(&own) && self.sets[*v].len() > 1 && !self.sets[*v].contains(&lower)).collect();
+        let mine = |v: usize| self.part.positions[v][0] * joints[0][0] > 0.0;
+        let seam: Vec<usize> = (0..self.sets.len()).filter(|v| mine(*v) && self.sets[*v].contains(&own) && self.sets[*v].len() > 1 && !self.sets[*v].contains(&lower)).collect();
         let away = self.spread(&seam, TOP_REACH.into_iter().chain(UNDER_REACH).fold(0.0, f32::max));
         for (v, w) in weights.iter_mut().enumerate() {
-            let inside = self.sets[v].contains(&own);
+            let inside = mine(v) && self.sets[v].contains(&own);
             let held: f32 = w.iter().zip(arm).filter(|x| *x.1).map(|x| x.0).sum();
             let share = match (away[v].is_finite(), inside) {
                 (true, _) => {

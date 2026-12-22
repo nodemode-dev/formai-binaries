@@ -22,8 +22,8 @@ It writes the archive, SHA256SUMS, RELEASE_NOTES.md and a copy of the record to 
 (form3d-basemeshes/dist by default) and the record records/form3d-basemeshes-<version>.json
 here. --check writes nothing here and fails when the record's version, asset, SHA-256 or
 files differ from a fresh pack; with --text-only it needs no data and checks only what the
-text decides (the version, the format, the licence copy, that no figure refused.py
-names is an entry, and the text files against the record). --verify checks a built archive against the
+text decides (the version, the format, the licence copy, that a child's head is marked as
+one and has no joints, and the text files against the record). --verify checks a built archive against the
 committed record, file by file, and writes SHA256SUMS, the record copy and
 RELEASE_NOTES.md to DIR for a release. Standard library only (Python 3.11 or later).
 """
@@ -47,9 +47,6 @@ FOLDER = "form3d-basemeshes"
 TEXT = ("README.md", "NOTICE.md", "LICENSE", "basemeshes.json")
 RELEASES = "https://github.com/nodemode-dev/formai-binaries/releases/download"
 CHECKED = ("version", "asset", "sha256", "files")
-
-sys.path.insert(0, str(HERE))
-import refused  # noqa: E402
 
 
 def git(*args: str) -> bytes:
@@ -85,7 +82,11 @@ def text_problems(spec: dict, files: dict[str, bytes], ref: str) -> list[str]:
     ids = [e["id"] for e in spec["entries"]]
     if len(set(ids)) != len(ids) or spec["default"] not in ids:
         found.append("basemeshes.json repeats an id or names a default it does not have")
-    return found + refused.problems(spec["entries"])
+    for entry in spec["entries"]:
+        kids = {k for k in entry.get("keys", {}).values() if "kid" in k}
+        if kids != {k for k, v in entry.get("key_depicts", {}).items() if v == "child"} or (kids and "joints" in entry):
+            found.append(f"{entry['id']}: a child's head must be marked in key_depicts, on an entry without joints")
+    return found
 
 
 def converted(spec: dict, root: Path) -> dict[str, bytes]:
@@ -132,7 +133,7 @@ def build(files: dict[str, bytes], top: str) -> bytes:
 
 
 def source_commit(ref: str) -> str:
-    paths = [f"{FOLDER}/{name}" for name in (*TEXT, "convert.py", "refused.py", "joints.json", "pack.py", "bake/Cargo.toml", "bake/src/main.rs", "bake/src/shape.rs")] + [f"{FOLDER}/licences/"]
+    paths = [f"{FOLDER}/{name}" for name in (*TEXT, "convert.py", "joints.json", "pack.py", "bake/Cargo.toml", "bake/src/main.rs", "bake/src/shape.rs")] + [f"{FOLDER}/licences/"]
     return git("log", "-1", "--format=%H", ref, "--", *paths).decode().strip()
 
 
@@ -141,9 +142,9 @@ def notes(version: str, asset: str, digest: str, entries: dict) -> str:
         f"# form3d-basemeshes {version} for the Form apps",
         "",
         f"Blender Studio's Human Base Meshes (bundle 1.4.1, CC0 1.0) for form3d's `frg-basemesh`: {len(entries)} base meshes",
-        "(realistic and primitive adult bodies, heads, hands, feet, eyes, teeth, skulls and a skeleton) as F3BASE",
+        "(realistic, stylized and primitive adult bodies, heads, hands, feet, eyes, teeth, skulls and a skeleton) as F3BASE",
         "files under `meshes/`, each also as a GLB and an OBJ of its cage under `export/`, with thumbnails and `index.json`.",
-        "What was changed and left out, and the credits, are in `NOTICE.md`.",
+        "What was changed, and the credits, are in `NOTICE.md`.",
         "",
         f"An app downloads `{RELEASES}/form3d-basemeshes-{version}/{asset}`,",
         f"checks its SHA-256 against the record it carries (`{digest}`), unpacks the folder",
@@ -228,7 +229,7 @@ def main() -> int:
     index = json.loads(files["index.json"])
     archive = build(files, top)
     digest = sha(archive)
-    keep = ("name", "category", "style", "sex", "authors", "height", "parts", "levels", "vertices", "faces", "detail_vertices", "detail_faces", "keys", "joints")
+    keep = ("name", "category", "style", "sex", "authors", "height", "parts", "levels", "vertices", "faces", "detail_vertices", "detail_faces", "keys", "key_depicts", "joints")
     record = {
         "schema": 1,
         "library": "form3d-basemeshes",

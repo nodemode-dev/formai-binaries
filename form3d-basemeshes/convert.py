@@ -15,7 +15,8 @@ everything else is moved so its own origin is at 0. No scale is changed.
 F3BASE (format 1), little-endian: the magic b"F3BASE\\0\\0", u32 format, u32 length of the META JSON, the JSON padded
 with spaces so that the data after it starts at a multiple of 4, then the data. An array in META is
 {"at": byte offset in the data, "n": number of items}, starting at a multiple of 4. META holds id, name, category,
-style, sex, description, authors, height, parts and, on the two realistic bodies, joints (see joints.json) and weights: the
+style, sex, description, authors, height, parts, on a person `depicts` ("adult"; a shape key of a child's head has its
+own, "child") and, on the four sculpting bodies, joints (see joints.json) and weights: the
 skin weights of the first part's cage, as joints (names), counts (n = vertices, u8), then for all vertices in turn
 influences (u8, places in joints) and values (u16, summing to 65535 per vertex).
 Each part has
@@ -42,7 +43,6 @@ import hashlib
 import json
 import re
 import struct
-import sys
 import tempfile
 import zipfile
 from pathlib import Path
@@ -50,9 +50,6 @@ from pathlib import Path
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
-import refused  # noqa: E402
-
 MAGIC = b"F3BASE\0\0"
 FORMAT = 1
 
@@ -321,12 +318,14 @@ def convert_part(ob, entry: dict, anchor: np.ndarray, blob: Blob, bpy) -> tuple[
         blocks = keys.key_blocks
         base = pull(blocks[0].data, "co", 3, np.float32).astype(np.float64)
         row["keys"] = []
-        left = {b.name for b in blocks[1:]} - set(entry["keys"]) - set(refused.KEYS)
-        if left or set(entry["keys"]) - {b.name for b in blocks}:
+        left = {b.name for b in blocks[1:]} ^ set(entry["keys"])
+        if left or set(entry.get("key_depicts", {})) - set(entry["keys"].values()):
             raise SystemExit(f"{ob.name}: its shape keys are not the ones basemeshes.json names: {sorted(left)}")
         for source, key in entry["keys"].items():
             delta = turned(pull(blocks[source].data, "co", 3, np.float32).astype(np.float64) - base, matrix)[kept].astype("<f4")
             item = {"name": key, "deltas": blob.add(delta)}
+            if key in entry.get("key_depicts", {}):
+                item["depicts"] = entry["key_depicts"][key]
             if levels:
                 blocks[source].value = 1.0
                 shaped = place(finest(ob, bpy)[1][to], matrix, anchor)
@@ -465,6 +464,8 @@ def convert_entry(entry: dict, joints: dict, weights: Path | None, bpy) -> tuple
     points = np.concatenate([p["positions"] for p in plain])
     lo, hi = points.min(axis=0).tolist(), points.max(axis=0).tolist()
     head = {k: entry[k] for k in ("id", "name", "category", "style", "sex", "description", "authors")}
+    if entry["category"] in ("body", "head"):
+        head["depicts"] = "adult"
     meta = head | {"height": hi[1] - lo[1], "min": lo, "max": hi, "parts": rows}
     if entry.get("joints"):
         meta |= {"joints": joints[entry["joints"]]}
@@ -479,7 +480,7 @@ def convert_entry(entry: dict, joints: dict, weights: Path | None, bpy) -> tuple
         "vertices": sum(r["vertices"] for r in rows), "faces": sum(r["faces"] for r in rows),
         "detail_vertices": sum(r.get("detail_vertices", r["vertices"]) for r in rows),
         "detail_faces": sum(r["corners"] * 4 ** (r["levels"] - 1) if r["levels"] else r["faces"] for r in rows),
-        "keys": [k["name"] for r in rows for k in r.get("keys", [])], "joints": len(meta["joints"]["joints"]) if "joints" in meta else 0,
+        "keys": [k["name"] for r in rows for k in r.get("keys", [])], "key_depicts": entry.get("key_depicts", {}), "joints": len(meta["joints"]["joints"]) if "joints" in meta else 0,
     }
     return data, summary, plain
 
@@ -494,8 +495,6 @@ def main() -> None:
 
     spec = json.loads((HERE / "basemeshes.json").read_text(encoding="utf-8"))
     joints = json.loads((HERE / "joints.json").read_text(encoding="utf-8"))["topologies"]
-    if wrong := refused.problems(spec["entries"]):
-        raise SystemExit("\n".join(wrong))
     archive = args.bundle.read_bytes()
     if sha(archive) != spec["bundle"]["sha256"]:
         raise SystemExit(f"{args.bundle}: its SHA-256 is not the one basemeshes.json pins")

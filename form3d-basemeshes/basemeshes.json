@@ -19,7 +19,7 @@
   "sha256": "f6089cba01cb570a24712b41ab8a586ccd3cc5ef53dc266ca50b95c288956d2c"
  },
  "data": {
-  "sha256sums": "27716735837abc95ab1ada33bc3b179174c2f474716aba2bcbe196b3287f9ad4",
+  "sha256sums": "b8487d3b031372d21d757c33b18aef0bdf0aed376a34e856c4c3da16bc6eb665",
   "tool": "convert.py with bpy 5.0.1 on Python 3.11, bake/ with frg-skin"
  },
  "entries": [
@@ -52,6 +52,34 @@
    "joints": "realistic"
   },
   {
+   "id": "body-female-stylized",
+   "name": "Female body, stylized",
+   "category": "body",
+   "style": "stylized",
+   "sex": "female",
+   "description": "An adult woman with stylized proportions, all quads, with separate eyes. Derived from the Rain character.",
+   "authors": [
+    "Julien Kaspar"
+   ],
+   "thumbnail": "stylized_body_female.png",
+   "collection": "Body Female - Stylized",
+   "joints": "stylized"
+  },
+  {
+   "id": "body-male-stylized",
+   "name": "Male body, stylized",
+   "category": "body",
+   "style": "stylized",
+   "sex": "male",
+   "description": "An adult man with stylized proportions, all quads, with separate eyes. Derived from the Snow character. The same topology as the stylized female body.",
+   "authors": [
+    "Julien Kaspar"
+   ],
+   "thumbnail": "stylized_body_male.png",
+   "collection": "Body Male - Stylized",
+   "joints": "stylized"
+  },
+  {
    "id": "body-female-primitive-realistic",
    "name": "Female body, primitives, realistic",
    "category": "body",
@@ -80,6 +108,32 @@
    "collection": "Body Male - Primitve (Realistic)"
   },
   {
+   "id": "body-female-primitive-stylized",
+   "name": "Female body, primitives, stylized",
+   "category": "body",
+   "style": "primitive",
+   "sex": "female",
+   "description": "An adult woman with stylized proportions as simple separate volumes with creased subdivision, for blocking out a design and remeshing.",
+   "authors": [
+    "Paul Kotelevets"
+   ],
+   "thumbnail": "primitive_body_female_stylized.png",
+   "collection": "Body Female - Primitive (Stylized)"
+  },
+  {
+   "id": "body-male-primitive-stylized",
+   "name": "Male body, primitives, stylized",
+   "category": "body",
+   "style": "primitive",
+   "sex": "male",
+   "description": "An adult man with stylized proportions as simple separate volumes with creased subdivision, for blocking out a design and remeshing.",
+   "authors": [
+    "Paul Kotelevets"
+   ],
+   "thumbnail": "primitive_body_male_stylized.png",
+   "collection": "Body Male - Primitve (Stylized)"
+  },
+  {
    "id": "head-sculpting-realistic",
    "name": "Head for sculpting, realistic",
    "category": "head",
@@ -104,6 +158,19 @@
    ],
    "thumbnail": "realistic_head_anim.png",
    "collection": "Head (Animation) - Realistic"
+  },
+  {
+   "id": "head-stylized",
+   "name": "Head, stylized",
+   "category": "head",
+   "style": "stylized",
+   "sex": null,
+   "description": "An adult head and neck with stylized proportions and separate eyes.",
+   "authors": [
+    "Julien Kaspar"
+   ],
+   "thumbnail": "stylized_head.png",
+   "collection": "Head - Stylized"
   },
   {
    "id": "head-planar",
@@ -138,7 +205,7 @@
    "category": "head",
    "style": "primitive",
    "sex": null,
-   "description": "A light adult head topology that deforms into many designs, with three example shape keys.",
+   "description": "A light adult head topology that deforms into many designs, with nine example shape keys. The two kid keys depict children: a head on its own, never for a body.",
    "authors": [
     "Paul Kotelevets"
    ],
@@ -147,7 +214,17 @@
    "keys": {
     "Real_MALE": "male_realistic",
     "Real_FEMALE": "female_realistic",
-    "Ork": "orc"
+    "Real_Kid": "kid_realistic",
+    "Toon_MALE": "male_toon",
+    "Toon_FEMALE": "female_toon",
+    "Toon_Anime_Kid": "kid_anime",
+    "Toon Animal": "animal_toon",
+    "Ork": "orc",
+    "Suzanne": "monkey"
+   },
+   "key_depicts": {
+    "kid_realistic": "child",
+    "kid_anime": "child"
    }
   },
   {
