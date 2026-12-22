@@ -292,7 +292,9 @@ fn spans(flags: &[bool], gap: usize, min: usize) -> Vec<(usize, usize)> {
 /// slot by slot through the two name maps, chains of different joint counts matched by cumulative length
 /// fraction; the root's travel is scaled by the ratio of the two pelvis heights; then the full-body IK draws the
 /// planted ankles to their holds and the stance pass puts them there exactly in the knee plane without stretching.
-/// MHR's twist joints follow through frg-pose's limits. The result is a clip on the target skeleton.
+/// Both heads count as upright in their own binds, looking straight ahead of their eyes (or hips, where no eyes are
+/// mapped), and the eyes and jaw as at rest in them, so no joint under a head is taken for its direction. MHR's twist
+/// joints follow through frg-pose's limits. The result is a clip on the target skeleton.
 pub fn retarget(clip: &Clip, source_map: &NameMap, target: &Skeleton, target_map: &NameMap, options: &Options) -> Result<Retargeted, String> {
     retarget_with(clip, source_map, target, target_map, options, false)
 }
@@ -343,10 +345,24 @@ fn retarget_with(clip: &Clip, source_map: &NameMap, target: &Skeleton, target_ma
         da.lerp(db, s).normalize_or_zero()
     };
 
+    let left = |map: &NameMap, names: &[String], p: &[Vec3]| {
+        let at = |slot: &str| resolve(map, slot, names).ok().flatten().map(|j| p[j[0]]);
+        at("eye_l").zip(at("eye_r")).or_else(|| at("thigh_l").zip(at("thigh_r"))).map(|(l, r)| l - r)
+    };
+    let facing = left(target_map, &target.names, &rest_p).zip(left(source_map, &sk.names, &bind_p)).and_then(|(t, s)| twist_about(Vec3::Y, t, s)).unwrap_or(Quat::IDENTITY);
     let mut cal = target.rest_rotations();
     for (j, own) in owner.iter().enumerate() {
         let Some((s, k)) = *own else { continue };
         let pair = &pairs[s];
+        match pair.name {
+            "head" => {
+                let up = target.parents[j].map_or(Quat::IDENTITY, |p| target.world_rotations(&cal)[p]);
+                cal[j] = (up.inverse() * facing * rest_r[j]).normalize();
+                continue;
+            }
+            "jaw" | "eye_l" | "eye_r" => continue,
+            _ => {}
+        }
         let w = target.world(&cal, Vec3::ZERO);
         let (wp, wr): (Vec<Vec3>, Vec<Quat>) = (w.iter().map(|f| f.p).collect(), w.iter().map(|f| f.r).collect());
         let have = segment(&pair.tgt, k, pair.tgt_end, &tgt_topo, &wp, &wr, 1.0);
