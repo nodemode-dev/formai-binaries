@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "library": "formvector",
+  "package": "@formai/vector",
+  "version": "0.4.0",
+  "tag": "formvector-0.4.0",
+  "asset": "formvector-0.4.0.tar",
+  "url": "https://github.com/nodemode-dev/formai-binaries/releases/download/formvector-0.4.0/formvector-0.4.0.tar",
+  "sha256": "10438e2982ac415001060008e2819a46d9da13f110a7d8a98efaa4f510a0023a",
+  "bytes": 6615040,
+  "files": 267,
+  "source": {
+    "repository": "nodemode-dev/formai-binaries",
+    "path": "formvector",
+    "commit": "1e319106fe295f7f6238cd50d347f32819bcb30f",
+    "note": "the commit that last changed a packed file when the record was written; a commit signed on merge gets a new hash, the sha256 is what binds the archive",
+    "origin": "nodemode-dev/formpath frontend/src (engine, tools, extensions/registry.ts, ui/cursors.ts, ui/icons-vector.ts), Apache-2.0, the same owner"
+  },
+  "licence": "Apache-2.0",
+  "documents": {
+    "LICENSE": "09f0164ed17629bd4af182c3d6bc7de6122396332347d95f0e727a6eb7b868c5",
+    "THIRD-PARTY-NOTICES.txt": "d28ac52a17546de062e4ef45b6b34ac4f1f40f9ff2ee6e822fa036a614aacbdf"
+  },
+  "dependencies": {
+    "paper": {
+      "version": "0.12.18",
+      "licence": "MIT",
+      "inside": false
+    }
+  }
+}

@@ -26,6 +26,8 @@ The paths below are relative to `formvector/`.
 | `ui/kit/` | the DOM UI both apps build their vector UI from: the tool rail, the option bar, the Stage, the text editor, the panels, the dialogs and the Layers panel, with `kit.css` (see UI kit) |
 | `i18n/` | `keys.json` and `locales/<lang>.json`: the strings of `engine/`, `tools/` and `ui/` in FormPath's 25 languages and in Greek (`el`), Serbian Latin (`sr-Latn`), Arabic (`ar`) and Hindi (`hi`), English being the key; `own.json` and `hand/<lang>.json` hold the rows translated here, `composed.json` the tool names the registry composes, `ignore.json` the literals that are not interface text; `text.ts` is the run-time formatter |
 | `extras/` | features ported from FormMorpheus, registered like the other tools |
+| `motion/` | the timeline's maths, on its own: easing, keyed values, the playback clock and the timeline's scale (see Motion and effects) |
+| `fx/` | the effects, on their own: the registry, 21 effects with their pixel maths and GPU passes, and the pixel filters under them (see Motion and effects) |
 | `pack.py` | packs the archive from a commit and writes the record, `SHA256SUMS` and the release notes |
 | `strings.py` | copies the strings' rows from a FormPath and a FormMorpheus checkout and the hand tables, and checks the extras' tables (`--check` compares and fails on any gap) |
 | `records/formvector-<version>.json` | the record of each version |
@@ -117,6 +119,24 @@ Without `strokeKind: true` (or `setStrokeKind(true)`), the Vector Brush draws wh
 - **Style Palette** (panel `styles`, Alt+Mod+Y): custom styles (brush profiles, stamps along a stroke, generated tiles), kept in the document under `doc.ext['formvector.styles']` and shown as thumbnails; a click on a kind under New Style makes a style and gives it to the selection, and editing one redraws every stroke and fill linked to it. Stamp styles have the settings of Moho's Stroke Brushes (Size variation and Variation scale, Spacing, Follow the line, Scatter, Angle jitter and drift, Hue and Brightness drift, Pressure sets opacity, Merge overlaps, One shape per stamp, Random order) and cover a fill with stamps (`applyFillStyle`, `ext['formvector.fillStyle']`). Line boil moves the stamps every few frames in a host that calls `enableLineBoil()` and, before it draws a frame, `setBoilFrame(frame)`. A host with a timeline can also draw with styles kept on its keys: `setDrawStyles(list)` before it draws and `setDrawStyles(null)` after; styles in the list win over the document's by id, and the panels keep showing the document's. In place of a list it takes a function `(id, object, use) => style`, for keys that belong to single objects.
 - **Line styles and colored stamps** (with the stroke kind on, as FormMorpheus has them): a brush or stamp style applied to a plain path or compound draws on the path's own line, kept in `ext['formvector.lineStyle']`; the path stays an editable path and its fill is kept. Stamp from Selection keeps each selected shape's color (`BrushStyle.parts`, `StampPart { d, color? }`), and a stamp of several parts draws each part in its own color on strokes and on lines. `lineStyleOf`, `isLineStyle`, `styledLine` and `partsFromSelection` are exported. Without the stroke kind, Apply Custom Style works as in 0.1.0 and stamps are one shape in the line's color.
 - Strings: `extras/i18n/locales/<lang>.json` in all 29 languages, loaded with `extraStrings(code)`.
+
+## Motion and effects
+
+`motion/` and `fx/` import nothing from the engine, the tools or paper, and touch no DOM, so an app that draws no vectors (video, audio, compositing, photo editing, avatars) can import them alone. FormMorpheus runs on them since 1.0.5.
+
+| Import | What it gives |
+| --- | --- |
+| `@formai/vector/motion/easing` | `Ease`, `EASES` (ids and English labels), `easeCurve(ease)`, `spanValue`, `bezierSeg` for free Bezier handles |
+| `@formai/vector/motion/keys` | `evalChannel(keys, frame)`: the value of a keyed channel at any frame; `MotionKey` is what it needs of a key, an app's key may carry more |
+| `@formai/vector/motion/clock` | `playSpan(duration, loop, view)` for the frames that play, and `playStep(state, elapsed, span, mode)` for loop, ping-pong and one-shot; the app owns the timer |
+| `@formai/vector/motion/timescale` | `fitScale`, `scaleFloor`, `zoomScroll`, `framesInView`, `markStep`: zoom, scroll and numbering for a grid of frames or a sequencer |
+| `@formai/vector/motion` | all four |
+| `@formai/vector/fx` | registers every effect and exports the registry |
+| `@formai/vector/fx/<name>` | one effect, registered on import |
+| `@formai/vector/fx/registry` | `registerEffect`, `effectOf`, `allEffects`, `activeFx`, `channelsOf(effect)` for lanes and cards, and `onEffect(fn)`, called for every effect there is and every one added later |
+| `@formai/vector/fx/pixel-filters` | blur, sharpen, noise, color and lens blur on RGBA pixels |
+
+An effect works on finished pixels, so the same one runs on a vector picture and on a painted one. Its labels are English keys: the app translates them, as FormMorpheus does in its own tables.
 
 ## Strings
 
