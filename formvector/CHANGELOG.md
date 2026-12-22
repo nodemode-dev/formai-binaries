@@ -1,5 +1,12 @@
 # formvector changes
 
+## v0.3.7 · 2026-12-22
+
+- Clicks on a clipping mask pick what is drawn there. The mask's line, which is drawn over the clipped art, is picked across its whole width; before, its inner half picked the hidden art under it and its outer half picked nothing.
+- A mask on top of its art no longer catches clicks with a fill that is not drawn.
+- A layer clipped to the layer below is picked only where it shows.
+- A line more than 80 pt wide is picked out to its edge.
+
 ## v0.3.6 · 2026-12-21
 
 - `setDrawStyles(list)`, `drawStyles()` and `drawStyleById(doc, id)`: a host can draw a document with its own copy of the custom styles, matched by id, without touching the document. FormMorpheus uses it for Line boil keys, where every Start key carries the whole Style Palette.
