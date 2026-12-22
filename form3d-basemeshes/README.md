@@ -13,7 +13,7 @@ Git holds only text: the converter, the joint table, the pack script, the pinned
 ```
 form3d-basemeshes-<version>/
   index.json               every entry: name, category, style, sex, authors, files, height, bounds, counts, shape keys
-  meshes/<id>.f3base       the entry for frg-basemesh: cage, finest level, texture coordinates, face sets, creases, shape keys, joints
+  meshes/<id>.f3base       the entry for frg-basemesh: cage, finest level, texture coordinates, face sets, creases, shape keys, joints, skin weights
   export/<id>.glb          the cage as glTF binary: triangles, normals, texture coordinates, a node per part, shape keys as morph targets
   export/<id>.obj          the cage as OBJ: the authored quads with texture coordinates, an object per part, a group per face set
   thumbnails/<id>.png      256 by 256
@@ -69,12 +69,17 @@ F3BASE (format 1), little-endian: the magic `F3BASE\0\0`, a format number that `
 
 The two realistic bodies carry 55 joints under FormRig's joint names (hips, spine, neck, head, eyes, jaw, arms, all five fingers, legs, toes) and a position for each of `frg-rig`'s 31 humanoid markers. Each is a weighted mean of cage vertices (`joints.json`: mostly the edge loops where the authors' face sets meet), so it follows the body when the cage is sculpted; the eyes are the middles of the eye parts. They are a starting point for a rig, not measured anatomy.
 
+## Ready to pose
+
+The two realistic bodies also carry skin weights for their cage, so `frg_basemesh::BaseMesh::rigged(level, None)` gives the body at any level with its skeleton and skin, and a `frg_pose::Skeleton` for stances, IK, motion clips and pose libraries. The weights are made once by `bake/` (frg-skin's voxel bind, the arm's share set over the shoulder seam, a longer blend on the trunk, shoulders and hips) and carried to finer levels by the reader. The form3d-poses pack has its full-body and hand poses ready for both bodies.
+
 ## Layout
 
 | Path | What it is |
 | --- | --- |
 | `convert.py` | reads the bundle with Blender's Python module (an offline tool; nothing of it ships) and writes the data; its docstring is the format |
 | `joints.json` | the joints and markers of the realistic bodies' topology |
+| `bake/` | the skin weights of the posable bodies, a small Rust program on form3d's own crates (offline) |
 | `refused.py` | the bundle's figures that could read as minors, which the scripts refuse |
 | `pack.py` | checks the converted data against `basemeshes.json`, packs the archive and writes the record; checks a built archive for a release |
 | `basemeshes.json` | the version, the format, the pinned bundle and converted data, and the entries |
@@ -99,7 +104,7 @@ python3 form3d-basemeshes/pack.py --verify form3d-basemeshes/dist/form3d-basemes
 ## Cutting a new version
 
 1. Change `convert.py`, `joints.json`, `basemeshes.json` or the text on a branch of formai-binaries. Bump `version` in `basemeshes.json`, and `format` with `FORMAT` in `convert.py` when the file layout changes, which needs a form3d release whose `frg-basemesh` reads it. Add the `CHANGELOG.md` section and a `HASHOUT_LOG.md` entry.
-2. In a virtual environment outside the repository with Python 3.11 and `pip install bpy==5.0.1`, run `python -I form3d-basemeshes/convert.py --bundle human-base-meshes-bundle-v1_4_1.zip --out <data>`, and put the SHA-256 it prints into `basemeshes.json` under `data.sha256sums`.
+2. In a virtual environment outside the repository with Python 3.11 and `pip install bpy==5.0.1`, run `python -I form3d-basemeshes/convert.py --bundle human-base-meshes-bundle-v1_4_1.zip --out <first>`, then `cargo run --manifest-path form3d-basemeshes/bake/Cargo.toml -- <first> <weights>`, then the converter again with `--out <data> --weights <weights>`, and put the SHA-256 it prints into `basemeshes.json` under `data.sha256sums`.
 3. Commit, then run `python3 form3d-basemeshes/pack.py --data <data>`. It packs from the committed text and the checked data and writes the record; commit the record last.
 4. Open a pull request. The `form3d-basemeshes` workflow runs `pack.py --check --text-only`.
 5. After the merge, create a draft release named by the tag with the archive (`gh release create form3d-basemeshes-<version> --draft form3d-basemeshes/dist/form3d-basemeshes-<version>.tar`), then push the tag `form3d-basemeshes-<version>` on the merge commit. The workflow checks the tag against `basemeshes.json`, refuses a release already published, checks the draft's archive against the record with `pack.py --verify`, adds the record, `SHA256SUMS` and the notes, and publishes it.

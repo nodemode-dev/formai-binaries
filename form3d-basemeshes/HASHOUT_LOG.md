@@ -9,6 +9,7 @@ form3d-basemeshes/
 ├── basemeshes.json      the version, the format, the pinned bundle and converted data, the 20 entries
 ├── refused.py           the figures that could read as minors, refused by both scripts
 ├── convert.py           the bundle to F3BASE, GLB, OBJ and the index, inside Blender's Python module
+├── bake/                the skin weights of the posable bodies (offline, form3d's crates)
 ├── joints.json          joints and markers of the two sculpting topologies, as cage vertices
 ├── pack.py              check, pack, record; --check, --check --text-only, --verify
 ├── records/             form3d-basemeshes-<version>.json
@@ -21,6 +22,7 @@ form3d-basemeshes/
 - the pack as a whole · why a pack; the licence; no one under 18; why the release goes through a draft
 - convert.py · Blender as a tool; matching the refinement; what is stored; shape keys at the finest level; UV maps; what is in export/
 - joints.json · rings from face sets; the offsets; how it was checked
+- bake/ · weights in the pack, not at load; the settings; what stays weak
 - pack.py · pinned converted data
 
 ## the pack as a whole
@@ -113,7 +115,7 @@ The authors' face sets meet at edge loops around the elbows, wrists, knees, ankl
 - kind: decision
 - logged: v0.1.0 · 2026-12-21
 
-Where the loop is not at the joint: the finger's base loop is at the web, so the knuckle is half a segment further back (1.5 base, -0.5 next); the thumb's metacarpal is halfway from its knuckle to the wrist; the shoulder is 12 percent further from the elbow than its loop, which gives an upper arm of 0.28 m on the 1.64 m body; the hip is halfway between the groin loop and its side of the waist loop; the spine divides the way from the hips to the neck; the head joint is just under the ears. The eyes are the middles of the eye parts. The jaw sits between the ears.
+Where the loop is not at the joint: the finger's base loop is at the web, so the knuckle is half a segment further back (1.5 base, -0.5 next); the thumb's metacarpal is halfway from its knuckle to the wrist; the shoulder is a quarter of the way from the top of its loop (the acromion) to the armpit, about 4 cm under the acromion and as far inside the deltoid, which gives an upper arm of 0.28 m on the 1.64 m body (a first version put it on the arm's line above the loop's middle, 2 cm too near the neck); the hip is halfway between the groin loop and its side of the waist loop; the spine divides the way from the hips to the neck; the head joint is just under the ears. The eyes are the middles of the eye parts. The jaw sits between the ears.
 
 ### how it was checked
 - refers-to: joints.json
@@ -121,6 +123,31 @@ Where the loop is not at the joint: the finger's base loop is at the web, so the
 - logged: v0.1.0 · 2026-12-21
 
 Rendered inside both bodies from the front and the side with close-ups of hands, feet and heads (`/home/claude/shots5/basemeshes/*-skeleton*.png`): every joint is inside its limb, the finger joints at their creases. Left and right mirror within 2 mm (scans, slightly uneven). `frg-rig` builds its humanoid from the 31 markers without a missing one. Its own `guess` on the same meshes lands up to 100 mm away from these at the arm and hand markers on the female and up to 220 mm on the male, so an app should set these markers instead.
+
+## bake/
+
+### weights in the pack, not at load
+- refers-to: bake/src/main.rs; ../form3d/crates/frg-basemesh/src/rig.rs
+- kind: decision
+- logged: v0.1.0 · 2026-12-21
+
+Measured here (optimisation level 2): the bind takes 2.7 s on the female and 3.5 s on the male on the cage alone, each time a body is opened; the baked cage weights are 92 KB a body and read with the file. Carrying them to a level is linear averaging: the finest body, 678,528 quads, is rigged in 0.6 s in all. Baked weights also stay with their vertices through a sculpt and could be corrected by hand. So they are baked.
+
+### the settings
+- refers-to: bake/src/main.rs :: INFLUENCES, RESOLUTION, SMOOTH, BROAD; bake/src/shape.rs
+- kind: decision
+- logged: v0.1.0 · 2026-12-21
+
+frg-skin's voxel bind alone was right at fingers, elbows, knees and hips, and wrong at the shoulders: with the arms raised the inner deltoid stayed on the chest and the shoulder broke like a cut sleeve. The authors' face sets meet in a loop right around the shoulder, so the arm's share is set by the distance along the surface from that loop: over the top it fades from 75 mm on the torso to 55 mm on the arm. The same fade left a sharp crest in the armpit, because the fold itself followed the arm by half; on the side facing the torso it runs from 40 mm on the torso to 110 mm on the arm. Trunk, shoulder, upper arm and thigh weights then relax over the surface for 14 passes, hands and feet hardly, fingers not at all. Within 90 mm of the shoulder loop 12 more passes follow, which make the armpit's pocket smaller under a raised arm; 30 passes over 120 mm closed it further but left a lump and a bright line at the front of the male's armpit. All chosen on renders of both bodies in a T-pose, the five full poses, arms crossed, seated and kneeling.
+
+Plain linear blend skinning with these weights: no pose correctives, no learned shapes, no solver, so neither the SMPL patents nor form3d law 9 is engaged.
+
+### what stays weak
+- refers-to: bake/src/shape.rs
+- kind: todo
+- logged: v0.1.0 · 2026-12-21
+
+An arm raised past the head (Cheerful) leaves a crease at the front of the armpit and a small pocket at its back, on both bodies; smoothing the weights only makes them smaller. Forearms have no twist joints, so a strong turn of the hand narrows the wrist a little.
 
 ## pack.py
 

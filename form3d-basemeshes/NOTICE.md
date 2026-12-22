@@ -24,7 +24,7 @@ Changes made by NodeAgentc, Inc.:
 - the finest multiresolution or subdivision level stored as 16-bit offsets from the linear refinement of the cage (the largest rounding error is under a micrometre);
 - parts renamed, and entries given our own names and descriptions;
 - left out, because they could read as people under 18: the stylized bodies, sculpted and primitive, the stylized head, and six shape keys of the generic head; its three other keys are renamed;
-- added: joint and marker positions for the two realistic bodies, as means of cage vertices.
+- added: joint and marker positions for the two realistic bodies, as means of cage vertices, and skin weights for their cages.
 
 The thumbnails are the bundle's own files, unchanged.
 

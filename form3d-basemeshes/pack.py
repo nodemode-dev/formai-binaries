@@ -132,7 +132,7 @@ def build(files: dict[str, bytes], top: str) -> bytes:
 
 
 def source_commit(ref: str) -> str:
-    paths = [f"{FOLDER}/{name}" for name in (*TEXT, "convert.py", "refused.py", "joints.json", "pack.py")] + [f"{FOLDER}/licences/"]
+    paths = [f"{FOLDER}/{name}" for name in (*TEXT, "convert.py", "refused.py", "joints.json", "pack.py", "bake/Cargo.toml", "bake/src/main.rs", "bake/src/shape.rs")] + [f"{FOLDER}/licences/"]
     return git("log", "-1", "--format=%H", ref, "--", *paths).decode().strip()
 
 

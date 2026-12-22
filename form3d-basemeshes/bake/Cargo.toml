@@ -1,0 +1,17 @@
+[package]
+name = "form3d-basemeshes-bake"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+
+[workspace]
+
+[dependencies]
+frg-basemesh = { path = "../../form3d/crates/frg-basemesh" }
+frg-core = { path = "../../form3d/crates/frg-core" }
+frg-skin = { path = "../../form3d/crates/frg-skin" }
+serde_json = "1"
+
+[profile.dev]
+opt-level = 2

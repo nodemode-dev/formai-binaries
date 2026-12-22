@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Convert Blender's Human Base Meshes bundle into the F3BASE files form3d's frg-basemesh reads.
 
-    python -I form3d-basemeshes/convert.py --bundle human-base-meshes-bundle-v1_4_1.zip --out DIR
+    python -I form3d-basemeshes/convert.py --bundle human-base-meshes-bundle-v1_4_1.zip --out DIR [--weights DIR]
 
-Runs once, offline, in a scratch virtual environment holding Blender's own Python module (bpy 5.0.1, Python 3.11,
+Run without --weights first, then bake/ on DIR, then again with the weights bake/ wrote. It runs offline, in a scratch virtual environment holding Blender's own Python module (bpy 5.0.1, Python 3.11,
 which brings numpy); nothing of Blender ships. The bundle must have the SHA-256 basemeshes.json pins. Every entry
 of basemeshes.json becomes meshes/<id>.f3base, export/<id>.glb, export/<id>.obj and thumbnails/<id>.png in DIR,
 beside index.json and a SHA256SUMS over all of them; pack.py packs DIR when that SHA256SUMS is the pinned one.
@@ -15,7 +15,9 @@ everything else is moved so its own origin is at 0. No scale is changed.
 F3BASE (format 1), little-endian: the magic b"F3BASE\\0\\0", u32 format, u32 length of the META JSON, the JSON padded
 with spaces so that the data after it starts at a multiple of 4, then the data. An array in META is
 {"at": byte offset in the data, "n": number of items}, starting at a multiple of 4. META holds id, name, category,
-style, sex, description, authors, height, parts and, on the two realistic bodies, joints (see joints.json).
+style, sex, description, authors, height, parts and, on the two realistic bodies, joints (see joints.json) and weights: the
+skin weights of the first part's cage, as joints (names), counts (n = vertices, u8), then for all vertices in turn
+influences (u8, places in joints) and values (u16, summing to 65535 per vertex).
 Each part has
   name, side ("l", "r" or null), role, vertices, faces, corners, levels (0 when the cage is all there is)
   positions   n = vertices, f32[3]
@@ -429,7 +431,17 @@ def obj(entry: dict, parts: list[dict]) -> bytes:
     return ("\n".join(lines) + "\n").encode("utf-8")
 
 
-def convert_entry(entry: dict, joints: dict, bpy) -> tuple[bytes, dict, list[dict]]:
+def skin(data: bytes, vertices: int, blob: Blob) -> dict:
+    size = struct.unpack("<I", data[:4])[0]
+    names, rest = json.loads(data[4:4 + size]), np.frombuffer(data, "u1", offset=4 + size)
+    counts, held = rest[:vertices], int(rest[:vertices].sum())
+    if len(rest) != vertices + 3 * held:
+        raise SystemExit("the weights are not for this cage: run bake/ on this data again")
+    influences, values = rest[vertices:vertices + held], rest[vertices + held:]
+    return {"joints": names, "counts": blob.add(counts), "influences": blob.add(influences), "values": blob.add(values, held)}
+
+
+def convert_entry(entry: dict, joints: dict, weights: Path | None, bpy) -> tuple[bytes, dict, list[dict]]:
     if "collection" in entry:
         objects = [o for o in bpy.data.collections[entry["collection"]].all_objects if o.type == "MESH"]
     else:
@@ -456,6 +468,8 @@ def convert_entry(entry: dict, joints: dict, bpy) -> tuple[bytes, dict, list[dic
     meta = head | {"height": hi[1] - lo[1], "min": lo, "max": hi, "parts": rows}
     if entry.get("joints"):
         meta |= {"joints": joints[entry["joints"]]}
+        if weights is not None:
+            meta |= {"weights": skin((weights / f"{entry['id']}.f3w").read_bytes(), rows[0]["vertices"], blob)}
     text = json.dumps(meta, separators=(",", ":"), ensure_ascii=True).encode()
     text += b" " * (-(16 + len(text)) % 4)
     data = MAGIC + struct.pack("<II", FORMAT, len(text)) + text + bytes(blob.data)
@@ -474,6 +488,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--bundle", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--weights", type=Path, help="the folder bake/ wrote from a first run without this")
     args = parser.parse_args()
     import bpy
 
@@ -494,7 +509,7 @@ def main() -> None:
             source = bpy.data.collections[entry["collection"]] if "collection" in entry else bpy.data.objects[entry["object"]]
             if source.asset_data.license != "CC0" or source.asset_data.author != ", ".join(entry["authors"]):
                 raise SystemExit(f"{entry['id']}: its licence or authors are not the ones basemeshes.json names")
-            data, row, plain = convert_entry(entry, joints, bpy)
+            data, row, plain = convert_entry(entry, joints, args.weights, bpy)
             files[row["file"]] = data
             files[row["glb"]] = glb(entry, plain)
             files[row["obj"]] = obj(entry, plain)
