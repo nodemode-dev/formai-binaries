@@ -19,7 +19,7 @@
   "sha256": "f6089cba01cb570a24712b41ab8a586ccd3cc5ef53dc266ca50b95c288956d2c"
  },
  "data": {
-  "sha256sums": "b8487d3b031372d21d757c33b18aef0bdf0aed376a34e856c4c3da16bc6eb665",
+  "sha256sums": "b6551fb4577ed7d55e4c7282d42013cf5d557ab6969e5f4bcb21ae613c077724",
   "tool": "convert.py with bpy 5.0.1 on Python 3.11, bake/ with frg-skin"
  },
  "entries": [

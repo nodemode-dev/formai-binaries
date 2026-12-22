@@ -37,6 +37,14 @@ const BROAD: [(&str, f32); 14] = [
     ("Toes", 0.1),
 ];
 
+fn mirrored(name: &str) -> String {
+    match (name.strip_prefix("left"), name.strip_prefix("right")) {
+        (Some(rest), _) => format!("right{rest}"),
+        (_, Some(rest)) => format!("left{rest}"),
+        _ => name.to_string(),
+    }
+}
+
 fn quantized(row: &[(u8, f32)]) -> Vec<u16> {
     let total: f32 = row.iter().map(|x| x.1).sum();
     let mut out: Vec<u16> = row.iter().map(|x| (x.1 / total * 65535.0).round() as u16).collect();
@@ -98,6 +106,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         let broad: Vec<f32> = names.iter().map(|n| BROAD.iter().find(|(end, _)| n.ends_with(end)).map_or(0.0, |b| b.1)).collect();
         cage.relax(&mut weights, &broad, &seams);
+        let across: Vec<usize> = names.iter().enumerate().map(|(j, n)| names.iter().position(|x| *x == mirrored(n)).unwrap_or(j)).collect();
+        cage.even(&mut weights, &across);
         let rows: Vec<Vec<(u8, f32)>> = weights
             .iter()
             .map(|w| {

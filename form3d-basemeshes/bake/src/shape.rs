@@ -162,4 +162,19 @@ impl<'a> Cage<'a> {
             }
         }
     }
+
+    /// Makes the two halves of the body bend alike: each vertex takes the mean of its own weights and, with the left
+    /// and right joints exchanged (`across`), those of the vertex nearest its mirror image. The bind itself leaves the
+    /// two sides different. Both topologies are mirror images of themselves, so the pairs match.
+    pub fn even(&self, weights: &mut [Vec<f32>], across: &[usize]) {
+        let at = &self.part.positions;
+        let before = weights.to_owned();
+        for (v, w) in weights.iter_mut().enumerate() {
+            let image = [-at[v][0], at[v][1], at[v][2]];
+            let twin = (0..at.len()).min_by(|a, b| distance(at[*a], image).total_cmp(&distance(at[*b], image))).unwrap_or(v);
+            for (j, x) in w.iter_mut().enumerate() {
+                *x = (before[v][j] + before[twin][across[j]]) * 0.5;
+            }
+        }
+    }
 }
