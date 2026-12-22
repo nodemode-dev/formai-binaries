@@ -5,7 +5,6 @@ use frg_facesolve::{landmarks, Head};
 use glam::{DMat3, DMat4, DQuat, DVec2, DVec3, Mat4, Vec3};
 use serde::{Deserialize, Serialize};
 
-use crate::adult::Measured;
 use crate::eval::{Evaluated, Params};
 use crate::geom::{boundary_loops, neck_plane, smoothstep};
 use crate::pack::GnmModel;
@@ -15,6 +14,11 @@ const LEVELS: usize = 9;
 /// The smallest and largest scale a GNM head may have on a body, as shares of the one that fits the body's face: a head
 /// too large for its body is a child's proportion too.
 pub const SCALE_RANGE: [f64; 2] = [0.85, 1.15];
+/// How far the height of the body a head is used on, and the size of that body's own head, may be from the fitted
+/// body's before the head must be fitted again.
+const BODY_SLACK: [f64; 2] = [0.01, 0.03];
+/// The markers a body's head is measured by: on the skull, where no pose or expression moves them against each other.
+const SKULL: [&str; 5] = ["head_top", "ear_l", "ear_r", "nose_bridge", "forehead"];
 
 /// How a GNM head joins a body: the cut plane's height above GNM's neck plane, the seam strip's width (GNM's cut
 /// lies that far above the body's, on the body's own neck surface, so the strip between them is a true band), the
@@ -109,7 +113,10 @@ pub struct GnmHead {
     plane: (DVec3, DVec3),
     marker_rms_m: f64,
     seam_gap_m: f64,
-    measured: Measured,
+    head_range: [f64; 2],
+    height_m: f64,
+    skull: Vec<u32>,
+    skull_m: f64,
     head_joint: usize,
     rest_head: DMat4,
     body_tris: Vec<[u32; 3]>,
@@ -387,19 +394,30 @@ fn vertex_normals(positions: &[DVec3], tris: &[[u32; 3]]) -> Vec<DVec3> {
     acc.into_iter().map(|n| n.normalize_or(DVec3::Y)).collect()
 }
 
+/// The root mean square distance of some of a body's vertices from their middle.
+fn spread(body: &frg_body::Evaluated, of: &[u32]) -> f64 {
+    let points: Vec<DVec3> = of.iter().filter_map(|v| body.positions.get(*v as usize)).map(|p| v3(*p)).collect();
+    let n = points.len().max(1) as f64;
+    let middle = points.iter().copied().sum::<DVec3>() / n;
+    (points.iter().map(|p| p.distance_squared(middle)).sum::<f64>() / n).sqrt()
+}
+
 impl GnmHead {
     /// Fits a GNM head with `params` (its identity and the expression it is fitted at; rotations are ignored) onto a
     /// body of `model` with `shape` at its rest pose under `options` (height pin and grounding as the app evaluates).
+    /// The head is sized for that body: fit again when the body's height or shape changes, or the identity.
     pub fn fit(model: &BodyModel, shape: &Shape, options: &Options, gnm: &GnmModel, params: &Params, opts: &AttachOptions) -> Result<GnmHead, String> {
         opts.check()?;
         let still = [gnm.joint("neck").ok_or("GNM has no neck joint")?, gnm.joint("head").ok_or("GNM has no head joint")?];
         let rest = model.evaluate(shape, &Pose::default(), options)?;
         let head_joint = *model.role("head").and_then(|r| r.first()).ok_or_else(|| format!("{} has no head joint", model.name))?;
         let body_marks = landmarks(model, &Head::new(model)?)?;
+        let skull: Vec<u32> = SKULL.iter().filter_map(|n| body_marks.iter().find(|m| m.name == *n)).map(|m| m.vertex).collect();
         let gp = Params { rotations: Vec::new(), translation: [0.0; 3], ..params.clone() };
         let ge = gnm.evaluate(&gp)?;
         let gnm_marks = gnm.markers()?;
-        let pairs = |names: &[String]| -> Result<(Vec<DVec3>, Vec<DVec3>), String> {
+        let plain = gnm.evaluate(&Params { identity: params.identity.clone(), ..Params::default() })?;
+        let pairs = |names: &[String], ge: &Evaluated| -> Result<(Vec<DVec3>, Vec<DVec3>), String> {
             let (mut src, mut dst) = (Vec::new(), Vec::new());
             for name in names {
                 let (Some(b), Some(g)) = (body_marks.iter().find(|m| &m.name == name), gnm_marks.iter().find(|m| &m.name == name)) else { continue };
@@ -411,9 +429,9 @@ impl GnmHead {
             }
             Ok((src, dst))
         };
-        let (src, dst) = pairs(&opts.markers)?;
+        let (src, dst) = pairs(&opts.markers, &ge)?;
         let (scale, rotation, translation, marker_rms_m) = similarity(&src, &dst, opts.scale);
-        let (all_src, all_dst) = pairs(&AttachOptions::default().markers)?;
+        let (all_src, all_dst) = pairs(&AttachOptions::default().markers, &plain)?;
         let fitted = similarity(&all_src, &all_dst, None).0;
         if !(fitted * SCALE_RANGE[0]..=fitted * SCALE_RANGE[1]).contains(&scale) {
             return Err(format!("a head scale of {scale:.3} is outside {:.3} to {:.3}, the sizes an adult head has on this body", fitted * SCALE_RANGE[0], fitted * SCALE_RANGE[1]));
@@ -544,7 +562,10 @@ impl GnmHead {
             plane: (plane_point, normal),
             marker_rms_m,
             seam_gap_m: seam_gap,
-            measured: gnm.adult.measured.clone(),
+            head_range: SCALE_RANGE.map(|s| fitted * s * plain.head_m),
+            height_m: f64::from(rest.height_m),
+            skull_m: spread(&rest, &skull),
+            skull,
             head_joint,
             rest_head: rest.joints[head_joint].as_dmat4(),
             body_tris: bc.tris,
@@ -650,10 +671,12 @@ impl GnmHead {
         (order, map)
     }
 
-    /// Joins a posed body (an evaluation of the same model and shape, any pose) and a GNM evaluation of the fitted
-    /// identity (any expression and eye rotations; neck and head rotations zero) into one mesh: the head rides the
-    /// body's head joint, the band follows the body's skinned neck surface and the seam loops meet exactly. A sculpted
-    /// layer comes in through `GnmModel::evaluate_with`; an evaluation moved out of the adult range since is refused.
+    /// Joins a posed body (an evaluation of the same model, shape and height, any pose) and a GNM evaluation of the
+    /// fitted identity (any expression and eye rotations; neck and head rotations zero) into one mesh: the head rides
+    /// the body's head joint, the band follows the body's skinned neck surface and the seam loops meet exactly. A
+    /// sculpted layer comes in through `GnmModel::evaluate_with`; an evaluation changed since is refused. So is a body
+    /// of another height or head size than the fitted one's, and a head whose identity or layer makes it larger or
+    /// smaller than `SCALE_RANGE` allows: a head too large for its body is a child's proportion.
     pub fn evaluate(&self, body: &frg_body::Evaluated, gnm: &Evaluated) -> Result<Joined, String> {
         if body.positions.len() != self.body_vertices || body.normals.len() != self.body_vertices {
             return Err("the body evaluation is not of the fitted model".into());
@@ -672,7 +695,15 @@ impl GnmHead {
         if gv.len() + self.gnm_cut.len() != self.warp.len() {
             return Err("the GNM evaluation is not of the fitted model".into());
         }
-        self.measured.check(&gnm.positions, &gnm.shape)?;
+        gnm.check_seal()?;
+        let near = |now: f64, then: f64, share: f64| (now - then).abs() <= then * share;
+        if !near(f64::from(body.height_m), self.height_m, BODY_SLACK[0]) || !near(spread(body, &self.skull), self.skull_m, BODY_SLACK[1]) {
+            return Err(format!("this head was fitted to a body {:.3} m tall and this one is {:.3} m, or its own head has another size: call GnmHead::fit again for this body", self.height_m, body.height_m));
+        }
+        let size = gnm.head_m * self.scale;
+        if !(self.head_range[0]..=self.head_range[1]).contains(&size) {
+            return Err(format!("a head {size:.3} m high is outside {:.3} to {:.3} m, the sizes an adult head has on this body: fit again for another identity, and bring a sculpted layer that resizes the head back", self.head_range[0], self.head_range[1]));
+        }
         let gnm_point = |v: usize| -> DVec3 {
             if v < gv.len() {
                 gv[v]

@@ -1,7 +1,6 @@
 use glam::{DMat3, DMat4, DVec3, DVec4, Mat4, Vec3};
 use serde::{Deserialize, Serialize};
 
-use crate::adult::Shape;
 use crate::pack::GnmModel;
 
 const EPSILON: f64 = 1e-8;
@@ -25,7 +24,7 @@ pub struct Params {
 /// An evaluated GNM head in metres: the posed vertices, their area-weighted unit normals over the triangles, the
 /// bind-pose vertices (identity and expression applied, before skinning), the bind-pose joints and each joint's
 /// posed world transform. Only `GnmModel::evaluate` and `evaluate_with` make one; `GnmHead::evaluate` and
-/// `GnmModel::render_mesh` measure it again and refuse one whose vertices were since moved out of the adult range.
+/// `GnmModel::render_mesh` refuse one whose vertices, joints or transforms were changed since.
 #[derive(Debug, Clone, Default)]
 pub struct Evaluated {
     pub positions: Vec<[f32; 3]>,
@@ -33,7 +32,25 @@ pub struct Evaluated {
     pub bind: Vec<[f32; 3]>,
     pub joints: Vec<[f32; 3]>,
     pub transforms: Vec<Mat4>,
-    pub(crate) shape: Shape,
+    /// The neutral head's height with its layer, from the chin to the top, in metres.
+    pub(crate) head_m: f64,
+    seal: u64,
+}
+
+impl Evaluated {
+    /// FNV-1a over the bits of what places the vertices.
+    fn sum(&self) -> u64 {
+        let points = self.positions.iter().chain(&self.bind).chain(&self.joints).flatten().copied();
+        let values = points.chain(self.transforms.iter().flat_map(|m| m.to_cols_array()));
+        values.fold(0xcbf2_9ce4_8422_2325, |h, x| (h ^ u64::from(x.to_bits())).wrapping_mul(0x0000_0100_0000_01b3))
+    }
+
+    pub(crate) fn check_seal(&self) -> Result<(), String> {
+        if !self.positions.is_empty() && self.sum() == self.seal {
+            return Ok(());
+        }
+        Err("this GNM head was changed after its evaluation, or not made by GnmModel::evaluate; give a change to GnmModel::evaluate_with, through GnmModel::adult_layer".into())
+    }
 }
 
 /// Rodrigues' formula as GNM writes it: the angle is the norm floored at the square root of 1e-8, so a zero
@@ -170,9 +187,8 @@ impl GnmModel {
         let neutral = self.bind_pose(&p.identity, &[]);
         let mut bind = neutral.clone();
         self.add_expression(&mut bind, &p.expression);
-        let shape = self.adult.measured.shape(&neutral, &bind);
         if offsets.iter().any(|o| *o != Vec3::ZERO) {
-            self.check_layer(&neutral, &self.adult.measured.shape(&neutral, &neutral), offsets)?;
+            self.check_layer(&neutral, offsets)?;
         }
         for (b, o) in bind.iter_mut().zip(offsets) {
             *b += o.as_dvec3();
@@ -181,37 +197,23 @@ impl GnmModel {
         let transforms = self.joint_transforms(&joints, &p.rotations, p.translation);
         let posed = self.skin_vertices(&bind, &joints, &transforms);
         let positions: Vec<[f32; 3]> = posed.iter().map(|v| v.as_vec3().to_array()).collect();
-        Ok(Evaluated {
+        let mut out = Evaluated {
             normals: self.normals(&positions)?,
             positions,
             bind: bind.iter().map(|v| v.as_vec3().to_array()).collect(),
             joints: joints.iter().map(|v| v.as_vec3().to_array()).collect(),
             transforms: transforms.iter().map(|m| m.as_mat4()).collect(),
-            shape,
-        })
+            head_m: self.head_height(&neutral, offsets),
+            seal: 0,
+        };
+        out.seal = out.sum();
+        Ok(out)
     }
 
-    /// Whether an evaluation is still what this model made: adult in its bind pose, and posed from it by turns and
-    /// moves alone.
+    /// Whether an evaluation is one of this model's and still what it was.
     pub(crate) fn check_evaluated(&self, e: &Evaluated) -> Result<(), String> {
         self.covers(e.positions.len())?;
-        self.covers(e.bind.len())?;
-        self.adult.measured.check(&e.bind, &e.shape)?;
-        let rigid = |m: &Mat4| {
-            let r = DMat3::from_mat4(m.as_dmat4());
-            (r * r.transpose()).abs_diff_eq(DMat3::IDENTITY, 1e-3)
-        };
-        if e.joints.len() != self.joint_count() || e.transforms.len() != self.joint_count() || !e.transforms.iter().all(rigid) {
-            return Err("this GNM head was not made by GnmModel::evaluate".into());
-        }
-        let wide = |p: &[f32; 3]| Vec3::from(*p).as_dvec3();
-        let (bind, joints): (Vec<DVec3>, Vec<DVec3>) = (e.bind.iter().map(wide).collect(), e.joints.iter().map(wide).collect());
-        let transforms: Vec<DMat4> = e.transforms.iter().map(|m| m.as_dmat4()).collect();
-        let posed = self.skin_vertices(&bind, &joints, &transforms);
-        if posed.iter().zip(&e.positions).all(|(a, b)| a.distance(wide(b)) < 1e-4) {
-            return Ok(());
-        }
-        Err("this GNM head was changed after its evaluation; give the change to GnmModel::evaluate_with".into())
+        e.check_seal()
     }
 
     /// Area-weighted unit vertex normals over the triangles, as GNM computes them (a vertex no triangle uses gets

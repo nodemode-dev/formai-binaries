@@ -23,7 +23,7 @@ crates/frg-gnm/
 
 ## Table of contents
 
-- src/adult.rs · sculpted layers and head sizes are held to the adult range too (review); adults only: what is known of the ages, the six proportions, the limits, where it is held
+- src/adult.rs · the skin between the landmarks, and the body a head is used on (second review); sculpted layers and head sizes are held to the adult range too (review); adults only: what is known of the ages, the six proportions, the limits, where it is held
 - the crate as a whole · inputs that do not fit are errors (review); the mouth lives here, not in frg-mouth
 - src/mouth.rs · GNM's own teeth when the head is GNM
 - patents · the pose correctives regressor: not applied, not carried
@@ -37,6 +37,19 @@ crates/frg-gnm/
 - what is not there yet
 
 ## src/adult.rs
+
+### the skin between the landmarks, and the body a head is used on (second review)
+- refers-to: src/adult.rs :: Measured, AdultPoints, without_similarity, RINGS, ADULT_SKIN_LIMIT, AdultScore::skin; src/eval.rs :: Evaluated; src/attach.rs :: BODY_SLACK, SKULL, GnmHead::fit, evaluate
+- kind: fix
+- logged: v0.17.0 · 2026-12-21
+
+Two gaps. First, a childlike layer faded out within 3 to 10 mm of the ten landmarks passed with a score below the mean face's. Two readings were added. Each proportion is also taken with the landmark moved by the mean move of the outer skin 3 to 10 and 10 to 20 mm around it, and the worst counts. And the whole surface is read: the direction in which the identity space lowers the proportions fastest gives a move for every skin point; the parts of it that shift, turn or scale the head are taken out, and a head's own move is projected on it, at points on a 6 mm grid over the face and skull. It is scaled so that going that way by one unit of `score` reads one. The limit of 1.5 is above every one of 4,000 sampler draws (largest 1.37) and refuses about 1 in 500 of the unit-normal identities the proportions alone let through. In scratch, childlike layers of 6, 4 and 3 spreads (the first is the review's) are refused at every fade from 0 to 20 mm, the first two at 40 mm as well; one of 3 spreads passes from a 30 mm fade on, where little of it is left. Ordinary work passes: one sampled adult's whole shape sculpted onto another's is refused in 6 of 400 pairs, single strokes of up to 8 mm in 14 of 600, on heads that were at the edge already.
+
+This is still no complete answer. Someone who means to can leave more adult skin around each landmark and use what lies between, and shape does not show age. The README says so.
+
+Second, only `fit` held the head's size: a head fitted at 1.9 m and used on the body at 1.4 m made a figure 6.2 heads tall. `GnmHead` keeps the fitted body's height and the size of its own head (five markers on the skull, which no pose moves against each other) and refuses a body more than 1 or 3 percent off. A height slider therefore needs a new fit, 0.2 s. It also keeps the smallest and largest head that `SCALE_RANGE` allows and measures the evaluation given (chin to top, layer included), since a layer that scales the whole head has adult proportions. The range is taken from the identity without its expression: one that drew the markers together widened it. A fit at 1.4, 1.6, 1.75 and 2.0 m gives 8.05 heads on MHR and 8.35 on MPFB2, and 20 poses each evaluate.
+
+`Evaluated` carries a sum over the bits of its vertices, joints and transforms in place of what was needed to measure it again. Any change since is refused, by `GnmHead::evaluate` as by `render_mesh`; before, `GnmHead::evaluate` took changes that stayed inside the range. The entry below describes the first version.
 
 ### sculpted layers and head sizes are held to the adult range too (review)
 - refers-to: src/adult.rs :: Measured, Shape, AdultLayer, GnmModel::adult_score_with, check_adult_with, check_layer, adult_layer; src/eval.rs :: evaluate_with, check_evaluated, Evaluated; src/mesh.rs :: render_mesh; src/attach.rs :: SCALE_RANGE, GnmHead
