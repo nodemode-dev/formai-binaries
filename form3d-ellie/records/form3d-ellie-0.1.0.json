@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "library": "form3d-ellie",
+  "version": "0.1.0",
+  "tag": "form3d-ellie-0.1.0",
+  "asset": "form3d-ellie-0.1.0.tar",
+  "url": "https://github.com/nodemode-dev/formai-binaries/releases/download/form3d-ellie-0.1.0/form3d-ellie-0.1.0.tar",
+  "sha256": "c8e7fdf24200d9894d46c31d6f597d498762cc11be404113cfea505f1e70bf51",
+  "bytes": 164700160,
+  "files": {
+    "LICENSE": {
+      "sha256": "09f0164ed17629bd4af182c3d6bc7de6122396332347d95f0e727a6eb7b868c5",
+      "bytes": 11347
+    },
+    "NOTICE.md": {
+      "sha256": "64f0c829884841aad32014a0d801e2e39993a509150a84371a63d2953fe7aa25",
+      "bytes": 2254
+    },
+    "README.md": {
+      "sha256": "e38b8f016cca30ca5462f70e6e42a1b8da7208aa73287a6ba369babea0230d6c",
+      "bytes": 4015
+    },
+    "characters/ellie.glb": {
+      "sha256": "3021668d425832adc2881744ff0c9bf4e25c3af6e13a3f63aa496993d796a3b9",
+      "bytes": 85102008
+    },
+    "characters/ellie_short_hair.glb": {
+      "sha256": "e7c78d65da123b0da236111251a7e2b135e466e8a9dcf937d70a04402c651346",
+      "bytes": 79140436
+    },
+    "ellie.json": {
+      "sha256": "7f524b929eed87d74c6e94cf56ad2b5065fd3f788432d00ea977d7ea730be900",
+      "bytes": 2963
+    },
+    "index.json": {
+      "sha256": "27625e53a9073d15b640a86d74683a1cbe7a9c5d7504a50517eac0ca0c8bd3a7",
+      "bytes": 32973
+    },
+    "licences/README.md": {
+      "sha256": "5b796851769ef7eed3f2d13b2b3920b2f22239b0db3bce604b032057c818b79c",
+      "bytes": 1180
+    },
+    "thumbnail.png": {
+      "sha256": "886664f7409bc70e7370a6c27e8ec7177f6a6785a3e72b2202565917362313c5",
+      "bytes": 391475
+    }
+  },
+  "characters": [
+    "ellie",
+    "ellie_short_hair"
+  ],
+  "credit": {
+    "title": "Ellie from Sprite Fright",
+    "author": "Blender Studio",
+    "copyright": "(c) Blender Foundation / Blender Studio",
+    "licence": "CC-BY",
+    "source": "https://studio.blender.org/projects/sprite-fright/ellie/",
+    "line": "Ellie from Sprite Fright, (c) Blender Foundation / Blender Studio, CC-BY; converted to glTF and given a bodysuit by NodeAgentc, Inc."
+  },
+  "licences": {
+    "characters/**, thumbnail.png": "CC-BY (Ellie from Sprite Fright, (c) Blender Foundation / Blender Studio), changed as NOTICE.md lists",
+    "*": "Apache-2.0 (LICENSE), Copyright 2026 NodeAgentc, Inc."
+  },
+  "sources": {
+    "zip": {
+      "name": "ellie_GLB_glTF.zip",
+      "sha256": "4071321256dc4051bf4501d6abb4c19e7defc844535cab993b9b1c668b88fb1f"
+    },
+    "note": "the owner's conversion of ellie_animation.blend (Ellie Pose Library v2.0.0, SHA-256 f0a1cad1bc4d7e273d37d1e2877b233a07b600302df0605784c6b5bd4387cf0a)"
+  },
+  "source": {
+    "repository": "nodemode-dev/formai-binaries",
+    "path": "form3d-ellie",
+    "commit": "eb92b0dbb3c97bcd2ade42840f0f5643b968f592",
+    "note": "the commit that last changed a packed or build file when the record was written; a commit signed on merge gets a new hash, the sha256 is what binds the archive"
+  }
+}
