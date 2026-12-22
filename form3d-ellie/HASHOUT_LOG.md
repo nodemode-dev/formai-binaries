@@ -5,7 +5,7 @@ Living context log for `form3d-ellie/`. The reasons, the choices and the todos l
 ## Table of contents
 
 - the pack as a whole · why owner uploaded; what the conversion was checked against; not made smaller
-- dress.py · why a bodysuit, and where its shape comes from; its hems; weights and morphs; clips that keep nothing; solid materials
+- dress.py · why a bodysuit, and where its shape comes from; its hems; weights and morphs; the corrective morphs and patents; clips that keep nothing; solid materials
 - ellie.json · the bone map
 - known limits
 
@@ -56,6 +56,13 @@ Mid thigh was asked for, but her shorts end at 0.531 m, a third of the way down 
 Each point takes the weights of the nearest place on the jacket or shorts, blended at the waist and smoothed, so it moves as they do and stays under them; at the hems and neckline it takes the skin's, so no gap opens there. The body's twelve corrective morphs reach the suit only at the hems. A primitive needs as many targets as its mesh, so the rest are zero.
 
 Checked by rendering her with all her clothes from the input and from this pack, both hair files, every clip from a reset: 42 views (default, two idle frames, the five full poses, one face and one hand pose). No pixel differs by more than 100 of 255, and at most two in one view by more than 40. Then with the jacket, the shorts and both hidden, default, Cheerful and Scared, front and back: closed, nothing through a garment, no fold.
+
+### the corrective morphs and patents
+- refers-to: dress.py; characters/*.glb :: morphs fix_01 to fix_12
+- kind: rationale
+- logged: v0.1.0 · 2026-12-21
+
+Her body has twelve corrective morphs that her clips play ahead of the skinning. form3d turned MHR's pose correctives off over US 10,395,411 B2 and US 11,017,577 B2, whose first claims frg-gnm's log reads as covering a pose-dependent shape before blend skinning. Hers are shapes made by hand and played as part of an animation, not computed from a pose, which may well differ. That is a question for counsel and was not looked into here. A clip retargeted onto her plays none of them.
 
 ### clips that keep nothing
 - refers-to: dress.py :: complete, category; build.py :: clip_note
