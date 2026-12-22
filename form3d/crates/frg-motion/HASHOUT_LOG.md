@@ -57,6 +57,13 @@ Our own format, little-endian, versioned (`F3CLIP`, format 1; a newer format is 
 
 A name map is data, one per skeleton: each of our slots (pelvis, spine, neck, head, jaw, eyes, and per side clavicle, upper arm, lower arm, a forearm twist joint, hand, five fingers, thigh, shin, foot, toe) holds an ordered chain of that skeleton's joint names. Transfer goes source slot to target slot, so a new source skeleton needs only its own map (F3MAP bytes, which the Rocketbox map ships as in form3d-motion), not one map per pair. MHR's and MPFB2's maps are built in, keyed by the base name a `frg_pose::Skeleton` carries. Finger chains start at the knuckle joint that matches the source's first finger joint by position: MHR's `thumb1` (4.2 cm from the wrist, Rocketbox's `Finger0` 4.4 cm) and `pinky1`, not the metacarpal `thumb0` and `pinky0`, which then follow the hand. A slot that only one side maps is not transferred; the target's joints there keep their calibrated rotation. Reading refuses a slot this build does not know, so a typo cannot drop a joint silently.
 
+### the base meshes' map
+- refers-to: src/map.rs :: HUMANOID, NameMap::builtin
+- kind: decision
+- logged: v0.17.0 · 2026-12-21
+
+`builtin` answers for `frg_pose::BASE_MESHES` with frg-rig's humanoid names (three spine joints, five fingers, no forearm twist joint), so clips and `bake_poses` reach the form3d-basemeshes bodies as they reach MHR and MPFB2.
+
 ## src/retarget.rs · calibration, transfer by name, chains by length fraction, root scaling
 - refers-to: src/retarget.rs :: retarget, Pair, Topo, mids, bracket, segment, secondary
 - kind: decision

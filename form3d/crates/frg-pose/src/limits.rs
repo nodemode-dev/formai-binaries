@@ -7,6 +7,11 @@ use crate::skeleton::Skeleton;
 
 const MHR: &str = include_str!("../data/mhr.json");
 const MPFB: &str = include_str!("../data/mpfb.json");
+const BASE_MESH: &str = include_str!("../data/basemesh.json");
+
+/// The base names of the form3d-basemeshes bodies that can be posed, as `frg_basemesh::Rigged::skeleton` carries
+/// them: frg-rig's humanoid joint names, each body with its own rest pose.
+pub const BASE_MESHES: [&str; 2] = ["body-female-realistic", "body-male-realistic"];
 
 /// A local rotation from Euler degrees: x applied first, then y, then z (MHR's parameter order).
 pub fn from_degrees(e: [f32; 3]) -> Quat {
@@ -128,11 +133,12 @@ fn anatomical(skel: &Skeleton, j: usize) -> Quat {
 
 impl Limits {
     /// The built-in limits for a skeleton: MHR's own per-parameter ranges and twist shares on an `mhr` skeleton,
-    /// form3d's own ranges on an `mpfb` one (the right side mirrored from the left), none otherwise.
+    /// form3d's own ranges on an `mpfb` one or a base mesh's (the right side mirrored from the left), none otherwise.
     pub fn builtin(skel: &Skeleton) -> Limits {
         match skel.base.as_str() {
             "mhr" => Limits::from_table(skel, MHR, Kind::Euler).unwrap_or_default(),
             "mpfb" => Limits::from_table(skel, MPFB, Kind::Swing).unwrap_or_default(),
+            base if BASE_MESHES.contains(&base) => Limits::from_table(skel, BASE_MESH, Kind::Swing).unwrap_or_default(),
             _ => Limits { ranges: vec![None; skel.len()], followers: Vec::new() },
         }
     }

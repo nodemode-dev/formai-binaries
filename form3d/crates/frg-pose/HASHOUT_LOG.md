@@ -13,6 +13,7 @@ Living context log for `crates/frg-pose`. The reasons, the choices and the todos
 - hip, chest and head drags
 - mirroring
 - joint limits: MHR's own, ours for MPFB2
+- the base meshes: limits, and measuring any skinned mesh
 - the abduction hint
 - the joins with frg-body 0.5.0: the sliders' hint and layered bodies
 - pose libraries: the pack's data, applying a pose, the faces
@@ -99,6 +100,24 @@ Spec 2.4: a change in a joint's rotating frame is reflected across x by negating
 - logged: v0.7.0 · 2026-12-20
 
 MHR's rig carries per-model-parameter limits (`limit_min`, `limit_max`, `limit_parameter_index` in `rig.npz` of the MHR v1.2.2 release, Apache-2.0), which the form3d-bodies F3BODY file does not carry. `data/mhr.json` is derived from them once, outside the repository, by a converter that is not shipped: for each joint rotation channel (rows 3 to 5 of the joint's seven in `parameter_transform`) the range is the interval sum of coefficient times each driving parameter's range, converted to degrees; a channel driven by an unlimited parameter (the root) has no range. The same pass reads MHR's twist distribution: a `*_proc` joint driven by one parameter that also drives another joint's channel with coefficient 1 follows that joint's Euler angle on that axis with share = its coefficient (upper arm and thigh twist joints -1 to -0.25, forearm and shin twist joints 0.2 to 0.8, neck -1 and -0.5), which `Limits::follow` applies after the deltas, so MHR deforms as its own parameters would. It is MHR data in a new form, so its Apache-2.0 notice and change statement go into the notices (see the notes for the integrator). MHR's channels lock some axes at zero (knee y, foot y, clavicle x); those are MHR's choice and are kept. MPFB2 has no limits of its own; `data/mpfb.json` is ours, read as twist about the bone and two swings (exponential map, regular through 170-degree swings where a y-middle Euler order is not) in an anatomical frame per joint (x along the bone; y along the hinge for elbows and knees, else z toward the front, or up for a bone that points mostly forward), relative to rest (so MPFB2's elbows, bent about 45 degrees at rest, extend to -50 and flex to 110), left and centre rows only, the right side reflected (twist and front swing negated and swapped, the side swing kept, which follows from the reflection of each axis). Clamping applies only to joints the deltas touch, and each axis's range is widened to include the stance's own value, so a stance that goes past a limit is never snapped by a small edit and the library is not distorted by limits written for sliders. The IK writes deltas, so its result is clamped too; a clamped joint leaves the target short by what the limit removes.
+
+### a centre joint's frame lies in the mid-plane
+- refers-to: src/skeleton.rs :: Skeleton::next; src/limits.rs :: anatomical
+- kind: fix
+- logged: v0.17.0 · 2026-12-21
+
+The independent review of 0.17.0 found why a mirrored pose missed its reflection. A swing range is read along the bone to `next`, the child with the largest subtree; after the top spine joint that was a clavicle (the two tie and beat the neck), so the frame leaned to one side and a chest turn at its limit was clamped differently in the mirror: up to 62 mm at a finger on MPFB2, 122 and 143 mm on the two base meshes, whose head frame pointed at the left eye besides. `next` now takes a centre joint's centre child, the head's range is read along the neck's bone (as it was on MPFB2, whose head has no children), and a centre joint's bone is laid in the mid-plane, because a scan's joints stand up to 2 mm off it. Mirrored turns of every spine, neck and head joint now match the reflection to 0.00 mm on MPFB2 and to the rest skeletons' own unevenness on the base meshes (2.3 and 2.7 mm). MHR's ranges are Euler channels in its own frames and were right.
+
+`drag_chest` pulls on the same `next`, so it held a clavicle: dragged straight forward from the A-pose it moved the head 37 to 60 mm sideways. It holds the neck's base now and goes straight. An app that draws its chest handle at `next` (FormCharacter does) follows without a change. No library stance, hand pose, idle or retargeted clip moved (24 stances, 7 hand poses, an idle and 17 Rocketbox clips compared on all four skeletons).
+
+## the base meshes: limits, and measuring any skinned mesh
+- refers-to: src/limits.rs :: BASE_MESHES, Limits::builtin; data/basemesh.json; src/skeleton.rs :: Skeleton::measure
+- kind: decision
+- logged: v0.17.0 · 2026-12-21
+
+The realistic form3d-basemeshes bodies pose through this crate under frg-rig's joint names, each under its entry id as its base, because the two rest differently. `data/basemesh.json` is `mpfb.json`'s ranges under those names, with the shoulder and elbow rows moved for a rest with the arms 24 to 31 degrees from hanging and the elbows bent about 16 (MPFB2 rests wider and bent more). The soles, seat depth and crown were measured inside `from_layered` on a frg-body model; that part is now `Skeleton::measure`, which takes positions and influences, and `from_layered` calls it. Its output on MHR and MPFB2 at 1.55 and 1.75 m is unchanged to the last digit.
+
+Seen on these bodies and not theirs: the stance hands_on_hips puts the hands behind the back, on MHR at the same place (0.08 m out and 0.11 m behind the pelvis). The library's stance numbers are the cause; the pose Relaxed of form3d-poses has a hand on the hip.
 
 ## the abduction hint
 - refers-to: src/skeleton.rs :: Abduction, Skeleton::abduction; src/stance.rs :: apply

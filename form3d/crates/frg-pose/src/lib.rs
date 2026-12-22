@@ -13,7 +13,7 @@ mod stance;
 
 pub use ik::{clamp_reach, two_link, Reach, ViewPlane};
 pub use library::{Category, Credit, FacePose, Hands, LibraryPose, PoseLibrary, PoseSource, PoseTarget, SourceFace, SourceJoint, SourcePose, SourceRoot, LIBRARY_FORMAT, LIBRARY_STANCE};
-pub use limits::{from_degrees, to_degrees, to_degrees_near, Follower, Kind, Limits, Range};
+pub use limits::{from_degrees, to_degrees, to_degrees_near, Follower, Kind, Limits, Range, BASE_MESHES};
 pub use mirror::{mirror_delta, mirror_edit, reflect, Mirror};
 pub use skeleton::{Abduction, Bone, Frame, Limb, Skeleton, ROLES};
 pub use solve::{evaluate, evaluate_layered, PoseState, Posed, Solved, StanceRef, FORMAT};

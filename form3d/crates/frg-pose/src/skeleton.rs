@@ -248,12 +248,34 @@ impl Skeleton {
         }
         let mut skel = Skeleton::new(model.kind.as_str(), model.joints.clone(), model.parents.clone(), rest, roles)?;
         skel.height_m = options.height_m;
-        let w = skel.world(&skel.rest_rotations(), Vec3::ZERO);
         let positions: Vec<Vec3> = e.positions.iter().map(|p| Vec3::from(*p)).collect();
-        let dominant = |v: usize| model.influences_of(v).first().map(|x| x.0);
+        skel.measure(&positions, &|v| model.influences_of(v), model.crown());
+        Ok(skel)
+    }
+
+    /// Whether `joint` is `ancestor` or below it.
+    pub fn descends_from(&self, joint: usize, ancestor: usize) -> bool {
+        let mut at = Some(joint);
+        while let Some(j) = at {
+            if j == ancestor {
+                return true;
+            }
+            at = self.parents.get(j).copied().flatten();
+        }
+        false
+    }
+
+    /// Measures the ankle heights, soles, seat depth and crown on a skinned mesh at rest, in the skeleton's space:
+    /// its positions, each vertex's influences as (joint, weight) with the largest first, and the vertices the top
+    /// of the head is among. `from_body` does this; a skeleton made with `new` for another skinned mesh calls it once.
+    pub fn measure(&mut self, positions: &[Vec3], influences: &dyn Fn(usize) -> Vec<(usize, f32)>, crown: &[u32]) {
+        let skel = self;
+        let w = skel.world(&skel.rest_rotations(), Vec3::ZERO);
+        let main: Vec<Option<usize>> = (0..positions.len()).map(|v| influences(v).first().map(|x| x.0)).collect();
+        let dominant = |v: usize| main[v];
         for (k, foot) in ["foot_l", "foot_r"].into_iter().enumerate() {
             let Some(f) = skel.role(foot) else { continue };
-            let foot_vertices: Vec<usize> = (0..positions.len()).filter(|v| dominant(*v).is_some_and(|d| model.descends_from(d, f))).collect();
+            let foot_vertices: Vec<usize> = (0..positions.len()).filter(|v| dominant(*v).is_some_and(|d| skel.descends_from(d, f))).collect();
             let sole = foot_vertices.iter().map(|v| positions[*v].y).fold(f32::INFINITY, f32::min);
             if !sole.is_finite() {
                 continue;
@@ -273,7 +295,7 @@ impl Skeleton {
             skel.sole_skin[k] = near
                 .iter()
                 .map(|&v| {
-                    let infl = model.influences_of(v);
+                    let infl = influences(v);
                     let total: f32 = infl.iter().filter(|(j, _)| *j < w.len()).map(|x| x.1).sum::<f32>().max(1e-12);
                     infl.into_iter()
                         .filter(|(j, _)| *j < w.len())
@@ -290,7 +312,7 @@ impl Skeleton {
             let hip = w[t].p;
             let band = (w[t].p.y - w[s].p.y) * 0.35;
             let deepest = (0..positions.len())
-                .filter(|v| dominant(*v).is_some_and(|d| (model.descends_from(d, t) && !model.descends_from(d, s)) || Some(d) == pelvis))
+                .filter(|v| dominant(*v).is_some_and(|d| (skel.descends_from(d, t) && !skel.descends_from(d, s)) || Some(d) == pelvis))
                 .filter(|v| positions[*v].y < hip.y + 0.02 && positions[*v].y > hip.y - band && (positions[*v].x - hip.x).abs() < band)
                 .map(|v| hip.z - positions[v].z)
                 .fold(0.0f32, f32::max);
@@ -300,13 +322,12 @@ impl Skeleton {
             skel.seat = depth.iter().sum::<f32>() / depth.len() as f32;
         }
         if let Some(h) = skel.role("head") {
-            let top = model.crown().iter().map(|i| positions[*i as usize]).max_by(|a, b| a.y.total_cmp(&b.y));
+            let top = crown.iter().filter_map(|i| positions.get(*i as usize).copied()).max_by(|a, b| a.y.total_cmp(&b.y));
             if let Some(top) = top {
                 let crown = Vec3::new(w[h].p.x, top.y, w[h].p.z);
                 skel.crown = w[h].r.inverse() * (crown - w[h].p) / w[h].s.max(1e-6);
             }
         }
-        Ok(skel)
     }
 
     pub fn len(&self) -> usize {
