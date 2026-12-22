@@ -15,12 +15,19 @@ form3d-looks/
 
 ## Table of contents
 
-- the pack as a whole · why a separate data pack; generated, not fetched
+- the pack as a whole · 0.2.0, baked again for form3d 0.16.0; why a separate data pack; generated, not fetched
 - looks.json · the catalogue and its parameters
 - pack.py · the bake from a clean generator; determinism; what the record binds
 - the bake example · where it lives and what it writes
 
 ## the pack as a whole
+
+### 0.2.0, baked again for form3d 0.16.0
+- refers-to: looks.json :: version; ../form3d/crates/frg-look/src
+- kind: decision
+- logged: v0.2.0 · 2026-12-21
+
+form3d 0.16.0 changed frg-look's reflectance (its HASHOUT_LOG.md, P-023), and this pack's workflow bakes with the crate in the tree whenever a pull request touches it, so 0.1.0's record can no longer match: the pack takes a new version in the same pull request. Compared file by file with the published 0.1.0 archive: only `tables/pigment.json`, `tables/curvature-lut.png` and `catalogue.json` differ. Means over the 270 entries at each melanin level, D65 Lab from the linear sRGB column: L* falls by 4.4 to 6.3 and C* rises by 4.8 to 8.1; at melanin 0.5 L* goes from 29.7 to 23.4 and C* from 13.1 to 18.4. No parameter in `looks.json` moved. The bake waits for frg-look's own version commit, because the catalogue names the crate version.
 
 ### why a separate data pack
 - refers-to: README.md; ../form3d/crates/frg-look
