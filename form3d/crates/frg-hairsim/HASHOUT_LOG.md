@@ -16,6 +16,7 @@ frg-hairsim/
 
 ## Table of contents
 
+- form3d 0.17.1 · hair held by its length lets go where the body comes to it; what was tried and dropped; patents
 - form3d 0.16.0 · the dynamics limits met (second pass), its patent record and measurements; stretch held in fast swings; colliders that move; the patent record for the changes; what was measured
 - the crate as a whole · why a new crate; what it depends on
 - patents · what was searched, what is in force, the method chosen and why it is clearly different
@@ -24,6 +25,35 @@ frg-hairsim/
 - src/shake.rs · the test
 - what was checked
 - what is not there yet
+
+## form3d 0.17.1
+
+### hair held by its length lets go where the body comes to it
+- refers-to: src/sim.rs :: Sim::advance, reached, clearance, touching, REACH, Strand::weigh
+- kind: fix
+- logged: v0.17.1 · 2026-12-22
+
+The integrator's table found the blunt bob torn open on the nod: one span at 462 % on MPFB2 and 124 % on MHR, a style 0.16.0's table never ran. Five of 408 guides, all at the nape. A trace of one: it is 6.2 cm long, just past the length that is carried whole, so stations 0 to 21 of 24 rode with the head and two were free. When the head tips back the held part was driven up to 18 mm into the neck; the free tip collided as it should and stayed outside, and the span between them opened. `Report::penetration` reads free stations only, so it said 3 mm.
+
+Now a guide lets go at the first held station the body comes to (inside the contact margin, and nearer than it was authored), back to its own hold or that station, whichever is lower, and stays free until `reset`; `set_rest` keeps the state. Gathered hair (a pin) never lets go below its own hold. A held end can still be inside the body, because a root at the low nape goes into the neck with the head, so a second rule: no station is asked to stand further off the body than the held end's own distance plus 0.8 of the strand between them (`REACH`). Without it the tear only moved to the root (883 %). `Report::penetration` still measures against the plain allowance, not the relaxed one.
+
+Which guides may let go: those whose stations sit further apart than the contact margin, 3.5 cm and longer. Letting every guide go broke the shortest (buzz: 171 % on the shake, 107 ms a step); keeping everything up to 6 cm held left the bob's 4 to 6 cm nape hair 16 mm inside the neck. Shorter hair still rides with the head and can sink into the skin of the neck by up to its own length.
+
+After, on the nod: the bob's worst span is 30 % on MPFB2, over 10 % in 4 steps of 1/120 s (34 before). Counting held stations too, which the report leaves out, 31 of its 408 guides went more than 2 mm into the neck and 25 more than 10 mm; now 6 and 2. The deepest is still about 21 mm, at the low nape where the root itself goes in with the head. On MHR the worst span is 20 %. The whole table is in the CHANGELOG.
+
+### tried and dropped: the velocity guard inside the solve
+- refers-to: src/sim.rs :: Sim::advance, GUARD_DEPTH
+- kind: rationale
+- logged: v0.17.1 · 2026-12-22
+
+The first suspect was the guard against tunnelling, which sets one particle's speed after the solve, where its springs cannot answer. It did fire every substep on the caught stations. Holding those particles inside the solve instead, in up to four more solves, left the worst span at the same 462 %: the neighbour was a held station and could not move. With the release in place it made no difference either, so the guard is as it was.
+
+### patents
+- refers-to: src/sim.rs
+- kind: decision
+- logged: v0.17.1 · 2026-12-22
+
+One web search on 22 December 2026 for a strand's rigid part released on contact. The nearest patent it gave, Disney's US 9,262,857 (a multi-linear hair or clothing model learned from simulations, with its collision handling), is a different thing: ours is the per-guide force solve recorded below, and which stations are held is a count. No constraint, no projection. A short search and an engineering record, not clearance.
 
 ## form3d 0.16.0
 

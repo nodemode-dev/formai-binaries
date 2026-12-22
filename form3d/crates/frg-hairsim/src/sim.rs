@@ -21,6 +21,7 @@ const MARGIN: f32 = 0.0015;
 const MAX_PUSH: f32 = 4.0;
 const GUARD_DEPTH: f32 = 0.004;
 const CONTACT_PASSES: usize = 2;
+const REACH: f32 = 0.8;
 const K_STRETCH_DAMP: f32 = 1.0e4;
 const MAX_SUBSTEPS: usize = 16;
 const SUBSTEP_TRAVEL: f32 = 0.004;
@@ -163,7 +164,8 @@ pub struct Colliders<'a> {
 
 /// Every collider within 2 cm of `x` (head frame): its signed distance, its outward direction (head frame), the
 /// same distance at the authored station `rest` (no lower than -5 mm, so a station authored inside a rough
-/// collider does not carry that allowance wherever it swings), and the collider's own velocity in the head frame
+/// collider does not carry that allowance wherever it swings; for the body no more than `reach`, how far off it the
+/// strand can bring the station), and the collider's own velocity in the head frame
 /// at `x`: zero for the head, `moving(x)` for the body and capsules, which stay in the world while the head turns.
 /// The head field (carried with the head; frg-groom's `Head::field` holds the head alone) and the body field (the
 /// neck, shoulders and back where they are in the world; `Head::body` holds the body without the head) each count
@@ -171,7 +173,7 @@ pub struct Colliders<'a> {
 /// collide with the head as it turns and the body field has no head left behind in it. Capsules stand in for the
 /// body only where no body field is given: their surface is not the field's, so a tip leaving the field's grid for
 /// a capsule found itself centimetres inside it and was thrown.
-fn touching(c: &Colliders, pose: &HeadPose, caps: &[Capsule], x: Vec3, rest: Vec3, moving: &dyn Fn(Vec3) -> Vec3) -> Vec<(f32, Vec3, f32, Vec3)> {
+fn touching(c: &Colliders, pose: &HeadPose, caps: &[Capsule], x: Vec3, rest: Vec3, reach: f32, moving: &dyn Fn(Vec3) -> Vec3) -> Vec<(f32, Vec3, f32, Vec3)> {
     let mut out = Vec::new();
     let mut in_field = false;
     if let Some(f) = c.head.filter(|f| f.contains(x)) {
@@ -186,7 +188,7 @@ fn touching(c: &Colliders, pose: &HeadPose, caps: &[Capsule], x: Vec3, rest: Vec
         if f.contains(w) {
             let d = f.distance(w);
             if d < 0.02 {
-                out.push((d, pose.q().inverse() * f.gradient(w), f.distance(rest).max(-0.005), moving(x)));
+                out.push((d, pose.q().inverse() * f.gradient(w), f.distance(rest).max(-0.005).min(reach), moving(x)));
             }
         }
     }
@@ -196,7 +198,7 @@ fn touching(c: &Colliders, pose: &HeadPose, caps: &[Capsule], x: Vec3, rest: Vec
     for cap in caps {
         let (d, n) = cap.distance(x);
         if d < 0.02 {
-            out.push((d, n, cap.distance(rest).0.max(-0.005), moving(x)));
+            out.push((d, n, cap.distance(rest).0.max(-0.005).min(reach), moving(x)));
         }
     }
     out
@@ -207,6 +209,9 @@ struct Strand {
     x: Vec<Vec3>,
     v: Vec<Vec3>,
     fixed: usize,
+    held: usize,
+    own: usize,
+    length: f32,
     mass: Vec<f32>,
     target: Vec<f32>,
     springs: Vec<(usize, usize, f32, f32)>,
@@ -215,10 +220,34 @@ struct Strand {
     t: Vec<f32>,
 }
 
+impl Strand {
+    fn weigh(&mut self) {
+        let hold = if self.fixed > 0 { self.t[self.fixed - 1] } else { 0.0 };
+        self.mass = self.t.iter().map(|t| 1.0 / ((t - hold) / MASS_RAMP).clamp(0.05, 1.0)).collect();
+    }
+}
+
+/// How far the body is from `x` (head frame) now, infinite where it has no measure.
+fn clearance(c: &Colliders, pose: &HeadPose, caps: &[Capsule], x: Vec3) -> f32 {
+    match c.body {
+        Some(f) => Some(pose.to_world(x)).filter(|w| f.contains(*w)).map_or(f32::INFINITY, |w| f.distance(w)),
+        None => caps.iter().map(|cap| cap.distance(x).0).fold(f32::INFINITY, f32::min),
+    }
+}
+
+/// Whether the body has come to a station that rides with the head, authored at `rest`.
+fn reached(c: &Colliders, pose: &HeadPose, caps: &[Capsule], rest: Vec3) -> bool {
+    let now = clearance(c, pose, caps, rest);
+    now < MARGIN && now < clearance(c, &HeadPose::default(), c.capsules, rest).max(-0.005) - 0.0005
+}
+
 /// Guide dynamics on the CPU at 1/120 s, in the head frame. Each guide is a chain of particles: the stations up
 /// to its hold move rigidly with the head, the rest carry mass that ramps in from the hold point. A guide up to
 /// 6 cm long is held whole and costs nothing, since hair that short moves with the head; from there to 9 cm the
-/// hold draws back to the guide's own, decided guide by guide so a mixed cut has no seam. Forces are
+/// hold draws back to the guide's own, decided guide by guide so a mixed cut has no seam. A guide whose held part
+/// the body comes to (the neck, when the head tips back) lets go there until `reset`, unless it is so short, about
+/// 3.5 cm, that its stations sit closer than the contact margin; and no station is asked to stand further off the
+/// body than its strand can reach from where it is held. Forces are
 /// springs at spans 1, 2 and 4 (stretch and bending), a zero-length pull to the authored station that rises
 /// with stiffness and toward the root (plus balance support near the head), gravity, a gusting wind and the
 /// head's inertial forces (scaled by inertia). Each step is one linearised backward Euler solve per guide for
@@ -286,12 +315,14 @@ impl Sim {
             let len = cum.last().copied().unwrap_or(0.0).max(1e-6);
             let t: Vec<f32> = cum.iter().map(|c| c / len).collect();
             let grown = ((len - RIGID_LENGTH) / (FREE_LENGTH - RIGID_LENGTH)).clamp(0.0, 1.0);
-            let hold = g.hold.max(0.6 * g.pin).max(1.0 - grown).clamp(0.0, 1.0);
-            let fixed = t.iter().take_while(|x| **x <= hold + 1e-6).count().max(1);
+            let count = |hold: f32| t.iter().take_while(|x| **x <= hold.clamp(0.0, 1.0) + 1e-6).count().max(1);
+            let own = count(g.hold.max(0.6 * g.pin));
+            let held = count(g.hold.max(0.6 * g.pin).max(1.0 - grown));
+            let fixed = if keep && old[i].fixed < old[i].held { old[i].fixed.min(held) } else { held };
             let (x, v) = if keep && old[i].x.len() == rest.len() { (old[i].x.clone(), old[i].v.clone()) } else { (rest.clone(), vec![Vec3::ZERO; rest.len()]) };
             let phase = Rng::derive(hash(self.seed, 0x1D), i as u64).unit();
             let pin = 1.0 + 4.0 * g.pin.clamp(0.0, 1.0);
-            let mut s = Strand { rest, x, v, fixed, mass: Vec::new(), target: Vec::new(), springs: Vec::new(), phase, pin, t };
+            let mut s = Strand { rest, x, v, fixed, held, own, length: len, mass: Vec::new(), target: Vec::new(), springs: Vec::new(), phase, pin, t };
             for k in 0..s.fixed.min(s.x.len()) {
                 s.x[k] = s.rest[k];
                 s.v[k] = Vec3::ZERO;
@@ -306,8 +337,7 @@ impl Sim {
         let bend = K_BEND / ((1.0 - p.stiffness) * 0.18 + 0.002);
         for s in self.strands.iter_mut() {
             let n = s.rest.len();
-            let hold = if s.fixed > 0 { s.t[s.fixed - 1] } else { 0.0 };
-            s.mass = s.t.iter().map(|t| 1.0 / ((t - hold) / MASS_RAMP).clamp(0.05, 1.0)).collect();
+            s.weigh();
             s.springs.clear();
             for span in SPANS {
                 for i in 0..n.saturating_sub(span) {
@@ -341,6 +371,8 @@ impl Sim {
         for s in self.strands.iter_mut() {
             s.x = s.rest.clone();
             s.v = vec![Vec3::ZERO; s.rest.len()];
+            s.fixed = s.held;
+            s.weigh();
         }
         self.pose = None;
         self.substeps = 1;
@@ -406,7 +438,7 @@ impl Sim {
         let local_caps: Vec<Capsule> = colliders.capsules.iter().map(|c| c.transformed(|x| pose.to_head(x))).collect();
         let head_vel = inv * vel_world;
         let moving = move |x: Vec3| -(omega.cross(x)) - head_vel;
-        let touching = |x: Vec3, rest: Vec3| touching(colliders, &pose, &local_caps, x, rest, &moving);
+        let touching = |x: Vec3, rest: Vec3, reach: f32| touching(colliders, &pose, &local_caps, x, rest, reach, &moving);
         let damping = -(1.0 - p.damping).ln() / DT;
         let tau = self.time as f32;
         let mut report = Report { time: tau + h, ..Default::default() };
@@ -416,10 +448,20 @@ impl Sim {
         }
         for s in self.strands.iter_mut() {
             let n = s.x.len();
+            if s.length > MARGIN * n.saturating_sub(1) as f32 {
+                let free_from = if s.pin > 1.0 { s.own } else { 1 };
+                if let Some(k) = (free_from..s.fixed).find(|k| reached(colliders, &pose, &local_caps, s.rest[*k])) {
+                    s.fixed = s.own.min(k);
+                    s.weigh();
+                }
+            }
             let m = n - s.fixed.min(n);
             if m == 0 {
                 continue;
             }
+            let end = s.fixed - 1;
+            let end_depth = clearance(colliders, &pose, &local_caps, s.rest[end]);
+            let reach: Vec<f32> = s.t.iter().map(|t| end_depth + REACH * (t - s.t[end]) * s.length).collect();
             let gust = 0.65 + 0.35 * (std::f32::consts::TAU * (p.wind_frequency * tau + s.phase)).sin() + 0.12 * (std::f32::consts::TAU * (2.7 * p.wind_frequency * tau + 1.7 * s.phase)).sin();
             let mut base = vec![Vec3::ZERO; n];
             for i in s.fixed..n {
@@ -431,7 +473,7 @@ impl Sim {
             }
             let mut contacts: Vec<(usize, Vec3, Vec3, f32)> = Vec::new();
             for i in s.fixed..n {
-                for (d, nrm, at_rest, vc) in touching(s.x[i], s.rest[i]) {
+                for (d, nrm, at_rest, vc) in touching(s.x[i], s.rest[i], reach[i]) {
                     let margin = MARGIN.min(at_rest - 0.0005);
                     if d < margin || d + h * (s.v[i] - vc).dot(nrm) < margin {
                         contacts.push((i, nrm, vc, margin - d));
@@ -522,7 +564,7 @@ impl Sim {
                 }
                 let before = contacts.len();
                 for i in s.fixed..n {
-                    for (d, nrm, at_rest, vc) in touching(s.x[i], s.rest[i]) {
+                    for (d, nrm, at_rest, vc) in touching(s.x[i], s.rest[i], reach[i]) {
                         let margin = MARGIN.min(at_rest - 0.0005);
                         if d >= margin && d + h * (vnew[i] - vc).dot(nrm) < margin && !contacts.iter().any(|c| c.0 == i && c.1.dot(nrm) > 0.999) {
                             contacts.push((i, nrm, vc, margin - d));
@@ -538,7 +580,7 @@ impl Sim {
             }
             for i in s.fixed..n {
                 let mut v = vnew[i];
-                for (d, nrm, at_rest, vc) in touching(s.x[i], s.rest[i]) {
+                for (d, nrm, at_rest, vc) in touching(s.x[i], s.rest[i], reach[i]) {
                     let margin = MARGIN.min(at_rest - 0.0005);
                     let floor = if margin > 0.0 { 0.5 * margin } else { margin } - GUARD_DEPTH;
                     let vn = (v - vc).dot(nrm);
@@ -564,7 +606,7 @@ impl Sim {
                 }
             }
             for (x, r) in s.x[s.fixed..].iter().zip(&s.rest[s.fixed..]) {
-                for (d, _, at_rest, _) in touching(*x, *r) {
+                for (d, _, at_rest, _) in touching(*x, *r, f32::INFINITY) {
                     report.penetration = report.penetration.max(at_rest.min(0.0) - d);
                 }
             }
