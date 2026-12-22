@@ -15,6 +15,8 @@ formvector/
 ├── ui/kit/               the UI kit both apps use; its own HASHOUT_LOG.md
 ├── i18n/                 keys.json, locales/<lang>.json (29), own.json, hand/<lang>.json, composed.json, ignore.json, index.ts, text.ts
 ├── extras/               features ported from FormMorpheus (agent X's folder)
+├── motion/               easing, keyed values, the playback clock, the timeline's scale; stands alone
+├── fx/                   the effect registry, the effects, their pixel filters; stands alone
 ├── pack.py               the archive, the record, SHA256SUMS, release notes
 ├── strings.py            the strings' rows from a FormPath and a FormMorpheus checkout and the hand tables; --check fails on any gap
 ├── records/              formvector-<version>.json
@@ -23,7 +25,7 @@ formvector/
 
 ## Table of contents
 
-- the library as a whole · where it comes from
+- the library as a whole · motion and fx stand alone; where it comes from
 - tools/registry.ts · every tool edits through the hidden or locked check; acts, kinds and panels
 - tools/acts.ts · the stroke kind in the tools' acts; the kinds of FormPath's tools
 - tools/host.ts · the app seams
@@ -43,6 +45,13 @@ formvector/
 - ui/kit · one UI layer for both apps (details in ui/kit/HASHOUT_LOG.md)
 
 ## the library as a whole
+
+### motion, fx · modules that stand alone
+- refers-to: motion/**, fx/**
+- kind: rationale
+- logged: v0.4.0 · 2026-12-22
+
+A FormMorpheus tester asked for the timeline, easing and effects as core libraries the whole suite can use. They live in this package, not in a second one, so there is one release, one record and one pin for an app to follow. To keep them usable without vectors, neither folder may import from `engine/`, `tools/`, `ui/` or `extras/`, and `index.ts` does not export them: an app imports `@formai/vector/motion` or `@formai/vector/fx`, and paper never loads. The code is FormMorpheus's at 1.0.5, moved, not rewritten; its unit tests run against it there. `registerEffect` used to add the keyframe lane itself; that is the app's now, through `onEffect`. Motion blur stayed in FormMorpheus, because it draws the block several times and so needs the app's renderer. Labels are English keys the app translates, so `strings.py` does not harvest these folders.
 
 ### ui/kit · one UI layer for both apps
 - refers-to: ui/kit/**, index.ts :: kit

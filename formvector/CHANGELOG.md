@@ -1,5 +1,11 @@
 # formvector changes
 
+## v0.4.0 · 2026-12-22
+
+- `motion/`: the easing curves, keyed values, playback clock and timeline scale FormMorpheus's timelines run on, as a module of their own with no drawing engine, no paper and no DOM behind it.
+- `fx/`: FormMorpheus's effect registry with 21 effects (Drop Shadow, Glow, color correction, Vignette, Pixelate, Directional and Radial Blur, Chroma and Luma Key, Chromatic Aberration, Mirror, Ripple, Halftone, Outline, Gradient Map, Glitch, Kaleidoscope, Hue Shift, Unsharp Mask, Gaussian Blur, Color Filter) and the pixel filters under them, for any app. `onEffect` hands an app every effect, so it can give each one a keyframe lane.
+- The engine, the tools and the UI kit are as in v0.3.7.
+
 ## v0.3.7 · 2026-12-22
 
 - Clicks on a clipping mask pick what is drawn there. The mask's line, which is drawn over the clipped art, is picked across its whole width; before, its inner half picked the hidden art under it and its outer half picked nothing.

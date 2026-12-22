@@ -11,7 +11,7 @@ writes them (zlib-ng and stock zlib give different archives from the same
 files) and the record must match the archive CI publishes. It is formvector-<version>.tar
 with one top folder formvector-<version>/ holding index.ts, package.json,
 tsconfig.json, README.md, LICENSE, THIRD-PARTY-NOTICES.txt and the folders
-engine, tools, ui, i18n and extras. The version is package.json's.
+engine, tools, ui, i18n, extras, fx and motion. The version is package.json's.
 
 Before packing, every import of a packed .ts file must stay inside the folder
 or name paper (the one dependency, which the app installs), and index.ts must
@@ -43,7 +43,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
 FOLDER = "formvector"
 TOP_FILES = ("index.ts", "package.json", "tsconfig.json", "README.md", "LICENSE", "THIRD-PARTY-NOTICES.txt")
-TOP_FOLDERS = ("engine", "tools", "ui", "i18n", "extras")
+TOP_FOLDERS = ("engine", "tools", "ui", "i18n", "extras", "fx", "motion")
 REQUIRED = ("index.ts", "package.json", "LICENSE", "THIRD-PARTY-NOTICES.txt")
 DEPENDENCIES = ("paper",)
 RELEASES = "https://github.com/nodemode-dev/formai-binaries/releases/download"
