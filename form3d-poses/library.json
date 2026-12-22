@@ -6,9 +6,10 @@
     "title": "Ellie Pose Library v2.0.0",
     "author": "Blender Studio",
     "licence": "CC-BY",
+    "licence_url": "https://creativecommons.org/licenses/by/4.0/",
     "source": "https://studio.blender.org/projects/sprite-fright/ellie/",
     "changes": "Poses only, read from the rig's deform bones and retargeted onto the Form family's adult bodies by NodeAgentc, Inc.; no mesh, texture or proportions of the character.",
-    "line": "Poses: Ellie Pose Library v2.0.0 by Blender Studio (studio.blender.org), copyright Blender Foundation, CC-BY; retargeted onto our bodies by NodeAgentc, Inc."
+    "line": "Poses: Ellie Pose Library v2.0.0 by Blender Studio (https://studio.blender.org/projects/sprite-fright/ellie/), copyright Blender Foundation, CC-BY (the source names no version; licence: https://creativecommons.org/licenses/by/4.0/); retargeted onto our bodies by NodeAgentc, Inc."
   },
   "reviewed": {
     "full_cheerful": { "mouth": { "cheek_lift": 0.5, "jaw_open": 0.4, "mouth_corner_up_l": 0.5, "mouth_corner_up_r": 0.7, "mouth_stretch": 0.25, "upper_lip_up": 0.2, "mouth_shift_right": 0.1 } },

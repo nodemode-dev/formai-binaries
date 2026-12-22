@@ -5,11 +5,11 @@
 
 The library is text in git: neutral.json holds the poses as convert.py read them from the upstream .blend (turns
 from rest on a skeleton with directions and no lengths, and face moves as fractions), and poses.json holds what
-bake/ made of them (rotations for the MHR and MPFB2 bodies, face control values, the credit). Both steps are
+bake/ made of them (rotations for the MHR and MPFB2 bodies and the realistic base meshes, face control values, the credit). Both steps are
 offline and neither runs here, so a workflow rebuilds the archive from the commit alone. Every file is taken from
 git at REF (HEAD by default), never from the working tree, and checked: the formats, unique ids, the same poses in
-both files, unit rotations, control values between 0 and 1, rotations for every full and hand pose on both bases,
-the credit of library.json in poses.json and NOTICE.md, no lengths in the neutral skeleton, no U+2014. The archive
+both files, unit rotations, control values between 0 and 1, rotations for every full and hand pose on every base,
+the credit of library.json in poses.json, neutral.json, NOTICE.md and README.md, no lengths in the neutral skeleton, no U+2014. The archive
 is form3d-poses-<version>.tar with one top folder form3d-poses-<version>/, an uncompressed tar with entries sorted,
 every time 0, owner and group 0 with no names, files 0644 and folders 0755, so the same commit always gives the
 same SHA-256.
@@ -39,7 +39,7 @@ TOOLS = ("convert.py", "pack.py", "bake/Cargo.toml", "bake/src/main.rs", "bake/s
 RELEASES = "https://github.com/nodemode-dev/formai-binaries/releases/download"
 CHECKED = ("version", "asset", "sha256", "files")
 CATEGORIES = ("full", "hands", "face", "eyes", "mouth")
-BASES = ("mhr", "mpfb")
+BASES = ("mhr", "mpfb", "body-female-realistic", "body-male-realistic")
 
 
 def git(*args: str) -> bytes:
@@ -70,8 +70,8 @@ def problems(files: dict[str, bytes]) -> list[str]:
     for name, data in (("neutral.json", neutral), ("poses.json", poses)):
         if data.get("format") != spec["format"]:
             found.append(f"{name}: format {data.get('format')} is not library.json's {spec['format']}")
-    if poses["credit"] != spec["credit"]:
-        found.append("poses.json: the credit is not library.json's")
+    if poses["credit"] != spec["credit"] or neutral.get("credit") != spec["credit"]["line"]:
+        found.append("poses.json and neutral.json must both hold library.json's credit")
     if spec["credit"]["line"].encode() not in files["NOTICE.md"] or spec["credit"]["line"].encode() not in files["README.md"]:
         found.append("NOTICE.md and README.md must both hold library.json's credit line")
     names = [j["name"] for j in neutral["skeleton"]]

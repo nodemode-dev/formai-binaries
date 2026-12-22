@@ -350,7 +350,7 @@ def convert(blend: Path) -> dict:
         if category != "hands":
             row["face"] = face(rig, neutral)[1]
         out.append(row)
-    return {"format": FORMAT, "library": "ellie-pose-library", "axes": "Y up, Z forward, X to the character's left", "face_scales": SCALES, "skeleton": joints, "poses": out}
+    return {"format": FORMAT, "library": "ellie-pose-library", "credit": spec()["credit"]["line"], "axes": "Y up, Z forward, X to the character's left", "face_scales": SCALES, "skeleton": joints, "poses": out}
 
 
 def text(data: dict) -> str:

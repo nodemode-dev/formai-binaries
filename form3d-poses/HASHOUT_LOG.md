@@ -21,7 +21,7 @@ form3d-poses/
 
 - the pack as a whole · poses only; why the converted text is in git; the licence and its missing version
 - convert.py · deform bones, not controls; the rig must be in the view layer; no scripts; what is measured; no lengths
-- bake/src/main.rs · which body, which feet, the leap
+- bake/src/main.rs · the base meshes, one target each; which body, which feet, the leap
 - bake/src/face.rs · the fit, its caps, what was set by eye and why
 - library.json · names and what was left out
 
@@ -46,7 +46,7 @@ A runner cannot rebuild this from upstream: the zip was supplied by the owner, w
 - kind: decision
 - logged: v0.1.0 · 2026-12-21
 
-The .blend's two README text blocks say "License: CC-BY" and nothing more; the 38 pose assets have empty author, licence and copyright fields; Blender Studio's remixing page says CC-BY with copyright by the Blender Foundation, without a version. We record exactly that and do not write 4.0 as if it were stated. blender.org's demo files page was not read. The credit is one string in `library.json`; the bake copies it into `poses.json`, and `pack.py` refuses to pack unless `NOTICE.md` and `README.md` hold it too, so an app reads its About line from the data.
+The .blend's two README text blocks say "License: CC-BY" and nothing more; the 38 pose assets have empty author, licence and copyright fields; Blender Studio's remixing page says CC-BY with copyright by the Blender Foundation, without a version. We record exactly that and do not write 4.0 as if it were stated. The licence asks for its text or a link where a person sees the credit, so the line links the current version's address and says beside it that the source names no version (`licence_url` holds the address alone). blender.org's demo files page was not read. The credit is one string in `library.json`; the bake copies it into `poses.json` and the converter into `neutral.json`, and `pack.py` refuses to pack unless `NOTICE.md` and `README.md` hold it too, so an app reads its About line from the data.
 
 ## convert.py
 
@@ -73,12 +73,19 @@ The file holds two scripts (the rig's interface and a hair helper). It is opened
 
 ## bake/src/main.rs
 
+### the base meshes, one target each
+- refers-to: bake/src/main.rs :: main; ../form3d/crates/frg-basemesh/src/rig.rs
+- kind: decision
+- logged: v0.1.0 · 2026-12-21
+
+The two realistic form3d-basemeshes bodies are the default characters, so their rotations ship here and an app does nothing for them. Rotations are from each joint's rest, and the two bodies rest differently (the arms 24 and 31 degrees from hanging), so each has its own target under its entry id. Looked at on both bodies, every full pose from the front, the side and the back and every hand pose: they read as their names. Held back by the limits: the hands of Relaxed, Scared, Cheerful and Waving by up to 38 degrees (a wrist without a forearm twist joint), and the fingertips of the fists as on MHR.
+
 ### which body, which feet, the leap
 - refers-to: bake/src/main.rs :: pose_row; ../form3d/crates/frg-motion/src/poses.rs
 - kind: decision
 - logged: v0.1.0 · 2026-12-21
 
-The rotations are baked on each base's default body at 1.75 m through `frg_motion::bake_poses` (its log has the method). A foot whose ankle is within 0.05 leg lengths of its rest height is planted; `PoseLibrary::full` puts planted feet on the floor of whatever body it is given. Cheerful has both feet well above the floor (0.30 and 0.64 leg lengths): it is a leap, stored as `lift`, not grounded. Measured with form3d-bodies 0.3.0 at 1.75 m and on heavy bodies at 1.55 m: both soles of Angry, Relaxed and Waving within 0.1 mm of the floor, Scared on one foot at 0.0 mm. Mirrored poses match the reflected original within 0.3 mm except Scared on MPFB2 (18 mm, at a hand whose wrist stands at the end of its range).
+The rotations are baked on each base's default body at 1.75 m through `frg_motion::bake_poses` (its log has the method). A foot whose ankle is within 0.05 leg lengths of its rest height is planted; `PoseLibrary::full` puts planted feet on the floor of whatever body it is given. Cheerful has both feet well above the floor (0.30 and 0.64 leg lengths): it is a leap, stored as `lift`, not grounded. Measured with form3d-bodies 0.3.0 at 1.75 m and on heavy bodies at 1.55 m: both soles of Angry, Relaxed and Waving within 0.1 mm of the floor, Scared on one foot at 0.0 mm. Mirrored poses match the reflected original within 0.2 mm on MHR and MPFB2, and on the base meshes to the 2.3 and 2.7 mm by which the scans themselves are uneven. The first bake had Scared 18 mm off on MPFB2, wrongly put down to a wrist at its limit: the chest's limit frame leaned toward a clavicle (frg-pose's log), and every base was baked again after the fix, which moved MHR's joints by up to 5 mm, MPFB2's by 2 and the base meshes' by up to 43.
 
 ## bake/src/face.rs
 

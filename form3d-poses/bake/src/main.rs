@@ -1,5 +1,6 @@
-//! Bakes the neutral poses of `neutral.json` onto the MHR and MPFB2 bodies and writes `poses.json`:
-//! `cargo run --manifest-path form3d-poses/bake/Cargo.toml -- <form3d-bodies folder> [--check]`.
+//! Bakes the neutral poses of `neutral.json` onto the MHR and MPFB2 bodies and the posable base meshes and writes
+//! `poses.json`: `cargo run --manifest-path form3d-poses/bake/Cargo.toml -- <form3d-bodies folder>
+//! <form3d-basemeshes folder> [--check]`.
 //! An offline step for whoever changes the library; the pack carries only what it writes.
 
 mod face;
@@ -7,9 +8,10 @@ mod face;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use frg_basemesh::BaseMesh;
 use frg_body::{BodyModel, Options, Shape};
 use frg_motion::{bake_poses, NameMap};
-use frg_pose::{Category, FacePose, LibraryPose, PoseLibrary, PoseSource, PoseTarget, Skeleton, SourcePose};
+use frg_pose::{BASE_MESHES, Category, FacePose, LibraryPose, PoseLibrary, PoseSource, PoseTarget, Skeleton, SourcePose};
 use serde_json::{json, Value};
 
 const HEIGHT_M: f32 = 1.75;
@@ -68,17 +70,28 @@ fn lines(out: &mut String, key: &str, rows: &[(Option<String>, Value)], last: bo
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let bodies = Path::new(args.first().ok_or("pass the unpacked form3d-bodies folder")?).join("bodies");
+    let meshes = Path::new(args.get(1).ok_or("pass the unpacked form3d-basemeshes folder")?).join("meshes");
     let source = PoseSource::from_bytes(&std::fs::read(folder().join("neutral.json"))?)?;
     let info: Value = serde_json::from_slice(&std::fs::read(folder().join("library.json"))?)?;
     let options = Options { height_m: Some(HEIGHT_M), ..Default::default() };
 
     let mut targets: Vec<(Option<String>, Value)> = Vec::new();
     let mut fitted = None;
+    let mut skeletons = Vec::new();
     for (base, file) in [("mhr", "mhr-lod1.f3body"), ("mpfb", "mpfb2.f3body")] {
         let model = BodyModel::from_bytes(&std::fs::read(bodies.join(file))?)?;
-        let skel = Skeleton::from_body(&model, &Shape::default(), &options)?;
+        skeletons.push((base, Skeleton::from_body(&model, &Shape::default(), &options)?));
+        if base == "mhr" {
+            fitted = Some(face::Fit::new(&model)?);
+        }
+    }
+    for base in BASE_MESHES {
+        let mesh = BaseMesh::from_bytes(&std::fs::read(meshes.join(format!("{base}.f3base")))?)?;
+        skeletons.push((base, mesh.rigged(0, None)?.skeleton));
+    }
+    for (base, skel) in &skeletons {
         let map = NameMap::builtin(base).ok_or("no name map")?;
-        let (target, report): (PoseTarget, _) = bake_poses(&source, &skel, &map)?;
+        let (target, report): (PoseTarget, _) = bake_poses(&source, skel, &map)?;
         for r in &report {
             let worst: Vec<String> = r.limited.iter().take(6).map(|(d, n)| format!("{n} {d:.0}")).collect();
             println!("{base} {}: turned by the limits (degrees): {}", r.id, if worst.is_empty() { "none".into() } else { worst.join(", ") });
@@ -86,9 +99,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         for (id, joints) in &target {
             let joints: BTreeMap<&String, [f64; 4]> = joints.iter().map(|(j, q)| (j, q.map(|v| round(v, 5)))).collect();
             targets.push((Some(format!("{base}/{id}")), json!(joints)));
-        }
-        if base == "mhr" {
-            fitted = Some(face::Fit::new(&model)?);
         }
     }
     let fit = fitted.ok_or("no face")?;
@@ -111,18 +121,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     lines(&mut out, "scopes", &scopes, false);
     lines(&mut out, "poses", &poses, false);
     out.push_str("  \"targets\": {\n");
-    for (i, base) in ["mhr", "mpfb"].iter().enumerate() {
+    for (i, (base, _)) in skeletons.iter().enumerate() {
         out.push_str(&format!("    \"{base}\": {{\n"));
         let rows: Vec<_> = targets.iter().filter_map(|(k, v)| Some((k.as_ref()?.strip_prefix(&format!("{base}/"))?, v))).collect();
         for (k, (id, v)) in rows.iter().enumerate() {
             out.push_str(&format!("      {}: {v}{}\n", json!(id), if k + 1 < rows.len() { "," } else { "" }));
         }
-        out.push_str(if i == 0 { "    },\n" } else { "    }\n" });
+        out.push_str(if i + 1 < skeletons.len() { "    },\n" } else { "    }\n" });
     }
     out.push_str("  }\n}\n");
     PoseLibrary::from_bytes(out.as_bytes())?.poses.iter().for_each(|p: &LibraryPose| assert!(!p.id.is_empty()));
     let path = folder().join("poses.json");
-    if args.get(1).is_some_and(|a| a == "--check") {
+    if args.get(2).is_some_and(|a| a == "--check") {
         if std::fs::read_to_string(&path)? != out {
             return Err("poses.json is not what neutral.json bakes to".into());
         }

@@ -1,6 +1,7 @@
 {
   "format": 1,
   "library": "ellie-pose-library",
+  "credit": "Poses: Ellie Pose Library v2.0.0 by Blender Studio (https://studio.blender.org/projects/sprite-fright/ellie/), copyright Blender Foundation, CC-BY (the source names no version; licence: https://creativecommons.org/licenses/by/4.0/); retargeted onto our bodies by NodeAgentc, Inc.",
   "axes": "Y up, Z forward, X to the character's left",
   "face_scales": "brow: the rest gap between the middle of the brow and the upper lid; lid: the rest opening between the lids; mouth: half the rest width of the mouth",
   "skeleton": [
