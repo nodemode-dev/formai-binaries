@@ -74,6 +74,17 @@ form3d/
 - crates/form3d-export/HASHOUT_LOG.md · 0.15.0: the groom attribute convention (P-022)
 - crates/form3d-view/HASHOUT_LOG.md · 0.15.0: square corners and a lift in pixels (S-formshot-009)
 - crates/frg-hairsim/HASHOUT_LOG.md · 0.15.0: porting settings (P-025)
+- crates/frg-groom/HASHOUT_LOG.md · 0.16.0: hair rebuilt (followers, curl that keeps length, rope plies and plaits, whorl, the face, strand brows and lashes, rider, parity items P-018 to P-024, compatibility, checks)
+- crates/frg-hairsim/HASHOUT_LOG.md · 0.16.0: stretch held in fast swings; colliders that move; the patent record for the changes; what was measured
+- crates/form3d-view/HASHOUT_LOG.md · 0.16.0: the hair pass and its patent check
+- crates/frg-anim/HASHOUT_LOG.md (new) · 0.16.0: MHR's joint names (the range of motion join)
+- crates/frg-look/HASHOUT_LOG.md · 0.16.0: the epidermis reflects as a thin forward-scattering layer, and where that holds (P-023); the subsurface colour is the whole skin's albedo (S-formshot-011)
+- crates/frg-toon/HASHOUT_LOG.md · 0.16.0: the eyeballs are a region of the mesh: split them, seat by the docs (S-formcharacter-013); `only` on a mesh put together by hand
+- crates/frg-facesolve/HASHOUT_LOG.md · 0.16.0: MHR's eyes open and the balls sit on their joints (S-formrig-013); the ball's radius belongs to the band that is left
+- crates/frg-mouth/HASHOUT_LOG.md · 0.16.0: the mouth follows the face controls (S-formrig-012); patents; a control or pose left short is an error; what the linear blend does
+- crates/form3d-export/HASHOUT_LOG.md · 0.16.0: the mouth follows the face controls in a GLB (S-formrig-012)
+- crates/frg-photofit/HASHOUT_LOG.md · 0.16.0: the per-base calibration (S-formcharacter-005), checked on renders it was not tuned on, and what binds it (J-M1)
+- crates/frg-body/HASHOUT_LOG.md · 0.16.0: a digest of the body file
 - Cargo.toml · wgpu in the table; the pack's version in workspace metadata
 - Cargo.lock · wgpu's packages added, FormRig's pins kept; versions pinned to FormRig's
 - pack.py · widened for wgpu; what it refuses; a reproducible archive from a commit

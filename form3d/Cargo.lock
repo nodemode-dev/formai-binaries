@@ -163,7 +163,7 @@ checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 
 [[package]]
 name = "form3d-export"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "frg-body",
  "frg-core",
@@ -222,7 +222,7 @@ dependencies = [
 
 [[package]]
 name = "frg-body"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "frg-core",
  "frg-drive",
@@ -293,7 +293,7 @@ dependencies = [
 
 [[package]]
 name = "frg-facesolve"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "frg-body",
  "frg-core",
@@ -335,7 +335,7 @@ dependencies = [
 
 [[package]]
 name = "frg-look"
-version = "0.11.0"
+version = "0.16.0"
 dependencies = [
  "glam",
  "serde",
@@ -372,7 +372,7 @@ dependencies = [
 
 [[package]]
 name = "frg-mouth"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "frg-body",
  "frg-facesolve",
@@ -383,7 +383,7 @@ dependencies = [
 
 [[package]]
 name = "frg-photofit"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "frg-body",
  "frg-facesolve",
@@ -433,7 +433,7 @@ dependencies = [
 
 [[package]]
 name = "frg-toon"
-version = "0.11.0"
+version = "0.16.0"
 dependencies = [
  "glam",
  "serde",
