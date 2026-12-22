@@ -140,6 +140,19 @@ The eight named crates need three more FormRig crates: `frg-drive` and `frg-cont
 
 Each FormRig crate has a `tests/` folder, and seven of them reach `frg-core/tests/support/humanoid.rs` through `#[path]`. They are FormRig's tests and keep running there (the FormRig addendum: units FormRig already has keep FormRig's own tests); the family rule is that no test is added to a repository unless the owner asks. `cargo check --workspace` does not need them, and no crate has dev-dependencies. If the owner wants them here, they copy over unchanged with the support folder and still resolve.
 
+## crates/frg-core/src/doc.rs
+
+### a material keeps what the file said
+- refers-to: crates/frg-core/src/doc.rs :: Material, AlphaMode
+- kind: fix
+- logged: v0.17.2 · 2026-12-22
+
+FormRig drew and exported Ellie as dark metal. 27 of her 62 materials carry `metallicFactor` 0 beside a metallic-roughness texture; `Material` had no field for it, so FormRig's reader dropped it and both its writers put 1.0. The same place lost `roughnessFactor` (12 of hers), `doubleSided` (all 62), `alphaMode` (two blended, one cut out) with its cutoff, the normal texture's scale and the occlusion strength. All are fields now; `base_color` and `emissive` were there already.
+
+The defaults are what FormRig's glTF writer put for a plain material (metallic 0, roughness 0.8, one-sided) and not glTF's own 1 and 1, so a material made in code looks as before. `AlphaMode::Auto` leaves the writer's old rule in place: blended where the colour's alpha is below 1. A reader of a file sets every field. The struct has no serde and gets none here: FormRig writes documents itself.
+
+A material written with every field named stops compiling, which is one line in FormRig's `gltf_in.rs`; everything that ends in `..Material::default()` goes on. Reading and writing glTF is FormRig's `frg-io` and `frg-gameexport`, which are not part of form3d.
+
 ## crates/frg-core/src/host.rs
 
 ### the browser seam for time and threads

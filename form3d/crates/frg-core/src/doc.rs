@@ -9,6 +9,20 @@ pub struct Image {
     pub bytes: std::sync::Arc<Vec<u8>>,
 }
 
+/// How a surface covers what is behind it. `Auto` leaves it to the writer: blended where `base_color`'s alpha is
+/// below 1, opaque otherwise.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum AlphaMode {
+    #[default]
+    Auto,
+    Opaque,
+    Mask,
+    Blend,
+}
+
+/// A surface in glTF 2.0's metallic-roughness terms. `metallic`, `roughness`, `normal_scale` and
+/// `occlusion_strength` multiply their textures where there is one, so a reader sets them from the file and a writer
+/// writes them as they are.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Material {
     pub name: String,
@@ -20,11 +34,36 @@ pub struct Material {
     pub occlusion_tex: Option<usize>,
     pub metal_rough_tex: Option<usize>,
     pub specular_color_tex: Option<usize>,
+    pub metallic: f32,
+    pub roughness: f32,
+    pub normal_scale: f32,
+    pub occlusion_strength: f32,
+    pub alpha_mode: AlphaMode,
+    /// The alpha below which `AlphaMode::Mask` leaves a surface out.
+    pub alpha_cutoff: f32,
+    pub double_sided: bool,
 }
 
 impl Default for Material {
     fn default() -> Self {
-        Material { name: String::new(), base_color: [0.8, 0.8, 0.8, 1.0], emissive: [0.0; 3], base_tex: None, normal_tex: None, emissive_tex: None, occlusion_tex: None, metal_rough_tex: None, specular_color_tex: None }
+        Material {
+            name: String::new(),
+            base_color: [0.8, 0.8, 0.8, 1.0],
+            emissive: [0.0; 3],
+            base_tex: None,
+            normal_tex: None,
+            emissive_tex: None,
+            occlusion_tex: None,
+            metal_rough_tex: None,
+            specular_color_tex: None,
+            metallic: 0.0,
+            roughness: 0.8,
+            normal_scale: 1.0,
+            occlusion_strength: 1.0,
+            alpha_mode: AlphaMode::Auto,
+            alpha_cutoff: 0.5,
+            double_sided: false,
+        }
     }
 }
 
