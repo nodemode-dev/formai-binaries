@@ -63,8 +63,8 @@ export function styledLine(n: VNode, doc: Doc | null): VNode | null {
   const id = lineStyleOf(n), fid = fillStyleOf(n);
   if ((!id && !fid) || (n.kind !== 'path' && n.kind !== 'compound')) return null;
   const hit = cache.get(n);
-  const style = id ? (doc ? drawStyleById(doc, id) : (hit?.style as BrushStyle | undefined)) : undefined;
-  const fill = fid ? (doc ? drawStyleById(doc, fid) : (hit?.fill as BrushStyle | undefined)) : undefined;
+  const style = id ? (doc ? drawStyleById(doc, id, n, 'line') : (hit?.style as BrushStyle | undefined)) : undefined;
+  const fill = fid ? (doc ? drawStyleById(doc, fid, n, 'fill') : (hit?.fill as BrushStyle | undefined)) : undefined;
   const boil = boilKey(style) * 4099 + boilKey(fill);
   if (hit && hit.style === style && hit.fill === fill && hit.boil === boil) return hit.out;
   let out: VNode | null = null;

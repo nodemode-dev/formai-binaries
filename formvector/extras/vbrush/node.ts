@@ -173,7 +173,7 @@ export const strokeOutline = (n: VNode, doc: Doc | null): PathData => (n.kind ==
 export const makeStroke = (g: VStroke, base: Omit<StrokeNode, 'kind' | 'pts' | 'size'>): StrokeNode => restroke<StrokeNode>({ ...base, kind: 'stroke', pts: [], size: g.size }, g);
 
 export function strokePath(n: StrokeNode, doc: Doc | null): PathNode {
-  const hit = outlines.get(n), style = doc ? drawStyleById(doc, n.bstyle) : hit?.style, boil = boilKey(style as BrushStyle | undefined);
+  const hit = outlines.get(n), style = doc ? drawStyleById(doc, n.bstyle, n, 'brush') : hit?.style, boil = boilKey(style as BrushStyle | undefined);
   if (hit && hit.style === style && hit.boil === boil) return hit.path;
   const path: PathNode = { ...baseOf(n), kind: 'path', d: vstrokeOutline(n, style as Parameters<typeof vstrokeOutline>[1]), rule: 'nonzero' };
   outlines.set(n, { style, boil, path });
@@ -205,7 +205,7 @@ export function coloredStamps(n: VNode, g: StrokeGeom, s: BrushStyle | undefined
 export function strokeLook(n: VNode, doc: Doc | null): VNode | null {
   const g = vstrokeOf(n);
   if (!g?.bstyle) return null;
-  const hit = looks.get(n), style = doc ? drawStyleById(doc, g.bstyle) : (hit?.style as BrushStyle | undefined), boil = boilKey(style);
+  const hit = looks.get(n), style = doc ? drawStyleById(doc, g.bstyle, n, 'brush') : (hit?.style as BrushStyle | undefined), boil = boilKey(style);
   if (hit && hit.style === style && hit.boil === boil) return hit.out;
   const base = n.kind === 'stroke' ? baseOf(n) : (n as Omit<PathNode, 'kind' | 'd' | 'rule'>);
   const out = coloredStamps(n, g, style, base);
