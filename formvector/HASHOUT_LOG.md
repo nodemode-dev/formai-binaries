@@ -237,6 +237,13 @@ Keys on points need ids that survive edits, but dozens of path ops build anchors
 
 ## engine/render.ts
 
+### engine/hit.ts · picking follows the order a clip is drawn in
+- refers-to: engine/hit.ts :: deepHit, clipLineHit, strokeReach, onLayerBelow; engine/render.ts :: drawClipped, drawClippedUnder, renderNodes
+- kind: fix (FormMorpheus tester's video)
+- logged: v0.3.7 · 2026-12-22
+
+The tester clipped a tongue in a mouth with a thick lip. The lip is drawn over the tongue, but `deepHit` tested the clipped children first inside the bare path, and outside it only the click tolerance around the path. So the inner half of the lip picked the hidden tongue, the outer half picked nothing, and only a few pixels along the centre line picked the mouth. Now the clip shape's line is tested first, at its drawn width and side (`align`), in both kinds of clip; then the clipped art; then, when the shape is under the art, its fill. A clip shape on top is drawn as its line only, so a fill it kept no longer catches clicks. A locked or excluded clip shape is passed through, so Select Behind still reaches the art. A layer clipped to the layer below is picked only where that layer has something. The quick bounds test reaches as far as the stroke does; it stopped 40 pt out, so the outer part of a thicker line could not be picked. Opacity masks are not looked at: what they hide depends on lightness, not on a shape.
+
 ### engine/render.ts · clipping masks the Rive way
 - refers-to: engine/render.ts :: drawClipped, drawClippedUnder; engine/doc.ts :: clipIndexOf, clipParts; engine/index.ts :: clipStyle; engine/ops/objects.ts :: makeClip; engine/types.ts :: GroupNode.clipUnder, LayerNode.clipUnder; bounds.ts, flow.ts, svg.ts, hit.ts, intertwine.ts, groupfx.ts, ops/layers.ts
 - kind: rationale
