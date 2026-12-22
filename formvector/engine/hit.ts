@@ -13,7 +13,7 @@ import { isLive, liveArt } from './pathfinder';
 import { cachedPath, clipGeometry } from './render';
 import { glyphCenter, layoutText, lineRect } from './text';
 import { instanceArt } from './symbolism';
-import type { Doc, GroupNode, PathData, Pt, Rect, SymbolNode, VNode } from './types';
+import type { Doc, GroupNode, LayerNode, PathData, Pt, Rect, SymbolNode, VNode } from './types';
 
 let hctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null = null;
 function ctx(): CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D {
@@ -69,6 +69,35 @@ function leafHit(doc: Doc, n: VNode, p: Pt, o: HitOpts): Hit['part'] | null {
   }
 }
 
+const drawnStrokes = (n: VNode) => n.ap.items.flatMap((i) => (i.kind === 'stroke' && i.visible && i.paint.type !== 'none' ? [i] : []));
+
+/** How far past its outline an object, or the clip shape of a clip group, is painted by its strokes. */
+function strokeReach(n: VNode): number {
+  const s = n.kind === 'group' && n.clip && n.children.length > 1 ? n.children[clipIndexOf(n)] : n;
+  return Math.max(0, ...drawnStrokes(s).map((i) => i.width));
+}
+
+/** The line of a clip shape is drawn over the art it clips, so it is picked before that art, across its whole width. */
+function clipLineHit(shape: VNode, d: PathData, inside: boolean, p: Pt, o: HitOpts): Hit['part'] | null {
+  const c = ctx(), path = cachedPath(d), closed = d.every((sp) => sp.closed);
+  c.lineJoin = 'round';
+  if (!o.outline) for (const s of drawnStrokes(shape)) {
+    const side = closed && s.align !== 'center';
+    if (side && inside !== (s.align === 'inside')) continue;
+    c.lineWidth = side ? s.width * 2 : s.width;
+    if (c.isPointInStroke(path, p.x, p.y)) return 'stroke';
+  }
+  c.lineWidth = o.tol * 2;
+  return c.isPointInStroke(path, p.x, p.y) ? 'edge' : null;
+}
+
+/** A layer clipped to the layer below shows only over what that layer paints. */
+function onLayerBelow(doc: Doc, nodes: VNode[], i: number, p: Pt, o: HitOpts): boolean {
+  let j = i - 1;
+  while (j >= 0 && nodes[j].kind === 'layer' && (nodes[j] as LayerNode).clipBelow) j--;
+  return j < 0 || !!deepHit(doc, [nodes[j]], p, { tol: o.tol, outline: false, skipLocked: false }, []);
+}
+
 function deepHit(doc: Doc, nodes: VNode[], p: Pt, o: HitOpts, chain: string[]): Hit | null {
   for (let i = nodes.length - 1; i >= 0; i--) {
     const n = nodes[i];
@@ -76,22 +105,27 @@ function deepHit(doc: Doc, nodes: VNode[], p: Pt, o: HitOpts, chain: string[]): 
     if (n.kind === 'layer' && n.template) continue;
     if (n.kind === 'envelope' && n.editContents) { const h = deepHit(doc, n.children, p, o, [...chain, n.id]); if (h) return h; continue; }
     const b = n.ap.effects.length && hasGeomFx(n) ? visualBounds(doc, n) : geomBounds(doc, n);
-    if (Number.isFinite(b.x) && !rectContains(inflate(b, o.tol + 40), p) && n.kind !== 'layer') continue;
+    if (Number.isFinite(b.x) && !rectContains(inflate(b, o.tol + Math.max(40, strokeReach(n))), p) && n.kind !== 'layer') continue;
+    if (n.kind === 'layer' && n.clipBelow && !o.outline && !onLayerBelow(doc, nodes, i, p, o)) continue;
     if (n.kind === 'blend' || n.kind === 'envelope' || n.kind === 'repeat') {
       const h = deepHit(doc, liveChildren(doc, n), p, o, [...chain, n.id]);
       if (h) return { id: n.id, chain: [...chain, n.id], part: h.part };
       continue;
     }
     if (n.kind === 'group' && !o.outline && isLive(n)) { const h = liveHit(doc, n, p, o, chain); if (h) return h; continue; }
-    const ch = n.kind === 'compound' ? null : childrenOf(n);
+    let ch = n.kind === 'compound' ? null : childrenOf(n);
     if (ch) {
       if ((n.kind === 'group' || n.kind === 'layer') && n.clip && ch.length > 1) {
         const shape = ch[clipIndexOf({ children: ch, clipUnder: n.clipUnder })];
         const g = clipGeometry(shape);
-        if (g && !ctx().isPointInPath(cachedPath(g.d), p.x, p.y, g.rule)) {
-          const c = ctx(); c.lineWidth = o.tol * 2;
-          if (c.isPointInStroke(cachedPath(g.d), p.x, p.y)) return { id: shape.id, chain: [...chain, n.id, shape.id], part: 'edge' };
-          continue;
+        if (g) {
+          const inside = ctx().isPointInPath(cachedPath(g.d), p.x, p.y, g.rule);
+          const free = !shape.hidden && !(o.skipLocked !== false && shape.locked) && !o.exclude?.has(shape.id);
+          const part = free ? clipLineHit(shape, g.d, inside, p, o) : null;
+          if (part) return { id: shape.id, chain: [...chain, n.id, shape.id], part };
+          if (!inside) continue;
+          // a clip shape on top is drawn as its line only: a fill it kept is not on screen and must not cover the art
+          if (!n.clipUnder) ch = ch.slice(0, -1);
         }
       }
       if (n.kind === 'group' && n.intertwine && !o.outline) {
