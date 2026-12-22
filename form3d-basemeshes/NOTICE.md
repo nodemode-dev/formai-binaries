@@ -23,10 +23,11 @@ Changes made by NodeAgentc, Inc.:
 - mirror modifiers applied, mirrored parts given outward-facing polygons, and vertices no face uses left out;
 - the finest multiresolution or subdivision level stored as 16-bit offsets from the linear refinement of the cage (the largest rounding error is under a micrometre);
 - parts renamed, and entries given our own names and descriptions;
-- the generic head's nine shape keys renamed, and the two that depict children marked as such;
+- the generic head's nine shape keys renamed, and the two that depict children marked as such; the stylized head marked as a child's and the stylized female bodies as young-looking;
+- the two stylized female bodies given a plain fitted base layer from the neck base to mid thigh in place of the surface the bundle has there, with its own face set and material;
 - added: joint and marker positions for the two realistic and the two stylized bodies, as means of cage vertices, and skin weights for their cages.
 
-The thumbnails are the bundle's own files, unchanged.
+The thumbnails are the bundle's own files, unchanged, except those of the two stylized female bodies, which `convert.py` draws.
 
 Blender is a registered trademark of the Blender Foundation. This pack is not made, endorsed or supported by the Blender Foundation or Blender Studio.
 

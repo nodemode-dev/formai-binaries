@@ -2,7 +2,7 @@
 
 The base meshes a character starts from in the Form apps: Blender Studio's Human Base Meshes 1.4.1 (CC0 1.0), converted into F3BASE files for form3d's `frg-basemesh`, and into standard GLB and OBJ files for any other tool. It is data, not code, and it does not go inside the form3d source archive: an app downloads it, checks it against the SHA-256 record it carries, and unpacks it. The realistic female body is the default a new character starts from.
 
-Git holds only text: the converter, the joint table, the pack script, the pinned source (`basemeshes.json`), the licences and the notice. The archive lives on the [releases](https://github.com/nodemode-dev/formai-binaries/releases) page under the tag `form3d-basemeshes-<version>`. A published tag is never replaced.
+Git holds only text: the converter, the joint table, the pack script, the pinned source (`basemeshes.json`), the licences and the notice. The archive lives on the [releases](https://github.com/nodemode-dev/formai-binaries/releases) page under the tag `form3d-basemeshes-<version>`. A published tag is never replaced. Version 0.1.0 was replaced by 0.1.1 before release: its record stays in git as history, and it is not to be tagged.
 
 | Tag | Assets |
 | --- | --- |
@@ -16,6 +16,7 @@ form3d-basemeshes-<version>/
   meshes/<id>.f3base       the entry for frg-basemesh: cage, finest level, texture coordinates, face sets, creases, shape keys, joints, skin weights
   export/<id>.glb          the cage as glTF binary: triangles, normals, texture coordinates, a node per part, shape keys as morph targets
   export/<id>.obj          the cage as OBJ: the authored quads with texture coordinates, an object per part, a group per face set
+  export/<id>.mtl          the two materials of a body with a base layer
   thumbnails/<id>.png      256 by 256
   NOTICE.md                the credits, the CC0 dedication and every change made
   LICENSE                  Apache-2.0, for the pack's own text
@@ -60,7 +61,19 @@ The two realistic bodies share one topology (the same faces over the same vertex
 
 ## Who is depicted
 
-The pack holds all 25 assets of the bundle with every shape key. The bodies and heads are adults (`depicts` is `adult` in `index.json`). Two of the generic head's nine shape keys, `kid_realistic` and `kid_anime`, are children's heads: `key_depicts` marks them `child`, and so does the key in the F3BASE file. They are heads on their own, without joints. An app shows them as such and does not join them to a body.
+The pack holds all 25 assets of the bundle with every shape key. `depicts` in `index.json` is `adult` for the bodies and heads, except the stylized female: her face reads as a child's, so her head on its own (`head-stylized`) is `child` and her two bodies are `young-looking`. Two of the generic head's nine shape keys, `kid_realistic` and `kid_anime`, are children's heads: `key_depicts` marks them `child`, and so does the key in the F3BASE file. They are heads on their own, without joints. An app shows them as such and does not join them to a body.
+
+## The stylized female is dressed
+
+`body-female-stylized` and `body-female-primitive-stylized` wear a plain fitted base layer from the neck base to mid thigh, with short sleeves. It is the body's own surface, made plain by `convert.py`, at every level and in the GLB, the OBJ and the thumbnail. There is nothing under it: the shape Blender ships is not in the pack, and no level, shape key or option brings it back. The faces and vertex numbers are the bundle's, and the joints are where they were, so poses, rigs and sculpting work as on the other bodies.
+
+`index.json` says so, and gives an app what it needs to colour the layer:
+
+- `base_layer`: `true`
+- `base_layer_parts`: the parts it covers, each with the face set that is the layer, or `null` when the whole part is
+- `base_layer_color`: its neutral grey, linear RGBA
+
+`frg_basemesh::BaseMesh::document` and `rigged` (form3d 0.17.2) give one material per part and no face sets, so an app that does not colour the layer draws it in the body's colour, and at a glance she then looks undressed. An app must colour it before it offers or renders either body. Take `part.at_level(level, &[])`, mark the vertices whose faces are all of that face set, carry the marks to the drawn vertices with the second value of `PolyMesh::to_mesh`, and give them to `form3d_view::Scene::set_colors`. The GLB has the layer as a second, opaque material `base_layer`, the OBJ as a group with `usemtl base_layer` and an `.mtl` beside it.
 
 ## The finest level as GLB or OBJ
 
@@ -94,7 +107,7 @@ These four bodies also carry skin weights for their cage, so `frg_basemesh::Base
 ## How an app uses it
 
 1. Carry a copy of the record. Download `https://github.com/nodemode-dev/formai-binaries/releases/download/form3d-basemeshes-<version>/form3d-basemeshes-<version>.tar`, check its SHA-256 against the record, and unpack the top folder into the app's data folder. If the hash differs, nothing is installed. `FORM3D_BASEMESHES_ARCHIVE=/path/to/form3d-basemeshes-<version>.tar` makes the app use a local archive, still checked.
-2. Read `index.json` with `frg_basemesh::Index::from_bytes`, show the entries with their thumbnails, and read the chosen one with `frg_basemesh::BaseMesh::from_bytes`. `frg-basemesh` does no I/O, so a browser build passes bytes it fetched.
+2. Read `index.json` with `frg_basemesh::Index::from_bytes`, show the entries with their thumbnails, and read the chosen one with `frg_basemesh::BaseMesh::from_bytes`. Colour the base layer of an entry that has one, as above. `frg-basemesh` does no I/O, so a browser build passes bytes it fetched.
 3. Name "Human Base Meshes by Blender Studio, CC0 1.0" and the authors in the app's About panel. CC0 does not require it; we do it.
 
 ## Checks

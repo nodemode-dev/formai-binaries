@@ -18,13 +18,20 @@ form3d-basemeshes/
 
 ## Table of contents
 
-- the pack as a whole · why a pack; the licence; the whole bundle, and the children's heads; checked against a second conversion; why the release goes through a draft
-- convert.py · Blender as a tool; matching the refinement; what is stored; shape keys at the finest level; UV maps; what is in export/
+- the pack as a whole · the stylized female ships dressed; why a pack; the licence; the whole bundle, and the children's heads; checked against a second conversion; why the release goes through a draft
+- convert.py · how the base layer is made; the layer on the primitive body; mirrored parts; memory; Blender as a tool; matching the refinement; what is stored; shape keys at the finest level; UV maps; what is in export/
 - joints.json · rings from face sets; the offsets; how it was checked
 - bake/ · weights in the pack, not at load; the settings; what stays weak
 - pack.py · pinned converted data
 
 ## the pack as a whole
+
+### the stylized female ships dressed
+- refers-to: convert.py :: LAYERS; basemeshes.json :: depicts; pack.py :: text_problems, converted
+- kind: decision
+- logged: v0.1.1 · 2026-12-22
+
+Three reviews said the same: her face reads as a child's, on a body that can be posed unclothed. So she does not ship unclothed. The layer is the body's surface, not a garment over it: a garment can be hidden or deleted, and the skin under it would be in the file. The same head is on the primitive body, so that one is dressed as well. `depicts` is free text for `frg-basemesh`, and joints next to an entry's own `depicts` are allowed (only a shape key with one is refused), so 0.17.2 reads the new marks. Nothing changes for the male, whose face reads as a man's.
 
 ### why a pack
 - refers-to: README.md; ../form3d/crates/frg-basemesh
@@ -62,6 +69,38 @@ The owner converted the same bundle himself with Blender 5.3.1. Against his full
 The bundle is not fetched by any script (it came from the owner), and the conversion needs Blender's Python module, so a workflow cannot rebuild the archive. As form3d-motion: the workflow checks pull requests text-only and publishes a draft's archive only when it matches the committed record.
 
 ## convert.py
+
+### how the base layer is made
+- refers-to: convert.py :: base_layer, draped, LAYERS
+- kind: decision
+- logged: v0.1.1 · 2026-12-22
+
+The hems are whole edge loops, so they are clean: the loop where the face sets of neck and torso meet, the seventh ring over the elbow loop and the eleventh over the knee loop. Between them the surface is smoothed 40 times, which takes every detail out, and lifted along its smoothed normals by a wide, smoothed outline of what the smoothing took off, plus 3 mm. The hem ring stays on the skin and the next ring sits close to it, which gives the edge of the cloth. The smoothing works at half rate where it averages a single ring: at full rate a quad mesh keeps odd and even vertices apart and the belly came out in ripples.
+
+Ten joints (hips, spine, chest, shoulders, upper arms, thighs) are means of vertices under the layer and would have moved by up to 8 mm. The smallest smooth shift that holds all of them is solved for and added, so the joints and markers are where they were (within 0.00001 mm), and the skin weights and the baked poses of form3d-poses stay right. The result is made an exact mirror image, as the bundle's body is. A vertex keeps 1.5 mm from the middle where the thighs meet.
+
+Measured against the bundle's surface: the layer lies 6 mm outside it at the median and up to 27 mm (the small of the back, between the breasts and the armpits, which it spans); at 12 percent of the vertices, at the outer sides of the bust and thighs, it lies inside, by 6 mm at the most. That skin is not in the pack, so nothing shows through. No vertex under it keeps its place. On a first run without `--weights` the layer has its shape but the authors' face sets, since `bake/` finds the shoulder seam by them; with `--weights` the layer is face set 42.
+
+### the layer on the primitive body
+- refers-to: convert.py :: volume, sleeve
+- kind: decision
+- logged: v0.1.1 · 2026-12-22
+
+Chest, belly and pelvis are made plain in the same way, at the cage and at the finest level on their own; shoulders, upper arms above the second ring and thighs above the fourth are 3 mm larger. The breast volumes become balls of 2 cm radius inside the chest. Removing them would have changed the part count for nothing.
+
+### mirrored parts
+- refers-to: convert.py :: convert_part
+- kind: decision
+- logged: v0.1.1 · 2026-12-22
+
+A mirrored part's faces are turned round. 0.1.0 matched the refinement to Blender's before turning them, but the numbers of the second level's face centres follow the corner order, so the reader put them in other quads of the same cage face. Turning comes first now. Found on the new thumbnail, which draws the finest level. Longest edge over the median edge, left and right forearm: 2.31 and 2.95 before, 2.31 and 2.31 now. Changed by this alone: the finest level of `body-female-primitive-realistic`, `body-male-primitive-realistic`, `body-male-primitive-stylized` and `head-primitive`.
+
+### memory
+- refers-to: convert.py :: main, convert_part
+- kind: decision
+- logged: v0.1.1 · 2026-12-22
+
+Each evaluation built every object of the scene at its finest level, and the converter was stopped for memory next to a build. The modifiers of all objects are off now but for the one being read.
 
 ### Blender as a tool
 - refers-to: convert.py :: main, finest

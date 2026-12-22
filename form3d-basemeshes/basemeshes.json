@@ -1,5 +1,5 @@
 {
- "version": "0.1.0",
+ "version": "0.1.1",
  "format": 1,
  "default": "body-female-realistic",
  "bundle": {
@@ -19,7 +19,7 @@
   "sha256": "f6089cba01cb570a24712b41ab8a586ccd3cc5ef53dc266ca50b95c288956d2c"
  },
  "data": {
-  "sha256sums": "b6551fb4577ed7d55e4c7282d42013cf5d557ab6969e5f4bcb21ae613c077724",
+  "sha256sums": "f4e497d8369ca51a72a4df78cdaaacf7e0cf7d9447ce945191691a71cc0e8ce5",
   "tool": "convert.py with bpy 5.0.1 on Python 3.11, bake/ with frg-skin"
  },
  "entries": [
@@ -57,7 +57,8 @@
    "category": "body",
    "style": "stylized",
    "sex": "female",
-   "description": "An adult woman with stylized proportions, all quads, with separate eyes. Derived from the Rain character.",
+   "depicts": "young-looking",
+   "description": "A stylized female figure in a plain fitted base layer that is part of the body, all quads, with separate eyes. Derived from the Rain character.",
    "authors": [
     "Julien Kaspar"
    ],
@@ -113,7 +114,8 @@
    "category": "body",
    "style": "primitive",
    "sex": "female",
-   "description": "An adult woman with stylized proportions as simple separate volumes with creased subdivision, for blocking out a design and remeshing.",
+   "depicts": "young-looking",
+   "description": "A stylized female figure in a plain base layer as simple separate volumes with creased subdivision, for blocking out a design and remeshing.",
    "authors": [
     "Paul Kotelevets"
    ],
@@ -165,7 +167,8 @@
    "category": "head",
    "style": "stylized",
    "sex": null,
-   "description": "An adult head and neck with stylized proportions and separate eyes.",
+   "depicts": "child",
+   "description": "A stylized child's head and neck with separate eyes.",
    "authors": [
     "Julien Kaspar"
    ],
