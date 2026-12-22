@@ -20,6 +20,7 @@ Changes made for the owner, NodeAgentc, Inc.:
 - converted from Blender to glTF: subdivision applied, materials baked to textures, the production rig reduced to 504 bones with at most four influences a vertex and corrective morphs, the idle animation and the 38 library poses written as clips;
 - a plain grey bodysuit added to the body mesh as a surface of its own (neck to upper thigh, short sleeves), because the original has no body under the clothes; 260 triangles of arm and thigh skin under it removed;
 - 59 of 61 materials (58 of 60 with short hair) marked solid instead of blended, as their textures are; one, a badge, is cut out;
+- channels that hold the default pose added to the clips, so that none keeps what the clip before it left; the poses are the same;
 - an index with parts, garments, clips and a bone name map, and a thumbnail, added.
 
 Her look with all her clothes on is unchanged.

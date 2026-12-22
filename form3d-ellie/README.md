@@ -33,7 +33,7 @@ Under them is `Ellie_body`, one mesh with two surfaces: skin (arms, hands and le
 
 ## Clips
 
-"Idle" loops (330 frames). The other 38 are the pose library's poses, each held as a short clip that touches only what it poses. Two follow from that: return to the default pose before playing one alone, or what the last clip left behind stays; and hand, face, eye and mouth poses can be layered over a full one.
+"Idle" loops (330 frames). The other 38 are the pose library's poses, each held as a short clip. "Idle" and the five full poses set every bone and morph that any clip moves, so they can follow any clip without a reset. A hand, face, eye, mouth or hair pose sets only what its own category moves, so it can be layered over a full one; to show it alone after a clip of another category, return to the default pose first. The hand poses are for the left hand, as in the library, and the hair pose does nothing visible with short hair.
 
 ## Retargeting motion onto her
 

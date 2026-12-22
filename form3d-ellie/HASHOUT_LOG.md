@@ -5,7 +5,7 @@ Living context log for `form3d-ellie/`. The reasons, the choices and the todos l
 ## Table of contents
 
 - the pack as a whole · why owner uploaded; what the conversion was checked against; not made smaller
-- dress.py · why a bodysuit, and where its shape comes from; its hems; weights and morphs; solid materials
+- dress.py · why a bodysuit, and where its shape comes from; its hems; weights and morphs; clips that keep nothing; solid materials
 - ellie.json · the bone map
 - known limits
 
@@ -30,7 +30,7 @@ Against `ellie_animation.blend` opened with scripts off: 38 pose assets and one 
 - kind: decision
 - logged: v0.1.0 · 2026-12-21
 
-The files are 85 and 79 MB, 40 of them textures, and the conversion already stores morphs sparsely. Re-encoding the PNGs without loss saves 2 MB. Smaller needs a lossy or an extension format that not every app reads, so the input is carried byte for byte with the bodysuit added after it.
+The files are 85 and 79 MB, 40 of them textures, and the conversion already stores morphs sparsely. Re-encoding the PNGs without loss saves 2 MB. Smaller needs a lossy or an extension format that not every app reads, so the input's buffer is carried byte for byte, with the bodysuit and the clips' added channels after it.
 
 ## dress.py
 
@@ -55,7 +55,16 @@ Mid thigh was asked for, but her shorts end at 0.531 m, a third of the way down 
 
 Each point takes the weights of the nearest place on the jacket or shorts, blended at the waist and smoothed, so it moves as they do and stays under them; at the hems and neckline it takes the skin's, so no gap opens there. The body's twelve corrective morphs reach the suit only at the hems. A primitive needs as many targets as its mesh, so the rest are zero.
 
-Checked by rendering her with all her clothes from the input and from this pack: 36 views (default, seven idle frames, the five full poses). No pixel differs by more than 100 of 255, and at most six in one view by more than 40, all in noise at an edge. Then with the jacket, the shorts and both hidden, default, Cheerful and Scared, front and back: closed, nothing through a garment, no fold.
+Checked by rendering her with all her clothes from the input and from this pack, both hair files, every clip from a reset: 42 views (default, two idle frames, the five full poses, one face and one hand pose). No pixel differs by more than 100 of 255, and at most two in one view by more than 40. Then with the jacket, the shorts and both hidden, default, Cheerful and Scared, front and back: closed, nothing through a garment, no fold.
+
+### clips that keep nothing
+- refers-to: dress.py :: complete, category; build.py :: clip_note
+- kind: fix
+- logged: v0.1.0 · 2026-12-21
+
+A review render of the first 0.1.0 archive (c2a25ed, never published) showed Waving with the head bent into the hand. The render played it after Scared and did not reset the bones; the conversion leaves out every channel that stays at the default pose, and Waving has none for 101 channels Scared moves (belly, shoulders, others). Alone, the clip was right in the input and in the archive. An app that switches clips without a reset would have shown the same, so the clips are completed here instead of asking that of every app: the idle and the full poses key everything any clip moves, the others only their own category's channels, or they could no longer be layered. 4,570 channels are added (4,569 with short hair), two keys each at the default; outputs are shared, times are one accessor a clip.
+
+Checked by arithmetic: alone, each of the 39 clips gives the input's bones and morphs; one after another, in all 495 pairs where the second is the idle, a full pose or of the first's category, nothing is left over. Against the .blend, 237 bones in the 38 poses: 5.2 mm off at most, the largest always face bones, and the hand poses exact to a hundredth of a millimetre. All 39 were then looked at in both files, side by side, faces and both hands included.
 
 ### solid materials
 - refers-to: dress.py :: write, SEE_THROUGH, CUT_OUT

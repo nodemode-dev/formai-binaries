@@ -7,8 +7,9 @@ A one-off, offline step: Python 3.11 with the bpy 5.0.1 wheel and numpy in a scr
 environment (bpy gives the ray casts and the thumbnail render; nothing of it ships).
 The zip must have the SHA-256 ellie.json pins. For each character it writes
 OUT/characters/<id>.glb: the input file with the bodysuit added to the body mesh
-(dress.py, bodysuit.py), the skin under it cut away and its materials drawn solid
-where their texture is; every other buffer is carried byte for byte. Then
+(dress.py), the skin under it cut away, its materials drawn solid where their
+texture is, and its clips completed so none keeps what the one before it left;
+every other buffer is carried byte for byte. Then
 OUT/thumbnail.png and OUT/index.json, whose clips, parts, counts and height are read
 back from the files written.
 """
@@ -25,15 +26,14 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-CATEGORIES = {"full": "full", "hand": "hands", "hands": "hands", "eyemask": "eyes", "eymask": "eyes", "face": "face", "mouth": "mouth", "ponytail": "hair"}
 
 
 def clip_row(anim, g) -> dict:
-    ends = [float(g.acc(s["input"])[-1, 0]) for s in anim["samplers"]]
-    name = anim["name"]
-    if name == "Idle":
-        return {"name": name, "category": "idle", "loop": True, "seconds": round(max(ends), 4), "frames": round(max(ends) * 24) + 1}
-    return {"name": name, "category": CATEGORIES[name.split()[1].lower()], "loop": False, "seconds": round(max(ends), 4), "frames": round(max(ends) * 24) + 1}
+    from dress import category
+
+    end = max(float(g.acc(s["input"])[-1, 0]) for s in anim["samplers"])
+    kind = category(anim["name"])
+    return {"name": anim["name"], "category": kind, "loop": kind == "idle", "seconds": round(end, 4), "frames": round(end * 24) + 1}
 
 
 def bone_map(spec: dict, names: set[str]) -> dict:
@@ -91,7 +91,7 @@ def index(spec: dict, out: Path) -> dict:
     return {
         "format": spec["format"], "version": spec["version"], "name": spec["name"], "credit": spec["credit"], "licence": spec["credit"]["licence"],
         "shape_sliders": False, "depicts": "minor", "thumbnail": "thumbnail.png",
-        "clip_note": "24 frames a second; a pose clip holds one pose and touches only what it poses, so return to the default pose before playing one alone, or layer it",
+        "clip_note": "24 frames a second; a pose clip holds one pose. The idle and the full poses set every bone and morph any clip moves, so they can follow any clip; a hand, face, eye, mouth or hair pose sets only what its category moves, so it can be layered over a full one",
         "garments": spec["garments"], "characters": rows,
     }
 

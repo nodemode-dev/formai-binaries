@@ -212,6 +212,52 @@ def suit(g: G):
     return points, t, normal, joints, weights / weights.sum(1, keepdims=True), morphs, skin
 
 
+CATEGORIES = {"idle": "idle", "full": "full", "hand": "hands", "hands": "hands", "eyemask": "eyes", "eymask": "eyes", "face": "face", "mouth": "mouth", "ponytail": "hair"}
+
+
+def category(clip: str) -> str:
+    return CATEGORIES[clip.lower().removeprefix("ellie ").split()[0]]
+
+
+def complete(g: G, j: dict, add) -> int:
+    """Holds at rest, in every clip, what the clips it can follow move and it does not.
+
+    The conversion left out each channel that stays at the default pose, so a clip played after another kept that
+    one's turns: Waving after Scared kept the bent chest. The idle and the full poses now key all that any clip
+    moves, and a hand, face, eye or mouth pose all that its own category moves, so it still layers over a full pose.
+    """
+    moved: dict[str, dict] = {}
+    for clip in g.j["animations"]:
+        for c in clip["channels"]:
+            key = (c["target"]["node"], c["target"]["path"])
+            for group in (category(clip["name"]), "all"):
+                moved.setdefault(group, {})[key] = None
+    held, added = {}, 0
+    for clip in j["animations"]:
+        kind = category(clip["name"])
+        have = {(c["target"]["node"], c["target"]["path"]) for c in clip["channels"]}
+        end = max(float(g.acc(s["input"])[-1, 0]) for s in clip["samplers"])
+        times = None
+        for node, path in moved["all" if kind in ("idle", "full") else kind]:
+            if (node, path) in have:
+                continue
+            if times is None:
+                times = add(np.array([[0.0], [end]]), "SCALAR", 5126, None, True)
+            if (node, path) not in held:
+                n = g.nodes[node]
+                if path == "weights":
+                    mesh = g.j["meshes"][n["mesh"]]
+                    rest = n.get("weights") or mesh.get("weights") or [0.0] * len(mesh["primitives"][0]["targets"])
+                    held[node, path] = add(np.array([*rest, *rest])[:, None], "SCALAR", 5126, None)
+                else:
+                    rest = n.get(path, {"translation": [0, 0, 0], "rotation": [0, 0, 0, 1], "scale": [1, 1, 1]}[path])
+                    held[node, path] = add(np.array([rest, rest], float), "VEC4" if path == "rotation" else "VEC3", 5126, None)
+            clip["samplers"].append({"input": times, "interpolation": "LINEAR", "output": held[node, path]})
+            clip["channels"].append({"sampler": len(clip["samplers"]) - 1, "target": {"node": node, "path": path}})
+            added += 1
+    return added
+
+
 def write(source: Path, out: Path) -> None:
     g = G(source)
     points, t, normal, joints, weights, morphs, (skin, faces) = suit(g)
@@ -220,7 +266,7 @@ def write(source: Path, out: Path) -> None:
     def add(a, kind, component, target, bounds=False) -> int:
         blob.extend(b"\0" * (-len(blob) % 4))
         raw = a.astype(COMPONENT[component]).tobytes()
-        j["bufferViews"].append({"buffer": 0, "byteOffset": len(blob), "byteLength": len(raw), "target": target})
+        j["bufferViews"].append({"buffer": 0, "byteOffset": len(blob), "byteLength": len(raw)} | ({"target": target} if target else {}))
         blob.extend(raw)
         row = {"bufferView": len(j["bufferViews"]) - 1, "componentType": component, "count": len(a), "type": kind}
         if bounds:
@@ -253,10 +299,11 @@ def write(source: Path, out: Path) -> None:
             del m["alphaMode"]
             if m["name"] in CUT_OUT:
                 m["alphaMode"] = "MASK"
+    held = complete(g, j, add)
     blob.extend(b"\0" * (-len(blob) % 4))
     j["buffers"][0]["byteLength"] = len(blob)
     text = json.dumps(j, separators=(",", ":"), ensure_ascii=False).encode()
     text += b" " * (-len(text) % 4)
     head = struct.pack("<4sII", b"glTF", 2, 28 + len(text) + len(blob)) + struct.pack("<I4s", len(text), b"JSON")
     out.write_bytes(head + text + struct.pack("<I4s", len(blob), b"BIN\0") + blob)
-    print(f"{out.name}: bodysuit of {len(points)} points and {len(t)} triangles, {int(under.sum())} skin triangles under it cut")
+    print(f"{out.name}: bodysuit of {len(points)} points and {len(t)} triangles, {int(under.sum())} skin triangles under it cut, {held} channels held at rest")
