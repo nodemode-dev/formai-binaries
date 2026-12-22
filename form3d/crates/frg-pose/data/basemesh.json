@@ -1,4 +1,8 @@
-{"source": "form3d's own joint ranges for the form3d-basemeshes bodies under frg-rig's humanoid joint names, in degrees relative to the rest pose, read as mpfb.json is: twist about the bone (x) and the two swings (y about the side axis or, for elbows and knees, the hinge; z about the front axis) of each joint's anatomical frame; left and centre joints only, the right side is the mirror. The arms rest 24 to 31 degrees from hanging and the elbows bend about 16, so the shoulder and elbow rows are set for that rest",
+{"source": "form3d's own joint ranges for the form3d-basemeshes bodies under frg-rig's humanoid joint names, in degrees relative to the rest pose, read as mpfb.json is: twist about the bone (x) and the two swings (y about the side axis or, for elbows and knees, the hinge; z about the front axis) of each joint's anatomical frame; left and centre joints only, the right side is the mirror. The realistic bodies' arms rest 21 to 27 degrees from hanging and the elbows bend 15 to 18, so the shoulder and elbow rows are set for that rest; the stylized bodies' arms rest 38 degrees out, so they have their own shoulder row",
+ "only": {
+  "body-female-stylized": {"leftUpperArm": {"x": [-90, 90], "y": [-170, 60], "z": [-50, 140]}},
+  "body-male-stylized": {"leftUpperArm": {"x": [-90, 90], "y": [-170, 60], "z": [-50, 140]}}
+ },
  "limits": {
   "spine": {"x": [-15, 15], "y": [-25, 12], "z": [-15, 15]},
   "chest": {"x": [-15, 15], "y": [-25, 12], "z": [-15, 15]},

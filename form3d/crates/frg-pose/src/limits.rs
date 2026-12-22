@@ -11,7 +11,7 @@ const BASE_MESH: &str = include_str!("../data/basemesh.json");
 
 /// The base names of the form3d-basemeshes bodies that can be posed, as `frg_basemesh::Rigged::skeleton` carries
 /// them: frg-rig's humanoid joint names, each body with its own rest pose.
-pub const BASE_MESHES: [&str; 2] = ["body-female-realistic", "body-male-realistic"];
+pub const BASE_MESHES: [&str; 4] = ["body-female-realistic", "body-male-realistic", "body-female-stylized", "body-male-stylized"];
 
 /// A local rotation from Euler degrees: x applied first, then y, then z (MHR's parameter order).
 pub fn from_degrees(e: [f32; 3]) -> Quat {
@@ -77,6 +77,9 @@ pub struct Limits {
 #[derive(Deserialize)]
 struct Table {
     limits: BTreeMap<String, BTreeMap<String, [f32; 2]>>,
+    /// Rows one skeleton has instead, by its base name.
+    #[serde(default)]
+    only: BTreeMap<String, BTreeMap<String, BTreeMap<String, [f32; 2]>>>,
     #[serde(default)]
     twist: Vec<TwistRow>,
 }
@@ -147,11 +150,13 @@ impl Limits {
         }
     }
 
-    /// Limits from a JSON table (`limits`: joint name to axis ranges in degrees; `twist`: followers). Euler tables
+    /// Limits from a JSON table (`limits`: joint name to axis ranges in degrees; `only`: rows one base has instead, by
+    /// base name; `twist`: followers). Euler tables
     /// are read in each joint's own frame; swing tables in its anatomical frame, and a joint with no row takes its
     /// mirror pair's row reflected.
     pub fn from_table(skel: &Skeleton, json: &str, kind: Kind) -> Result<Limits, String> {
-        let table: Table = serde_json::from_str(json).map_err(|e| format!("limit table: {e}"))?;
+        let mut table: Table = serde_json::from_str(json).map_err(|e| format!("limit table: {e}"))?;
+        table.limits.extend(table.only.remove(&skel.base).unwrap_or_default());
         let mut ranges = vec![None; skel.len()];
         for (j, slot) in ranges.iter_mut().enumerate() {
             let frame = if kind == Kind::Swing { anatomical(skel, j) } else { Quat::IDENTITY };

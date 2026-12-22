@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use serde::Deserialize;
 
 use crate::pack::FORMAT;
@@ -84,6 +86,12 @@ pub struct Entry {
     pub detail_vertices: usize,
     pub detail_faces: usize,
     pub keys: Vec<String>,
+    /// Whom a body or head depicts: `adult`.
+    pub depicts: Option<String>,
+    /// The shape keys that depict someone else, by name: `child` on the two kid keys of the generic head. Such a head
+    /// stands on its own; an app does not join it to a body.
+    #[serde(default)]
+    pub key_depicts: BTreeMap<String, String>,
     pub joints: usize,
 }
 

@@ -47,7 +47,7 @@ A level between the cage and the finest is the finest surface at that level's ve
 - kind: decision
 - logged: v0.17.0 · 2026-12-21
 
-Weights are clamped to 0 to 1 and scaled down together when they sum past 1. Every key is a whole face, so more than one whole face in sum has no meaning, and extrapolating could leave the range of adult faces.
+Weights are clamped to 0 to 1 and scaled down together when they sum past 1. Every key is a whole face, so more than one whole face in sum has no meaning, and extrapolating would leave what the authors made. A key with `depicts` set to `child` (the generic head's two kid keys) is a head on its own: the reader refuses a file that has both such a key and joints, and an app does not join that head to a body.
 
 ### texture seams
 - refers-to: src/mesh.rs :: PolyMesh::to_mesh

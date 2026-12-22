@@ -96,7 +96,7 @@ impl Joints {
 }
 
 impl BaseMesh {
-    /// Whether this entry carries joint positions (the two realistic bodies do).
+    /// Whether this entry carries joint positions (the four sculpting bodies do).
     pub fn has_joints(&self) -> bool {
         self.joints.is_some()
     }

@@ -29,6 +29,8 @@ pub struct Detail {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Key {
     pub name: String,
+    /// `child` on a key that turns the head into a child's: for a head on its own, not for a body.
+    pub depicts: Option<String>,
     pub deltas: Vec<[f32; 3]>,
     pub detail: Option<Detail>,
 }
@@ -87,6 +89,7 @@ struct Span {
 #[derive(Deserialize)]
 struct KeyRow {
     name: String,
+    depicts: Option<String>,
     deltas: Span,
     detail: Option<Span>,
 }
@@ -242,7 +245,7 @@ fn part(row: PartRow, data: &Data) -> Result<Part, String> {
             (Some(d), 1..) => Some(data.detail(d, fine, &label)?),
             _ => None,
         };
-        out.keys.push(Key { name: k.name.clone(), deltas: data.vectors::<3>(&k.deltas, Some(row.vertices), &label)?, detail });
+        out.keys.push(Key { name: k.name.clone(), depicts: k.depicts.clone(), deltas: data.vectors::<3>(&k.deltas, Some(row.vertices), &label)?, detail });
     }
     Ok(out)
 }
@@ -287,6 +290,9 @@ impl BaseMesh {
         let parts = meta.parts.into_iter().map(|row| part(row, &data)).collect::<Result<Vec<Part>, String>>()?;
         if parts.is_empty() {
             return Err(format!("{}: no parts", meta.id));
+        }
+        if meta.joints.is_some() && parts.iter().flat_map(|p| &p.keys).any(|k| k.depicts.is_some()) {
+            return Err(format!("{}: a head marked as a child's on an entry with joints", meta.id));
         }
         let joints = meta.joints.map(|j| Joints::new(j.joints, j.markers, &parts)).transpose()?;
         let weights = meta.weights.map(|w| weights(w, &data, parts[0].positions.len())).transpose()?;
