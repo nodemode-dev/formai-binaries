@@ -133,6 +133,17 @@ Spec 6: a broad skin lobe and a narrow oil lobe sharing one Fresnel from an IOR 
 
 ## src/regions.rs
 
+### freckles gather on the face, not the scalp (S-formsculpt-020)
+- refers-to: src/regions.rs :: patch_weight, evaluate, evaluate_all
+- kind: fix
+- logged: v0.17.1 · 2026-12-22
+
+Patches were weighted by sun exposure alone, which is highest where skin faces up, so on a head most of them sat on the crown. On the head they now follow the anchors: full on the nose and cheeks (reaching one and a half times the anchor's radius), 0.6 on the forehead, faint between them on skin that faces forward, none above the forehead or on the back. The head is the region round a centre behind the forehead anchor, sized by the distance from chin to forehead (full inside 1.45 of it, gone at 1.75), so shoulders keep the exposure rule they had. An app that gives no chin or forehead anchor gets the old rule everywhere. No new role, field or function: adding a `Role` would break every match on it. Checked on both default bodies with the documented anchors, 0.8 mm sampling: mean extra melanin on the scalp 0.020 to 0.000 (MHR) and 0.022 to 0.000 (MPFB2), shoulders and chest unchanged, and the pictures looked at.
+
+The issue also asked for a texture-space evaluation. `evaluate_all` is one: it takes any positions and normals, so an app passes the surface point and normal under each texel. Its doc says so now, and why: a patch is 2 to 4 mm across, about one vertex of a body mesh.
+
+This crate keeps version 0.16.0 for this change. The form3d-looks catalogue names the version of the crate that baked it, and none of its tables uses regional modifiers, so a new number would change that pack's bytes and nothing in it.
+
 ### anchors instead of a body
 - refers-to: src/regions.rs :: Anchor, Anchors, Role, evaluate, evaluate_all
 - kind: decision

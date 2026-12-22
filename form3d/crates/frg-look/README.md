@@ -10,7 +10,7 @@ No measured spectral table is used or shipped: the hemoglobin table usually cite
 
 ## Regional modifiers
 
-`regions::evaluate(base, modifiers, anchors, point, normal)` changes the pigment for flush, joint redness, under-eye, mottling, sun, pigment patches, and gives T-zone oil, sweat and fuzz beside it. Regions are anchors (a role, a point, a radius) and the body's up and front, which the app builds from its own landmarks.
+`regions::evaluate(base, modifiers, anchors, point, normal)` changes the pigment for flush, joint redness, under-eye, mottling, sun, pigment patches, and gives T-zone oil, sweat and fuzz beside it. Regions are anchors (a role, a point, a radius) and the body's up and front, which the app builds from its own landmarks. With a chin and a forehead anchor, patches (freckles) gather on the nose and cheeks and leave the scalp clear. `regions::evaluate_all` takes any points, so paint patches per texel, with the surface position and normal under each: they are about one vertex of a body mesh across, and per vertex they read as blotches.
 
 ## Subsurface and specular
 
