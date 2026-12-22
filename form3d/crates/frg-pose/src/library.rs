@@ -17,6 +17,9 @@ pub const LIBRARY_STANCE: &str = "a_pose";
 
 const PLANT_PASSES: usize = 8;
 
+/// The highest leap a library may hold, in leg lengths.
+const MAX_LIFT: f32 = 2.0;
+
 /// What a library pose covers: the whole body (with its face), the fingers of a hand, or a part of the face.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -57,6 +60,9 @@ pub struct Credit {
     pub title: String,
     pub author: String,
     pub licence: String,
+    /// Where the licence's text is.
+    #[serde(default)]
+    pub licence_url: String,
     pub source: String,
     pub changes: String,
     pub line: String,
@@ -228,7 +234,8 @@ impl PoseLibrary {
             if !ids.insert(p.id.as_str()) {
                 return Err(format!("the pose library has two poses named {}", p.id));
             }
-            if !p.lift.is_finite() || p.face.iter().flat_map(|f| f.controls.values()).any(|v| !(0.0..=1.0).contains(v)) {
+            let gaze = p.face.iter().filter_map(|f| f.gaze).flatten().flatten().all(|a| (-90.0..=90.0).contains(&a));
+            if !(0.0..=MAX_LIFT).contains(&p.lift) || !gaze || p.face.iter().flat_map(|f| f.controls.values()).any(|v| !(0.0..=1.0).contains(v)) {
                 return Err(format!("pose {} has a value outside its range", p.id));
             }
         }
@@ -326,7 +333,7 @@ impl PoseLibrary {
     }
 
     /// A hand pose applied over `base` to one or both hands by `amount`. Only the fingers move; a pose authored on
-    /// one hand is mirrored through the rest frames for the other.
+    /// one hand is mirrored through the rest frames for the other, and rotations of joints not under a hand are left out.
     #[allow(clippy::too_many_arguments)]
     pub fn hand(&self, skel: &Skeleton, stances: &Library, limits: &Limits, base: &PoseState, id: &str, hands: Hands, amount: f32) -> Result<PoseState, String> {
         self.get(id).filter(|p| p.category == Category::Hands).ok_or_else(|| format!("no hand pose {id}"))?;
@@ -339,7 +346,9 @@ impl PoseLibrary {
         let rest_world = skel.world_rotations(&skel.rest_rotations());
         let mut locals = before.locals.clone();
         let mut touched = Vec::new();
-        for (j, q) in self.rows(skel, id)? {
+        let palms: Vec<usize> = ["hand_l", "hand_r"].iter().filter_map(|r| skel.role(r)).collect();
+        let finger = |j: usize| palms.iter().any(|h| *h != j && skel.descends_from(j, *h));
+        for (j, q) in self.rows(skel, id)?.into_iter().filter(|r| finger(r.0)) {
             let m = skel.mirror[j];
             for (to, turn) in [(j, q), (m, across(&rest_world, j, m, q))] {
                 let left = skel.side_of(to) > 0.0;

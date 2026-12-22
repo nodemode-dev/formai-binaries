@@ -110,13 +110,17 @@ fn axes_of(row: &BTreeMap<String, [f32; 2]>) -> [Option<[f32; 2]>; 3] {
 
 /// The anatomical frame of a joint in its rest local frame: x along the bone; for an elbow or knee y along the
 /// hinge (so flexion is a positive y swing), otherwise z toward the body's front (or up for a bone that points
-/// mostly forward); the third axis completes a right-handed frame.
+/// mostly forward); the third axis completes a right-handed frame. The head's bone carries on the neck's, whatever
+/// eyes or jaw hang from it, and a centre joint's lies in the body's mid-plane, so its range is the same to both sides.
 fn anatomical(skel: &Skeleton, j: usize) -> Quat {
     let w = skel.world(&skel.rest_rotations(), Vec3::ZERO);
-    let bone = match skel.next(j) {
+    let mut bone = match skel.next(j).filter(|_| skel.role("head") != Some(j)) {
         Some(c) => w[c].p - w[j].p,
         None => skel.parents[j].map_or(Vec3::Y, |p| w[j].p - w[p].p),
     };
+    if skel.mirror[j] == j && skel.mirror.iter().enumerate().any(|(k, m)| k != *m) {
+        bone.x = 0.0;
+    }
     let x = bone.try_normalize().unwrap_or(Vec3::Y);
     let hinge = crate::skeleton::Limb::ALL.into_iter().find(|l| skel.chain(*l).is_some_and(|c| c[1] == j)).and_then(|l| skel.hinge(l, &w)).and_then(|h| (h - x * x.dot(h)).try_normalize());
     let (y, z) = match hinge {

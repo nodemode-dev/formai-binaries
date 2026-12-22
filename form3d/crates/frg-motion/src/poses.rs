@@ -63,7 +63,10 @@ fn bind(source: &PoseSource, skel: &Skeleton, map: &NameMap) -> Result<ClipSkele
     let mut at: Vec<Vec3> = Vec::with_capacity(source.skeleton.len());
     for (i, j) in source.skeleton.iter().enumerate() {
         let parent = j.parent.as_deref().and_then(index);
-        let from = parent.map_or(Vec3::ZERO, |p| at[p]);
+        let from = match parent {
+            Some(p) => *at.get(p).ok_or_else(|| format!("{} comes before its parent", j.name))?,
+            None => Vec3::ZERO,
+        };
         let dir = j.direction.map_or(Vec3::Y, Vec3::from).try_normalize().ok_or_else(|| format!("{} has no direction", j.name))?;
         let slot = j.slot.as_deref().or_else(|| parent.and_then(|p| source.skeleton[p].slot.as_deref())).ok_or_else(|| format!("{} is in no chain", j.name))?;
         let chain = slot_joints(map, skel, slot);
@@ -240,8 +243,9 @@ fn limited(skel: &Skeleton, limits: &Limits, world: &[Quat], on: &[usize]) -> (V
 /// lengths, chains matched by length fraction), then the elbows and knees are seated on their own hinges, a foot
 /// turned out further than a shin can turn hands the rest to the hip, a forearm without twist joints takes half of
 /// the wrist's roll, and each joint is brought within its limits, parents first, the neck turning on for a head and
-/// a thumb's base for a thumb their own limits stop short. The poses are rotations only; `PoseLibrary::full` puts
-/// the feet on the floor of the body it is applied to.
+/// a thumb's base for a thumb their own limits stop short. The limits are `Limits::builtin`'s: MHR, MPFB2 and the
+/// base meshes have them, any other skeleton has none and its joints turn as far as the library's do. The poses are
+/// rotations only; `PoseLibrary::full` puts the feet on the floor of the body it is applied to.
 pub fn bake_poses(source: &PoseSource, skel: &Skeleton, map: &NameMap) -> Result<(PoseTarget, Vec<BakedPose>), String> {
     let skeleton = bind(source, skel, map)?;
     let names = source_map(source);

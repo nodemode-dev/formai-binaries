@@ -399,7 +399,8 @@ impl Skeleton {
     }
 
     /// The child that continues a joint's bone: the role chain's next joint where one is named, else the child
-    /// with the largest subtree.
+    /// with the largest subtree, for a centre joint among its centre children where it has any (the neck, not a
+    /// clavicle, after the top spine joint).
     pub fn next(&self, j: usize) -> Option<usize> {
         let size = |c: usize| {
             let mut n = 0;
@@ -420,7 +421,9 @@ impl Skeleton {
                 }
             }
         }
-        self.children[j].iter().copied().max_by(|a, b| size(*a).cmp(&size(*b)).then(b.cmp(a)))
+        let centre = |c: usize| self.mirror[c] == c;
+        let inner = centre(j) && self.children[j].iter().any(|c| centre(*c));
+        self.children[j].iter().copied().filter(|c| !inner || centre(*c)).max_by(|a, b| size(*a).cmp(&size(*b)).then(b.cmp(a)))
     }
 
     /// The side of a joint by its mirror pair: +1 left (+X at rest), -1 right, 0 for a centre joint.

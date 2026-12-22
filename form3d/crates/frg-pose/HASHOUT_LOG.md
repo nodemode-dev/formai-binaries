@@ -144,7 +144,7 @@ Made on the integration branch once frg-body 0.5.0 sat under this crate. The hin
 
 `hand` moves the fingers only, relative to the hand, and mirrors a left pose through the rest frames as `mirror_delta` does. `face` returns control values and a gaze as plain data (`FacePose`), since this crate does not depend on frg-facesolve; an eye pose changes only the brow and lid controls and a mouth pose only the mouth, cheek, chin and jaw ones (`scopes`), so the two combine in either order. `credit.line` is the CC-BY line an app must show.
 
-Checked with form3d-bodies 0.3.0 at 1.75 m on both bases and on heavy 1.55 m bodies, every pose rendered and looked at: soles of poses that plant both feet within 0.1 mm of the floor, amounts 0, 0.5 and 1 over standing, seated and kneeling bases, mirrored full poses within 0.3 mm of the reflected original but one (Scared on MPFB2, 18 mm at a hand whose wrist is at the end of its range). A heavy body's arms can enter its torso: the poses carry no clearance for shape.
+Checked with form3d-bodies 0.3.0 at 1.75 m on both bases and on heavy 1.55 m bodies, every pose rendered and looked at: soles of poses that plant both feet within 0.1 mm of the floor, amounts 0, 0.5 and 1 over standing, seated and kneeling bases, mirrored full poses within 0.2 mm of the reflected original. (Scared on MPFB2 was 18 mm off and first put down to a wrist at the end of its range; the cause was the chest's limit frame, above.) A library's leap must be 0 to 2 leg lengths and its gaze within 90 degrees, and a hand pose moves only joints under a hand, whatever its file lists. A heavy body's arms can enter its torso: the poses carry no clearance for shape.
 
 ## patents and law 9
 - refers-to: src/**
