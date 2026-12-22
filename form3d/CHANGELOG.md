@@ -18,6 +18,34 @@ Superseded by 0.17.2 before any app shipped it. No public name or signature chan
 - `frg-look`: pigment patches (freckles) gather on the nose, the cheeks and less on the forehead, and leave the scalp and the back of the head clear (S-formsculpt-020). It needs a chin and a forehead anchor; without them the old rule holds. Shoulders and chest are unchanged. `evaluate_all` documents painting them per texel. The crate keeps 0.16.0, because the form3d-looks tables name the version that baked them and do not depend on this; form3d-looks 0.2.0 stays current.
 - No new dependency; `pack.py` and the data packs are unchanged. Crate versions: `frg-hairsim` and `frg-measure` move to 0.17.1.
 - Known limits. Hair under 3.5 cm still rides with the head and can sink into the skin of the neck on a deep nod. A few nape strands of the bob go in with their roots, up to 21 mm. Adding fat to a body already at the end of its fullness range reaches neither the score nor the held tapes, as before.
+- Hair dynamics as measured: every form3d-groom 0.2.1 style on both default bodies at 1.72 m. Each cell is the worst of the head shakes (30, 45 and 60 degrees), then the 25 degree nod. Stretch is the worst single span at any step. Depth is the deepest a loose point gets into the head or body in any substep, beyond where it was authored. At rest no style stretches more than 0.5 % or touches. Only the bob passes 10 %. The nod depths of 7 to 14 mm on MPFB2, looked up on the bob, mullet and curtain_mid, are the first point after the root of a few low nape strands, whose roots go into the still neck with the head; the bob's 12.1 mm shows within a substep only, and 3.7 mm at the end of a step.
+
+| Style | MPFB2 stretch, % | MPFB2 depth, mm | MHR stretch, % | MHR depth, mm |
+| --- | --- | --- | --- | --- |
+| buzz | 0.0 / 0.0 | 0.0 / 0.0 | 0.0 / 0.0 | 0.0 / 0.0 |
+| short_coils | 0.0 / 0.0 | 0.0 / 0.0 | 0.0 / 0.0 | 0.0 / 0.0 |
+| crew | 0.0 / 0.0 | 0.0 / 0.0 | 0.0 / 0.0 | 0.0 / 0.0 |
+| textured_crop | 0.0 / 0.0 | 0.0 / 0.0 | 0.0 / 0.0 | 0.0 / 0.0 |
+| pixie | 4.3 / 3.9 | 0.0 / 0.0 | 6.3 / 6.3 | 0.0 / 0.0 |
+| side_part_taper | 8.6 / 8.6 | 0.0 / 0.0 | 8.7 / 8.7 | 0.0 / 0.0 |
+| undercut | 5.6 / 5.6 | 0.9 / 0.0 | 8.1 / 8.1 | 0.0 / 0.0 |
+| slicked_back | 6.7 / 6.7 | 1.0 / 0.0 | 6.8 / 6.8 | 0.3 / 0.0 |
+| afro | 3.6 / 2.6 | 1.7 / 9.4 | 3.8 / 2.3 | 1.7 / 0.7 |
+| mullet | 6.5 / 6.5 | 1.6 / 9.1 | 5.2 / 5.2 | 1.2 / 1.0 |
+| bob_blunt | 9.1 / 30.3 | 12.1 / 9.6 | 6.4 / 19.6 | 2.2 / 2.4 |
+| lob_wavy | 2.8 / 8.7 | 2.5 / 13.0 | 4.0 / 5.1 | 1.9 / 1.1 |
+| shoulder_straight | 2.9 / 4.0 | 0.8 / 13.2 | 2.4 / 3.7 | 0.7 / 1.5 |
+| curtain_mid | 3.8 / 9.8 | 3.4 / 13.5 | 3.2 / 4.4 | 1.0 / 0.9 |
+| long_waves | 0.8 / 1.2 | 0.6 / 2.0 | 0.8 / 1.7 | 0.3 / 2.0 |
+| long_layers | 1.5 / 2.4 | 0.5 / 3.6 | 1.1 / 3.1 | 0.3 / 2.1 |
+| long_curls | 0.5 / 1.0 | 0.8 / 1.9 | 0.6 / 0.7 | 0.2 / 2.0 |
+| long_straight | 1.0 / 1.6 | 0.8 / 1.8 | 1.1 / 2.3 | 0.4 / 1.7 |
+| twists | 2.2 / 5.7 | 0.7 / 7.4 | 1.8 / 5.4 | 0.7 / 1.7 |
+| locs | 3.2 / 3.8 | 0.7 / 6.8 | 1.6 / 5.1 | 0.7 / 1.8 |
+| ponytail_high | 0.9 / 1.3 | 0.3 / 1.8 | 0.8 / 3.3 | 0.2 / 1.8 |
+| ponytail_low | 0.7 / 1.2 | 0.4 / 1.6 | 0.7 / 1.8 | 0.5 / 2.3 |
+| bun_high | 1.1 / 0.5 | 0.0 / 0.0 | 0.0 / 0.0 | 0.0 / 0.0 |
+| low_bun | 2.8 / 9.2 | 2.0 / 11.9 | 0.0 / 0.0 | 0.0 / 0.0 |
 
 ## v0.17.0 · 2026-12-21
 
