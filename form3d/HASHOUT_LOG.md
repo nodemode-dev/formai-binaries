@@ -94,6 +94,9 @@ form3d/
 - crates/frg-photofit/HASHOUT_LOG.md · 0.17.0: fitting GNM to landmarks; MediaPipe's landmarks measured on GNM; the adult range in the fit
 - crates/frg-pose/HASHOUT_LOG.md · 0.17.0: a centre joint's frame lies in the mid-plane; the base meshes' limits and measuring any skinned mesh; pose libraries
 - crates/frg-motion/HASHOUT_LOG.md · 0.17.0: the base meshes' map; a pose library onto a skeleton
+- crates/frg-hairsim/HASHOUT_LOG.md · 0.17.1: hair held by its length lets go where the body comes to it; the guard tried inside the solve and dropped; patents
+- crates/frg-measure/HASHOUT_LOG.md · 0.17.1: girths follow the fat (S-formsculpt-006)
+- crates/frg-look/HASHOUT_LOG.md · 0.17.1: freckles gather on the face, not the scalp (S-formsculpt-020), and why the crate keeps 0.16.0
 - Cargo.toml · wgpu in the table; the pack's version in workspace metadata
 - Cargo.lock · wgpu's packages added, FormRig's pins kept; versions pinned to FormRig's
 - pack.py · widened for wgpu; what it refuses; a reproducible archive from a commit

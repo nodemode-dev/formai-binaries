@@ -1,5 +1,15 @@
 # form3d changes
 
+## v0.17.1 · 2026-12-22
+
+The version for apps. 0.16.0 and 0.17.0 are steps on the way to it and no app should pin them. No public name or signature changed, so an app on 0.17.0 changes only the pack's version and hash.
+
+- `frg-hairsim`: the blunt bob no longer tears open at the nape on a nod. Hair of 3.5 to 9 cm that rides with the head lets go where the neck or shoulders come to it, and stays free until `Sim::reset`; gathered hair keeps its own hold. Worst span on the 25 degree nod: 462 % before, 30 % now on MPFB2 (over 10 % in 4 steps of 1/120 s, 34 before). 31 of its 408 guides went more than 2 mm into the neck, now 6.
+- `frg-measure`: `adjust_fat` keeps every girth that is not held from moving against the fat (S-formsculpt-006: a pinned waist made the chest grow while fat was taken off). Largest wrong-way change when taking fat off: 2.5 cm before, 0.001 cm now on MHR; 1.6 cm before, 0.03 cm now on MPFB2. Height, held tapes and score are met as before, so on a body with a pinned waist the hip and thighs now give more.
+- `frg-look`: pigment patches (freckles) gather on the nose, the cheeks and less on the forehead, and leave the scalp and the back of the head clear (S-formsculpt-020). It needs a chin and a forehead anchor; without them the old rule holds. Shoulders and chest are unchanged. `evaluate_all` documents painting them per texel. The crate keeps 0.16.0, because the form3d-looks tables name the version that baked them and do not depend on this; form3d-looks 0.2.0 stays current.
+- No new dependency; `pack.py` and the data packs are unchanged. Crate versions: `frg-hairsim` and `frg-measure` move to 0.17.1.
+- Known limits. Hair under 3.5 cm still rides with the head and can sink into the skin of the neck on a deep nod. A few nape strands of the bob go in with their roots, up to 21 mm. Adding fat to a body already at the end of its fullness range reaches neither the score nor the held tapes, as before.
+
 ## v0.17.0 · 2026-12-21
 
 - `frg-body`: BEHAVIOUR CHANGE IN A DEFAULT: MHR's pose correctives are off unless asked for. `Options::correctives` defaults to false, so a posed MHR body changes by up to about 40 mm at a strong shoulder raise. Reason: the SMPL patents US 10,395,411 B2 and US 11,017,577 B2 (active to 2036) may cover pose-corrective shapes driven by joint rotations; the owner's decision, until counsel has reviewed. The opt-in, `Options::with_correctives(true)`, gives what 0.15.0 gave, byte for byte. New: `Options::with_correctives`, `BodyModel::has_correctives` (true for MHR, false for MPFB2) and `CORRECTIVES_WARNING`, the text an app shows when a person turns the option on. No other crate turns them on by itself.
