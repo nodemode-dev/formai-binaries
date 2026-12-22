@@ -4,12 +4,24 @@ The crate's own context log from form3d 0.5.0 on. Earlier entries (0.4.0) are in
 
 ## Table of contents
 
+- girths follow the fat (S-formsculpt-006)
 - variables at their limits during the solve
 - clippy at the pinned toolchain
 - the fat adjustment
 - the shoulder height tape
 - the macros the solve moves
 - what is not there yet
+
+## girths follow the fat (S-formsculpt-006)
+- refers-to: src/fat.rs :: Measurer::adjust_fat, GIRTH_SLACK_M
+- kind: fix
+- logged: v0.17.1 · 2026-12-22
+
+FormSculpt took fat off an MHR body with the waist pinned and its chest grew by 1.2 cm. Root cause: the update is the smallest change that meets the score and the held tapes, and nothing said what the other girths may do; with the waist held, growing the chest is a cheap way to keep it. Now every girth that is not held is a one-sided constraint: the update is solved as before, the girth that goes furthest the wrong way (grows while fat goes, shrinks while it comes) is added as a row that keeps the size it had at the start, and the solve is done again until none is left (at most one round per girth). Lengths, widths and heights are free as before.
+
+Measured on the issue's body (height 190, fullness 60, muscle 50, shoulders 40, waist pinned at 95 cm) and the default one, both bases, score changes of plus and minus 0.2, 0.4 and 0.8: the largest wrong-way change was 2.5 cm on MHR and 1.6 cm on MPFB2 when taking fat away, and is 0.001 and 0.03 cm now; score and held tapes are met as before. The price is visible and right: on the issue's body at -0.4 the hip now loses 4.6 cm where it lost 1.1, because the fat has to come from somewhere the waist pin allows.
+
+Left as it was: adding fat to a body whose fullness is already at the end of its range (MPFB2, the issue's body, +0.2 and more) cannot reach the score, and the clamp then pulls the held tapes off too (waist -0.6 cm at +0.2 and -2.5 at +0.4, the same before this change). Holding variables at their limits inside this update, as `solve` does, would keep the tapes; the score would still fall short.
 
 ## variables at their limits during the solve (P-014)
 - refers-to: src/solve.rs :: Measurer::solve, BOUND_PASSES
