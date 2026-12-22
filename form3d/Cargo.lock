@@ -389,7 +389,7 @@ dependencies = [
 
 [[package]]
 name = "frg-motion"
-version = "0.17.0"
+version = "0.17.2"
 dependencies = [
  "frg-pose",
  "glam",

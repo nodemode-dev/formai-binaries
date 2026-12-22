@@ -1,8 +1,17 @@
 # form3d changes
 
+## v0.17.2 · 2026-12-22
+
+The version for apps. 0.16.0, 0.17.0 and 0.17.1 are steps on the way to it and no app should pin them. Every public call of 0.17.1 stays valid. One thing can stop an app from compiling: a `frg_core::Material` written with all its fields named needs the new ones, or `..Material::default()`.
+
+- `frg-motion`, CHANGES EVERY RETARGETED CLIP'S HEAD: clips no longer throw the head back on the Blender bodies (FF-J1). The head was aimed by the joint under it that lay furthest out, an eye on those rigs. Now both heads count as upright in their binds and the eyes and jaw as at rest, whatever joints hang under the head. On the walk and two idle clips measured, against the clip's own head turn, the Blender bodies were 49 to 55 degrees off, Ellie 29, MPFB2 and MHR up to 13, with MHR's jaw 20 degrees into its face; now every one is within 4.2 (1.2 on a walk) and the eyes and jaw within 0.1. A clip's gaze now turns the eyes. No joint outside the head moves. An app that added a joint above the head, or left the eyes and jaw out of its map, may take that out again.
+- `frg-core`: `Material` gains `metallic`, `roughness`, `normal_scale`, `occlusion_strength`, `alpha_mode` (`AlphaMode`: `Auto`, `Opaque`, `Mask`, `Blend`), `alpha_cutoff` and `double_sided`, so a reader and a writer can carry a glTF material through unchanged. The defaults (0, 0.8, 1, 1, `Auto`, 0.5, one-sided) give what FormRig wrote for a plain material. FormRig's own glTF reader and writers must fill and write them; they are not part of form3d.
+- The clips in form3d-motion are the source's own and do not depend on this; form3d-motion 0.1.0 stays current, and so do all other data packs.
+- No new dependency; `pack.py` is unchanged. Crate versions: `frg-motion` moves to 0.17.2; `frg-core` keeps FormRig's 0.17.1.
+
 ## v0.17.1 · 2026-12-22
 
-The version for apps. 0.16.0 and 0.17.0 are steps on the way to it and no app should pin them. No public name or signature changed, so an app on 0.17.0 changes only the pack's version and hash.
+Superseded by 0.17.2 before any app shipped it. No public name or signature changed, so an app on 0.17.0 changes only the pack's version and hash.
 
 - `frg-hairsim`: the blunt bob no longer tears open at the nape on a nod. Hair of 3.5 to 9 cm that rides with the head lets go where the neck or shoulders come to it, and stays free until `Sim::reset`; gathered hair keeps its own hold. Worst span on the 25 degree nod: 462 % before, 30 % now on MPFB2 (over 10 % in 4 steps of 1/120 s, 34 before). 31 of its 408 guides went more than 2 mm into the neck, now 6.
 - `frg-measure`: `adjust_fat` keeps every girth that is not held from moving against the fat (S-formsculpt-006: a pinned waist made the chest grow while fat was taken off). Largest wrong-way change when taking fat off: 2.5 cm before, 0.001 cm now on MHR; 1.6 cm before, 0.03 cm now on MPFB2. Height, held tapes and score are met as before, so on a body with a pinned waist the hip and thighs now give more.
