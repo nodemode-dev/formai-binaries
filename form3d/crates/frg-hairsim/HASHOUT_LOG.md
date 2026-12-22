@@ -27,6 +27,20 @@ frg-hairsim/
 
 ## form3d 0.16.0
 
+### short hair is carried, not simulated
+- refers-to: src/sim.rs :: Sim::set_rest, RIGID_LENGTH, FREE_LENGTH
+- kind: decision
+- logged: v0.16.0 · 2026-12-22
+
+The short coils (guides of 3 to 4 cm) were not among the seven styles measured first. Run later they failed: 3.5 % stretch still, 40 % and 12 mm on the nod, at 250 ms a step. A 4 cm guide has 24 stations 1.6 mm apart, as close as the contact margin, so the solver spends its substeps on spans too small to matter. The cause was not chased further, because hair that short is stiff for its length and visibly moves with the head: a guide up to 6 cm is held whole, and from 6 to 9 cm its hold draws back to its own value. The choice is per guide, so a cut with a long top and clipped sides changes over without a seam.
+
+### the stretch spring and the substeps, tuned on the styles the first table missed
+- refers-to: src/sim.rs :: K_STRETCH, MAX_SUBSTEPS, SUBSTEP_TRAVEL, SUBSTEP_SPAN, Sim::step
+- kind: fix
+- logged: v0.16.0 · 2026-12-22
+
+Before the change: MPFB2 nod, locs 12 % and twists 15 %; MHR nod, pixie 17 %, slicked back 18 %, mullet 36 %. Two causes. The twists' worst span stretched the same 15.5 % at every step size, so it was the spring giving way: it is 1.8e7 now (was 6e6), which the implicit, exactly solved step carries without a smaller step. The locs and the partly free short strands did depend on the step: the split now allows 4 mm a substep (was 6), or two fifths of the strand's own span where that is less (a 7 cm strand's spans are 3 mm), and up to sixteen substeps (was eight). Measured with these final values: long straight and pixie in all five motions on both heads, mullet's shake and nod on MHR; worst 6.7 %. Twists' nod on MPFB2 (6.8 %) and the afro's fast turn and nod on MHR (3.9 %) were measured with the same spring and sixteen substeps but before the span rule. The other rows in the lane notes were measured with the older values and not run again: the round ended there, so they are not proof of the final values.
+
 ### the round's dynamics limits met: what was wrong and what changed (second pass)
 - refers-to: src/sim.rs :: touching, Sim::advance, K_CONTACT, GUARD_DEPTH, CONTACT_PASSES; ../frg-groom/src/field.rs :: Field::in_box_closed, row_winding; ../frg-groom/src/head.rs :: Head::field, Head::body, Head::whole; ../frg-groom/src/recipe.rs :: tied
 - kind: fix

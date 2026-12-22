@@ -8,20 +8,23 @@ use crate::band::Band;
 pub const DT: f32 = 1.0 / 120.0;
 
 const SPANS: [usize; 3] = [1, 2, 4];
-const K_STRETCH: f32 = 6.0e6;
+const K_STRETCH: f32 = 1.8e7;
 const K_BEND: f32 = 2.4;
 const K_TARGET: f32 = 900.0;
 const K_TARGET_FLOOR: f32 = 1.5;
 const K_BALANCE: f32 = 700.0;
 const MASS_RAMP: f32 = 0.15;
+const RIGID_LENGTH: f32 = 0.06;
+const FREE_LENGTH: f32 = 0.09;
 const WIND_ACCEL: f32 = 6.0;
 const MARGIN: f32 = 0.0015;
 const MAX_PUSH: f32 = 4.0;
 const GUARD_DEPTH: f32 = 0.004;
 const CONTACT_PASSES: usize = 2;
 const K_STRETCH_DAMP: f32 = 1.0e4;
-const MAX_SUBSTEPS: usize = 8;
-const SUBSTEP_TRAVEL: f32 = 0.006;
+const MAX_SUBSTEPS: usize = 16;
+const SUBSTEP_TRAVEL: f32 = 0.004;
+const SUBSTEP_SPAN: f32 = 0.4;
 const CONTACT_RADIUS: f32 = 0.006;
 const K_CONTACT: f32 = 1.0e6;
 const FRICTION_DAMP: f32 = 60.0;
@@ -213,7 +216,9 @@ struct Strand {
 }
 
 /// Guide dynamics on the CPU at 1/120 s, in the head frame. Each guide is a chain of particles: the stations up
-/// to its hold move rigidly with the head, the rest carry mass that ramps in from the hold point. Forces are
+/// to its hold move rigidly with the head, the rest carry mass that ramps in from the hold point. A guide up to
+/// 6 cm long is held whole and costs nothing, since hair that short moves with the head; from there to 9 cm the
+/// hold draws back to the guide's own, decided guide by guide so a mixed cut has no seam. Forces are
 /// springs at spans 1, 2 and 4 (stretch and bending), a zero-length pull to the authored station that rises
 /// with stiffness and toward the root (plus balance support near the head), gravity, a gusting wind and the
 /// head's inertial forces (scaled by inertia). Each step is one linearised backward Euler solve per guide for
@@ -280,7 +285,8 @@ impl Sim {
             let cum = arc_lengths(&rest);
             let len = cum.last().copied().unwrap_or(0.0).max(1e-6);
             let t: Vec<f32> = cum.iter().map(|c| c / len).collect();
-            let hold = g.hold.max(0.6 * g.pin).clamp(0.0, 1.0);
+            let grown = ((len - RIGID_LENGTH) / (FREE_LENGTH - RIGID_LENGTH)).clamp(0.0, 1.0);
+            let hold = g.hold.max(0.6 * g.pin).max(1.0 - grown).clamp(0.0, 1.0);
             let fixed = t.iter().take_while(|x| **x <= hold + 1e-6).count().max(1);
             let (x, v) = if keep && old[i].x.len() == rest.len() { (old[i].x.clone(), old[i].v.clone()) } else { (rest.clone(), vec![Vec3::ZERO; rest.len()]) };
             let phase = Rng::derive(hash(self.seed, 0x1D), i as u64).unit();
@@ -343,8 +349,8 @@ impl Sim {
 
     /// Advances one step of 1/120 s with the head now at `pose`, against `colliders`; `extra` is an extra world
     /// acceleration on every particle (a scripted force). A fast head (over 3 rad/s or 0.6 m/s), hair that moved
-    /// faster than 6 mm a substep in the last step, or a step that stretched the hair more than 3 % splits the
-    /// step into up to eight substeps along the head's path (its rotation interpolated on the sphere), since the
+    /// faster than 4 mm (or two fifths of its own span, where that is less) a substep in the last step, or a step that stretched the hair more than 3 % splits the
+    /// step into up to sixteen substeps along the head's path (its rotation interpolated on the sphere), since the
     /// linearised implicit step stretches springs that turn fast; a calm step takes one.
     pub fn step(&mut self, pose: HeadPose, colliders: &Colliders, extra: Vec3) -> Report {
         let start = self.pose.map(|p| p.0);
@@ -363,8 +369,16 @@ impl Sim {
             let r = self.advance(at, colliders, extra, DT / n as f32);
             report = Report { time: r.time, stretch: report.stretch.max(r.stretch), penetration: report.penetration.max(r.penetration), tip_speed: r.tip_speed, tip_offset: r.tip_offset };
         }
-        let fastest = self.strands.iter().flat_map(|s| s.v.iter()).map(|v| v.length()).fold(0.0f32, f32::max);
-        let by_speed = ((fastest * DT / SUBSTEP_TRAVEL).ceil() as usize).clamp(1, MAX_SUBSTEPS);
+        let travelled = self
+            .strands
+            .iter()
+            .filter(|s| s.fixed < s.x.len())
+            .map(|s| {
+                let span = s.rest[s.fixed].distance(s.rest[s.fixed - 1]);
+                s.v.iter().map(|v| v.length()).fold(0.0f32, f32::max) * DT / SUBSTEP_TRAVEL.min(SUBSTEP_SPAN * span).max(1e-4)
+            })
+            .fold(0.0f32, f32::max);
+        let by_speed = (travelled.ceil() as usize).clamp(1, MAX_SUBSTEPS);
         self.substeps = if report.stretch > 1.03 { (n * 2).min(MAX_SUBSTEPS) } else { by_speed };
         report
     }
