@@ -23,7 +23,8 @@ It writes the archive, SHA256SUMS, RELEASE_NOTES.md and a copy of the record to 
 here. --check writes nothing here and fails when the record's version, asset, SHA-256 or
 files differ from a fresh pack; with --text-only it needs no data and checks only what the
 text decides (the version, the format, the licence copy, that a child's head is marked as
-one and has no joints, and the text files against the record). --verify checks a built archive against the
+one and has no joints, that the stylized female is marked young-looking, and the text files
+against the record). --verify checks a built archive against the
 committed record, file by file, and writes SHA256SUMS, the record copy and
 RELEASE_NOTES.md to DIR for a release. Standard library only (Python 3.11 or later).
 """
@@ -83,6 +84,8 @@ def text_problems(spec: dict, files: dict[str, bytes], ref: str) -> list[str]:
     if len(set(ids)) != len(ids) or spec["default"] not in ids:
         found.append("basemeshes.json repeats an id or names a default it does not have")
     for entry in spec["entries"]:
+        if entry["style"] in ("stylized", "primitive") and entry["sex"] == "female" and "Stylized" in entry["collection"] and entry.get("depicts") != "young-looking":
+            found.append(f"{entry['id']}: the stylized female is young-looking and ships only in her base layer")
         kids = {k for k in entry.get("keys", {}).values() if "kid" in k}
         if kids != {k for k, v in entry.get("key_depicts", {}).items() if v == "child"} or (kids and "joints" in entry):
             found.append(f"{entry['id']}: a child's head must be marked in key_depicts, on an entry without joints")
@@ -105,6 +108,11 @@ def converted(spec: dict, root: Path) -> dict[str, bytes]:
     index = json.loads(files["index.json"])
     if index["version"] != spec["version"] or [e["id"] for e in index["entries"]] != [e["id"] for e in spec["entries"]]:
         raise SystemExit("index.json is not of basemeshes.json's version and entries")
+    for row, entry in zip(index["entries"], spec["entries"]):
+        if row["category"] == "body" and row["depicts"] != "adult" and not row.get("base_layer"):
+            raise SystemExit(f"{row['id']}: a body that is not marked adult has no base layer")
+        if row.get("depicts", "adult") != entry.get("depicts", "adult"):
+            raise SystemExit(f"{row['id']}: index.json and basemeshes.json differ on whom it depicts")
     return files
 
 
@@ -142,8 +150,9 @@ def notes(version: str, asset: str, digest: str, entries: dict) -> str:
         f"# form3d-basemeshes {version} for the Form apps",
         "",
         f"Blender Studio's Human Base Meshes (bundle 1.4.1, CC0 1.0) for form3d's `frg-basemesh`: {len(entries)} base meshes",
-        "(realistic, stylized and primitive adult bodies, heads, hands, feet, eyes, teeth, skulls and a skeleton) as F3BASE",
+        "(realistic, stylized and primitive bodies, heads, hands, feet, eyes, teeth, skulls and a skeleton) as F3BASE",
         "files under `meshes/`, each also as a GLB and an OBJ of its cage under `export/`, with thumbnails and `index.json`.",
+        "The stylized female is in a plain fitted base layer that is part of her body; there is no surface under it.",
         "What was changed, and the credits, are in `NOTICE.md`.",
         "",
         f"An app downloads `{RELEASES}/form3d-basemeshes-{version}/{asset}`,",
@@ -241,7 +250,7 @@ def main() -> int:
         "bytes": len(archive),
         "files": {name: {"sha256": sha(b), "bytes": len(b)} for name, b in sorted(files.items())},
         "default": spec["default"],
-        "entries": {e["id"]: {k: e[k] for k in keep} for e in index["entries"]},
+        "entries": {e["id"]: {k: e[k] for k in keep} | {k: e[k] for k in ("depicts", "base_layer") if k in e} for e in index["entries"]},
         "formats": {"F3BASE": spec["format"]},
         "reader": "form3d frg-basemesh (form3d 0.17.0 or later)",
         "sources": {"bundle": {k: spec["bundle"][k] for k in ("name", "publisher", "release", "file", "sha256", "bytes", "licence", "supplied")} | {"converted_sha256sums": spec["data"]["sha256sums"], "tool": spec["data"]["tool"]}},

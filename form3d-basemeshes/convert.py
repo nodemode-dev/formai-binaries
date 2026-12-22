@@ -15,7 +15,7 @@ everything else is moved so its own origin is at 0. No scale is changed.
 F3BASE (format 1), little-endian: the magic b"F3BASE\\0\\0", u32 format, u32 length of the META JSON, the JSON padded
 with spaces so that the data after it starts at a multiple of 4, then the data. An array in META is
 {"at": byte offset in the data, "n": number of items}, starting at a multiple of 4. META holds id, name, category,
-style, sex, description, authors, height, parts, on a person `depicts` ("adult"; a shape key of a child's head has its
+style, sex, description, authors, height, parts, on a person `depicts` ("adult", "young-looking" or "child"; a shape key of a child's head has its
 own, "child") and, on the four sculpting bodies, joints (see joints.json) and weights: the
 skin weights of the first part's cage, as joints (names), counts (n = vertices, u8), then for all vertices in turn
 influences (u8, places in joints) and values (u16, summing to 65535 per vertex).
@@ -34,6 +34,11 @@ ascending order of (lower, higher) vertex number, then one at the mean of every 
 becomes the quads (v_i, middle of v_i v_i+1, face, middle of v_i-1 v_i). So the first vertices of the finest level
 are the vertices of every level before it.
 Vertices no face uses are left out.
+
+LAYERS names the two bodies that wear a base layer: their surface between its hems is made plain and moved out before
+anything is written, at the cage and at the finest level. META and the index have base_layer (true), base_layer_parts
+(part name to the face set that is the layer, null for a whole part) and base_layer_color (linear RGBA); a part has
+base_layer ({"face_set": n} or true). Their thumbnails are drawn here, and an export/<id>.mtl goes with the OBJ.
 """
 
 from __future__ import annotations
@@ -45,6 +50,7 @@ import re
 import struct
 import tempfile
 import zipfile
+import zlib
 from pathlib import Path
 
 import numpy as np
@@ -52,6 +58,19 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 MAGIC = b"F3BASE\0\0"
 FORMAT = 1
+CLAY = [0.6, 0.55, 0.5, 1.0]
+GREY = [0.3, 0.3, 0.3, 1.0]
+# hems: the loop where face sets a and b meet, or the loop so many rings from it into set c; core: a loop under the layer;
+# volumes: the hem's ring over the cap at a limb's lower end, None for the whole volume
+LAYERS = {
+    "body-female-stylized": {"parts": 1, "part": "body","hems": ((0, 14, None, 0), (16, 17, 17, 7), (11, 12, 11, 11)), "core": (13, 14)},
+    "body-female-primitive-stylized": {
+        "parts": 11,
+        "volumes": {"shoulder": None, "chest": None, "belly": None, "pelvis": None, "arm_upper": 2, "leg_upper": 4},
+        "trunk": ("chest", "belly", "pelvis"),
+        "sunk":{"breast": "chest_front"},
+    },
+}
 
 
 def sha(data: bytes) -> str:
@@ -278,32 +297,162 @@ def flip(sizes: np.ndarray, corners: np.ndarray) -> np.ndarray:
     return start[face] + (-k) % sizes[face]
 
 
-def convert_part(ob, entry: dict, anchor: np.ndarray, blob: Blob, bpy) -> tuple[dict, dict]:
+def rings(edges: np.ndarray, start: np.ndarray, allowed: np.ndarray) -> np.ndarray:
+    far = np.where(start, 0, -1)
+    now, k = start, 0
+    while now.any():
+        k += 1
+        near = np.zeros(len(start), bool)
+        near[edges[now[edges[:, 0]], 1]] = True
+        near[edges[now[edges[:, 1]], 0]] = True
+        now = near & allowed & (far < 0)
+        far[now] = k
+    return far
+
+
+def relax(values: np.ndarray, edges: np.ndarray, passes: int, rate: np.ndarray) -> np.ndarray:
+    count = np.bincount(edges.reshape(-1), minlength=len(values))[:, None]
+    for _ in range(passes):
+        total = np.zeros_like(values)
+        np.add.at(total, edges[:, 0], values[edges[:, 1]])
+        np.add.at(total, edges[:, 1], values[edges[:, 0]])
+        values = values + rate * (total / count - values)
+    return values
+
+
+def draped(v: np.ndarray, edges: np.ndarray, corners: np.ndarray, tris: np.ndarray, under: np.ndarray, ease: np.ndarray, passes: int, reach: int) -> tuple[np.ndarray, np.ndarray]:
+    """The surface smoothed until it is plain, then lifted over the smoothed outline of what it was; and its normals."""
+    flat = relax(v, edges, passes, 0.7 * ease)
+    normal = smooth(flat, corners, tris)
+    lift = ((v - flat) * normal).sum(axis=1)[:, None] * under[:, None]
+    for _ in range(reach):
+        most = lift.copy()
+        np.maximum.at(most, edges[:, 0], lift[edges[:, 1]])
+        np.maximum.at(most, edges[:, 1], lift[edges[:, 0]])
+        lift = most * under[:, None]
+    lift = relax(lift * ease, edges, 8 * reach, 0.5 * ease)
+    normal = relax(normal, edges, 6 * reach, 0.5 * ease)
+    normal /= np.maximum(np.linalg.norm(normal, axis=1), 1e-30)[:, None]
+    return flat + normal * (lift + 0.003) * under[:, None], normal
+
+
+def base_layer(rest:np.ndarray, sizes: np.ndarray, corners: np.ndarray, sets: np.ndarray, table: dict, spec: dict) -> tuple[np.ndarray, np.ndarray]:
+    """The body with a plain fitted base layer for its surface between the hems, and which faces the layer is."""
+    v, n = rest.astype(np.float64), len(rest)
+    face, _, edges, _ = edges_of(sizes, corners)
+    tris = triangles(sizes)
+
+    def touching(which: int) -> np.ndarray:
+        out = np.zeros(n, bool)
+        out[corners[sets[face] == which]] = True
+        return out
+
+    hem = np.zeros(n, bool)
+    for a, b, into, steps in spec["hems"]:
+        loop = touching(a) & touching(b)
+        hem |= loop if steps == 0 else rings(edges, loop, touching(into)) == steps
+    under = rings(edges, touching(spec["core"][0]) & touching(spec["core"][1]), ~hem) >= 0
+    row = {tuple(p): i for i, p in enumerate(rest.tolist())}
+    twin = np.array([row[(-x if x else x, y, z)] for x, y, z in rest.tolist()])
+    far = rings(edges, hem, under | hem)
+    ease = (np.clip(far / 6, 0, 1) * under)[:, None]
+    out, normal = draped(v, edges, corners, tris, under, ease, 40, 4)
+    first = far == 1
+    edge = np.zeros((n, 3))
+    held = np.zeros((n, 1))
+    for a, b in (edges.T, edges.T[::-1]):
+        pick = first[a] & hem[b]
+        np.add.at(edge, a[pick], v[b[pick]])
+        np.add.at(held, a[pick], 1)
+    out[first] += 0.8 * (edge / np.maximum(held, 1) + normal * 0.003 - out)[first]
+
+    rows = [j["of"] for j in (*table["joints"], *table["markers"]) if "of" in j]
+    pull_on = np.zeros((n, len(rows)))
+    for k, of in enumerate(rows):
+        for weight, which in of:
+            pull_on[which, k] += weight / len(which)
+    pull_on = pull_on[:, (np.abs(pull_on) * under[:, None]).sum(axis=0) > 0]
+    spread = relax(pull_on * ease, edges, 150, 0.5 * ease) * ease
+    for _ in range(4):
+        own = out[:, 0] * np.sign(v[:, 0])
+        out[:, 0] = np.where(under, np.sign(v[:, 0]) * np.maximum(own, np.minimum(np.abs(v[:, 0]), 0.0015)), v[:, 0])
+        out += spread @ (np.linalg.pinv(pull_on.T @ spread, rcond=1e-9) @ (pull_on.T @ (v - out)))
+        out = (out + out[twin] * [-1, 1, 1]) / 2
+    out[~under] = v[~under]
+    worn = np.zeros(len(sizes), bool)
+    np.logical_or.at(worn, face, under[corners])
+    return out.astype("<f4"), worn
+
+
+def sleeve(at: np.ndarray, sizes: np.ndarray, corners: np.ndarray, steps: int | None) -> np.ndarray:
+    """The faces of a limb's cage above the loop `steps` rings over the cap at its lower end."""
+    if steps is None:
+        return np.ones(len(sizes), bool)
+    face, _, edges, _ = edges_of(sizes, corners)
+    tip = np.unique(face[corners == at[:, 1].argmin()])
+    cap = np.zeros(len(at), bool)
+    cap[corners[np.isin(face, tip)]] = True
+    over = rings(edges, cap, np.ones(len(at), bool)) >= steps
+    return np.bincount(face, over[corners]) == sizes
+
+
+def volume(at: np.ndarray, sizes: np.ndarray, corners: np.ndarray, worn: np.ndarray, level: int, plain: bool, middle: np.ndarray | None) -> np.ndarray:
+    """A separate volume at one level with the layer on its `worn` faces: 3 mm larger, made plain first on the trunk, or a small ball inside its neighbours."""
+    if middle is not None:
+        out = at - middle
+        return middle - [0.0, 0.0, 0.04] + 0.02 * out / np.linalg.norm(out, axis=1)[:, None]
+    face, _, edges, _ = edges_of(sizes, corners)
+    under = np.ones(len(at), bool)
+    under[corners[~worn[face]]] = False
+    tris = triangles(sizes)
+    if plain:
+        return draped(at, edges, corners, tris, under, under[:, None].astype(float), 10 * 4 ** level, 2 * 2 ** level)[0]
+    return at + 0.003 * smooth(at, corners, tris) * under[:, None]
+
+
+def convert_part(ob, entry: dict, anchor: np.ndarray, blob: Blob, bpy, table: dict, final: bool) -> tuple[dict, dict]:
     cage = read(ob, bpy)
     matrix = np.array(ob.matrix_world, np.float64)
     sizes, corners = cage["sizes"], cage["corners"]
     kept, corners = np.unique(corners, return_inverse=True)
     corners = corners.reshape(-1)
     levels, fine, quads = finest(ob, bpy)
-    to, steps = matched(kept, sizes, corners, levels, quads) if levels else (None, [])
+    turn = np.linalg.det(matrix[:3, :3]) < 0
+    order = flip(sizes, corners) if turn else np.arange(len(corners))
+    corners = corners[order]
+    to, steps = matched(kept, sizes, corners, levels, np.ascontiguousarray(quads[:, [0, 3, 2, 1]]) if turn else quads) if levels else (None, [])
     name, side = part_name(ob.name, entry)
     rest = place(cage["co"][kept], matrix, anchor).astype("<f4")
-    order = flip(sizes, corners) if np.linalg.det(matrix[:3, :3]) < 0 else np.arange(len(corners))
-    corners = corners[order]
+    sets = np.unique(cage["sets"], return_inverse=True)[1].reshape(-1) if cage["sets"] is not None and len(np.unique(cage["sets"])) > 1 else None
+    layer = LAYERS.get(entry["id"], {})
+    stem = name[:-2] if side else name
+    worn, middle = None, None
+    if name == layer.get("part"):
+        rest, worn = base_layer(rest, sizes, corners, sets, table, layer)
+        if final:
+            sets = np.where(worn, sets.max() + 1, sets)
+    elif stem in layer.get("volumes", {}) or stem in layer.get("sunk", {}):
+        if stem in layer["sunk"]:
+            middle = rest.astype(np.float64).mean(axis=0)
+            name = f"{layer['sunk'][stem]}_{side}"
+        worn = sleeve(rest, sizes, corners, layer["volumes"].get(stem))
+        rest = volume(rest.astype(np.float64), sizes, corners, worn, 0, stem in layer["trunk"], middle).astype("<f4")
+        sets = None if worn.all() else worn.astype(np.int64)
     row = {"name": name, "side": side, "role": role_of(name, entry), "vertices": len(rest), "faces": len(sizes), "corners": len(corners), "levels": levels}
     row["positions"] = blob.add(rest)
     if not (sizes == 4).all():
         row["sizes"] = blob.add(sizes.astype("u1"))
     row["indices"] = blob.add(corners.astype("<u4"))
-    plain = {"name": name, "positions": rest, "sizes": sizes, "corners": corners, "uv": None, "sets": None, "keys": []}
+    plain = {"name": name, "positions": rest, "sizes": sizes, "corners": corners, "uv": None, "sets": sets, "keys": [], "worn": worn, "shown": (rest, sizes, corners, worn)}
+    if worn is not None:
+        row["base_layer"] = True if worn.all() else {"face_set": int(sets[worn][0])}
     if cage["uv"] is not None:
         uv, index = np.unique(cage["uv"][order], axis=0, return_inverse=True)
         row["uvs"] = blob.add(uv.astype("<f4"))
         row["uv_indices"] = blob.add(index.reshape(-1).astype("<u4"))
         plain["uv"] = (uv, index.reshape(-1))
-    if cage["sets"] is not None and len(np.unique(cage["sets"])) > 1:
-        plain["sets"] = np.unique(cage["sets"], return_inverse=True)[1].reshape(-1)
-        row["face_sets"] = blob.add(plain["sets"].astype("<u2"))
+    if sets is not None:
+        row["face_sets"] = blob.add(sets.astype("<u2"))
     if cage["creases"] is not None:
         ends, value = cage["creases"]
         row["creases"] = blob.add(np.sort(np.searchsorted(kept, ends), axis=1).astype("<u4"))
@@ -311,6 +460,13 @@ def convert_part(ob, entry: dict, anchor: np.ndarray, blob: Blob, bpy) -> tuple[
     exact = None
     if levels:
         exact = place(fine[to], matrix, anchor)
+        if layer:
+            quads = ladder(len(rest), sizes, corners, levels)[0]
+            four = np.full(len(quads), 4)
+            clad = np.repeat(worn, sizes * 4 ** (levels - 1)) if worn is not None else None
+            if worn is not None:
+                exact = volume(exact, four, quads.reshape(-1), clad, levels, stem in layer["trunk"], middle)
+            plain["shown"] = (exact, four, quads.reshape(-1), clad)
         row["detail"] = quantized(blob, exact, climb(rest, steps))
         row["detail_vertices"] = len(exact)
     keys = ob.data.shape_keys
@@ -335,6 +491,10 @@ def convert_part(ob, entry: dict, anchor: np.ndarray, blob: Blob, bpy) -> tuple[
                 item["detail"] = quantized(blob, shaped - exact, climb(delta, steps))
             row["keys"].append(item)
             plain["keys"].append((key, delta))
+    if layer and row.get("keys"):
+        raise SystemExit(f"{ob.name}: a body with a base layer has shape keys, which this converter does not dress")
+    for m in ob.modifiers:
+        m.show_viewport = False
     return row, plain
 
 
@@ -383,10 +543,12 @@ def glb(entry: dict, parts: list[dict]) -> bytes:
         if part["uv"]:
             uv = part["uv"][0][pair[:, 1]].astype(np.float64)
             attributes["TEXCOORD_0"] = add(np.stack([uv[:, 0], 1.0 - uv[:, 1]], axis=1).astype("<f4"), "VEC2", 5126, 34962)
-        primitive = {"attributes": attributes, "indices": add(index.reshape(-1)[tris].reshape(-1).astype("<u4"), "SCALAR", 5125, 34963), "material": 0}
-        mesh = {"name": part["name"], "primitives": [primitive]}
+        clad = np.repeat(part["worn"], part["sizes"] - 2) if part["worn"] is not None else np.zeros(len(tris), bool)
+        runs = [(m, tris[clad == bool(m)]) for m in (0, 1) if (clad == bool(m)).any()]
+        primitives = [{"attributes": attributes, "indices": add(index.reshape(-1)[t].reshape(-1).astype("<u4"), "SCALAR", 5125, 34963), "material": m} for m, t in runs]
+        mesh = {"name": part["name"], "primitives": primitives}
         if part["keys"]:
-            primitive["targets"] = [{"POSITION": add(delta[pair[:, 0]].astype("<f4"), "VEC3", 5126, 34962, True)} for _, delta in part["keys"]]
+            primitives[0]["targets"] =[{"POSITION": add(delta[pair[:, 0]].astype("<f4"), "VEC3", 5126, 34962, True)} for _, delta in part["keys"]]
             mesh["weights"] = [0.0] * len(part["keys"])
             mesh["extras"] = {"targetNames": [name for name, _ in part["keys"]]}
         meshes.append(mesh)
@@ -395,7 +557,7 @@ def glb(entry: dict, parts: list[dict]) -> bytes:
     head = {
         "asset": {"version": "2.0", "generator": "form3d-basemeshes convert.py", "copyright": "CC0 1.0, Blender Studio Human Base Meshes: " + ", ".join(entry["authors"])},
         "scene": 0, "scenes": [{"nodes": [len(nodes)]}], "nodes": nodes + [root], "meshes": meshes,
-        "materials": [{"name": "clay", "pbrMetallicRoughness": {"baseColorFactor": [0.6, 0.55, 0.5, 1.0], "metallicFactor": 0.0, "roughnessFactor": 0.7}}],
+        "materials": [{"name": n, "pbrMetallicRoughness": {"baseColorFactor": c, "metallicFactor": 0.0, "roughnessFactor": 0.7}} for n, c in (("clay", CLAY), ("base_layer", GREY))[: 2 if entry["id"] in LAYERS else 1]],
         "accessors": accessors, "bufferViews": views, "buffers": [{"byteLength": len(data)}],
     }
     text = json.dumps(head, separators=(",", ":")).encode()
@@ -407,8 +569,13 @@ def glb(entry: dict, parts: list[dict]) -> bytes:
 def obj(entry: dict, parts: list[dict]) -> bytes:
     lines = [f"# {entry['name']}, Blender Studio Human Base Meshes, CC0 1.0: {', '.join(entry['authors'])}", "# metres, Y up, facing +Z"]
     base_v = base_t = 1
+    if entry["id"] in LAYERS:
+        lines.append(f"mtllib {entry['id']}.mtl")
     for part in parts:
         lines.append(f"o {part['name']}")
+        worn = part["worn"].tolist() if part["worn"] is not None else None
+        if entry["id"] in LAYERS:
+            lines.append("usemtl base_layer" if worn and all(worn) else "usemtl clay")
         lines += ["v %.6f %.6f %.6f" % tuple(p) for p in part["positions"].tolist()]
         if part["uv"]:
             lines += ["vt %.6f %.6f" % tuple(t) for t in part["uv"][0].tolist()]
@@ -421,13 +588,58 @@ def obj(entry: dict, parts: list[dict]) -> bytes:
         for f in faces:
             if sets and sets[f] != last:
                 last = sets[f]
-                lines.append(f"g {part['name']}_set_{last}")
+                lines += [f"g {part['name']}_base_layer", "usemtl base_layer"] if worn and worn[f] else [f"g {part['name']}_set_{last}"]
             start = starts[f]
             span = range(start, start + int(part["sizes"][f]))
             lines.append("f " + " ".join(f"{base_v + at[c]}/{base_t + uv[c]}" if uv else str(base_v + at[c]) for c in span))
         base_v += len(part["positions"])
         base_t += len(part["uv"][0]) if part["uv"] else 0
     return ("\n".join(lines) + "\n").encode("utf-8")
+
+
+def mtl() -> bytes:
+    return "".join(f"newmtl {n}\nKd {c[0]} {c[1]} {c[2]}\nd 1\nillum 1\n" for n, c in (("clay", CLAY), ("base_layer", GREY))).encode()
+
+
+def drawn(parts: list[dict], size: int = 256, over: int = 3) -> bytes:
+    """A PNG of the entry from the front, a little to its left."""
+    n, turn = size * over, 0.45
+    view = np.array([[np.cos(turn), 0, -np.sin(turn)], [0, 1, 0], [np.sin(turn), 0, np.cos(turn)]])
+    light = np.array([0.35, 0.5, 0.8]) / np.linalg.norm([0.35, 0.5, 0.8])
+    shapes = [(p["shown"][0].astype(np.float64) @ view.T, p) for p in parts]
+    lo, hi = np.min([v.min(axis=0) for v, _ in shapes], axis=0), np.max([v.max(axis=0) for v, _ in shapes], axis=0)
+    scale, centre = n * 0.94 / (hi - lo)[:2].max(), (lo + hi) / 2
+    depth, image = np.full((n, n), -np.inf), np.full((n, n, 3), 0.05)
+    for v, part in shapes:
+        _, sizes, corners, worn = part["shown"]
+        tris = triangles(sizes)
+        normal = smooth(v, corners, tris)
+        colour = np.tile([0.85, 0.85, 0.85] if part["name"].startswith("eye_") and len(part["name"]) == 5 else CLAY[:3], (len(tris), 1))
+        if worn is not None:
+            colour[np.repeat(worn, sizes - 2)] = GREY[:3]
+        at = np.stack([(v[:, 0] - centre[0]) * scale + n / 2, n / 2 - (v[:, 1] - centre[1]) * scale], axis=1)
+        for t, c in zip(corners[tris], colour):
+            a, b, e = at[t]
+            area = (b[1] - e[1]) * (a[0] - e[0]) + (e[0] - b[0]) * (a[1] - e[1])
+            if area >= -1e-12:
+                continue
+            x0, y0 = np.maximum(np.floor(at[t].min(axis=0)).astype(int), 0)
+            x1, y1 = np.minimum(np.ceil(at[t].max(axis=0)).astype(int) + 1, n)
+            gx, gy = np.meshgrid(np.arange(x0, x1) + 0.5, np.arange(y0, y1) + 0.5)
+            u = ((b[1] - e[1]) * (gx - e[0]) + (e[0] - b[0]) * (gy - e[1])) / area
+            w = ((e[1] - a[1]) * (gx - e[0]) + (a[0] - e[0]) * (gy - e[1])) / area
+            mix = np.stack([u, w, 1 - u - w], axis=2)
+            z = mix @ v[t, 2]
+            hit = (mix >= -1e-9).all(axis=2) & (z > depth[y0:y1, x0:x1])
+            shade = mix[hit] @ normal[t]
+            shade /= np.maximum(np.linalg.norm(shade, axis=1), 1e-9)[:, None]
+            depth[y0:y1, x0:x1][hit] = z[hit]
+            image[y0:y1, x0:x1][hit] = c * (0.2 + 0.8 * np.clip(shade @ light, 0, 1))[:, None]
+    small = image.reshape(size, over, size, over, 3).mean(axis=(1, 3))
+    rows = np.rint(np.clip(small, 0, 1) ** (1 / 2.2) * 255).astype("u1")
+    raw = b"".join(b"\0" + r.tobytes() for r in rows)
+    chunks = ((b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0)), (b"IDAT", zlib.compress(raw, 9)), (b"IEND", b""))
+    return b"\x89PNG\r\n\x1a\n" + b"".join(struct.pack(">I", len(d)) + k + d + struct.pack(">I", zlib.crc32(k + d)) for k, d in chunks)
 
 
 def skin(data: bytes, vertices: int, blob: Blob) -> dict:
@@ -455,7 +667,7 @@ def convert_entry(entry: dict, joints: dict, weights: Path | None, bpy) -> tuple
     blob = Blob()
     rows, plain = [], []
     for ob in objects:
-        row, part = convert_part(ob, entry, anchor, blob, bpy)
+        row, part = convert_part(ob, entry, anchor, blob, bpy, joints.get(entry.get("joints")), weights is not None)
         rows.append(row)
         plain.append(part)
     names = [r["name"] for r in rows]
@@ -465,7 +677,12 @@ def convert_entry(entry: dict, joints: dict, weights: Path | None, bpy) -> tuple
     lo, hi = points.min(axis=0).tolist(), points.max(axis=0).tolist()
     head = {k: entry[k] for k in ("id", "name", "category", "style", "sex", "description", "authors")}
     if entry["category"] in ("body", "head"):
-        head["depicts"] = "adult"
+        head["depicts"] = entry.get("depicts", "adult")
+    if entry["id"] in LAYERS:
+        clad = {r["name"]: r["base_layer"]["face_set"] if r["base_layer"] is not True else None for r in rows if "base_layer" in r}
+        if len(clad) != LAYERS[entry["id"]]["parts"]:
+            raise SystemExit(f"{entry['id']}: its base layer is on {sorted(clad)}")
+        head |= {"base_layer": True, "base_layer_parts": clad, "base_layer_color": GREY}
     meta = head | {"height": hi[1] - lo[1], "min": lo, "max": hi, "parts": rows}
     if entry.get("joints"):
         meta |= {"joints": joints[entry["joints"]]}
@@ -504,6 +721,8 @@ def main() -> None:
         blend = Path(folder) / "bundle.blend"
         blend.write_bytes(bundle.read(spec["bundle"]["blend"]))
         bpy.ops.wm.open_mainfile(filepath=str(blend))
+        for m in (m for o in bpy.data.objects for m in o.modifiers):
+            m.show_viewport = False
         for entry in spec["entries"]:
             source = bpy.data.collections[entry["collection"]] if "collection" in entry else bpy.data.objects[entry["object"]]
             if source.asset_data.license != "CC0" or source.asset_data.author != ", ".join(entry["authors"]):
@@ -512,7 +731,11 @@ def main() -> None:
             files[row["file"]] = data
             files[row["glb"]] = glb(entry, plain)
             files[row["obj"]] = obj(entry, plain)
-            files[row["thumbnail"]] = bundle.read(spec["bundle"]["thumbnails"] + entry["thumbnail"])
+            if entry["id"] in LAYERS:
+                files[f"export/{entry['id']}.mtl"] = mtl()
+                files[row["thumbnail"]] = drawn(plain)
+            else:
+                files[row["thumbnail"]] = bundle.read(spec["bundle"]["thumbnails"] + entry["thumbnail"])
             index.append(row)
             print(f"  {entry['id']}: {row['parts']} parts, {row['faces']} faces, {row['detail_faces']} at level {row['levels']}, {row['height']:.4f} m, {len(data)} bytes", flush=True)
     text = {"format": FORMAT, "version": spec["version"], "default": spec["default"], "entries": index}
