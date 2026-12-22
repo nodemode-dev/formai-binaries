@@ -18,7 +18,7 @@ Ellie Pose Library v2.0.0 (`ellie-pose-library-v2.0.0.zip`), by Blender Studio, 
 Changes made by NodeAgentc, Inc.:
 
 - the 37 full-body, hand, face, eye and mouth pose assets were evaluated on the library's rig, and the resulting deform bones' rotations from rest and face landmark moves were read; the control values, keys, rig, constraints and scripts are not carried;
-- the rotations were retargeted onto the adult MHR and MPFB2 bodies and the adult realistic base meshes of form3d-basemeshes: elbows and knees set on those bodies' own hinges, a foot's extreme turn-out shared with the hip, finger, neck, spine, clavicle and wrist turns brought within human joint limits, the neck and the thumb's base taking up part of the head's and the thumb's;
+- the rotations were retargeted onto the adult MHR and MPFB2 bodies and the adult realistic and stylized base meshes of form3d-basemeshes: elbows and knees set on those bodies' own hinges, a foot's extreme turn-out shared with the hip, finger, neck, spine, clavicle and wrist turns brought within human joint limits, the neck and the thumb's base taking up part of the head's and the thumb's;
 - the face, eye and mouth poses, and the faces of the full poses, were restated as values of form3d's face controls; sixteen of them were then changed by eye (`reviewed` in `library.json`), and the two eyes of a full pose look the same way;
 - the poses were renamed, and "wissle" is spelled "Whistle".
 

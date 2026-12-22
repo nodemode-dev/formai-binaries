@@ -5,7 +5,7 @@
 
 The library is text in git: neutral.json holds the poses as convert.py read them from the upstream .blend (turns
 from rest on a skeleton with directions and no lengths, and face moves as fractions), and poses.json holds what
-bake/ made of them (rotations for the MHR and MPFB2 bodies and the realistic base meshes, face control values, the credit). Both steps are
+bake/ made of them (rotations for the MHR and MPFB2 bodies and the posable base meshes, face control values, the credit). Both steps are
 offline and neither runs here, so a workflow rebuilds the archive from the commit alone. Every file is taken from
 git at REF (HEAD by default), never from the working tree, and checked: the formats, unique ids, the same poses in
 both files, unit rotations, control values between 0 and 1, rotations for every full and hand pose on every base,
@@ -39,7 +39,7 @@ TOOLS = ("convert.py", "pack.py", "bake/Cargo.toml", "bake/src/main.rs", "bake/s
 RELEASES = "https://github.com/nodemode-dev/formai-binaries/releases/download"
 CHECKED = ("version", "asset", "sha256", "files")
 CATEGORIES = ("full", "hands", "face", "eyes", "mouth")
-BASES = ("mhr", "mpfb", "body-female-realistic", "body-male-realistic")
+BASES = ("mhr", "mpfb", "body-female-realistic", "body-male-realistic", "body-female-stylized", "body-male-stylized")
 
 
 def git(*args: str) -> bytes:

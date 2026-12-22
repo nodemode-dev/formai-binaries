@@ -1,6 +1,6 @@
 # form3d-poses
 
-A pose library for the Form apps' bodies: Blender Studio's Ellie Pose Library (CC-BY) restated for form3d's `frg-pose` and retargeted onto the MHR and MPFB2 bodies and the two realistic form3d-basemeshes bodies. 5 full-body poses, 7 hand poses, 9 faces, 7 eye poses and 9 mouth poses. It is data, not code; it does not go inside the form3d source archive or any app's installer: an app downloads it when the user wants it, checks it against the SHA-256 record it carries, and by installing it the user receives the files under their own licences (`NOTICE.md`).
+A pose library for the Form apps' bodies: Blender Studio's Ellie Pose Library (CC-BY) restated for form3d's `frg-pose` and retargeted onto the MHR and MPFB2 bodies and the realistic and stylized form3d-basemeshes bodies. 5 full-body poses, 7 hand poses, 9 faces, 7 eye poses and 9 mouth poses. It is data, not code; it does not go inside the form3d source archive or any app's installer: an app downloads it when the user wants it, checks it against the SHA-256 record it carries, and by installing it the user receives the files under their own licences (`NOTICE.md`).
 
 > Poses: Ellie Pose Library v2.0.0 by Blender Studio (https://studio.blender.org/projects/sprite-fright/ellie/), copyright Blender Foundation, CC-BY (the source names no version; licence: https://creativecommons.org/licenses/by/4.0/); retargeted onto our bodies by NodeAgentc, Inc.
 
@@ -43,7 +43,7 @@ Left out: "Ellie ponytail default", which poses only the character's hair.
 
 Both files are JSON, `format` 1; `frg-pose` refuses another.
 
-`poses.json`: `name`, `credit` (`title`, `author`, `licence`, `licence_url`, `source`, `changes`, `line`), `scopes` (the face controls eye and mouth poses own), `poses`, and `targets`. A pose has `id`, `name`, `category`, `tags`, `side`, `covers`, for a full pose `planted` (left, right) and `lift`, and where it has a face `face` (`controls` 0 to 1, `gaze` in degrees per eye), `residual` and `reviewed`. `targets` holds, per base (`mhr`, `mpfb`, `body-female-realistic`, `body-male-realistic`), per pose and per joint, the rotation from the joint's rest in its rest local frame (x, y, z, w).
+`poses.json`: `name`, `credit` (`title`, `author`, `licence`, `licence_url`, `source`, `changes`, `line`), `scopes` (the face controls eye and mouth poses own), `poses`, and `targets`. A pose has `id`, `name`, `category`, `tags`, `side`, `covers`, for a full pose `planted` (left, right) and `lift`, and where it has a face `face` (`controls` 0 to 1, `gaze` in degrees per eye), `residual` and `reviewed`. `targets` holds, per base (`mhr`, `mpfb`, `body-female-realistic`, `body-male-realistic`, `body-female-stylized`, `body-male-stylized`), per pose and per joint, the rotation from the joint's rest in its rest local frame (x, y, z, w).
 
 `neutral.json`: `credit` (the same line), `skeleton` (name, parent, slot in `frg_motion::SLOTS`, unit direction from the parent at rest; Y up, Z forward, X to the left; no lengths) and `poses` with each covered joint's rotation from rest in the world frame, a full pose's stance in leg lengths, and face landmark moves as fractions of a rest distance of the same region (`face_scales`).
 
