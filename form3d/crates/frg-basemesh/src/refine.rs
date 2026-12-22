@@ -90,6 +90,18 @@ fn edges(sizes: &[u32], corners: &[u32]) -> (Vec<[u32; 2]>, Vec<u32>) {
     (edges, of)
 }
 
+/// How many vertices a refinement has, counted without making it: none past the machine's range.
+pub(crate) fn refined_vertices(part: &Part, levels: u32) -> Option<usize> {
+    let (mut vertices, mut edges, mut faces, mut corners) = (part.positions.len(), edges(&part.sizes, &part.corners).0.len(), part.sizes.len(), part.corners.len());
+    for _ in 0..levels {
+        vertices = vertices.checked_add(edges)?.checked_add(faces)?;
+        edges = edges.checked_mul(2)?.checked_add(corners)?;
+        faces = corners;
+        corners = corners.checked_mul(4)?;
+    }
+    Some(vertices)
+}
+
 impl Refined {
     /// Refines a part `levels` times; `levels` may be anything, not only the levels the part has detail for.
     pub fn new(part: &Part, levels: u32) -> Refined {

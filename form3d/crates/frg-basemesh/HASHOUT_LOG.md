@@ -12,6 +12,7 @@ crates/frg-basemesh/
 ├── src/refine.rs   the linear refinement and its vertex numbering
 ├── src/mesh.rs     a part at a level, shape keys, triangles, documents
 ├── src/joints.rs   joints and markers from cage vertices
+├── src/follow.rs   the eyes and other separate parts after a sculpt of the skin
 ├── src/rig.rs      a body rigged, skinned and ready to pose
 ```
 
@@ -20,7 +21,8 @@ crates/frg-basemesh/
 - src/refine.rs · our own numbering; levels are prefixes
 - src/mesh.rs · levels between; shape key weights; texture seams
 - src/joints.rs · follows the sculpt; names; patents
-- src/rig.rs · one call to a posable body; weights to a level; Ground::Lowest
+- src/follow.rs · the eyes follow the skin around them
+- src/rig.rs · one call to a posable body; weights to a level; four influences and patents; Ground::Lowest
 - src/pack.rs · what is refused
 - what is not there yet
 
@@ -63,7 +65,7 @@ A vertex splits per texture coordinate for the renderers, with one shared smooth
 - kind: decision
 - logged: v0.17.0 · 2026-12-21
 
-Joints are weighted means of cage vertices of the first part, given in the pack; passing the sculpted positions moves them with the body. Any level can be passed, since the cage's vertices come first. The eyes stay with the eye parts, which the app moves itself. The table and how it was made are in form3d-basemeshes' log.
+Joints are weighted means of cage vertices of the first part, given in the pack; passing the sculpted positions moves them with the body. Any level can be passed, since the cage's vertices come first. The eye joints are the middles of the eye parts, which follow too (src/follow.rs). The table and how it was made are in form3d-basemeshes' log.
 
 ### names
 - refers-to: src/joints.rs
@@ -79,7 +81,23 @@ The joint names are the ones frg-rig builds, and the markers carry frg-rig's hum
 
 A mean of fixed vertices per joint is the plain joint regressor of open body models such as MakeHuman's joint cubes. This crate has no blend shape learned from poses and no pose correctives, and its one use of skinning is the linear blend that finds the lowest vertex, so form3d law 9 and the SMPL patents are not engaged.
 
+## src/follow.rs
+
+### the eyes follow the skin around them
+- refers-to: src/follow.rs :: carry, BaseMesh::followed; src/mesh.rs :: document_of; src/joints.rs :: Joints::place
+- kind: fix
+- logged: v0.17.0 · 2026-12-21
+
+From an independent review: after a sculpt every joint followed but the eyes, so a body made 1.2 times as tall kept its eyes in its neck. Each separate part now moves with the mean move of the cage vertices within twice its radius and grows by how much they spread, uniformly, so an eye stays a ball. An eye, its iris and its lids share a side and go as one, so they cannot come apart. `rigged`, `skeleton_document`, `joints` and `markers` do it by themselves; `followed` gives every part's positions for a sculpting app that draws the parts itself, on the heads as well. Twice the radius takes in the socket and not only the lids, so shaping a lid hardly moves the ball. Checked on the four bodies and three heads at the cage and level 2: grown 1.2 times, the head 1.15 times or lifted 20 mm, the eyes' middles are where a sculpt of the eye itself would put them within 0.7 mm; made taller only, within 0.2 mm on the realistic bodies, 0.5 on the realistic heads and 1.9 on the stylized ones, whose large eyes lie off the middle of the skin around them; the eye joint is in the middle of the eye within 0.001 mm. An unsculpted body is unchanged. A turned head carries the eyes' place, not their direction.
+
 ## src/rig.rs
+
+### four influences and patents
+- refers-to: src/refine.rs :: Row::four, spread_rows
+- kind: rationale
+- logged: v0.17.0 · 2026-12-21
+
+The plan's section 6 asks for a search on four-influence reduction, and frg-weights has one for its own method. This one is another: keep the four largest weights, take the fifth's value off each, and scale back to one, which is thresholding by the first weight left out. One web search on 21 December 2026 for claims on limiting the influences of a vertex this way returned papers (Landreneau and Schaefer 2010 on weight reduction, which fits weights to example poses and is not what this does) and no patent; no claim was read. This is an engineering record and no clearance. It belongs on counsel's list with the correctives.
 
 ### one call to a posable body
 - refers-to: src/rig.rs :: BaseMesh::rigged, skeleton_document, Rigged
@@ -109,7 +127,7 @@ Kneeling and floor stances stand on their lowest vertex, which only the mesh kno
 - kind: decision
 - logged: v0.17.0 · 2026-12-21
 
-Another magic or a newer format, an array past the end, a count that does not fit, an index past its table, a value that is not finite, levels without detail, a joint naming a missing vertex or part. Always an error, never a panic.
+Another magic or a newer format, an array past the end, a count that does not fit, an index past its table, a value that is not finite, levels without detail, a joint naming a missing vertex or part, painted weights with an empty row, a value that is not a number of zero or more or a joint past the list. The finest level's size is counted with checked arithmetic and compared with the data before anything is built: a changed `levels` used to build gigabytes first and could end the program. Always an error, never a panic.
 
 ## what is not there yet
 

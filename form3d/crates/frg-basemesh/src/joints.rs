@@ -1,6 +1,7 @@
 use glam::Vec3;
 use serde::Deserialize;
 
+use crate::follow::carry;
 use crate::pack::{BaseMesh, Part};
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -39,7 +40,7 @@ pub struct MarkerAt {
 enum Source {
     /// Weighted means of cage vertices of the first part; the weights sum to one.
     Rings(Vec<(f32, Vec<u32>)>),
-    /// The middle of a part's bounds.
+    /// The middle of a part's bounds, carried with the skin around it.
     Part(usize),
     Joint(usize),
 }
@@ -88,7 +89,8 @@ impl Joints {
                 let points = || parts[*p].positions.iter().map(|v| Vec3::from(*v));
                 let lo = points().fold(Vec3::INFINITY, Vec3::min);
                 let hi = points().fold(Vec3::NEG_INFINITY, Vec3::max);
-                (lo + hi) * 0.5
+                let middle = (lo + hi) * 0.5;
+                carry(parts, *p, &parts[0].positions, cage).map_or(middle, |c| c.point(middle))
             }
             Source::Joint(j) => self.place(&self.joints[*j].2, parts, cage),
         }
@@ -113,7 +115,7 @@ impl BaseMesh {
 
     /// The suggested skeleton, parents first. `sculpted` gives the first part's positions after editing, at the cage
     /// or any finer level (its first vertices are the cage's); without it the joints are the authored body's. The
-    /// eyes come from the eye parts as authored.
+    /// eyes come from the eye parts, carried with the skin around them (`followed`).
     pub fn joints(&self, sculpted: Option<&[[f32; 3]]>) -> Result<Vec<JointAt>, String> {
         let (joints, cage) = self.cage(sculpted)?;
         Ok(joints.joints.iter().map(|(name, parent, source)| JointAt { name: name.clone(), parent: *parent, position: joints.place(source, &self.parts, cage).to_array() }).collect())

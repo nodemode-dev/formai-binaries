@@ -80,19 +80,24 @@ impl BaseMesh {
 
     /// The body at a level (0 the cage, any higher one up to the finest), rigged and skinned, in one call: frg-rig's
     /// skeleton on the pack's joints, the pack's cage weights carried to the level, the eyes on their joints.
-    /// `sculpted` gives the first part's vertices at that level after editing; the joints follow it and the weights
-    /// stay with their vertices.
+    /// `sculpted` gives the first part's vertices at that level after editing; the joints, the eyes and their joints
+    /// follow it and the weights stay with their vertices.
     pub fn rigged(&self, level: u32, sculpted: Option<&[[f32; 3]]>) -> Result<Rigged, String> {
         let weights = self.weights.as_ref().ok_or_else(|| format!("{} carries no skin weights", self.id))?;
         self.rigged_with(level, sculpted, weights)
     }
 
-    /// `rigged` with other weights for the cage, such as ones painted in an app.
+    /// `rigged` with other weights for the cage, such as ones painted in an app. A vertex without a usable weight is
+    /// an error that names it.
     pub fn rigged_with(&self, level: u32, sculpted: Option<&[[f32; 3]]>, weights: &Weights) -> Result<Rigged, String> {
         let (mut doc, sources) = self.boned(level, sculpted)?;
         let part = &self.parts[0];
         if weights.rows.len() != part.positions.len() {
             return Err(format!("{}: weights for {} vertices on a cage of {}", self.id, weights.rows.len(), part.positions.len()));
+        }
+        let sound = |r: &[(u16, f32)]| r.iter().all(|(j, w)| (*j as usize) < weights.joints.len() && w.is_finite() && *w >= 0.0) && r.iter().map(|x| x.1).sum::<f32>() > 0.0;
+        if let Some(v) = weights.rows.iter().position(|r| !sound(r)) {
+            return Err(format!("{}: vertex {v} has no weight, one that is not a number of zero or more, or a joint past the list", self.id));
         }
         let to: Vec<u16> = weights.joints.iter().map(|n| joint_index(&doc, n).map(|j| j as u16).ok_or_else(|| format!("{}: weights on an unknown joint {n}", self.id))).collect::<Result<_, _>>()?;
         let cage: Vec<Row> = weights.rows.iter().map(|r| Row::new(r.iter().filter_map(|(j, w)| Some((*to.get(*j as usize)?, *w))))).collect();

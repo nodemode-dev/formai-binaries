@@ -4,7 +4,7 @@ use frg_core::{Document, Mesh, Morph, Node, Units};
 use glam::Vec3;
 
 use crate::pack::{BaseMesh, Detail, Part};
-use crate::refine::Refined;
+use crate::refine::{refined_vertices, Refined};
 
 /// A polygon mesh with its corners' texture coordinates and its faces' sets, as a sculpting app edits it.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -85,7 +85,7 @@ impl Part {
         if self.levels == 0 {
             self.positions.len()
         } else {
-            Refined::new(self, self.levels).vertices
+            refined_vertices(self, self.levels).unwrap_or(usize::MAX)
         }
     }
 
@@ -179,13 +179,14 @@ impl BaseMesh {
         Ok(self.document_of(level, None)?.0)
     }
 
-    /// `document` with the first part's vertices at that level replaced, and the vertex behind each of the first
-    /// mesh's.
+    /// `document` with the first part's vertices at that level replaced and the other parts carried along
+    /// (`followed`), and the vertex behind each of the first mesh's.
     pub(crate) fn document_of(&self, level: u32, sculpted: Option<&[[f32; 3]]>) -> Result<(Document, Vec<u32>), String> {
         let mut doc = Document { name: self.name.clone(), units: Units::named("m", "declared").unwrap_or_default(), ..Default::default() };
         let mut first = Vec::new();
+        let moved = sculpted.map(|s| self.followed(level, s)).transpose()?;
         for (i, part) in self.parts.iter().enumerate() {
-            let (mesh, source) = part.mesh_from(level, sculpted.filter(|_| i == 0))?;
+            let (mesh, source) = part.mesh_from(level, moved.as_ref().map(|m| m[i].as_slice()))?;
             if i == 0 {
                 first = source;
             }

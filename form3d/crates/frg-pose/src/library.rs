@@ -292,7 +292,8 @@ impl PoseLibrary {
     /// right exchanged. The result stands on the floor (its stance is `LIBRARY_STANCE`, which `stances` must hold)
     /// whatever `base` stood or sat on: feet the pose plants are solved onto the floor with this skeleton's own leg
     /// lengths, a leap keeps its height. For a slider, keep `base` as it was when the drag began and call this for
-    /// each value. The pose's face comes separately, from `face`.
+    /// each value. The pose's face comes separately, from `face`. Over a kneeling or seated `base` the first step from
+    /// 0 changes what the body rests on, so it jumps by up to 5 cm there.
     #[allow(clippy::too_many_arguments)]
     pub fn full(&self, skel: &Skeleton, stances: &Library, limits: &Limits, base: &PoseState, id: &str, amount: f32, mirrored: bool) -> Result<PoseState, String> {
         let pose = self.get(id).filter(|p| p.category == Category::Full).ok_or_else(|| format!("no full pose {id}"))?;
