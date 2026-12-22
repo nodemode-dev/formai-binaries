@@ -225,6 +225,8 @@ name = "frg-basemesh"
 version = "0.17.0"
 dependencies = [
  "frg-core",
+ "frg-pose",
+ "frg-rig",
  "glam",
  "serde",
  "serde_json",

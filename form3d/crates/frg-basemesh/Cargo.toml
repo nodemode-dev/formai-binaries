@@ -9,6 +9,8 @@ publish.workspace = true
 
 [dependencies]
 frg-core.workspace = true
+frg-pose.workspace = true
+frg-rig.workspace = true
 glam.workspace = true
 serde.workspace = true
 serde_json.workspace = true

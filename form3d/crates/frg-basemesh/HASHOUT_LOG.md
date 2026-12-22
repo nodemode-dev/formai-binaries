@@ -12,6 +12,7 @@ crates/frg-basemesh/
 ├── src/refine.rs   the linear refinement and its vertex numbering
 ├── src/mesh.rs     a part at a level, shape keys, triangles, documents
 ├── src/joints.rs   joints and markers from cage vertices
+├── src/rig.rs      a body rigged, skinned and ready to pose
 ```
 
 ## Table of contents
@@ -19,6 +20,7 @@ crates/frg-basemesh/
 - src/refine.rs · our own numbering; levels are prefixes
 - src/mesh.rs · levels between; shape key weights; texture seams
 - src/joints.rs · follows the sculpt; names; patents
+- src/rig.rs · one call to a posable body; weights to a level; Ground::Lowest
 - src/pack.rs · what is refused
 - what is not there yet
 
@@ -75,7 +77,30 @@ The joint names are the ones frg-rig builds, and the markers carry frg-rig's hum
 - kind: decision
 - logged: v0.17.0 · 2026-12-21
 
-A mean of fixed vertices per joint is the plain joint regressor of open body models such as MakeHuman's joint cubes. This crate has no skinning, no blend shape learned from poses and no pose correctives, so form3d law 9 and the SMPL patents are not engaged.
+A mean of fixed vertices per joint is the plain joint regressor of open body models such as MakeHuman's joint cubes. This crate has no blend shape learned from poses and no pose correctives, and its one use of skinning is the linear blend that finds the lowest vertex, so form3d law 9 and the SMPL patents are not engaged.
+
+## src/rig.rs
+
+### one call to a posable body
+- refers-to: src/rig.rs :: BaseMesh::rigged, skeleton_document, Rigged
+- kind: decision
+- logged: v0.17.0 · 2026-12-21
+
+`rigged(level, sculpted)` builds frg-rig's humanoid from the pack's markers (never its `guess`), sets every joint on the pack's position, rolls the joints anew, carries the pack's cage weights to the level and returns the document with a frg-pose skeleton measured on the same mesh (`Skeleton::measure`). The skeleton's base is the entry id, which picks the name map, joint limits and pose library rows. Measured here: 4 ms on the cage, 0.1 s at level 1, 0.2 s at level 2, 0.6 s at the finest. An app with its own weights uses `rigged_with`; FormRig, which binds itself, `skeleton_document`.
+
+### weights to a level
+- refers-to: src/refine.rs :: Row, spread_rows
+- kind: decision
+- logged: v0.17.0 · 2026-12-21
+
+Weights average over edges and faces as positions do, up to eight joints a vertex, then four are kept because engines and frg-core's sets hold four. Dropping the fifth outright would step where its rank changes, so its weight is taken off the four first: the fourth is at zero where it leaves.
+
+### Ground::Lowest
+- refers-to: src/rig.rs :: Rigged::locals
+- kind: decision
+- logged: v0.17.0 · 2026-12-21
+
+Kneeling and floor stances stand on their lowest vertex, which only the mesh knows (`frg_pose::evaluate` does it for a frg-body model): the first render had the kneeling body 0.39 m in the air. `locals` finds it by linear blend skinning.
 
 ## src/pack.rs
 
@@ -92,4 +117,4 @@ Another magic or a newer format, an array past the end, a count that does not fi
 - kind: todo
 - logged: v0.17.0 · 2026-12-21
 
-Skin weights for the bodies (frg-weights computes them from the built rig), a face rig or expressions (the bodies have no shape keys; frg-facesolve needs a base with expressions), sliders, and separate teeth inside the heads (the jaw entries are not placed in them).
+Forearm twist joints, a face rig or expressions (the bodies have no shape keys; frg-facesolve needs a base with expressions), sliders, and separate teeth inside the heads (the jaw entries are not placed in them).

@@ -152,15 +152,23 @@ impl Part {
 
     /// The part at a level as triangles, with its shape keys as morph targets.
     pub fn mesh(&self, level: u32) -> Result<Mesh, String> {
+        Ok(self.mesh_from(level, None)?.0)
+    }
+
+    fn mesh_from(&self, level: u32, sculpted: Option<&[[f32; 3]]>) -> Result<(Mesh, Vec<u32>), String> {
         let base = self.at_level(level, &[])?;
-        let (mut mesh, source) = base.to_mesh(&self.name);
+        let (mut mesh, source) = match sculpted {
+            Some(p) if p.len() != base.positions.len() => return Err(format!("part {}: {} sculpted vertices where level {} has {}", self.name, p.len(), level.min(self.levels), base.positions.len())),
+            Some(p) => PolyMesh { positions: p.to_vec(), ..base.clone() }.to_mesh(&self.name),
+            None => base.to_mesh(&self.name),
+        };
         for key in &self.keys {
             let shaped = self.at_level(level, &[(&key.name, 1.0)])?;
             let delta = |v: &u32| (Vec3::from(shaped.positions[*v as usize]) - Vec3::from(base.positions[*v as usize])).to_array();
             mesh.morphs.push(Morph { name: key.name.clone(), positions: source.iter().map(delta).collect(), normals: Vec::new() });
             mesh.morph_weights.push(0.0);
         }
-        Ok(mesh)
+        Ok((mesh, source))
     }
 }
 
@@ -168,11 +176,22 @@ impl BaseMesh {
     /// Every part at a level (each at its own finest when the level is higher) as one frg-core document: a node per
     /// part, no skeleton, metres.
     pub fn document(&self, level: u32) -> Result<Document, String> {
+        Ok(self.document_of(level, None)?.0)
+    }
+
+    /// `document` with the first part's vertices at that level replaced, and the vertex behind each of the first
+    /// mesh's.
+    pub(crate) fn document_of(&self, level: u32, sculpted: Option<&[[f32; 3]]>) -> Result<(Document, Vec<u32>), String> {
         let mut doc = Document { name: self.name.clone(), units: Units::named("m", "declared").unwrap_or_default(), ..Default::default() };
+        let mut first = Vec::new();
         for (i, part) in self.parts.iter().enumerate() {
-            doc.meshes.push(part.mesh(level)?);
+            let (mesh, source) = part.mesh_from(level, sculpted.filter(|_| i == 0))?;
+            if i == 0 {
+                first = source;
+            }
+            doc.meshes.push(mesh);
             doc.nodes.push(Node { name: part.name.clone(), meshes: vec![i], ..Default::default() });
         }
-        Ok(doc)
+        Ok((doc, first))
     }
 }

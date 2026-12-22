@@ -2,6 +2,7 @@ use serde::Deserialize;
 
 use crate::index::{Category, Sex, Style};
 use crate::joints::{JointRow, Joints, MarkerRow};
+use crate::rig::Weights;
 
 pub const MAGIC: &[u8; 8] = b"F3BASE\0\0";
 pub const FORMAT: u32 = 1;
@@ -71,6 +72,8 @@ pub struct BaseMesh {
     pub height: f32,
     pub parts: Vec<Part>,
     pub(crate) joints: Option<Joints>,
+    /// Skin weights of the first part's cage, on the bodies that carry joints.
+    pub weights: Option<Weights>,
 }
 
 #[derive(Deserialize)]
@@ -128,6 +131,15 @@ struct Meta {
     height: f32,
     parts: Vec<PartRow>,
     joints: Option<JointsRow>,
+    weights: Option<WeightsRow>,
+}
+
+#[derive(Deserialize)]
+struct WeightsRow {
+    joints: Vec<String>,
+    counts: Span,
+    influences: Span,
+    values: Span,
 }
 
 struct Data<'a>(&'a [u8]);
@@ -235,6 +247,28 @@ fn part(row: PartRow, data: &Data) -> Result<Part, String> {
     Ok(out)
 }
 
+fn weights(row: WeightsRow, data: &Data, vertices: usize) -> Result<Weights, String> {
+    let counts = data.bytes(&row.counts, 1, Some(vertices), "skin weights: counts")?;
+    let total: usize = counts.iter().map(|c| *c as usize).sum();
+    let joints = data.bytes(&row.influences, 1, Some(total), "skin weights: joints")?;
+    let values = data.bytes(&row.values, 2, Some(total), "skin weights: values")?.as_chunks::<2>().0;
+    if counts.contains(&0) || joints.iter().any(|j| *j as usize >= row.joints.len()) {
+        return Err("skin weights: a vertex without a joint, or a joint past the list".into());
+    }
+    let mut rows = Vec::with_capacity(vertices);
+    let mut at = 0;
+    for c in counts {
+        let end = at + *c as usize;
+        let sum: u32 = values[at..end].iter().map(|v| u16::from_le_bytes(*v) as u32).sum();
+        if sum == 0 {
+            return Err("skin weights: a vertex whose weights are all zero".into());
+        }
+        rows.push((at..end).map(|k| (joints[k] as u16, u16::from_le_bytes(values[k]) as f32 / sum as f32)).collect());
+        at = end;
+    }
+    Ok(Weights { joints: row.joints, rows })
+}
+
 impl BaseMesh {
     /// Reads one `meshes/<id>.f3base` file of the pack.
     pub fn from_bytes(bytes: &[u8]) -> Result<BaseMesh, String> {
@@ -255,7 +289,8 @@ impl BaseMesh {
             return Err(format!("{}: no parts", meta.id));
         }
         let joints = meta.joints.map(|j| Joints::new(j.joints, j.markers, &parts)).transpose()?;
-        Ok(BaseMesh { id: meta.id, name: meta.name, category: meta.category, style: meta.style, sex: meta.sex, description: meta.description, authors: meta.authors, height: meta.height, parts, joints })
+        let weights = meta.weights.map(|w| weights(w, &data, parts[0].positions.len())).transpose()?;
+        Ok(BaseMesh { id: meta.id, name: meta.name, category: meta.category, style: meta.style, sex: meta.sex, description: meta.description, authors: meta.authors, height: meta.height, parts, joints, weights })
     }
 
     pub fn part(&self, name: &str) -> Option<&Part> {

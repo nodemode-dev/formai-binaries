@@ -20,6 +20,51 @@ pub(crate) struct Step {
     corners: Vec<u32>,
 }
 
+const HELD: usize = 8;
+
+/// A vertex's skin influences, at most eight, the largest first, summing to one.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub(crate) struct Row {
+    joints: [u16; HELD],
+    weights: [f32; HELD],
+}
+
+impl Row {
+    pub(crate) fn new(list: impl Iterator<Item = (u16, f32)>) -> Row {
+        let mut all: Vec<(u16, f32)> = Vec::with_capacity(2 * HELD);
+        for (j, w) in list.filter(|(_, w)| *w > 0.0) {
+            match all.iter_mut().find(|x| x.0 == j) {
+                Some(x) => x.1 += w,
+                None => all.push((j, w)),
+            }
+        }
+        all.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+        all.truncate(HELD);
+        let total: f32 = all.iter().map(|x| x.1).sum();
+        let mut row = Row::default();
+        for (k, (j, w)) in all.into_iter().enumerate() {
+            row.joints[k] = j;
+            row.weights[k] = w / total;
+        }
+        row
+    }
+
+    fn list(&self) -> impl Iterator<Item = (u16, f32)> + '_ {
+        self.joints.iter().copied().zip(self.weights)
+    }
+
+    /// The four largest, as one skin set holds them. The fifth's weight is taken off each first, so a joint that
+    /// drops out of the four from one vertex to the next fades out and leaves no step.
+    pub(crate) fn four(&self) -> ([u16; 4], [f32; 4]) {
+        let kept: [f32; 4] = std::array::from_fn(|k| (self.weights[k] - self.weights[4]).max(0.0));
+        let total: f32 = kept.iter().sum();
+        if total <= 1e-6 {
+            return ([self.joints[0], 0, 0, 0], [1.0, 0.0, 0.0, 0.0]);
+        }
+        (std::array::from_fn(|k| if kept[k] > 0.0 { self.joints[k] } else { 0 }), kept.map(|w| w / total))
+    }
+}
+
 fn edges(sizes: &[u32], corners: &[u32]) -> (Vec<[u32; 2]>, Vec<u32>) {
     let mut keys = Vec::with_capacity(corners.len());
     let mut at = 0;
@@ -102,6 +147,27 @@ impl Refined {
                     }
                 }
                 out.push(sum.map(|s| s / f64::from(*n)));
+                at += face.len();
+            }
+        }
+        out
+    }
+
+    /// `spread` for skin influences.
+    pub(crate) fn spread_rows(&self, cage: &[Row]) -> Vec<Row> {
+        let mut out: Vec<Row> = Vec::with_capacity(self.vertices);
+        out.extend_from_slice(cage);
+        for step in &self.steps {
+            for [a, b] in &step.edges {
+                let (a, b) = (out[*a as usize], out[*b as usize]);
+                out.push(if a == b { a } else { Row::new(a.list().chain(b.list())) });
+            }
+            let mut at = 0;
+            for n in &step.sizes {
+                let face = &step.corners[at..at + *n as usize];
+                let first = out[face[0] as usize];
+                let same = face.iter().all(|c| out[*c as usize] == first);
+                out.push(if same { first } else { Row::new(face.iter().flat_map(|c| out[*c as usize].list())) });
                 at += face.len();
             }
         }
