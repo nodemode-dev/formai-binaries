@@ -292,16 +292,18 @@ def test_templates_hold_only_placeholders_the_stage_tool_fills(repo_root):
     folder = repo_root / "formcad" / "templates"
     names = sorted(p.name for p in folder.iterdir())
     assert names == [
-        "README-bim.md", "README-dwg.md", "README-mesher.md", "README-occt.md",
+        "README-bim-web.md", "README-bim.md", "README-dwg.md", "README-mesher.md", "README-occt.md",
         "THIRD-PARTY-NOTICES-bim.txt", "THIRD-PARTY-NOTICES-dwg.txt", "THIRD-PARTY-NOTICES-kernel.txt", "THIRD-PARTY-NOTICES-mesher.txt",
+        "libraries-bim.json", "web-bim.json",
     ]
-    for name in names:
+    for name in (n for n in names if not n.endswith(".json")):
         text = (folder / name).read_text(encoding="utf-8")
         fields = {f for _, f, _, _ in string.Formatter().parse(text) if f is not None}
         assert fields, name
-        assert fields <= {"release", "triple"}, (name, fields)
+        more = {"README-bim-web.md": {"version", "source"}, "THIRD-PARTY-NOTICES-bim.txt": {"libraries"}}
+        assert fields <= {"release", "triple"} | more.get(name, set()), (name, fields)
         assert "release" in fields, name
-        text.format(release="9.9.9", triple="x86_64-unknown-linux-gnu")
+        text.format(release="9.9.9", triple="x86_64-unknown-linux-gnu", version="0.9.1", source="its repository", libraries="a table")
 
 
 def test_templates_name_the_release_page_of_their_program(repo_root):
@@ -318,7 +320,7 @@ def test_templates_name_the_release_page_of_their_program(repo_root):
         assert f"releases/tag/{tag}-{{release}}" in text
         assert f"{tag}-source-{{release}}.tar.gz" in text
         assert licence in text
-        assert ("LGPL-2.1.txt" in text) == (tag in ("occt", "mesher"))
+        assert ("LGPL-2.1.txt" in text) == (tag in ("occt", "mesher", "bim"))
 
 
 def test_offer_and_third_party_notices_agree_with_the_records(repo_root, records):

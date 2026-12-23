@@ -14,6 +14,8 @@ The GPL programs are never linked by FormCAD: the app starts them as separate pr
 
 Triples: `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-unknown-linux-gnu`, `x86_64-pc-windows-msvc`. FormCAD's workers are desktop only (see [Android](#android)). A published tag is never replaced; a rebuild gets a new number such as `8.0.1-2`.
 
+A `bim-<release>` also has `bim-web-<release>.tar.gz`, the part FormCAD's browser build uses: the worker's Python files and IfcOpenShell's own wheels for Pyodide, unchanged, with their licences and addresses (LGPL-3.0-or-later; no GPL part is in it).
+
 The tags `occt-<release>`, `mesher-<release>`, `bim-<release>`, `dwg-<release>` and `energyplus-<release>` are formCAD's. The ffmpeg builds of formcut use `ffmpeg-<release>`, so the prefixes never collide and a release of one app never touches another's.
 
 ## Layout
@@ -23,8 +25,8 @@ The paths below are relative to `formcad/`.
 | Path | What it is |
 | --- | --- |
 | `records/` | `occt-licence.json`, `mesher-licence.json`, `bim-licence.json`, `dwg-licence.json` (schema 2, empty until a release is recorded) and `SCHEMA.md` |
-| `licences/` | `LGPL-2.1.txt`, `OCCT-EXCEPTION.txt`, `NETGEN-LICENSE.txt`, `GPL-3.0.txt`, `LGPL-3.0.txt`, copied unedited from the upstream files |
-| `templates/` | the per-archive `THIRD-PARTY-NOTICES` and `README` texts |
+| `licences/` | `LGPL-2.1.txt`, `OCCT-EXCEPTION.txt`, `NETGEN-LICENSE.txt`, `GPL-3.0.txt`, `LGPL-3.0.txt`, copied unedited from the upstream files, and `BIM-LIBRARIES-LICENCES.txt`, the permissive licences of the libraries in the BIM archives, joined |
+| `templates/` | the per-archive `THIRD-PARTY-NOTICES` and `README` texts; `libraries-bim.json`, every compiled file of the BIM archives with licence and source; `web-bim.json`, the pinned wheels of the browser part |
 | `energyplus/` | the EnergyPlus set: its record `energyplus-licence.json` (filled in) and its `THIRD-PARTY-NOTICES` and `README` templates |
 | `licences/EnergyPlus-LICENSE.txt` | the EnergyPlus licence, copied unedited from `LICENSE.txt` of the EnergyPlus repository at tag `v26.2.0` |
 | `LGPL-OFFER.txt`, `GPL-OFFER.txt`, `SOURCES.md` | the written offers of source, and where each source lives |
@@ -100,7 +102,6 @@ Every set here is desktop only; FormCAD treats these features as desktop only on
 | `formcad-mesher` | not built | the same: a frozen Python program over Netgen's and OpenCascade's Python bindings, with no Android build of either |
 | `formcad-bim` | not built | a frozen Python program over IfcOpenShell's binding, with no Android build; it would also have to stay a separate GPL program |
 | `energyplus` | not built | unmodified files of the official release archives, and EnergyPlus publishes none for Android |
-
 
 ## Licence
 
