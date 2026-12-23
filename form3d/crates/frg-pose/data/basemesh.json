@@ -1,0 +1,36 @@
+{"source": "form3d's own joint ranges for the form3d-basemeshes bodies under frg-rig's humanoid joint names, in degrees relative to the rest pose, read as mpfb.json is: twist about the bone (x) and the two swings (y about the side axis or, for elbows and knees, the hinge; z about the front axis) of each joint's anatomical frame; left and centre joints only, the right side is the mirror. The realistic bodies' arms rest 21 to 27 degrees from hanging and the elbows bend 15 to 18, so the shoulder and elbow rows are set for that rest; the stylized bodies' arms rest 38 degrees out, so they have their own shoulder row",
+ "only": {
+  "body-female-stylized": {"leftUpperArm": {"x": [-90, 90], "y": [-170, 60], "z": [-50, 140]}},
+  "body-male-stylized": {"leftUpperArm": {"x": [-90, 90], "y": [-170, 60], "z": [-50, 140]}}
+ },
+ "limits": {
+  "spine": {"x": [-15, 15], "y": [-25, 12], "z": [-15, 15]},
+  "chest": {"x": [-15, 15], "y": [-25, 12], "z": [-15, 15]},
+  "upperChest": {"x": [-15, 15], "y": [-25, 12], "z": [-15, 15]},
+  "neck": {"x": [-50, 50], "y": [-40, 35], "z": [-35, 35]},
+  "head": {"x": [-40, 40], "y": [-30, 25], "z": [-25, 25]},
+  "leftShoulder": {"x": [-15, 15], "y": [-25, 20], "z": [-10, 35]},
+  "leftUpperArm": {"x": [-90, 90], "y": [-170, 60], "z": [-35, 155]},
+  "leftLowerArm": {"x": [-90, 90], "y": [-20, 135], "z": [-10, 10]},
+  "leftHand": {"x": [-30, 30], "y": [-80, 80], "z": [-80, 80]},
+  "leftUpperLeg": {"x": [-45, 45], "y": [-125, 30], "z": [-30, 70]},
+  "leftLowerLeg": {"x": [-30, 30], "y": [-12, 150], "z": [-5, 5]},
+  "leftFoot": {"x": [-25, 25], "y": [-30, 50], "z": [-25, 25]},
+  "leftToes": {"x": [-5, 5], "y": [-60, 40], "z": [-10, 10]},
+  "leftThumbMetacarpal": {"x": [-60, 60], "y": [-60, 60], "z": [-60, 60]},
+  "leftThumbProximal": {"x": [-20, 20], "y": [-90, 90], "z": [-90, 90]},
+  "leftThumbDistal": {"x": [-20, 20], "y": [-90, 90], "z": [-90, 90]},
+  "leftIndexProximal": {"x": [-20, 20], "y": [-100, 100], "z": [-100, 100]},
+  "leftIndexIntermediate": {"x": [-10, 10], "y": [-110, 110], "z": [-110, 110]},
+  "leftIndexDistal": {"x": [-10, 10], "y": [-100, 100], "z": [-100, 100]},
+  "leftMiddleProximal": {"x": [-20, 20], "y": [-100, 100], "z": [-100, 100]},
+  "leftMiddleIntermediate": {"x": [-10, 10], "y": [-110, 110], "z": [-110, 110]},
+  "leftMiddleDistal": {"x": [-10, 10], "y": [-100, 100], "z": [-100, 100]},
+  "leftRingProximal": {"x": [-20, 20], "y": [-100, 100], "z": [-100, 100]},
+  "leftRingIntermediate": {"x": [-10, 10], "y": [-110, 110], "z": [-110, 110]},
+  "leftRingDistal": {"x": [-10, 10], "y": [-100, 100], "z": [-100, 100]},
+  "leftLittleProximal": {"x": [-20, 20], "y": [-100, 100], "z": [-100, 100]},
+  "leftLittleIntermediate": {"x": [-10, 10], "y": [-110, 110], "z": [-110, 110]},
+  "leftLittleDistal": {"x": [-10, 10], "y": [-100, 100], "z": [-100, 100]}
+ }
+}

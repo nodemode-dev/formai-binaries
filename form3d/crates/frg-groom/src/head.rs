@@ -1,6 +1,6 @@
 use frg_body::{BodyModel, Evaluated};
 use frg_facesolve::Face;
-use glam::{Quat, Vec3};
+use glam::{Quat, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 
 use crate::field::{Capsule, Field};
@@ -8,10 +8,12 @@ use crate::scalp::{rigid_fit, vertex_normals, Scalp};
 
 const FIELD_CELL: f32 = 0.004;
 const FIELD_MARGIN: f32 = 0.05;
-const HAIRLINE_SOFT: f32 = 0.005;
+const HAIRLINE_SOFT: f32 = 0.013;
+const EAR_MID: [f32; 2] = [-0.014, 0.009];
+const EAR_HALF: [f32; 2] = [0.033, 0.016];
 const BODY_CELL: f32 = 0.008;
 const BODY_REACH: f32 = 0.06;
-const BODY_BOX: [[f32; 3]; 2] = [[-0.34, -0.62, -0.24], [0.34, 0.08, 0.26]];
+const BODY_BOX: [[f32; 3]; 2] = [[-0.42, -0.96, -0.36], [0.42, 0.08, 0.32]];
 
 /// Face and head points in the head frame (metres): `[left, right]` pairs, left being the body's +x side.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -57,9 +59,12 @@ impl Anchors {
 }
 
 /// A head ready for grooming, in its head frame (metres, origin at the head joint of the body it came from, the
-/// body's axes: +y up, +z front, +x the body's left): the head skin, the scalp with its hairline density, two
-/// distance fields of the whole closed body (a fine one round the head, a coarser one over the neck, shoulders,
-/// chest and back), body capsules (neck, chest, shoulders, upper arms) and the face anchors.
+/// body's axes: +y up, +z front, +x the body's left): the head skin, the scalp with its hairline density, distance
+/// fields of the closed body (`field` the head itself, the skin that moves with the head joint, over a fine grid
+/// round it; `body` the rest of the body, neck, shoulders, chest and back, over a coarser grid, with the head taken
+/// out; `whole` everything round the head on the fine grid, which growing and fitting use), body capsules (neck,
+/// chest, shoulders, upper arms) and the face anchors. Hair dynamics carries `field` with the head and keeps `body`
+/// in the world, so neither holds a copy of the other that stays behind when the head turns.
 #[derive(Debug, Clone)]
 pub struct Head {
     pub origin: Vec3,
@@ -71,6 +76,18 @@ pub struct Head {
     pub body: Field,
     pub capsules: Vec<Capsule>,
     pub anchors: Anchors,
+    pub whole: Field,
+}
+
+/// `own`, a field of part of a closed body, outside wherever `whole` (the same grid over the whole body) is nearer
+/// to the rest of the body than to that part, so the rest reads as empty space.
+fn only(mut own: Field, whole: &Field) -> Field {
+    for (v, w) in own.values.iter_mut().zip(&whole.values) {
+        if w.abs() + 1e-6 < v.abs() {
+            *v = v.abs();
+        }
+    }
+    own
 }
 
 fn lerp_table(table: &[(f32, f32)], x: f32) -> f32 {
@@ -99,35 +116,49 @@ pub fn chart_centre(a: &Anchors) -> Vec3 {
 }
 
 /// Hair growth density (0 to 1) at a head-frame point: a hairline by azimuth round the chart centre (our table,
-/// in head-relative heights), soft over 5 mm, with the ears left bare.
+/// in head-relative heights; its side knots are placed by distance from the ear, so the sideburn stands just in
+/// front of the ear and the hair closes round it to the nape), thinning out over 13 mm so the edge is a falloff of
+/// fine hairs, not a line, with the ears left bare.
 pub fn hairline_density(a: &Anchors, centre: Vec3, p: Vec3) -> f32 {
     let brow = 0.5 * (a.brow[0][1] + a.brow[1][1]);
     let ear = 0.5 * (a.ear[0][1] + a.ear[1][1]);
+    let (ear_x, ear_z) = (0.5 * (a.ear[0][0] - a.ear[1][0]).abs(), 0.5 * (a.ear[0][2] + a.ear[1][2]));
     let front = brow + 0.95 * a.lower_face();
     let nape = a.mouth[1] - 0.15 * a.lower_face();
+    let beside = |dz: f32| (0.8 * ear_x).atan2(ear_z + dz - centre.z).to_degrees();
     let table = [
         (0.0, front),
         (28.0, front + 0.004),
         (46.0, front - 0.006),
-        (60.0, ear + 0.022),
-        (70.0, ear - 0.006),
-        (78.0, ear + 0.03),
-        (96.0, ear + 0.036),
-        (112.0, ear + 0.012),
-        (130.0, nape + 0.012),
+        (beside(0.06), ear + 0.04),
+        (beside(0.05), ear + 0.012),
+        (beside(0.044), ear - 0.006),
+        (beside(0.022), ear - 0.008),
+        (beside(-0.007), ear - 0.015),
+        (beside(-0.016), ear - 0.035),
+        (beside(-0.036), nape + 0.008),
         (180.0, nape),
     ];
     let az = p.x.atan2(p.z - centre.z).to_degrees().abs();
     let line = lerp_table(&table, az);
-    let mut d = smoothstep(line, line + HAIRLINE_SOFT, p.y);
-    for e in &a.ear {
-        let e = Vec3::from(*e);
-        let near = Vec3::new(p.x - e.x, (p.y - e.y) * 0.8, p.z - e.z).length();
-        if p.x.abs() > 0.75 * e.x.abs() && p.y < e.y + 0.03 && near < 0.035 {
-            d *= smoothstep(0.025, 0.035, near);
-        }
+    let mut d = smoothstep(line - 0.4 * HAIRLINE_SOFT, line + 0.6 * HAIRLINE_SOFT, p.y);
+    let off = off_ear(a, p);
+    d *= smoothstep(0.0, 0.3, off);
+    if off < 1.0 {
+        d *= 1.0 - smoothstep(0.89, 0.94, p.x.abs() / ear_x);
     }
     d
+}
+
+/// How far outside the nearer ear's outline `p` is seen from the side, in half-axes of the outline (negative over
+/// the ear, large away from the side of the head).
+fn off_ear(a: &Anchors, p: Vec3) -> f32 {
+    a.ear.iter().map(|e| Vec3::from(*e)).filter(|e| p.x * e.x > 0.0 && p.x.abs() > 0.6 * e.x.abs()).map(|e| Vec2::new((p.y - e.y - EAR_MID[0]) / EAR_HALF[0], (p.z - e.z - EAR_MID[1]) / EAR_HALF[1]).length() - 1.0).fold(10.0, f32::min)
+}
+
+/// Whether hair at `p` lies over an ear, where clipped hair is cut.
+pub(crate) fn over_ear(a: &Anchors, p: Vec3) -> bool {
+    off_ear(a, p) < 0.06
 }
 
 /// The skin the scalp may grow on: vertices at least half weighted to the neck joint or below it, in the connected
@@ -253,9 +284,18 @@ impl Head {
         };
         let skin_lo = skin.iter().fold(Vec3::splat(f32::INFINITY), |m, p| m.min(*p)) - Vec3::splat(FIELD_MARGIN);
         let skin_hi = skin.iter().fold(Vec3::splat(f32::NEG_INFINITY), |m, p| m.max(*p)) + Vec3::splat(FIELD_MARGIN);
-        let field = Field::in_box(&all, &near(skin_lo, skin_hi), FIELD_CELL, skin_lo, skin_hi)?;
+        let closed = model.triangles();
+        let moves: Vec<bool> = (0..model.vertex_count()).map(|v| model.influences_of(v).iter().filter(|(j, _)| model.descends_from(*j, head_joint)).map(|(_, w)| *w).sum::<f32>() >= 0.5).collect();
+        let of_head = |t: &[u32; 3]| t.iter().all(|v| moves[*v as usize]);
+        let near_head = near(skin_lo, skin_hi);
+        let head_tris: Vec<[u32; 3]> = near_head.iter().copied().filter(|t| of_head(t)).collect();
+        let whole = Field::in_box_closed(&all, &near_head, closed, FIELD_CELL, skin_lo, skin_hi)?;
+        let field = if head_tris.is_empty() { whole.clone() } else { only(Field::in_box_closed(&all, &head_tris, closed, FIELD_CELL, skin_lo, skin_hi)?, &whole) };
         let (lo, hi) = (Vec3::from(BODY_BOX[0]), Vec3::from(BODY_BOX[1]));
-        let body_field = Field::in_box(&all, &near(lo, hi), BODY_CELL, lo, hi)?;
+        let near_body = near(lo, hi);
+        let rest_tris: Vec<[u32; 3]> = near_body.iter().copied().filter(|t| !of_head(t)).collect();
+        let body_whole = Field::in_box_closed(&all, &near_body, closed, BODY_CELL, lo, hi)?;
+        let body_field = if rest_tris.is_empty() { body_whole } else { only(Field::in_box_closed(&all, &rest_tris, closed, BODY_CELL, lo, hi)?, &body_whole) };
         let role = |name: &str| model.role(name).and_then(|r| r.first().copied());
         let strongest: Vec<usize> = (0..model.vertex_count()).map(|v| model.influences_of(v).first().map_or(usize::MAX, |i| i.0)).collect();
         let radius = |a: Vec3, b: Vec3, joints: &[usize], fallback: f32| -> f32 {
@@ -287,7 +327,7 @@ impl Head {
                 add(pu, pl, 0.95 * radius(pu, pl, &[u], 0.045));
             }
         }
-        Ok(Head { origin, skin, skin_triangles, vertices, scalp, field, body: body_field, capsules, anchors })
+        Ok(Head { origin, skin, skin_triangles, vertices, scalp, field, body: body_field, capsules, anchors, whole })
     }
 
     /// Where this head went in another evaluation of the same body model (a pose or a shape): the rotation and

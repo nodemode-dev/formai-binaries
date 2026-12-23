@@ -12,6 +12,7 @@ const RIDGE: f64 = 0.02;
 /// and up axes at the marker's depth (`units_per_pixel` there), scaled by `speed`, rotated into the head frame by
 /// the inverse of `head`. With `depth_only` the move becomes pure depth along the head's forward axis, its size
 /// the drag's length and its sign the sign of the larger of the horizontal and vertical drag.
+#[allow(clippy::too_many_arguments)]
 pub fn drag_delta(right: Vec3, up: Vec3, dx: f32, dy: f32, units_per_pixel: f32, speed: f32, head: Quat, depth_only: bool) -> Vec3 {
     let world = (right * dx - up * dy) * units_per_pixel * speed.clamp(0.01, 1.0);
     if depth_only {
@@ -72,8 +73,8 @@ fn stage(rows: &[Vec<Vec3>], k: usize, soft: &[usize], pinned: &[usize], lambda:
     let h = Cholesky::new(&h, k).ok_or("the marker solve is singular")?;
     let mut hc = Vec::new();
     for p in pinned {
-        for axis in 0..3 {
-            let c: Vec<f64> = (0..k).map(|a| rows[*p][a][axis] as f64).collect();
+        let columns: [Vec<f64>; 3] = std::array::from_fn(|axis| (0..k).map(|a| rows[*p][a][axis] as f64).collect());
+        for c in columns {
             hc.push(h.solve(&c));
         }
     }

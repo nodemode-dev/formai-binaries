@@ -4,6 +4,7 @@
 //! face, eye joints and the eye motion channels.
 
 mod controls;
+mod eyelids;
 mod fair;
 mod fairing;
 mod head;
@@ -13,7 +14,8 @@ mod marker;
 mod precision;
 mod rig;
 
-pub use controls::{capture_schemes, controls, from_capture, mirror_control, pose, pose_names, Control};
+pub use controls::{capture_schemes, controls, eye_channel_controls, from_capture, mirror_control, opposed_controls, pose, pose_names, Control};
+pub use eyelids::{EyeOpening, EyeSeat, BAND_SHRINK, LID_CLEARANCE_MM};
 pub use jaw::{JawEdit, JawMotion, JawRig, JAW_LIMITS};
 pub use rig::{FaceInput, FaceRig};
 
@@ -22,7 +24,10 @@ pub use fairing::{FairOptions, Fairing};
 pub use head::{basis, landmarks, Basis, Head, Landmark};
 pub use linalg::{Cholesky, Lu};
 pub use marker::{drag_delta, MarkerSolve, LAMBDA, SPEED};
-pub use precision::{wendland, Handle, Precision, LENGTH_LIMIT_M, MAX_HANDLES, OFFSET_LIMIT_M, RADIUS_M, RADIUS_RANGE_M};
+pub use precision::{
+    mask_factor, wendland, Handle, HandleRecord, Precision, PrecisionRecord, HANDLE_MASK_MIN, LENGTH_LIMIT_M, MAX_HANDLES, OFFSET_LIMIT_M, RADIUS_M,
+    RADIUS_RANGE_M, RECORD_FORMAT,
+};
 
 use frg_body::BodyModel;
 use glam::Vec3;

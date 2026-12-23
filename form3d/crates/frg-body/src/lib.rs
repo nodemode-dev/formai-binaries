@@ -9,8 +9,8 @@ mod shape;
 mod sliders;
 
 pub use blend::{Blended, RegionWeights, REGIONS};
-pub use eval::{Evaluated, Options, RenderMesh};
-pub use pack::{Axis, BodyModel, Component, Control, Kind, FORMAT, MAGIC};
+pub use eval::{Evaluated, Options, RenderMesh, CORRECTIVES_WARNING};
+pub use pack::{digest, Axis, BodyModel, Component, Control, Kind, FORMAT, MAGIC};
 pub use pose::{Pose, Preset};
 pub use shape::{adult_age_macro, age_macro, age_years, Rest, Shape, ADULT_YEARS};
 pub use sliders::{Abduction, Drive, Limit, Row, Side, SliderBody, SliderDef, SliderGroup, SliderTable, SliderValues};

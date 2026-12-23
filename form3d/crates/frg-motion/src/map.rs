@@ -115,16 +115,55 @@ const MPFB: &[(&str, &[&str])] = &[
     ("toe_r", &["ball_r"]),
 ];
 
+/// frg-rig's humanoid with five fingers and three spine joints, the skeleton of the form3d-basemeshes bodies.
+const HUMANOID: &[(&str, &[&str])] = &[
+    ("pelvis", &["hips"]),
+    ("spine", &["spine", "chest", "upperChest"]),
+    ("neck", &["neck"]),
+    ("head", &["head"]),
+    ("jaw", &["jaw"]),
+    ("eye_l", &["leftEye"]),
+    ("eye_r", &["rightEye"]),
+    ("clavicle_l", &["leftShoulder"]),
+    ("upperarm_l", &["leftUpperArm"]),
+    ("lowerarm_l", &["leftLowerArm"]),
+    ("hand_l", &["leftHand"]),
+    ("thumb_l", &["leftThumbMetacarpal", "leftThumbProximal", "leftThumbDistal"]),
+    ("index_l", &["leftIndexProximal", "leftIndexIntermediate", "leftIndexDistal"]),
+    ("middle_l", &["leftMiddleProximal", "leftMiddleIntermediate", "leftMiddleDistal"]),
+    ("ring_l", &["leftRingProximal", "leftRingIntermediate", "leftRingDistal"]),
+    ("pinky_l", &["leftLittleProximal", "leftLittleIntermediate", "leftLittleDistal"]),
+    ("clavicle_r", &["rightShoulder"]),
+    ("upperarm_r", &["rightUpperArm"]),
+    ("lowerarm_r", &["rightLowerArm"]),
+    ("hand_r", &["rightHand"]),
+    ("thumb_r", &["rightThumbMetacarpal", "rightThumbProximal", "rightThumbDistal"]),
+    ("index_r", &["rightIndexProximal", "rightIndexIntermediate", "rightIndexDistal"]),
+    ("middle_r", &["rightMiddleProximal", "rightMiddleIntermediate", "rightMiddleDistal"]),
+    ("ring_r", &["rightRingProximal", "rightRingIntermediate", "rightRingDistal"]),
+    ("pinky_r", &["rightLittleProximal", "rightLittleIntermediate", "rightLittleDistal"]),
+    ("thigh_l", &["leftUpperLeg"]),
+    ("shin_l", &["leftLowerLeg"]),
+    ("foot_l", &["leftFoot"]),
+    ("toe_l", &["leftToes"]),
+    ("thigh_r", &["rightUpperLeg"]),
+    ("shin_r", &["rightLowerLeg"]),
+    ("foot_r", &["rightFoot"]),
+    ("toe_r", &["rightToes"]),
+];
+
 fn table(name: &str, rows: &[(&str, &[&str])]) -> NameMap {
     NameMap { skeleton: name.to_string(), slots: rows.iter().map(|(s, j)| (s.to_string(), j.iter().map(|x| x.to_string()).collect())).collect() }
 }
 
 impl NameMap {
-    /// The built-in map of a form3d body base (`mhr` or `mpfb`), by the base name a `frg_pose::Skeleton` carries.
+    /// The built-in map of a form3d body base (`mhr`, `mpfb` or one of `frg_pose::BASE_MESHES`), by the base name a
+    /// `frg_pose::Skeleton` carries.
     pub fn builtin(base: &str) -> Option<NameMap> {
         match base {
             "mhr" => Some(table("mhr", MHR)),
             "mpfb" => Some(table("mpfb", MPFB)),
+            base if frg_pose::BASE_MESHES.contains(&base) => Some(table(base, HUMANOID)),
             _ => None,
         }
     }

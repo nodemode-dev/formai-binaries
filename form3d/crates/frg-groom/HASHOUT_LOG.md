@@ -6,7 +6,7 @@ Living context log for `crates/frg-groom/`. Code comments stay near zero; the re
 
 ```text
 frg-groom/
-├── Cargo.toml        form3d's own crate, version 0.10.0 (the pack version it first ships in)
+├── Cargo.toml        form3d's own crate, version 0.16.0 (the pack version it last changed in)
 └── src/
     ├── lib.rs        SAMPLES = 24, MAX_GUIDES = 480, the public surface
     ├── rng.rs        SplitMix64 and a seed mixer
@@ -18,11 +18,16 @@ frg-groom/
     ├── head.rs       the grooming head of a frg-body body: anchors, hairline, scalp, fields, capsules
     ├── recipe.rs     hairstyle recipes: the procedural cut, then edit records
     ├── edit.rs       every edit as a replayable record, the brush and stroke generators, refit
-    └── fibre.rs      followers: the rendered fibres
+    ├── fibre.rs      followers: the rendered fibres; fibres_on
+    ├── follow.rs     followers over the scalp: interpolation, clumps, sub-clumps, plies, rope
+    ├── coil.rs       curl that keeps length, plaits
+    ├── strands.rs    brows and lashes as strands; carrying them to a new head shape
+    └── rider.rs      fibres carried by moving guides
 ```
 
 ## Table of contents
 
+- form3d 0.16.0, hair rebuilt · fields signed by winding, the head and the body apart; a gathered strand's band is a station; pushing out until clear; hair beside the face, slicked hair down the back; brows and lashes that read at a distance; why; follow.rs; coil.rs; rope, plies and plaits; recipe.rs whorl, braids and the face; strands.rs, brows and lashes; rider.rs; the parity items P-018 to P-024; compatibility; what was checked
 - the crate as a whole · why a new crate, its name and version; what it depends on; units and frames; determinism
 - src/head.rs · anchors from frg-facesolve's markers; the hairline; the skin it grows on; the two fields from the closed body; the capsules
 - src/scalp.rs · bindings; root sampling; Horn's fit
@@ -36,6 +41,140 @@ frg-groom/
 - src/mesh.rs · our mesh-to-groom method; its settings; what it was checked on
 - src/file.rs · our own `.fgroom` format, not the reference app's; the layout; what was checked
 - what is not there yet
+
+## form3d 0.16.0, hair rebuilt
+
+### the hairline round the ear, a straight part, hair over the shoulder, no strays, a shaded scalp
+- refers-to: src/head.rs :: hairline_density, EAR_MID, EAR_HALF, BODY_BOX; src/recipe.rs :: side_of, part_pairs, over_shoulder, drape, comb, strand, off_face; src/follow.rs :: interpolate, TURN_OVER, Clump::loose; src/shade.rs :: scalp_shade; src/pigment.rs :: Pigment::colour, SHORT_DEPTH, SHEEN_GREY
+- kind: fix
+- logged: v0.16.0 · 2026-12-21
+
+The owner refused the hair, and head and shoulder renders at 1024 pixels showed why. Each cause and its fix:
+
+- A bald band round the ear on every short cut. The hairline table's side knots were azimuths round the chart centre, which sits 5 cm in front of the ears, so its "over the ear" knots lay on the temple. They are now placed by distance from the ear marker (sideburn 22 to 50 mm in front, closing behind the ear to the nape), and the ear itself is cleared by an ellipse measured on both heads (66 by 32 mm, 14 mm under and 9 mm in front of the marker) instead of a 3.5 cm ball. Scalp area on MPFB2: 661 cm2.
+- Horns beside the part and a notch at the crown. Hair rose to its full volume within 2 cm of the root, and a curl that starts halfway down still lifted the roots by its radius; the part stopped dead at the crown. The volume now comes in over 4.5 cm, the curl's radius only where the curl starts, and the part fades into the whorl over 5 cm.
+- One lock down the forehead. With a side part, roots between the part and the middle of the head were combed one way by the part and the other by the push off the face. A strand now has one side, taken from the part.
+- A zigzag part. Followers take the way of the nearest guide, so the part ran along the borders between random roots; guide roots now come in pairs mirrored 3 mm to each side of it every 8 mm.
+- Hair splaying over the shoulders. Nothing chose a way, so it ran down the shoulder's slope. Hair coming down in front of the ears is drawn over the front of the shoulder, the rest behind (`over_shoulder`), and long strands are smoothed where they stepped over the ear or shoulder (`drape`: five rounds of 14 smoothing passes, each pushed back out).
+- Single hairs across the neck and far out sideways. A follower turned its guide's whole path by the difference of the two root normals; beside the ear those differ by tens of degrees, which swung the end of a 45 cm hair 15 cm. The turn now acts over the first 4 cm. Followers with no clump that falls their way were pulled halfway into one that fell the other way; they now stay out of clumps. Fibres crossing the front of the neck, long straight on MPFB2 at a third of the density: 136 before, 0 after.
+- Bright scalp between short hairs. A renderer that draws only strands misses the roots under the skin and the light the hair keeps off it. `scalp_shade` gives a colour to multiply the skin by at any skin mesh's vertices, by hairline density, nearby hair length and hair colour.
+- Olive browns. The short reading depth of 0.35 left browns with almost as much green as red; it is 1.2 with a grey floor of 0.08 and a scale of 1.15.
+- Tufts sticking out over the ears on clipped hair. Two causes: skin of the ear's front rim just outside the ellipse grew hair (skin beside an ear and further out than 0.89 to 0.94 of the ear marker now grows none), and short followers took the whole difference of root normals, up to a right angle beside the ear (at most 14 degrees now). Hair under 8 cm, and hair combed back, is cut where it reaches the ear.
+- A net of bare scalp on clipped backs. Clumps gathered hair a few millimetres long into points; the clump and sub-clump pulls now grow in between 1 and 3.5 cm of length. `lift` likewise comes in between 1 and 3 cm, so clipped hair lies down.
+- Loops and tufts standing at the crown. The whorl's swirl nearly cancelled the comb on one side of it, where strands stood on end; it is weaker (0.9, was 1.6). Room for a curl comes in only where the curl starts, also while draping.
+- `Flow::Up` combs as `Back`, with the lift on the top only.
+
+### the body field reaches below the longest hair
+- refers-to: src/head.rs :: BODY_BOX
+- kind: fix
+- logged: v0.16.0 · 2026-12-21
+
+The body field ended 62 cm under the head joint and hair of 60 to 68 cm hung past it on MPFB2 (frg-hairsim's log has what that did). It now spans 42 cm to each side, 96 cm down, 36 cm behind and 32 cm in front, at the same 8 mm cells.
+
+### fields signed by winding; the head and the body apart
+- refers-to: src/field.rs :: Field::in_box_closed, row_winding; src/head.rs :: Head::field, Head::body, Head::whole, only, from_body
+- kind: fix
+- logged: v0.16.0 · 2026-12-21
+
+Found while chasing frg-hairsim's stretch (its log has the measurements). The sign of a cell was the facing of its nearest triangle; where MHR's relaxed arm sinks into the torso, or deeper inside than the triangles near the box reached, that triangle faced the wrong way and 4 to 6 cm inside the shoulder read 40 to 60 mm outside, so braids were grown through the shoulder. `Field::in_box_closed` takes the whole closed mesh as well and signs each cell by the winding number along its grid row: every triangle crossed by a row's line adds one where it faces back along the row and takes one where it faces forward, counted up to the cell; a row whose crossings do not sum to zero (a hole, or a line through an edge) keeps the old rule. Distances still come from the closest point transform. `in_box` is `in_box_closed` with the same triangles. Second, the two fields each held the other's part, which hair dynamics carries differently (the head field with the head, the body field in the world): the body field kept the head where it was at rest and the head field the shoulders. `Head::field` is now the head alone and `Head::body` the body without the head (the skin at least half weighted to the head joint and below it in the skeleton is the head): each is the closed body's field over its own triangles, set outside wherever the field of everything is nearer to the other part. The old whole field near the head stays as `Head::whole`, which growing, fitting, brows and `Context::of` use, so grooms grow as before apart from the sign fix. `Head` is an output struct (only `from_body` builds it), so the new field is additive. Building the four fields takes about 1.6 s per head here (0.8 s before).
+
+### a gathered strand's band is a station
+- refers-to: src/recipe.rs :: tied, Grower::updo, Grower::gathered, Recipe::grow
+- kind: fix
+- logged: v0.16.0 · 2026-12-21
+
+A ponytail or braid strand was thinned as one path and resampled at equal arc length: thinning drops points that turn back, so where hair from the crown comes down to a lower band and then goes out and down, the start of the tail was dropped and its stations ran straight through the head (33 mm inside it); and the band fell between stations, so the tail turned about a point short of it. `tied` thins the way to the band and the tail apart, puts a station exactly at the band (stations shared in proportion to the two lengths, at least one before it and three after) and gives the guide a hold that reaches it.
+
+### pushing out until clear
+- refers-to: src/recipe.rs :: Grower::push_out, PUSH_PASSES
+- kind: fix
+- logged: v0.16.0 · 2026-12-21
+
+Two passes against the head and body fields left strand points a few millimetres inside the body where the two pushes fought (the shoulder under a braid); up to eight passes now, stopping when both clearances hold.
+
+### hair beside the face, not before it; slicked hair down the back
+- refers-to: src/recipe.rs :: Grower::off_face, Grower::comb (Flow::Back), CHEEK_REACH; src/fibre.rs :: fibres_on, CHEEK_REACH
+- kind: fix
+- logged: v0.16.0 · 2026-12-21
+
+Long layers on MPFB2 showed strands hanging in front of the face in the side view: hair moved to the temple kept its depth, so from the side it hung before the cheek. Points moved out to the temple, and hair beside the face out to 1.4 temple widths, also move back toward 2.5 cm behind the eyes (as much as they moved sideways), and the strand is pushed out of the head again after. Points only part way to the temple keep their depth, or they were pulled into the forehead and stacked there. `Flow::Back` combed every point back, so on the back of the head the two sides met at the middle and parted there (slicked back split at the back); it now turns to straight down where the scalp faces back (fully once the normal points 0.6 backward).
+
+### brows and lashes that read at a distance
+- refers-to: src/strands.rs :: short_fibres, TAPER_FROM; src/brow.rs :: BROW_RADIUS; src/lash.rs :: LASH_RADIUS
+- kind: decision
+- logged: v0.16.0 · 2026-12-21
+
+At portrait distance (0.75 m, 900 pixels) brow hairs at their true thickness cover a fifth of a pixel each, and the natural brow darkened the skin by only a quarter: it read grey and the lashes were faint. Measured on MPFB2 with form3d-view: the brow's darkest twentieth of pixels went from (132, 113, 99) to (81, 71, 61) with the changes below, against skin at (196, 165, 143). The taper now holds the root radius over the first half of the hair and narrows to 15 % at the tip (terminal hairs thin near the tip, not along their length); brow strands are drawn 1.25 times the style's root width in radius (was 0.7) and lash strands 0.9 times the lash thickness (was 0.65). This is a little thicker than real hair and stands in for the skin under and around brows and lashes that real ones shade; close up they are still single tapered hairs.
+
+### why
+- refers-to: src/follow.rs, src/coil.rs, src/strands.rs, src/rider.rs; Cargo.toml :: version
+- kind: decision
+- logged: v0.16.0 · 2026-12-21
+
+Round 4's screenshots and the owner called the 0.10.0 hair unacceptable: followers sat in a disc round each guide, so every guide became a visible rope; curls were added on top of the hanging hair (P-018) and drawn with too few points; brows and lashes were ribbons and cards that apps drew as slabs. Round 5's quality bar asks for interpolated density, clumps with tapered tips and sub-clumps, curls that keep length and can start partway, a crown whorl, a soft hairline, partings that show scalp, rest on head and shoulders, strand brows and lashes. The crate moves to version 0.16.0, the pack version it last changed in.
+
+### follow.rs, the followers
+- refers-to: src/follow.rs :: grow, interpolate, coherent, samples_for; src/fibre.rs :: fibres, fibres_on; src/groom.rs :: Followers
+- kind: decision
+- logged: v0.16.0 · 2026-12-21
+
+With a scalp, follower roots are drawn over the whole scalp by its density (the hairline thins them) at `per_cm2` strands per square centimetre (0 keeps the old count, `children` per guide), times the level of detail, which is the stated preview factor; a preview below 1 widens each fibre by one over the square root of the factor so the coverage holds. Each follower interpolates the paths of up to six nearby guides (Gaussian weights of root distance, sigma 0.8 times the guide spacing), each guide's offsets turned from its own root normal to the follower's (the standard guide-interpolation of strand modelling, e.g. Daldegan et al. 1993, Yuksel et al. 2009 for the frame transport). A neighbour joins only when its path stays with the nearest guide's at a quarter, half and the end of the length (within 15 % of the arc plus 6 mm plus half the root gap) and it is in the same plait strand: this keeps partings, the whorl and updo strands apart, so a part shows scalp instead of being bridged. Clumps: one per guide (`clumps` 0, the old behaviour) or `clumps` centres spread over the scalp by farthest-point sampling; every follower joins the nearest coherent centre; the clump path carries the curl and plait (length kept) and a low-frequency wobble (`clump_noise`, 2 mm plus 3 % of the length); followers take the clump's curl displacement and are drawn toward the clump path by `clump` times a profile that rises late (tips only) or early (`clump_profile`), so clump tips taper. Sub-clumps pick centres among a clump's followers and pull from a quarter of the length. Flyaways (1.5 % of fibres times `flyaways`) leave their path quadratically toward the tip, shorter and thinner; frizz touches half of the fibres times `frizz` with a 1.5 mm fine noise. Hairline: where the root density is under 0.6, a share of the fibres that grows as the density falls (1 - density / 0.6) is cut to a baby hair of 1 to 3 cm, thinner; the rest keep their length, so the edge is a falloff of fine short hairs (cutting every hairline fibre to a fraction of its length left straight-edged shelves at the nape). Taper: full width to 80 % of the length, then down to 15 % (the old 1 - 0.92 t^4 thinned long hair from mid-length and made the ends wispy). Point count: the larger of what the app asks and ten points per turn of the tightest curl plus eight, at most 128 (S-formcharacter-011: curls drawn as zig-zags). Ids stay guide times 1024 plus a per-guide count, so scissors records still name fibres. `fibres_on` adds the push out of the head and upper-body fields (1.5 mm, span lengths kept): interpolated and curled fibres can dip a few millimetres into the scalp or the back, which the guides cannot. Without a scalp the old guide-frame followers stay.
+
+### coil.rs, curl that keeps length (P-018) and the curl shape (P-019)
+- refers-to: src/coil.rs :: curl_path, amplitude, offset; src/groom.rs :: Curl, CurlShape, Curl::preset; src/edit.rs :: Edit::Coil
+- kind: decision
+- logged: v0.16.0 · 2026-12-21
+
+The hair is walked by its own length s in steps of ds: the curl angle advances 2 pi f ds; the offset (radius r(s) along the frame's normal, and times 1 - flatness along the binormal) changes by d; the step advances along the axis by the du that makes |t du + d| = ds (a quadratic), or not at all when the turn alone uses the step (a coil too tight to fit coils in place). The curled hair is as long as the axis and ends higher: it draws up as real curly hair does (P-018: 0.10.0 was 8.6 to 22.6 % longer). The curl starts after `start` of the length, grows in over the ramp, scales to `tip` at the end; `flatness` 1 is a wave in one plane, `left` winds the other way; `keep_length` false gives the old additive helix. A flat wave lies along the frame normal (out of the hair's surface) so its S shows in profile and as light bands from behind; a sideways wave moved a whole sheet together and read as straight. These live in `CurlShape` on the guide, not in `Curl`, so `Curl` keeps its four fields and every caller that writes `Curl { radius, frequency, phase, ramp }` still builds (law 7); `Edit::Coil` sets both, `Edit::Curl` sets the curl and leaves the shape (default: keep length). `Curl::preset` names eight curls with their shapes (blowout, waves, beach, hollywood, curls, ringlets, coils, kinks; our values). Texture in a recipe gains start, tip and flatness; a flat texture keeps neighbouring locks' phases together (jitter 1 - 0.85 flatness) so waves run through clumps. The curl maths is our own (no GroomLab code read; the GroomLab NOTICE row stands as before).
+
+### rope, plies and plaits
+- refers-to: src/follow.rs :: grow; src/coil.rs :: plait_path; src/groom.rs :: Followers::rope, plies, twist, Plait; src/file.rs :: PLAT
+- kind: decision
+- logged: v0.16.0 · 2026-12-21
+
+`rope` holds each clump's fibres inside a cylinder of that radius from 6 % of the length, narrowing at the tip (locs, twists). `plies` (2 to 4) wind sectors of a clump round its path at `twist` turns per metre (two-strand twists). A `Plait` on a guide makes its lock strand 0, 1 or 2 of a three-strand plait after `start`: across by half the width times sin a, through by a third of it times sin 2a, a advancing 2 pi per period plus a third of a turn per strand (the figure-of-eight paths of the three strands interleave); the woven path is cut back to the length it had. Followers keep to guides of their own strand. All of it is fibre-time geometry: a guide's 24 stations cannot hold a plait's crossings.
+
+### recipe.rs, whorl, braids and the face
+- refers-to: src/recipe.rs :: Whorl, d_whorl, Updo::Braids, Grower::comb, Grower::off_face, Grower::updo, Grower::gathered
+- kind: decision
+- logged: v0.16.0 · 2026-12-21
+
+Every recipe now has a crown whorl by default (chart 165 degrees, 58 degrees up, radius 3 cm, strength 0.45, clockwise; `"whorl": null` turns it off): near it the comb turns round the whorl point in the scalp's tangent plane (a stronger whorl with an outward lean stood up as a tuft and opened a gap). Fibres made by `fibres_on` are also kept off the eyes the same way. `Updo::Braids` gathers each side to a point (azimuth mirrored for the right) with a narrow band and gives the guides plaits by root azimuth (front, side, back strands). Hair that is not a fringe is kept out of the space in front of the face between the temples, brow line to chin, moved toward the nearer temple, so a deep side part falls beside the face (S-formsculpt-018: waves hung over the eyes).
+
+### strands.rs, brows and lashes
+- refers-to: src/strands.rs :: short_fibres, carry; src/brow.rs :: Brows::fibres, Brows::follow, radius, colours; src/lash.rs :: LashStyle::strands, Lashes::fibres, hairs; src/pigment.rs :: coarse_colour
+- kind: decision
+- logged: v0.16.0 · 2026-12-21
+
+Brows and lashes are now available as strands for the same strand renderer as scalp hair (S-formsculpt-017, S-formcharacter-012): brow hairs as they grew, eight points each, root radius half the style's width, tapering over the whole hair; lashes grown along each lid line at the style's density per millimetre (lower lids 0.6 of it), leaving the margin forward and 8 degrees up (4 down below), curling up by the profile's lift toward the tip, leaning out toward the outer corner, tips drawn together in clumps of three to seven. The ribbons and cards stay for apps that draw them. `Brows::follow` carries brows from one shape of a head to another (photo fit, face sculpt): every point keeps its coordinates in its root triangle's frame (S-formcharacter-010: brows vanished under the fitted face). Brow and lash colour is `coarse_colour`, transmittance through three times the scalp hair's preview depth: these hairs are coarser and denser in eumelanin, and a melanin of 0.25 now gives (0.34, 0.16, 0.03) rather than a blond (0.66, 0.53, 0.31) (P-024; the reference's 0.106, 0.055, 0.017 is darker still, a tuning choice).
+
+### rider.rs
+- refers-to: src/rider.rs :: Rider
+- kind: decision
+- logged: v0.16.0 · 2026-12-21
+
+Growing 30,000 fibres takes 0.4 to 3 s here, too slow for every frame of dynamics. A `Rider` ties fibres made once to the three nearest guides (its own always) by Gaussian weights and moves each point by the weighted guide displacement at the same fraction of length: 60 to 200 ms for a million points on this shared machine, a few milliseconds of plain additions on a desktop core.
+
+### the parity items
+- refers-to: src/edit.rs :: Edit::Part, PART_MIN, Edit::CutHeight, cut_bounds, Edit::Refine::stagger_mm; src/curve.rs :: truncate
+- kind: fix
+- logged: v0.16.0 · 2026-12-21
+
+P-020: a part line shorter than 2 mm (`PART_MIN`) is a click and changes nothing. P-021: `truncate` cuts at a fractional station and spaces the kept points by station, as the reference does; on stations at equal arc length the result is the same as before. P-019: curl presets and shape as above; `Edit::CutHeight` cuts every selected guide where it first passes below a height, minus a hashed tip variation per guide, and `cut_bounds` gives the useful range; `Edit::Refine` takes `stagger_mm`, the most a tip is shortened in millimetres. The reference's settings merge and editor bookkeeping stay the apps'.
+
+### compatibility
+- refers-to: src/lib.rs
+- kind: decision
+- logged: v0.16.0 · 2026-12-21
+
+Additive (law 7): new modules, functions, types and enum variants (`Edit::Coil`, `Edit::CutHeight`, `Updo::Braids`), new fields with serde defaults on `Followers`, `Texture`, `Recipe`, `Guide`, `Refine`, and new fields on the output structs `Brows` and `Lashes`. `Curl` and `FibreOptions` keep their fields (apps and the parity adapter write them literally). `.fgroom` stays format 1: the curl shape and plaits travel in optional `CURL` and `PLAT` sections that older readers skip. Behaviour changes on purpose: curls keep length, followers are interpolated, `Fibres::samples` may be larger than asked for curly grooms, every recipe has a whorl unless it says not to, brows and lashes are darker at the same melanin, the hairline falls off over 13 mm instead of 5.
+
+### what was checked
+- refers-to: src
+- kind: rationale
+- logged: v0.16.0 · 2026-12-21
+
+`cargo check --workspace --locked` and `cargo clippy -p frg-groom -- -D warnings` (clean). A scratch program (not committed) grew every form3d-groom 0.2.0 style on the MHR and MPFB2 heads at 1.72 m in the relaxed stance, made fibres with `fibres_on` at a preview factor of 0.3, and rendered front, side and back with form3d-view; the images are in the round's shots folder and were looked at; points inside the head or body after `fibres_on` were counted (0 to a few dozen of about a million per style). The groom parity units were rerun against this tree (see the lane notes for numbers).
 
 ## the crate as a whole
 

@@ -4,6 +4,9 @@ The crate's own context log from form3d 0.5.0 on. Earlier entries (0.3.0, 0.4.0)
 
 ## Table of contents
 
+- an old record never turns the correctives on (review)
+- MHR pose correctives are off by default (patents)
+- a digest of the body file (0.16.0)
 - the joins for frg-layers and frg-facesolve
 - the slider table: data, not code
 - the MHR rows: tape transfer from MPFB2
@@ -13,6 +16,35 @@ The crate's own context log from form3d 0.5.0 on. Earlier entries (0.3.0, 0.4.0)
 - the blend
 - patents
 - what is not there yet
+
+## an old record never turns the correctives on (review)
+- refers-to: src/eval.rs :: Options
+- kind: fix
+- logged: v0.17.0 · 2026-12-21
+
+From an independent review of 0.17.0. Until 0.16.0 `Options` was saved with `"correctives": true` because that was the default, not because anyone chose it, so every saved character would have loaded with the correctives on. The field is now saved as `mhr_correctives_opt_in`; the old name is an unknown key, which serde ignores, so an old record loads as off whatever it says. No alias, on purpose: true in an old record cannot be told from the old default, so a person who did choose it is asked once more. The Rust field keeps its name and only `with_correctives(true)`, a struct literal or a record saved by 0.17.0 sets it. A 0.16.0 app reading a 0.17.0 record finds no `correctives` and takes its own default, on. Checked in scratch: an old record with `"correctives": true` and an empty one read false, the new key reads true, and the default writes `"mhr_correctives_opt_in":false`.
+
+## MHR pose correctives are off by default (patents)
+- refers-to: src/eval.rs :: Options, Options::with_correctives, CORRECTIVES_WARNING, BodyModel::has_correctives, BodyModel::correctives
+- kind: decision
+- logged: v0.17.0 · 2026-12-21
+
+The owner's decision of 21 December 2026 (option a), until counsel has reviewed: MHR's pose corrective network (`BodyModel::correctives`: each joint's rotation relative to rest through a sparse first layer, ReLU and sparse vertex deltas added to the rest shape before skinning) may fall under the SMPL patents US 10,395,411 B2 and US 11,017,577 B2, both active to 2036, which may cover linear or learned pose-corrective shapes driven by joint rotations. This is a precaution, not a legal opinion: we did not compare the claims with the network and we do not claim it is clear of them; the option is off so that nothing ships using it without a person asking. The network itself is MHR's own published data (Apache-2.0, in the form3d-bodies pack); we did not write or change it.
+
+What changed. `Options::correctives` defaults to false (`Default` and the serde default, so an options record saved without the field reads as off; before 0.17.0 it read as on). The field keeps its type and name, so every struct literal and every function signature is unchanged (law 7); this is a behaviour change in a default and the CHANGELOG says so. `Options::with_correctives(bool)` is the explicit switch, `BodyModel::has_correctives()` tells an app whether the model has a network (MPFB2 does not, so the setting is shown only for MHR), and `CORRECTIVES_WARNING` is the exact text an app shows once per session when a person turns the option on: "MHR pose correctives may be covered by third-party patents. Turn them on only if you have the right to use them."
+
+Other crates. A search of every crate for anything that applies the network found one path only: `BodyModel::evaluate_moved` when `opts.correctives` is set. frg-pose's `evaluate` and `evaluate_layered` take the flag from their caller (signatures kept) and build their `Options` with the caller's value; frg-pose's `Skeleton::from_body`, frg-facesolve's `rest_rotations` and the slider height pass already used false. frg-facesolve's `FaceRig::evaluate`, frg-mouth and frg-layers pass the caller's `Options` through; form3d-export's clip sampling passes false. No crate in the workspace sets the flag to true by itself, and the one example that built options with `..Default::default()` (form3d-view `studio`) now gets none. frg-drive's `correctives` (user-authored morph correctives for an artist's rig, `generate`, `remove_corrective`) are a different feature: a morph the user sculpts, not MHR's network; they are not changed here and their patent position is outside this decision.
+
+Checked on the form3d-bodies 0.3.0 MHR LOD 1 body with a scratch program outside the repository (an elbow bend of 100 degrees and a shoulder raise of 80 degrees, unpinned and at 1.78 m): with the default options the posed mesh equals the same evaluation with correctives off bit for bit; with the opt-in the posed mesh equals form3d 0.15.0's default evaluation bit for bit. Hash lines are in the lane's notes.
+
+Left as it is: the network's data stays in the F3BODY file, so a body file still carries it; whether a later pack should omit it is for the owner and counsel. MPFB2 bodies were never affected. A saved `Options` with `correctives: true` from before 0.17.0 does not count as an opt-in (the entry above).
+
+## a digest of the body file
+- refers-to: src/pack.rs :: digest, BodyModel::digest
+- kind: decision
+- logged: v0.16.0 · 2026-12-21
+
+frg-photofit's calibration holds for the body file it was measured on, and nothing in a `BodyModel` said which file that was (F3BODY has no pack version in its META). `digest` mixes the file's bytes, eight at a time with their length, into 64 bits (an FNV-1a style mix with a shift, our own few lines, integer only so every platform agrees): 0.14 s for the 98 MB LOD 0 in a debug build at opt-level 3, 0.03 s for LOD 1. It says whether two files are the same bytes, nothing more; whether a file is the right one is still the app's check of the pack record's SHA-256. frg-photofit uses the same function for the landmark model.
 
 ## the joins for frg-layers and frg-facesolve
 - refers-to: src/eval.rs :: evaluate_layered, evaluate_moved; src/pack.rs :: seam_map
@@ -57,6 +89,22 @@ The round's rule: nothing below 18 years from any input. MPFB's age axis runs 1 
 The shoulder slope needs a rest rotation of the clavicles on MPFB2, which has no target for it. Rather than a new field on `Shape` (a breaking change for struct literals), the data pack gives MPFB2 a parameter transform with one rotation channel per joint and axis, and frg-body uses any body's transform instead of only MHR's. With a 0.2.0 pack nothing changes (MPFB2 has no transform there); with 0.3.0, `Pose::parameters` also work on MPFB2, a channel the pose lane can use.
 
 ## the blend
+
+### rest offsets close what the global values cannot (P-015)
+- refers-to: src/blend.rs :: Blended::offsets, Blended::joints, BodyModel::blend, normalised_joints, OFFSET_FLOOR_MM
+- kind: fix
+- logged: v0.15.0 · 2026-12-21
+
+Round 4's replay (unit region-blend, MHR, a donor with five identity components moved) found that an arms blend at 1.0 moved the arms 0.84 of the donor's 1.8 mm while the torso moved 2.4 mm, and a head blend moved the head 0.21 mm and the rest 0.24 mm. Root cause: MHR's 45 identity components each act across the whole body, so no setting of them changes one region alone; the least-squares fit can only trade the region against the rest. The fit stays as it was (the shape is still the best the model's own values can do), and `blend` now also returns the remainder as rest-space offsets: per mesh vertex, the region-masked target minus the fitted body, both at the default stature, divided by the fitted body's scale into model units; per joint, the same with each joint's region weights (from `region_of_joint`), so a region that grows moves its pivots too and skinning bends at the right place. `evaluate_layered(shape, pose, options, offsets, joints)` applies them (the path frg-layers already uses). Additive: two new fields; `shape`, `rms_mm` and `max_mm` mean what they did; both lists are empty when the shape meets the target within 0.05 mm (MPFB2's regional controls usually do). Replay with the offsets applied: 41 of 51 before, 51 of 51 after; at ratio 1.0 the arms blend now moves the arms 1.73 of 1.8 mm and every other region at most 0.27 mm (before 2.4 mm); the head blend moves the head 0.12 mm (to the donor's 0.13) and the rest at most 0.05 mm; whole-body blends are unchanged. An app must store the offsets with the blended shape (a shape alone does not carry them): a join for FormCharacter and FormSculpt. No new method (a residual layer), so the patent entry is unaffected.
+
+### clippy at the pinned toolchain
+- refers-to: src/pack.rs :: Block::add_to, Reader::u32s, Reader::f32s, Reader::block, BodyModel::from_bytes
+- kind: fix
+- logged: v0.15.0 · 2026-12-21
+
+The integrator ran `cargo clippy -- -D warnings` (Rust 1.99.1, `rust-toolchain.toml`) on every crate 0.15.0 changed. Clippy 1.99's `chunks_exact_to_as_chunks` names the sixteen `chunks_exact(n)` reads of the F3BODY pack; they are `as_chunks::<n>()` now (stable since 1.88, the workspace's `rust-version`), which gives the same whole chunks and drops the same remainder, as arrays, so the byte reads take `from_le_bytes(*c)` without the fallible conversion and vectors come from `Vec3::from_array`. Same values from the same bytes. CI does not run clippy; the release does.
+
+### the fit
 - refers-to: src/blend.rs
 - kind: decision
 - logged: v0.5.0 · 2026-12-21
@@ -68,7 +116,7 @@ Spec 1.3 describes Creator coefficients blended by region and projected to the g
 - kind: rationale
 - logged: v0.5.0 · 2026-12-21
 
-Nothing in this version is a skinning, deformer, corrective, relaxation, hair or soft-tissue method: skinning still goes through `frg_drive::lbs` unchanged, `evaluate_layered` only moves the rest body and joints before it, and sliders and blending produce shape values. No patent search was needed under the round's rule; form3d law 9 is not engaged.
+Nothing in this version is a skinning, deformer, corrective, relaxation, hair or soft-tissue method: skinning still goes through `frg_drive::lbs` unchanged, `evaluate_layered` only moves the rest body and joints before it, and sliders and blending produce shape values. No patent search was needed under the round's rule; form3d law 9 is not engaged. (0.17.0: MHR's own pose corrective network, which this crate only evaluates, is now off by default for a patent reason; see the first entry.)
 
 ## what is not there yet
 - refers-to: crates/frg-body

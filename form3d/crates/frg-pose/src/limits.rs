@@ -7,6 +7,11 @@ use crate::skeleton::Skeleton;
 
 const MHR: &str = include_str!("../data/mhr.json");
 const MPFB: &str = include_str!("../data/mpfb.json");
+const BASE_MESH: &str = include_str!("../data/basemesh.json");
+
+/// The base names of the form3d-basemeshes bodies that can be posed, as `frg_basemesh::Rigged::skeleton` carries
+/// them: frg-rig's humanoid joint names, each body with its own rest pose.
+pub const BASE_MESHES: [&str; 4] = ["body-female-realistic", "body-male-realistic", "body-female-stylized", "body-male-stylized"];
 
 /// A local rotation from Euler degrees: x applied first, then y, then z (MHR's parameter order).
 pub fn from_degrees(e: [f32; 3]) -> Quat {
@@ -17,6 +22,24 @@ pub fn from_degrees(e: [f32; 3]) -> Quat {
 pub fn to_degrees(q: Quat) -> [f32; 3] {
     let (z, y, x) = q.normalize().to_euler(EulerRot::ZYX);
     [x.to_degrees(), y.to_degrees(), z.to_degrees()]
+}
+
+/// `to_degrees` on the Euler branch nearest `near`: of the two (x, y, z) solutions, (x, y, z) and
+/// (x + 180, 180 - y, z + 180), each angle moved by whole turns toward `near`, the one closest to `near`.
+pub fn to_degrees_near(q: Quat, near: [f32; 3]) -> [f32; 3] {
+    let p = to_degrees(q);
+    let unwrap = |a: f32, n: f32| a + ((n - a) / 360.0).round() * 360.0;
+    let fit = |e: [f32; 3]| -> ([f32; 3], f32) {
+        let u = [unwrap(e[0], near[0]), unwrap(e[1], near[1]), unwrap(e[2], near[2])];
+        (u, (0..3).map(|k| (u[k] - near[k]).powi(2)).sum())
+    };
+    let a = fit(p);
+    let b = fit([p[0] + 180.0, 180.0 - p[1], p[2] + 180.0]);
+    if b.1 < a.1 - 1e-6 {
+        b.0
+    } else {
+        a.0
+    }
 }
 
 /// How a joint's range is read: as MHR's Euler channels in the joint's own frame, or as a twist about the bone
@@ -54,6 +77,9 @@ pub struct Limits {
 #[derive(Deserialize)]
 struct Table {
     limits: BTreeMap<String, BTreeMap<String, [f32; 2]>>,
+    /// Rows one skeleton has instead, by its base name.
+    #[serde(default)]
+    only: BTreeMap<String, BTreeMap<String, BTreeMap<String, [f32; 2]>>>,
     #[serde(default)]
     twist: Vec<TwistRow>,
 }
@@ -87,13 +113,17 @@ fn axes_of(row: &BTreeMap<String, [f32; 2]>) -> [Option<[f32; 2]>; 3] {
 
 /// The anatomical frame of a joint in its rest local frame: x along the bone; for an elbow or knee y along the
 /// hinge (so flexion is a positive y swing), otherwise z toward the body's front (or up for a bone that points
-/// mostly forward); the third axis completes a right-handed frame.
+/// mostly forward); the third axis completes a right-handed frame. The head's bone carries on the neck's, whatever
+/// eyes or jaw hang from it, and a centre joint's lies in the body's mid-plane, so its range is the same to both sides.
 fn anatomical(skel: &Skeleton, j: usize) -> Quat {
     let w = skel.world(&skel.rest_rotations(), Vec3::ZERO);
-    let bone = match skel.next(j) {
+    let mut bone = match skel.next(j).filter(|_| skel.role("head") != Some(j)) {
         Some(c) => w[c].p - w[j].p,
         None => skel.parents[j].map_or(Vec3::Y, |p| w[j].p - w[p].p),
     };
+    if skel.mirror[j] == j && skel.mirror.iter().enumerate().any(|(k, m)| k != *m) {
+        bone.x = 0.0;
+    }
     let x = bone.try_normalize().unwrap_or(Vec3::Y);
     let hinge = crate::skeleton::Limb::ALL.into_iter().find(|l| skel.chain(*l).is_some_and(|c| c[1] == j)).and_then(|l| skel.hinge(l, &w)).and_then(|h| (h - x * x.dot(h)).try_normalize());
     let (y, z) = match hinge {
@@ -110,20 +140,23 @@ fn anatomical(skel: &Skeleton, j: usize) -> Quat {
 
 impl Limits {
     /// The built-in limits for a skeleton: MHR's own per-parameter ranges and twist shares on an `mhr` skeleton,
-    /// form3d's own ranges on an `mpfb` one (the right side mirrored from the left), none otherwise.
+    /// form3d's own ranges on an `mpfb` one or a base mesh's (the right side mirrored from the left), none otherwise.
     pub fn builtin(skel: &Skeleton) -> Limits {
         match skel.base.as_str() {
             "mhr" => Limits::from_table(skel, MHR, Kind::Euler).unwrap_or_default(),
             "mpfb" => Limits::from_table(skel, MPFB, Kind::Swing).unwrap_or_default(),
+            base if BASE_MESHES.contains(&base) => Limits::from_table(skel, BASE_MESH, Kind::Swing).unwrap_or_default(),
             _ => Limits { ranges: vec![None; skel.len()], followers: Vec::new() },
         }
     }
 
-    /// Limits from a JSON table (`limits`: joint name to axis ranges in degrees; `twist`: followers). Euler tables
+    /// Limits from a JSON table (`limits`: joint name to axis ranges in degrees; `only`: rows one base has instead, by
+    /// base name; `twist`: followers). Euler tables
     /// are read in each joint's own frame; swing tables in its anatomical frame, and a joint with no row takes its
     /// mirror pair's row reflected.
     pub fn from_table(skel: &Skeleton, json: &str, kind: Kind) -> Result<Limits, String> {
-        let table: Table = serde_json::from_str(json).map_err(|e| format!("limit table: {e}"))?;
+        let mut table: Table = serde_json::from_str(json).map_err(|e| format!("limit table: {e}"))?;
+        table.limits.extend(table.only.remove(&skel.base).unwrap_or_default());
         let mut ranges = vec![None; skel.len()];
         for (j, slot) in ranges.iter_mut().enumerate() {
             let frame = if kind == Kind::Swing { anatomical(skel, j) } else { Quat::IDENTITY };

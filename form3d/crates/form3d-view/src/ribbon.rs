@@ -1,4 +1,4 @@
-use glam::{Mat4, Vec3};
+use glam::Vec3;
 
 /// Hair fibres to draw as strips: `counts` points per fibre, then flat per point a position, a radius (metres) and
 /// a linear colour, root first.
@@ -66,27 +66,5 @@ impl RibbonBuffers {
             let (a, b, c, d) = (base + 2 * k, base + 2 * k + 1, base + 2 * k + 2, base + 2 * k + 3);
             self.indices.extend_from_slice(&[a, c, b, b, c, d]);
         }
-    }
-
-    /// Fibres as strips under a triangle budget (0 for none): over budget, every k-th fibre is kept and widened by
-    /// the square root of k so the coverage stays about the same.
-    pub fn fibres(f: &Fibres, transform: &Mat4, budget: usize) -> RibbonBuffers {
-        let tris = f.triangles();
-        let k = if budget > 0 && tris > budget { tris.div_ceil(budget) } else { 1 };
-        let widen = (k as f32).sqrt();
-        let scale = transform.transform_vector3(Vec3::X).length();
-        let mut out = RibbonBuffers::default();
-        let mut at = 0usize;
-        for (i, c) in f.counts.iter().enumerate() {
-            let n = *c as usize;
-            if i % k == 0 {
-                let pts: Vec<Vec3> = f.points[at..at + n].iter().map(|p| transform.transform_point3(Vec3::from(*p))).collect();
-                let r = &f.radius[at..at + n];
-                let col = &f.colors[at..at + n];
-                out.strip(&pts, &|j| (r[j] * widen * scale).max(1e-7), &|j| [col[j][0], col[j][1], col[j][2], 1.0]);
-            }
-            at += n;
-        }
-        out
     }
 }

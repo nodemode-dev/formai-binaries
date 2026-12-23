@@ -5,7 +5,7 @@ mod mesh;
 mod rig;
 
 pub use anim::{Clip, MorphTrack, ScaleTrack, Track};
-pub use doc::{Bounds, Document, Image, Joint, Material, Node, Skeleton, Units};
+pub use doc::{AlphaMode, Bounds, Document, Image, Joint, Material, Node, Skeleton, Units};
 pub use mesh::{Mesh, Morph, SkinSet};
 pub use rig::{Marker, Rig, Side, Source, Stage, Template, TemplateKind};
 

@@ -6,6 +6,8 @@ use crate::pigment::GREY;
 use crate::rng::{hash, Rng};
 use crate::scalp::{closest_on_triangle, Scalp};
 
+const CHEEK_REACH: f32 = 1.4;
+
 /// How fibres are generated: points per fibre, the share of each guide's followers made (a level of detail,
 /// 0 to 1), and whether the guides themselves are added as fibres.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -101,7 +103,10 @@ fn mix(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
 /// `fill`, drawn in toward the tip by clump and gather, with strays, frizz, trim stagger, cuts, scissors ends,
 /// the 1 - 0.92 t^4 taper and colour from the pigment, tip lightening, grey and the four tint zones.
 pub fn fibres(groom: &Groom, scalp: Option<&Scalp>, opts: &FibreOptions) -> Fibres {
-    let samples = opts.samples.max(4);
+    if let Some(s) = scalp {
+        return crate::follow::grow(groom, s, opts);
+    }
+    let samples = crate::follow::samples_for(groom, opts.samples);
     let f = groom.followers;
     let children = ((f.children.min(MAX_CHILDREN) as f32) * opts.lod.clamp(0.0, 1.0)).round() as u32;
     let spacing = groom.spacing();
@@ -118,20 +123,7 @@ pub fn fibres(groom: &Groom, scalp: Option<&Scalp>, opts: &FibreOptions) -> Fibr
         let frames = curve::frames(&axis, normal);
         let cum = curve::arc_lengths(&axis);
         let len = *cum.last().unwrap_or(&0.0);
-        let curled: Vec<Vec3> = if g.curl.is_none() {
-            axis.clone()
-        } else {
-            axis.iter()
-                .zip(&frames)
-                .zip(&cum)
-                .map(|((p, fr), s)| {
-                    let chord = p.distance(root);
-                    let amp = g.curl.radius * smoothstep(0.0, g.curl.ramp.max(1e-4), chord.min(*s));
-                    let a = std::f32::consts::TAU * (g.curl.frequency * s + g.curl.phase);
-                    *p + (fr.n * a.cos() + fr.b * a.sin()) * amp
-                })
-                .collect()
-        };
+        let curled: Vec<Vec3> = crate::coil::curl_path(&axis, &frames, &g.curl, &g.shape, samples);
         let uv = scalp.map_or_else(|| {
             let d = root - centre;
             [0.5 + d.x.atan2(d.z) / std::f32::consts::TAU, 0.5 + d.y.atan2((d.x * d.x + d.z * d.z).sqrt()) / std::f32::consts::PI]
@@ -240,4 +232,35 @@ pub fn fibres(groom: &Groom, scalp: Option<&Scalp>, opts: &FibreOptions) -> Fibr
         }
     }
     out
+}
+
+/// The fibres of `groom` grown on `head`'s scalp, then kept off the eyes and out of the head and the upper body:
+/// points in front of the face between the temples, from 4 mm under the brow line to below the chin, move toward
+/// the nearer temple (a fringe above the brows stays) and back to 2.5 cm behind the eyes, as do points beside the
+/// face out to 1.4 temple widths, so hair falls beside the face and not before it seen from the side; then every
+/// point after the root is pushed out of both
+/// distance fields to 1.5 mm, keeping each span's length, so interpolated and clumped fibres rest on the head,
+/// shoulders and back as their guides do.
+pub fn fibres_on(groom: &Groom, head: &crate::head::Head, opts: &FibreOptions) -> Fibres {
+    let mut f = fibres(groom, Some(&head.scalp), opts);
+    let a = &head.anchors;
+    let half_width = head.skin.iter().map(|p| p.x.abs()).fold(0.0f32, f32::max).max(0.05);
+    let temple = 0.6 * half_width + 0.25 * (a.eye[0][0] - a.eye[1][0]).abs();
+    let front = 0.5 * (a.eye[0][2] + a.eye[1][2]) - 0.025;
+    let brow = 0.5 * (a.brow[0][1] + a.brow[1][1]) - 0.004;
+    for p in f.points.iter_mut() {
+        if p[2] < front || p[1] > brow || p[1] < a.chin[1] - 0.03 || p[0].abs() >= CHEEK_REACH * temple {
+            continue;
+        }
+        let depth = ((p[2] - front) / 0.005).clamp(0.0, 1.0) * ((brow - p[1]) / 0.008).clamp(0.0, 1.0);
+        let beside = ((CHEEK_REACH * temple - p[0].abs()) / ((CHEEK_REACH - 1.0) * temple)).clamp(0.0, 1.0);
+        if p[0].abs() < temple {
+            let side = if p[0] >= 0.0 { 1.0 } else { -1.0 };
+            p[0] += (side * temple - p[0]) * depth;
+        }
+        let aside = ((p[0].abs() / temple - 0.8) / 0.2).clamp(0.0, 1.0);
+        p[2] -= (p[2] - front) * depth * beside * aside;
+    }
+    f.refit(&crate::edit::Context { field: Some(&head.whole), body: Some(&head.body), capsules: &[] });
+    f
 }

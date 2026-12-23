@@ -99,6 +99,27 @@ pub struct SkinPoint {
     pub fuzz: f32,
 }
 
+/// How strongly a pigment patch shows at a point, 0 to 1. On the body, skin that faces the sun: shoulders and
+/// forearms before undersides. On the head, where freckles gather and not where the sun strikes: the nose and the
+/// cheeks, then the forehead, faintly between them, and none on the scalp. The head is found from the chin and
+/// forehead anchors; without both, exposure alone decides.
+fn patch_weight(anchors: &Anchors, p: Vec3, n: Vec3, exposure: f32) -> f32 {
+    let body = 0.35 + 0.65 * exposure;
+    let place = |r: Role| anchors.anchors.iter().find(|a| a.role == r).map(|a| Vec3::from(a.position));
+    let (Some(chin), Some(forehead)) = (place(Role::Chin), place(Role::Forehead)) else { return body };
+    let face = chin.distance(forehead);
+    if face <= 1e-6 {
+        return body;
+    }
+    let front = Vec3::from(anchors.front).normalize_or_zero();
+    let centre = forehead - front * (0.8 * face);
+    let head = 1.0 - smoothstep(1.45, 1.75, p.distance(centre) / face);
+    let w = |r: Role| anchors.anchors.iter().filter(|a| a.role == r && a.radius > 0.0).map(|a| bump(p.distance(Vec3::from(a.position)) / (1.5 * a.radius))).fold(0.0, f32::max);
+    let below = 1.0 - smoothstep(0.1, 0.5, (p - forehead).dot(Vec3::from(anchors.up).normalize_or_zero()) / face);
+    let gathers = (1.5 * w(Role::Nose).max(w(Role::Cheek))).min(1.0).max(0.6 * w(Role::Forehead) * below).max(0.35 * n.dot(front).max(0.0) * below);
+    body + (gathers - body) * head
+}
+
 /// The base pigment changed by the regional modifiers at one point with its unit normal.
 pub fn evaluate(base: &Pigment, m: &Modifiers, anchors: &Anchors, p: Vec3, n: Vec3) -> SkinPoint {
     let mut g = *base;
@@ -141,7 +162,7 @@ pub fn evaluate(base: &Pigment, m: &Modifiers, anchors: &Anchors, p: Vec3, n: Ve
         let (f1, _, id) = cells3(q.x, q.y, q.z, m.seed ^ 0x5eed);
         if unit(id) < m.patch_density {
             let size = 0.18 + 0.27 * unit(hash(id));
-            let v = bump(f1 / size) * (0.35 + 0.65 * exposure);
+            let v = bump(f1 / size) * patch_weight(anchors, p, n, exposure);
             g.melanin *= 1.0 + 2.5 * m.patches * v;
             g.eumelanin -= 0.3 * m.patches * v;
         }
@@ -154,7 +175,9 @@ pub fn evaluate(base: &Pigment, m: &Modifiers, anchors: &Anchors, p: Vec3, n: Ve
     SkinPoint { pigment: g.clamped(), oil, wetness, fuzz }
 }
 
-/// `evaluate` at every point of a mesh.
+/// `evaluate` at every point given: a mesh's vertices, or a texture's texels with the surface position and normal
+/// under each. Patches are 2 to 4 mm across at the default scale, about one vertex of a body mesh, so an app that
+/// shows them paints a texture; per vertex they read as blotches.
 pub fn evaluate_all(base: &Pigment, m: &Modifiers, anchors: &Anchors, positions: &[[f32; 3]], normals: &[[f32; 3]]) -> Vec<SkinPoint> {
     positions.iter().zip(normals).map(|(p, n)| evaluate(base, m, anchors, Vec3::from(*p), Vec3::from(*n).normalize_or_zero())).collect()
 }

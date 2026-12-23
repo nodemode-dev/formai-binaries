@@ -14,7 +14,7 @@ Context log for `crates/form3d-export`, form3d's exporter. In-code comments stay
 - src/curves.rs, src/alembic.rs · hair curves and the Alembic writer
 - src/hair.rs · the groom join: curves from frg-groom, lock cards, brows and lashes
 - src/surface.rs, src/png.rs · materials from look records, the eye texture, stored PNG
-- src/mouth.rs · the mouth as rigid parts
+- src/mouth.rs · the mouth follows the face controls in a GLB (S-formrig-012); the mouth as rigid parts
 - patents
 
 ## why a new crate, its name, version and dependencies
@@ -67,6 +67,15 @@ Spec 7.3 names a reduced skeleton with Mixamo's joint names. Law 6 rules out Mix
 OBJ takes posed surfaces as they are (an evaluated body's `render_mesh`, with its correctives, and any placed part) rather than posing the character itself: posing is frg-body's and frg-drive's (law 9), and the evaluated body is the surface the user saw. One `o` per mesh, `v`, `vt`, `vn` and one-based indices counted on across meshes, six decimals (a micrometre in metres), names with spaces replaced so every reader splits them the same; `mtl` gives a plain library (diffuse from the linear colour, a Phong exponent from roughness by 2/r^4 - 2, our mapping). CSV follows RFC 4180 (CRLF, quoted fields where needed) with one header and a `section` column, so a spreadsheet sorts or filters it: measurements carry the pinned target (empty when not pinned), the fitted value and frg-measure's residual (target minus reached) in centimetres; sliders their minimum, maximum, default and value in the units the user sees (`SliderDef::to_display`), plus a row per side where a slider was set per side. Re-read in scratch with Python's csv module (14 tapes, 30 sliders, the four pins met within 0.0001 cm) and a plain OBJ parse (every face reference in range, 14,517 vertices, floor at 0).
 
 ## src/curves.rs, src/alembic.rs · hair curves and the Alembic writer
+
+### the groom attribute convention (P-022)
+- refers-to: src/alembic.rs :: alembic_groom, GroomUnits, GROOM_VERSION, Pod::I16
+- kind: fix
+- logged: v0.15.0 · 2026-12-21
+
+Round 4's replay (unit exports) found our archive holds one curve object with our own attribute names in metres and Y up, so a game-engine groom importer sees no guides, groups or widths. The convention such importers read is public: Epic Games' page "Using Alembic for Grooms in Unreal Engine" (read 21 December 2026 EST) lists `groom_version_major` and `groom_version_minor` (int16, required, 1 and 5), `groom_guide` (0 or 1, per curve or constant), `groom_group_id`, `groom_id` (int32 per curve), `groom_root_uv` (float2 per curve), `groom_color` (float3 per point), `groom_width` (per point; 1 cm when missing) and lowercase `groom_` names; it states no up axis and no object names. The names come from that page, not from the reference; we chose the rest. `alembic_groom` writes them, per curve and per point as listed, the version pair as constant geometry parameters (a 16-bit integer type added to the writer for them), guides and strands as two curve objects (`<name>Guides`, `<name>Strands`, our names; the convention tells guides apart by `groom_guide`, which we also write), in centimetres with Z up by default (`GroomUnits`; the quarter turn about X maps our +Y to +Z), widths as diameters in the same units. `alembic` keeps form3d's own layout for tools that read it. Replay: 2 of 6 before, 6 of 6 after (every attribute the reference writes is present, both archives Ogawa, guides split from strands). Still not opened in an Alembic tool here (no abcls or Blender on this machine), as the entry below says for `alembic`.
+
+### the writer
 - refers-to: src/curves.rs :: Curve, Curves, Curve::tapered; src/alembic.rs :: alembic, Ogawa, Writer
 - kind: decision
 - logged: v0.14.0 · 2026-12-20
@@ -86,6 +95,13 @@ When the groom lane landed, the neutral curve type stayed (the Alembic writer an
 - logged: v0.14.0 · 2026-12-20
 
 Skin maps frg-look's OpenPBR skin onto glTF's ratified extensions: base colour from the pigment, the broad lobe as roughness, the shared IOR as `KHR_materials_ior`, the oil lobe as `KHR_materials_clearcoat` (its weight and roughness), fuzz as `KHR_materials_sheen`. glTF has no ratified subsurface radius, so the subsurface colour, per-channel radii in millimetres (frg-look's mean free path) and anisotropy go into the material's `extras` for FormShot and other renderers that read them, rather than into an unratified extension the validator would flag. The eye carries frg-look's whole eye texture (front-hemisphere projection, radius 0.5 at 90 degrees) as the base colour texture, the iris atlas built at half the texture's width; teeth, gums and tongue take their colour from the vertex tints. Images are PNG written by our own encoder with stored deflate blocks (CRC-32 and Adler-32 written out), so the bytes are the same on every platform and no compression crate is needed; the eye texture at 256 pixels costs 257 KB.
+
+## src/mouth.rs · the mouth follows the face controls in a GLB (S-formrig-012)
+- refers-to: src/mouth.rs :: add_mouth_morphs
+- kind: fix
+- logged: v0.16.0 · 2026-12-21
+
+An exported MHR character drives its face by the skin's morph targets, and nothing told the teeth to move (see frg-mouth's log, src/follow.rs). `add_mouth_morphs` writes frg-mouth's `ArchMotion`s as morph targets on the parts `add_mouth` returned: each vertex's delta is the control's rigid motion of its arch applied to the bind position (the upper arch for parts named `upper`, the lower for the lower teeth, gum and tongue), normals likewise, under the control's name, so a viewer or app that sets `grin` or `jaw_open` on every mesh moves the mouth with the face. The writer already keeps targets sparse (`GlbOptions::morph_epsilon`). MHR at 1.75 m: 72 skin targets and 20 on each of the four mouth parts, 11.1 MB; Grin through the targets alone keeps every crown 1.00 mm inside the skin, as frg-mouth computed. An additive function; `add_mouth` is unchanged. After review (same day) it is all or nothing: every index and part name is checked before the first target is written, where a bad index used to return `Err` with the earlier parts already changed; and the arch comes from the exact names `add_mouth` writes (one set of constants for both), where any part without `upper` in its name used to take the lower arch's motion. The skin's `extras` (src/surface.rs) carry frg-look's `openpbr_skin().subsurface_color`, so since 0.16.0 that value is the skin's whole albedo in every exported GLB.
 
 ## src/mouth.rs · the mouth as rigid parts
 - refers-to: src/mouth.rs :: add_mouth, mouth_surfaces

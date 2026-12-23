@@ -1,6 +1,6 @@
 [package]
 name = "frg-photofit"
-version = "0.12.0"
+version = "0.17.0"
 edition.workspace = true
 license.workspace = true
 authors.workspace = true
@@ -10,6 +10,8 @@ publish.workspace = true
 [dependencies]
 frg-body.workspace = true
 frg-facesolve.workspace = true
+frg-gnm.workspace = true
 frg-mouth.workspace = true
 glam.workspace = true
 serde.workspace = true
+serde_json.workspace = true

@@ -4,12 +4,16 @@ use glam::{Mat4, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 
 use crate::contour::LipContour;
+use crate::teeth::Dentition;
 
 const REFERENCE_MOUTH_MM: f32 = 47.0;
 const CAVITY_MM: f32 = 25.0;
 const PROBES: [f32; 4] = [2.0, 4.0, 6.0, 8.0];
 const CORNER_REACH: f32 = 1.1;
 const LOWER_REACH: f32 = 1.3;
+pub const SKIN_CLEARANCE_MM: f32 = 1.0;
+pub const SEAT_LIMIT_MM: f32 = 8.0;
+const SKIN_WINDOW_M: f32 = 0.012;
 
 /// How the mouth frame sits in a head, in millimetres and degrees: the upper incisal edges `incisal_drop` below
 /// the mouth line; their labial faces `lip_gap` behind the upper lip's inner face where the head has a mouth
@@ -85,6 +89,52 @@ fn hits(e: &Evaluated, origin: Vec3) -> Vec<(f32, f32)> {
     }
     out.sort_by(|x, y| y.0.total_cmp(&x.0));
     out
+}
+
+/// The triangles of `e` whose shadow on the xy plane comes within `margin` metres of the points' xy bounds, each
+/// with its index in the body's triangle list last.
+fn near_triangles(e: &Evaluated, points: &[Vec3], margin: f32) -> Vec<[u32; 4]> {
+    let (lo, hi) = points.iter().fold((Vec2::splat(f32::MAX), Vec2::splat(f32::MIN)), |(a, b), p| (a.min(p.truncate()), b.max(p.truncate())));
+    let (lo, hi) = (lo - Vec2::splat(margin), hi + Vec2::splat(margin));
+    let p = |i: u32| Vec2::from_slice(&e.positions[i as usize][..2]);
+    e.indices
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .enumerate()
+        .filter(|(_, t)| {
+            let (a, b) = (p(t[0]).min(p(t[1])).min(p(t[2])), p(t[0]).max(p(t[1])).max(p(t[2])));
+            a.x <= hi.x && b.x >= lo.x && a.y <= hi.y && b.y >= lo.y
+        })
+        .map(|(f, t)| [t[0], t[1], t[2], f as u32])
+        .collect()
+}
+
+/// The frontmost skin depth (z, metres) over `w`'s xy among `tris`, counting only skin no more than
+/// `SKIN_WINDOW_M` behind `w` (the far side of the head, or skin seen through a parted mouth, does not count), or
+/// none.
+fn front_at(e: &Evaluated, tris: &[[u32; 3]], w: Vec3) -> Option<f32> {
+    let p = |i: u32| Vec3::from(e.positions[i as usize]);
+    let q = w.truncate();
+    let mut best: Option<f32> = None;
+    for t in tris {
+        let (a, b, c) = (p(t[0]), p(t[1]), p(t[2]));
+        let (a2, b2, c2) = (a.truncate(), b.truncate(), c.truncate());
+        let d = (b2 - a2).perp_dot(c2 - a2);
+        if d.abs() < 1e-14 {
+            continue;
+        }
+        let l1 = (b2 - q).perp_dot(c2 - q) / d;
+        let l2 = (c2 - q).perp_dot(a2 - q) / d;
+        let l3 = 1.0 - l1 - l2;
+        if l1 >= 0.0 && l2 >= 0.0 && l3 >= 0.0 {
+            let z = l1 * a.z + l2 * b.z + l3 * c.z;
+            if z >= w.z - SKIN_WINDOW_M {
+                best = Some(best.map_or(z, |m: f32| m.max(z)));
+            }
+        }
+    }
+    best
 }
 
 impl Placement {
@@ -216,6 +266,44 @@ impl Placement {
         let open = y.z.atan2(y.y);
         let moved = m.transform_point3(self.hinge) - self.hinge;
         Jaw { open: open.to_degrees(), forward: moved.z, side: moved.x }
+    }
+
+    /// Moves the mouth frame straight back (world -z) until no vertex of `teeth` (crowns and cuffs, the lower arch
+    /// at each skin's `Jaw`) lies in front of any of `skins` (evaluations of the same shape in the rest pose: the
+    /// rest face and the expressions the app offers, since an expression can draw the skin under the nose back over
+    /// the gums or the cheeks in over the lower arch), plus `SKIN_CLEARANCE_MM`, at most `SEAT_LIMIT_MM`; body
+    /// triangles in `skip` (a `MouthOpening`'s band) do not count. Returns how far it moved, in millimetres.
+    pub fn seat_inside(&mut self, skins: &[(&Evaluated, Jaw)], skip: &[u32], teeth: &Dentition) -> f32 {
+        let upper: Vec<Vec3> = teeth.arch_mesh(true).positions.into_iter().map(Vec3::from).collect();
+        let lower: Vec<Vec3> = teeth.arch_mesh(false).positions.into_iter().map(Vec3::from).collect();
+        let skip: std::collections::BTreeSet<u32> = skip.iter().copied().collect();
+        let tris: Vec<Vec<[u32; 3]>> = skins
+            .iter()
+            .map(|(s, _)| {
+                let all = near_triangles(s, &upper.iter().chain(&lower).map(|p| self.mouth.transform_point3(*p)).collect::<Vec<_>>(), 0.03);
+                all.into_iter().filter(|t| !skip.contains(&t[3])).map(|t| [t[0], t[1], t[2]]).collect()
+            })
+            .collect();
+        let mut moved = 0.0f32;
+        for _ in 0..4 {
+            let mut worst = 0.0f32;
+            for ((skin, jaw), near) in skins.iter().zip(&tris) {
+                let (mu, ml) = (self.upper(&skin.joints), self.lower(&skin.joints, jaw));
+                for w in upper.iter().map(|p| mu.transform_point3(*p)).chain(lower.iter().map(|p| ml.transform_point3(*p))) {
+                    if let Some(front) = front_at(skin, near, w) {
+                        worst = worst.max((w.z - front) * 1000.0 + SKIN_CLEARANCE_MM);
+                    }
+                }
+            }
+            if worst <= 1e-3 || moved >= SEAT_LIMIT_MM {
+                break;
+            }
+            let step = worst.min(SEAT_LIMIT_MM - moved);
+            self.mouth = Mat4::from_translation(Vec3::new(0.0, 0.0, -step * 0.001)) * self.mouth;
+            self.hinge += self.mouth.inverse().transform_vector3(Vec3::new(0.0, 0.0, step * 0.001));
+            moved += step;
+        }
+        moved
     }
 
     /// The lip frame's matrix for an evaluated body: it rides the head.

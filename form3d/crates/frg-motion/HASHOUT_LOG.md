@@ -17,6 +17,7 @@ Living context log for `crates/frg-motion`. The reasons, the choices and the tod
 - src/loops.rs · loop crossfade
 - src/idle.rs · the procedural idle
 - src/index.rs · the library index
+- src/poses.rs · a pose library onto a skeleton
 - measured
 - what is not there yet
 
@@ -56,6 +57,13 @@ Our own format, little-endian, versioned (`F3CLIP`, format 1; a newer format is 
 
 A name map is data, one per skeleton: each of our slots (pelvis, spine, neck, head, jaw, eyes, and per side clavicle, upper arm, lower arm, a forearm twist joint, hand, five fingers, thigh, shin, foot, toe) holds an ordered chain of that skeleton's joint names. Transfer goes source slot to target slot, so a new source skeleton needs only its own map (F3MAP bytes, which the Rocketbox map ships as in form3d-motion), not one map per pair. MHR's and MPFB2's maps are built in, keyed by the base name a `frg_pose::Skeleton` carries. Finger chains start at the knuckle joint that matches the source's first finger joint by position: MHR's `thumb1` (4.2 cm from the wrist, Rocketbox's `Finger0` 4.4 cm) and `pinky1`, not the metacarpal `thumb0` and `pinky0`, which then follow the hand. A slot that only one side maps is not transferred; the target's joints there keep their calibrated rotation. Reading refuses a slot this build does not know, so a typo cannot drop a joint silently.
 
+### the base meshes' map
+- refers-to: src/map.rs :: HUMANOID, NameMap::builtin
+- kind: decision
+- logged: v0.17.0 · 2026-12-21
+
+`builtin` answers for `frg_pose::BASE_MESHES` with frg-rig's humanoid names (three spine joints, five fingers, no forearm twist joint), so clips and `bake_poses` reach the form3d-basemeshes bodies as they reach MHR and MPFB2.
+
 ## src/retarget.rs · calibration, transfer by name, chains by length fraction, root scaling
 - refers-to: src/retarget.rs :: retarget, Pair, Topo, mids, bracket, segment, secondary
 - kind: decision
@@ -63,7 +71,36 @@ A name map is data, one per skeleton: each of our slots (pelvis, spine, neck, he
 
 Spec 2.5, our way. Calibration: the target is posed into the source's bind posture. For every mapped target joint, parents first, its segment (to the next joint of its chain, to the first joint of the slot that continues it, or for a leaf its own bone continued) is turned by the shortest arc onto the source bind's direction at the same place along the chain; the first joint of the pelvis, the hands and the feet is then turned about its segment so a second direction matches too (hips left to right, the palm's normal from index to little finger, the knee from the ankle). Transfer: each source joint's rotation relative to its bind, in the world frame (`W(t) B^-1`), is applied to the calibrated target joint in the world frame, and local rotations are read back parents first; unmapped target joints keep their calibrated local rotation. Expressed per joint this is the bind-relative local rotation carried across, and it does not depend on how either skeleton orients its local axes, which differ between Biped, MHR and MPFB2. Chains of different joint counts (Rocketbox's three spine joints, MHR's four, MPFB2's three; thumbs and pinkies) are matched by cumulative length fraction: each target segment takes the source rotation at its own middle fraction, slerped between the two source segments whose middles bracket it. Root: the target pelvis follows the source pelvis with every travel scaled by the ratio of the two pelvis heights above the ankles in the bind (the leg lengths), horizontally from the origin and vertically from the ankle (the target's sole clearance plus the source height above its ankle times the scale). Measured on both default bodies at 1.75 m: root travel matches the source's times the scale to 1 mm on every tested clip, and step lengths to within 2 to 4 cm, which is what the holds move.
 
+### no joint under a head says where the head points (FF-J1)
+- refers-to: src/retarget.rs :: retarget_with (facing, cal)
+- kind: fix
+- logged: v0.17.2 · 2026-12-22
+
+On the Blender bodies every library clip threw the head back by 49 to 55 degrees and turned the eyes and jaw out of the face. The head slot has no slot after it, so its segment ended at a child of the head: on those rigs an eye, which lies forward, laid onto the clip's head end, which stands up. An eye or jaw without a child was turned by the step from the head to it in the same way. It was not only the Blender bodies: against the clip's own head turn MHR was up to 13 degrees off (its `c_head_null` and Rocketbox's head nub do not lie on the same line) with its jaw pushed 20 degrees into the face, MPFB2 13 and Ellie 29.
+
+FormRig and FormCraft cured it on their side by adding a joint straight above the head and leaving the eye and jaw slots out. Better here is to use no such line at all. Where a head's children lie says nothing about how it is held; what both skeletons share is that a head stands upright in the bind. So the head's calibration is its rest orientation, turned about the vertical by the angle between the two binds' left directions: from eye to eye where a skeleton has both mapped, from hip to hip otherwise. The hips alone were up to 4 degrees off, since Rocketbox binds stand with one hip forward while the eyes are exactly level. Eyes and jaw keep their rest under the head and take the clip's own turns, so a clip's gaze now reaches the eyes. An app's added joint does no harm and is no longer needed.
+
+Measured on f_walk_neutral_01, f_idle_neutral_01 and f_idle_look_around_01 on the four Blender bodies, MHR, MPFB2 and Ellie: the head within 4.2 degrees of the clip's own turn at worst (1.2 on the walk), eyes and jaw within 0.1 degree of the clip's, every joint outside the head as before. The pictures were looked at, with the procedural idle and frg-anim's range of motion clip, which do not come through here and were right already.
+
 ## src/retarget.rs · contacts and holds
+
+### ground checks and the planted variant (P-012, P-013)
+- refers-to: src/retarget.rs :: retarget, retarget_planted, retarget_with
+- kind: fix
+- logged: v0.15.0 · 2026-12-21
+
+P-013, root cause: `retarget` checked only that each pelvis stands above its own ankles in the bind, so a target skeleton standing below the floor (round 4's case 14: the target pelvis at -1.05 m) gave a pose with the feet 1.9 m under the floor and no error. Now a target whose rest pelvis is not above y = 0 is refused (a frg-pose skeleton stands on the floor by contract), and so is a source frame whose pelvis is not above the source's bind ankle height (the body would be planted through the floor; the frame is named). The reference's own message is about the pelvis and the ground too; ours are our words.
+
+P-012 is a policy difference, not a bug: our stance pass holds a foot only where contact detection finds a plant, so a moving source leg moves the target's; the reference pins both ankles to their rest positions on every frame. Both are wanted: motion follows its source, a held pose or a pose preview should stand. `retarget` is unchanged and `retarget_planted` (new, additive; no field was added to `Options`, which FormRig builds as a literal) treats every frame as a contact for both feet, holding each ankle at the target's rest ankle position at the height where the sole touches the floor. Replay (unit retargeting-and-stance): `retarget` 14 of 15 before, 15 of 15 after (case 14 now refused like the reference), largest ankle distance from rest 39.5 cm (following the source on purpose); `retarget_planted` 15 of 15, largest ankle distance from rest 7.3 cm (a lifted pelvis that the legs cannot reach lowers the body rather than stretch). Case 15 (a non-standard hierarchy) stays not comparable: ours retargets any hierarchy through its name maps. Same methods as the patent entry above; nothing new to search.
+
+### clippy at the pinned toolchain
+- refers-to: src/retarget.rs :: retarget_with
+- kind: fix
+- logged: v0.15.0 · 2026-12-21
+
+The integrator ran `cargo clippy -- -D warnings` (Rust 1.99.1, `rust-toolchain.toml`) on every crate 0.15.0 changed. The ground check was written `!(y > 1e-4)` so that a NaN pelvis height is refused too; clippy's `neg_cmp_op_on_partial_ord` refuses that form, so it reads `y.is_nan() || y <= 1e-4`, the same answer for every value. CI does not run clippy; the release does.
+
+### contacts and holds
 - refers-to: src/retarget.rs :: Contacts, spans, retarget
 - kind: decision
 - logged: v0.13.0 · 2026-12-20
@@ -118,6 +155,15 @@ Spec 2.5's built-in idle, generated on the device: the chosen frg-pose stance (r
 - logged: v0.13.0 · 2026-12-20
 
 F3MIDX, format 1: a category table, then per clip its name, its file in the pack, its name map file, root motion, category, performer, frame rate, frames and seconds, so an app can list and filter a library without opening every clip.
+
+## src/poses.rs · a pose library onto a skeleton
+- refers-to: src/poses.rs :: bake_poses, bind, seat_hinge, turn_out, limited
+- kind: decision
+- logged: v0.17.0 · 2026-12-21
+
+`bake_poses` turns frg-pose's `PoseSource` (the form3d-poses pack's `neutral.json`) into rotations for one skeleton: each pose becomes a one-frame clip and goes through `retarget` with its floor passes off, since a pose is applied later to bodies of other shapes and `PoseLibrary::full` grounds it there. The source has directions and no lengths, so `bind` builds its skeleton at the target's lengths. The trunk, neck, head, clavicles, hip joints and feet of that bind stand exactly as the target stands at rest: both are upright at rest, and calibrating onto a straight source spine would iron out the target's own. Arms, fingers, thighs and shins take the source's T-pose directions. The head's end must be the end site `retarget` picks; taking the jaw joint for it first tilted every MHR head well down. The spine's end is the neck's base since `Skeleton::next` takes the centre child; it was MHR's right clavicle, which put its four spine joints up to 5 mm off. A skeleton without built-in limits gets its poses unlimited, and a source built in code with a joint before its parent is refused, as `PoseSource::from_bytes` refuses such a file.
+
+Then, for full poses, on world rotations with the bone directions kept: an elbow or knee bent more than 18 degrees is rolled so it bends about its own hinge (blended from the transferred roll between 6 and 18 degrees), because `retarget` aligns arms by direction only; a foot turned out more than 18 degrees against its knee gives the rest to the hip by turning the leg about the hip to ankle line (the source turns a foot 54 degrees with the knee at 10); the roll left between forearm and hand goes to MHR's twist joint, or half of it to MPFB2's forearm, which has none. Last, each joint takes the rotation nearest its wanted world rotation that frg-pose's limits allow, parents first, so a child makes up for its parent; what a head or a thumb still misses is pushed to the neck or the thumb's base over six passes. The report lists what the limits took. Angles are ours, set by looking at the poses on both bases. Swing and twist, hinge frames and clamping are the textbook methods already logged above; nothing new was searched for patents.
 
 ## measured
 - refers-to: src/**

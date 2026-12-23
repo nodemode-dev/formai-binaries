@@ -335,7 +335,7 @@ pub fn mesh_to_groom(positions: &[[f32; 3]], triangles: &[[u32; 3]], head: &Head
         };
         let area: f32 = part_tris.iter().map(|t| 0.5 * (p[t[1] as usize] - p[t[0] as usize]).cross(p[t[2] as usize] - p[t[0] as usize]).length()).sum();
         let count = ((opts.strands as f32) * area / total_area.max(1e-12)).round().max(1.0) as usize;
-        let head_d: Vec<f32> = verts.iter().map(|v| head.field.distance(p[*v as usize])).collect();
+        let head_d: Vec<f32> = verts.iter().map(|v| head.whole.distance(p[*v as usize])).collect();
         let sources: Vec<u32> = match kind {
             PartKind::Card => {
                 let lo = head_d.iter().copied().fold(f32::INFINITY, f32::min);
@@ -388,7 +388,7 @@ pub fn mesh_to_groom(positions: &[[f32; 3]], triangles: &[[u32; 3]], head: &Head
             let w = [1.0 - u, u * (1.0 - v), u * v];
             let start = p[t[0] as usize] * w[0] + p[t[1] as usize] * w[1] + p[t[2] as usize] * w[2];
             let gs = g[t[0] as usize] * w[0] + g[t[1] as usize] * w[1] + g[t[2] as usize] * w[2];
-            let hd = head.field.distance(start);
+            let hd = head.whole.distance(start);
             let ok = match kind {
                 PartKind::Card => gs <= 0.15 * gmax + 1e-4,
                 PartKind::Blockout => hd < 0.05 && head.scalp.density_at(&head.scalp.nearest(start)) > 0.3,
@@ -430,8 +430,8 @@ pub fn mesh_to_groom(positions: &[[f32; 3]], triangles: &[[u32; 3]], head: &Head
                 .iter()
                 .map(|q| match &shell {
                     Some(_) => {
-                        let h = head.field.distance(*q);
-                        *q - head.field.gradient(*q) * ((h - opts.clearance).max(0.0) * (1.0 - layer))
+                        let h = head.whole.distance(*q);
+                        *q - head.whole.gradient(*q) * ((h - opts.clearance).max(0.0) * (1.0 - layer))
                     }
                     None => {
                         let n = local.closest(&p, &part_tris, *q, 2).map_or(Vec3::Y, |(ti, _, _, _)| {
@@ -448,9 +448,9 @@ pub fn mesh_to_groom(positions: &[[f32; 3]], triangles: &[[u32; 3]], head: &Head
             full.extend(carried);
             let mut full = curve::resample(&full, points.max(8) * 2);
             for q in full.iter_mut().skip(1) {
-                let d = head.field.distance(*q);
+                let d = head.whole.distance(*q);
                 if d < opts.clearance {
-                    *q += head.field.gradient(*q) * (opts.clearance - d);
+                    *q += head.whole.gradient(*q) * (opts.clearance - d);
                 }
             }
             strands.push(curve::resample(&full, points));

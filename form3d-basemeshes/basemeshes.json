@@ -1,0 +1,378 @@
+{
+ "version": "0.1.1",
+ "format": 1,
+ "default": "body-female-realistic",
+ "bundle": {
+  "name": "Human Base Meshes",
+  "publisher": "Blender Studio",
+  "release": "1.4.1",
+  "file": "human-base-meshes-bundle-v1_4_1.zip",
+  "sha256": "811f43accbb31a88266d932f8f5563b2d13586fca0ba2693aad1f5fe582b3515",
+  "bytes": 50805476,
+  "blend": "human-base-meshes-bundle-v1.4.1/human_base_meshes_bundle.blend",
+  "thumbnails": "human-base-meshes-bundle-v1.4.1/thumbnails/",
+  "licence": "CC0-1.0",
+  "supplied": "by the owner, 20 December 2026"
+ },
+ "licence_file": {
+  "path": "licences/CC0-1.0.md",
+  "sha256": "f6089cba01cb570a24712b41ab8a586ccd3cc5ef53dc266ca50b95c288956d2c"
+ },
+ "data": {
+  "sha256sums": "f4e497d8369ca51a72a4df78cdaaacf7e0cf7d9447ce945191691a71cc0e8ce5",
+  "tool": "convert.py with bpy 5.0.1 on Python 3.11, bake/ with frg-skin"
+ },
+ "entries": [
+  {
+   "id": "body-female-realistic",
+   "name": "Female body, realistic",
+   "category": "body",
+   "style": "realistic",
+   "sex": "female",
+   "description": "An adult woman in even quads for sculpting, with three levels of multiresolution detail from scan data and separate eyes.",
+   "authors": [
+    "Dan Ulrich"
+   ],
+   "thumbnail": "realistic_body_female.png",
+   "collection": "Body Female - Realistic",
+   "joints": "realistic"
+  },
+  {
+   "id": "body-male-realistic",
+   "name": "Male body, realistic",
+   "category": "body",
+   "style": "realistic",
+   "sex": "male",
+   "description": "An adult man in even quads for sculpting, with three levels of multiresolution detail from scan data and separate eyes. The same topology as the realistic female body.",
+   "authors": [
+    "Dan Ulrich"
+   ],
+   "thumbnail": "realistic_body_male.png",
+   "collection": "Body Male - Realistic",
+   "joints": "realistic"
+  },
+  {
+   "id": "body-female-stylized",
+   "name": "Female body, stylized",
+   "category": "body",
+   "style": "stylized",
+   "sex": "female",
+   "depicts": "young-looking",
+   "description": "A stylized female figure in a plain fitted base layer that is part of the body, all quads, with separate eyes. Derived from the Rain character.",
+   "authors": [
+    "Julien Kaspar"
+   ],
+   "thumbnail": "stylized_body_female.png",
+   "collection": "Body Female - Stylized",
+   "joints": "stylized"
+  },
+  {
+   "id": "body-male-stylized",
+   "name": "Male body, stylized",
+   "category": "body",
+   "style": "stylized",
+   "sex": "male",
+   "description": "An adult man with stylized proportions, all quads, with separate eyes. Derived from the Snow character. The same topology as the stylized female body.",
+   "authors": [
+    "Julien Kaspar"
+   ],
+   "thumbnail": "stylized_body_male.png",
+   "collection": "Body Male - Stylized",
+   "joints": "stylized"
+  },
+  {
+   "id": "body-female-primitive-realistic",
+   "name": "Female body, primitives, realistic",
+   "category": "body",
+   "style": "primitive",
+   "sex": "female",
+   "description": "An adult woman as simple separate volumes with creased subdivision, for blocking out a design and remeshing.",
+   "authors": [
+    "Paul Kotelevets",
+    "Julien Kaspar"
+   ],
+   "thumbnail": "primitive_body_female_realistic.png",
+   "collection": "Body Female - Primitve (Realistic)"
+  },
+  {
+   "id": "body-male-primitive-realistic",
+   "name": "Male body, primitives, realistic",
+   "category": "body",
+   "style": "primitive",
+   "sex": "male",
+   "description": "An adult man as simple separate volumes with creased subdivision, for blocking out a design and remeshing.",
+   "authors": [
+    "Paul Kotelevets",
+    "Julien Kaspar"
+   ],
+   "thumbnail": "primitive_body_male_realistic.png",
+   "collection": "Body Male - Primitve (Realistic)"
+  },
+  {
+   "id": "body-female-primitive-stylized",
+   "name": "Female body, primitives, stylized",
+   "category": "body",
+   "style": "primitive",
+   "sex": "female",
+   "depicts": "young-looking",
+   "description": "A stylized female figure in a plain base layer as simple separate volumes with creased subdivision, for blocking out a design and remeshing.",
+   "authors": [
+    "Paul Kotelevets"
+   ],
+   "thumbnail": "primitive_body_female_stylized.png",
+   "collection": "Body Female - Primitive (Stylized)"
+  },
+  {
+   "id": "body-male-primitive-stylized",
+   "name": "Male body, primitives, stylized",
+   "category": "body",
+   "style": "primitive",
+   "sex": "male",
+   "description": "An adult man with stylized proportions as simple separate volumes with creased subdivision, for blocking out a design and remeshing.",
+   "authors": [
+    "Paul Kotelevets"
+   ],
+   "thumbnail": "primitive_body_male_stylized.png",
+   "collection": "Body Male - Primitve (Stylized)"
+  },
+  {
+   "id": "head-sculpting-realistic",
+   "name": "Head for sculpting, realistic",
+   "category": "head",
+   "style": "realistic",
+   "sex": null,
+   "description": "An adult head and neck in even quads for multiresolution sculpting, with one level of detail and separate eyes and irises.",
+   "authors": [
+    "Dan Ulrich"
+   ],
+   "thumbnail": "realistic_head_sculpt.png",
+   "collection": "Head (Sculpting) - Realistic"
+  },
+  {
+   "id": "head-animation-realistic",
+   "name": "Head for animation, realistic",
+   "category": "head",
+   "style": "realistic",
+   "sex": null,
+   "description": "An adult head and neck with edge loops for rigging and animation, one level of detail, and separate eyes and irises.",
+   "authors": [
+    "Dan Ulrich"
+   ],
+   "thumbnail": "realistic_head_anim.png",
+   "collection": "Head (Animation) - Realistic"
+  },
+  {
+   "id": "head-stylized",
+   "name": "Head, stylized",
+   "category": "head",
+   "style": "stylized",
+   "sex": null,
+   "depicts": "child",
+   "description": "A stylized child's head and neck with separate eyes.",
+   "authors": [
+    "Julien Kaspar"
+   ],
+   "thumbnail": "stylized_head.png",
+   "collection": "Head - Stylized"
+  },
+  {
+   "id": "head-planar",
+   "name": "Head, planes",
+   "category": "head",
+   "style": "planar",
+   "sex": null,
+   "description": "An adult head cut into the planes artists study, on five levels of multiresolution detail.",
+   "authors": [
+    "Paul Kotelevets"
+   ],
+   "thumbnail": "planar_head.png",
+   "object": "Head - Planar"
+  },
+  {
+   "id": "head-primitive",
+   "name": "Head, primitives",
+   "category": "head",
+   "style": "primitive",
+   "sex": null,
+   "description": "An adult head, ears, nose, eyes and lids as simple separate volumes with creased subdivision.",
+   "authors": [
+    "Paul Kotelevets",
+    "Julien Kaspar"
+   ],
+   "thumbnail": "primitive_head_realistic.png",
+   "collection": "Head - Primitives"
+  },
+  {
+   "id": "head-generic",
+   "name": "Head, generic topology",
+   "category": "head",
+   "style": "primitive",
+   "sex": null,
+   "description": "A light adult head topology that deforms into many designs, with nine example shape keys. The two kid keys depict children: a head on its own, never for a body.",
+   "authors": [
+    "Paul Kotelevets"
+   ],
+   "thumbnail": "primitive_head_generic.png",
+   "object": "Head - Generic Topology",
+   "keys": {
+    "Real_MALE": "male_realistic",
+    "Real_FEMALE": "female_realistic",
+    "Real_Kid": "kid_realistic",
+    "Toon_MALE": "male_toon",
+    "Toon_FEMALE": "female_toon",
+    "Toon_Anime_Kid": "kid_anime",
+    "Toon Animal": "animal_toon",
+    "Ork": "orc",
+    "Suzanne": "monkey"
+   },
+   "key_depicts": {
+    "kid_realistic": "child",
+    "kid_anime": "child"
+   }
+  },
+  {
+   "id": "skull-realistic",
+   "name": "Skull, realistic",
+   "category": "skull",
+   "style": "realistic",
+   "sex": null,
+   "description": "An adult skull with teeth and three levels of multiresolution detail from scan data.",
+   "authors": [
+    "Paul Kotelevets",
+    "Tonatiuh de San Julián"
+   ],
+   "thumbnail": "realistic_skull.png",
+   "object": "Skull - Realistic"
+  },
+  {
+   "id": "skull-planar",
+   "name": "Skull, planes",
+   "category": "skull",
+   "style": "planar",
+   "sex": null,
+   "description": "A hard-surface skull cut into planes, with creased subdivision.",
+   "authors": [
+    "Tonatiuh de San Julián"
+   ],
+   "thumbnail": "planar_skull.png",
+   "object": "Skull - Planar"
+  },
+  {
+   "id": "skeleton-realistic",
+   "name": "Skeleton, realistic",
+   "category": "skeleton",
+   "style": "realistic",
+   "sex": null,
+   "description": "A full adult skeleton, one part per bone, with subdivision.",
+   "authors": [
+    "Paul Kotelevets"
+   ],
+   "thumbnail": "realistic_skeleton.png",
+   "collection": "Skeleton - Realistic"
+  },
+  {
+   "id": "jaw-realistic",
+   "name": "Teeth and gums, realistic",
+   "category": "jaw",
+   "style": "realistic",
+   "sex": null,
+   "description": "Upper and lower adult teeth with gums and tongue.",
+   "authors": [
+    "Dan Ulrich"
+   ],
+   "thumbnail": "realistic_jaw.png",
+   "object": "Jaw - Realistic"
+  },
+  {
+   "id": "jaw-stylized",
+   "name": "Teeth and gums, stylized",
+   "category": "jaw",
+   "style": "stylized",
+   "sex": null,
+   "description": "A generic stylized inner mouth: teeth, gums and tongue.",
+   "authors": [
+    "Julien Kaspar"
+   ],
+   "thumbnail": "stylized_jaw.png",
+   "object": "Jaw - Stylized "
+  },
+  {
+   "id": "eye-realistic",
+   "name": "Eye, realistic",
+   "category": "eye",
+   "style": "realistic",
+   "sex": null,
+   "description": "An eyeball with a cornea.",
+   "authors": [
+    "Dan Ulrich"
+   ],
+   "thumbnail": "realistic_eye.png",
+   "object": "Eye - Realistic"
+  },
+  {
+   "id": "eye-stylized",
+   "name": "Eye, stylized",
+   "category": "eye",
+   "style": "stylized",
+   "sex": null,
+   "description": "A stylized eyeball without a cornea.",
+   "authors": [
+    "Julien Kaspar"
+   ],
+   "thumbnail": "stylized_eye.png",
+   "object": "Eye - Stylized"
+  },
+  {
+   "id": "hand-realistic",
+   "name": "Hand, realistic",
+   "category": "hand",
+   "style": "realistic",
+   "sex": null,
+   "description": "An adult hand and wrist with one level of multiresolution detail from scan data.",
+   "authors": [
+    "Dan Ulrich"
+   ],
+   "thumbnail": "realistic_hand.png",
+   "object": "Hand  - Realistic"
+  },
+  {
+   "id": "hand-stylized",
+   "name": "Hand, stylized",
+   "category": "hand",
+   "style": "stylized",
+   "sex": null,
+   "description": "A generic stylized hand and wrist.",
+   "authors": [
+    "Julien Kaspar"
+   ],
+   "thumbnail": "stylized_hand.png",
+   "object": "Hand - Stylized "
+  },
+  {
+   "id": "foot-realistic",
+   "name": "Foot, realistic",
+   "category": "foot",
+   "style": "realistic",
+   "sex": null,
+   "description": "An adult foot and ankle with one level of multiresolution detail from scan data.",
+   "authors": [
+    "Dan Ulrich"
+   ],
+   "thumbnail": "realistic_foot.png",
+   "object": "Foot - Realistic"
+  },
+  {
+   "id": "foot-stylized",
+   "name": "Foot, stylized",
+   "category": "foot",
+   "style": "stylized",
+   "sex": null,
+   "description": "A generic stylized foot and ankle.",
+   "authors": [
+    "Julien Kaspar"
+   ],
+   "thumbnail": "stylized_foot.png",
+   "object": "Foot - Stylized "
+  }
+ ]
+}

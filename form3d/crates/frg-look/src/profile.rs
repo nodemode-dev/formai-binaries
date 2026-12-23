@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::linalg::nnls;
-use crate::pigment::{km_layer, reflectance, Optics, Pigment};
+use crate::pigment::{epidermis_beam, km_layer, reflectance, Optics, Pigment};
 use crate::spectral::{channel_weights, linear_srgb, per_channel, SAMPLES};
 
 /// The six lobe variances, mm^2: a geometric series of ours, ratio 3.9, from 0.0072 mm^2.
@@ -147,7 +147,12 @@ impl Profile {
     /// matched to Christensen and Burley's normalized diffusion (mean radius 2.5 d), and d carried to the mean free
     /// path by their searchlight scaling s(A) = 1.85 - A + 7 |A - 0.8|^3, with A the medium's own albedo.
     pub fn mean_free_path(&self) -> [f32; 3] {
-        let albedo = self.medium_albedo;
+        self.mean_free_path_for(self.medium_albedo)
+    }
+
+    /// `mean_free_path` with the searchlight scaling taken at the albedo the path tracer is given (its subsurface
+    /// colour), so the walk it derives from that albedo spreads as far as the profile.
+    pub fn mean_free_path_for(&self, albedo: [f32; 3]) -> [f32; 3] {
         let mean = self.mean_radius();
         let mut out = [0.0; 3];
         for c in 0..3 {
@@ -159,15 +164,17 @@ impl Profile {
     }
 }
 
-/// Linear sRGB of the part of the skin's reflectance that passed through the dermis, clamped into the gamut.
+/// Linear sRGB of the part of the skin's reflectance that passed through the dermis, clamped into the gamut. Not the
+/// skin's colour: a renderer's subsurface colour is the whole reflectance (`color`, or `SkinLook::base_color`).
 pub fn subsurface_color(p: &Pigment) -> [f32; 3] {
     let r = reflectance(p);
     let o = Optics::of(p);
     let mut s = r.total;
     for i in 0..SAMPLES {
+        let (_, t0) = epidermis_beam(o.epidermis_absorption.0[i], o.epidermis_scattering.0[i], o.epidermis_mm);
         let (r1, t1) = km_layer(2.0 * o.epidermis_absorption.0[i], 0.75 * o.epidermis_scattering.0[i], o.epidermis_mm);
         let r2 = r.dermis.0[i];
-        s.0[i] = t1 * t1 * r2 / (1.0 - r1 * r2);
+        s.0[i] = t0 * r2 * t1 / (1.0 - r1 * r2);
     }
     linear_srgb(&s).map(|v| v.clamp(0.0, 1.0))
 }

@@ -6,8 +6,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::linalg::{cholesky, cholesky_solve, symmetric_eigen};
 use crate::solve::{Measurer, VarKind};
+use crate::tape::Kind;
 
 const MIRRORED: f64 = 0.9;
+const GIRTH_SLACK_M: f64 = 1e-5;
 const FULLNESS: &str = "fullness";
 
 /// The fat score as a direction over the measurer's variables: score = sum of `weights` times (value minus
@@ -199,7 +201,8 @@ impl<'a> Measurer<'a> {
     /// where they are: a minimum-norm update in the prior metric, restricted to the mirrored modes of the shape
     /// space (combinations of the solve variables whose surface change is its own mirror image), meeting the
     /// score and the held tapes to first order; then `corrections` further steps against the re-measured tapes,
-    /// keeping every variable in its range.
+    /// keeping every variable in its range. A girth that is not held may only follow the fat: one that the update
+    /// would grow while fat is taken away, or shrink while it is added, stays at the size it had.
     pub fn adjust_fat(&self, shape: &Shape, axis: &FatAxis, delta: f32, opts: &FatOptions) -> Result<FatAdjusted, String> {
         self.model.check(shape)?;
         for name in &opts.held {
@@ -217,6 +220,14 @@ impl<'a> Measurer<'a> {
         let goal = before + delta;
         let f0 = self.frame(shape, Some(height_m))?;
         let targets: Vec<f32> = held.iter().map(|i| self.read(&f0, &self.tapes[*i], true).0).collect();
+        let sign = if delta < 0.0 { -1.0f64 } else { 1.0 };
+        let girths: Vec<(usize, f32)> = self
+            .tapes
+            .iter()
+            .enumerate()
+            .filter(|(i, t)| delta != 0.0 && !held.contains(i) && matches!(t.kind, Kind::Girth { .. }))
+            .map(|(i, t)| (i, self.read(&f0, t, true).0))
+            .collect();
         let n = x.len();
         let sigma2: Vec<f64> = self.variables.iter().map(|v| (v.sigma as f64).powi(2)).collect();
         let mut used = 0;
@@ -230,15 +241,22 @@ impl<'a> Measurer<'a> {
             }
             let all = self.model.rest(&now).positions.len();
             let cols: Vec<Vec<Vec3>> = self.variables.iter().enumerate().map(|(k, v)| self.column(&now, v, all, x[k])).collect();
-            let mut rows: Vec<Vec<f64>> = vec![axis.weights.iter().map(|w| *w as f64).collect()];
+            let p = modes.len();
+            let on_modes = |r: &[f64]| -> Vec<f64> { modes.iter().map(|u| (0..n).map(|i| r[i] * u[i]).sum()).collect() };
+            let tape_row = |i: usize, start: f32| -> (Vec<f64>, f64) {
+                let (value, grad) = self.read(&f, &self.tapes[i], true);
+                let row: Vec<f64> = cols.iter().map(|col| grad.iter().map(|(v, d)| d.dot(col[*v as usize]) as f64).sum()).collect();
+                (on_modes(&row), (start - value) as f64)
+            };
+            let weights: Vec<f64> = axis.weights.iter().map(|w| *w as f64).collect();
+            let mut a: Vec<Vec<f64>> = vec![on_modes(&weights)];
             let mut rhs: Vec<f64> = vec![(goal - self.fat_score(axis, &now)) as f64];
             for (h, i) in held.iter().enumerate() {
-                let (value, grad) = self.read(&f, &self.tapes[*i], true);
-                rows.push(cols.iter().map(|col| grad.iter().map(|(v, d)| d.dot(col[*v as usize]) as f64).sum()).collect());
-                rhs.push((targets[h] - value) as f64);
+                let (row, gap) = tape_row(*i, targets[h]);
+                a.push(row);
+                rhs.push(gap);
             }
-            let p = modes.len();
-            let a: Vec<Vec<f64>> = rows.iter().map(|r| modes.iter().map(|u| (0..n).map(|i| r[i] * u[i]).sum()).collect()).collect();
+            let mut loose: Vec<(Vec<f64>, f64)> = girths.iter().map(|(i, start)| tape_row(*i, *start)).collect();
             let hinv: Vec<f64> = (0..p).map(|k| modes[k].iter().zip(&sigma2).map(|(u, s)| u * u / s).sum::<f64>().max(1e-30).recip()).collect();
             let mut h = vec![0.0f64; p * p];
             for i in 0..p {
@@ -246,17 +264,26 @@ impl<'a> Measurer<'a> {
                     h[i * p + j] = (0..n).map(|k| modes[i][k] * modes[j][k] / sigma2[k]).sum();
                 }
             }
-            let q = a.len();
             let solve_h = |b: &[f64]| cholesky_solve(&h, p, b).unwrap_or_else(|| b.iter().zip(&hinv).map(|(x, y)| x * y).collect());
-            let ht: Vec<Vec<f64>> = (0..q).map(|r| solve_h(&a[r])).collect();
-            let mut k = vec![0.0f64; q * q];
-            for r in 0..q {
-                for s in 0..q {
-                    k[r * q + s] = (0..p).map(|t| a[r][t] * ht[s][t]).sum::<f64>() + if r == s { 1e-9 } else { 0.0 };
+            let mut ht: Vec<Vec<f64>> = a.iter().map(|r| solve_h(r)).collect();
+            let z: Vec<f64> = loop {
+                let q = a.len();
+                let mut k = vec![0.0f64; q * q];
+                for r in 0..q {
+                    for s in 0..q {
+                        k[r * q + s] = (0..p).map(|t| a[r][t] * ht[s][t]).sum::<f64>() + if r == s { 1e-9 } else { 0.0 };
+                    }
                 }
-            }
-            let Some(y) = cholesky_solve(&k, q, &rhs) else { return Err("the fat adjustment is singular".into()) };
-            let z: Vec<f64> = (0..p).map(|t| (0..q).map(|r| ht[r][t] * y[r]).sum()).collect();
+                let Some(y) = cholesky_solve(&k, q, &rhs) else { return Err("the fat adjustment is singular".into()) };
+                let z: Vec<f64> = (0..p).map(|t| (0..q).map(|r| ht[r][t] * y[r]).sum()).collect();
+                let against = |(row, gap): &(Vec<f64>, f64)| sign * (gap - row.iter().zip(&z).map(|(r, z)| r * z).sum::<f64>());
+                let worst = loose.iter().map(against).enumerate().filter(|(_, d)| *d > GIRTH_SLACK_M).max_by(|a, b| a.1.total_cmp(&b.1));
+                let Some((g, _)) = worst else { break z };
+                let (row, gap) = loose.swap_remove(g);
+                ht.push(solve_h(&row));
+                a.push(row);
+                rhs.push(gap);
+            };
             for (i, v) in self.variables.iter().enumerate() {
                 let step: f64 = (0..p).map(|t| z[t] * modes[t][i]).sum();
                 x[i] = (x[i] + step as f32).clamp(v.range[0], v.range[1]);

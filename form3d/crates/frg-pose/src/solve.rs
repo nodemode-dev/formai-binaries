@@ -103,7 +103,7 @@ fn ankle_targets(skel: &Skeleton, w: &[Frame]) -> Vec<(Limb, Vec3)> {
 /// The two-leg floor solve: the root height at which the straighter leg reaches the floor with its stance bend,
 /// lowered if needed so both can reach with their fitted lengths, then each leg solved to its ankle target (the
 /// ankle at the height where its foot, at the stance's angle, touches the floor) with the foot's angle held.
-fn plant(skel: &Skeleton, locals: &mut [Quat]) -> Vec3 {
+pub(crate) fn plant(skel: &Skeleton, locals: &mut [Quat]) -> Vec3 {
     let w = skel.world(locals, Vec3::ZERO);
     let mut stance_y = f32::NEG_INFINITY;
     let mut reach_y = f32::INFINITY;
@@ -126,7 +126,27 @@ fn plant(skel: &Skeleton, locals: &mut [Quat]) -> Vec3 {
     for (limb, target) in ankle_targets(skel, &w) {
         ik::two_link(skel, locals, root, limb, target, None, true);
     }
+    foot_lock(skel, locals, root);
     root
+}
+
+pub const FOOT_LOCK_M: f32 = 0.0002;
+
+/// Levels the two soles: while their lowest points differ by `FOOT_LOCK_M` or more (a foot the reach cap or the
+/// sole sampling left low), the lower leg's ankle is raised by the gap with the foot's angle held. At most three
+/// passes; a leg that cannot reach keeps what it has.
+fn foot_lock(skel: &Skeleton, locals: &mut [Quat], root: Vec3) {
+    for _ in 0..3 {
+        let w = skel.world(locals, root);
+        let (Some(l), Some(r)) = (skel.sole_low(0, &w), skel.sole_low(1, &w)) else { return };
+        let gap = l.y - r.y;
+        if gap.abs() < FOOT_LOCK_M {
+            return;
+        }
+        let limb = if gap < 0.0 { Limb::LegLeft } else { Limb::LegRight };
+        let Some([_, _, c]) = skel.chain(limb) else { return };
+        ik::two_link(skel, locals, root, limb, w[c].p + Vec3::Y * gap.abs(), None, true);
+    }
 }
 
 /// Sits the hips on a seat: the root height that puts the hip joints the seat depth above the seat, then each leg
@@ -327,7 +347,8 @@ impl Solved {
 }
 
 /// Evaluates a frg-body body at a solved pose: frg-body with grounding off (the skeleton's height pin and
-/// `correctives`), then the whole result moved by the placement; for `Ground::Lowest` the lowest vertex is put on
+/// `correctives`, which an app passes as true only when a person turned MHR's pose correctives on: no crate here
+/// does), then the whole result moved by the placement; for `Ground::Lowest` the lowest vertex is put on
 /// y = 0 first. Joint and root matrices move with the mesh.
 pub fn evaluate(model: &BodyModel, shape: &Shape, skel: &Skeleton, solved: &Solved, correctives: bool) -> Result<Posed, String> {
     let opts = Options { height_m: skel.height_m, correctives, ground: false, plant_feet: false };

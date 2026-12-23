@@ -25,6 +25,8 @@ form3d/
 │   ├── frg-tissue/       form3d's own body and facial soft tissue: src/, HASHOUT_LOG.md
 │   ├── frg-photofit/     form3d's own photo fitting and TensorFlow Lite reader: src/, HASHOUT_LOG.md
 │   ├── frg-dna/          form3d's own DNA reader and writer, bring-your-own only: src/, HASHOUT_LOG.md
+│   ├── frg-gnm/          Google's GNM Head read from form3d-gnm, evaluation ported from its reference: src/, data/controls.json, README.md, NOTICE.md, HASHOUT_LOG.md
+│   ├── frg-basemesh/     form3d's own reader of the form3d-basemeshes pack, rigged and ready to pose: src/, HASHOUT_LOG.md
 │   ├── form3d-export/    form3d's own exports: GLB (rigged, animation, game), OBJ, CSV, Alembic: src/, data/game.json, README.md, HASHOUT_LOG.md
 │   └── form3d-view/      form3d's own wgpu viewport: src/, src/shaders/*.wgsl, examples/studio.rs, README.md, HASHOUT_LOG.md
 ├── pack.py               the archive, the record, SHA256SUMS, release notes
@@ -59,6 +61,44 @@ form3d/
 - crates/form3d-view · the example's measured body and sculpted face; the example's bodies; which presentation path and why; wgpu 30 and its features; skinning only through frg-drive; the shading; picking; uniforms and uploads; what is not there yet
 - crates/form3d-view/HASHOUT_LOG.md (new, 0.14.0 on) · the version and dependencies; the rendering patent check (US 7,536,047 B2, US 8,515,157 B2, US 9,142,055 B1, US 12,033,274 B2); per-vertex colour and the scene-keyed cache; skin, eye and toon shading; fibres as strips; toon outlines; studio lights
 - crates/form3d-export · why a new crate and its name; the GLB container; the character as skeleton and parts; the rigged GLB (palettes, morphs, the pose, inverse binds, readers of application attributes); the animation GLB; the game skeleton and its names; OBJ and CSV; hair curves and the Alembic writer; the groom join (curves, lock cards, brows, lashes); materials and PNG; the mouth; patents (its own `crates/form3d-export/HASHOUT_LOG.md`)
+- crates/frg-facesolve/HASHOUT_LOG.md · 0.15.0: the mask factor, masked handles and the precision record (P-001 to P-004, P-025)
+- crates/frg-weights/HASHOUT_LOG.md · 0.15.0: the fallback joint and coordinate checks (P-005, P-006); one-influence faces need no factorisation (P-007)
+- crates/frg-pose/HASHOUT_LOG.md · 0.15.0: live mirrored edits and the near Euler branch (P-008, P-009); skinned sole points and the foot lock (P-010)
+- crates/frg-layers/HASHOUT_LOG.md · 0.15.0: contact by skin overlap at sampled stations, capped moves (P-011), with a renewed patent search
+- crates/frg-body/HASHOUT_LOG.md · 0.15.0: rest offsets close what the global values cannot (P-015)
+- crates/frg-motion/HASHOUT_LOG.md · 0.15.0: ground checks and the planted variant (P-012, P-013)
+- crates/frg-measure/HASHOUT_LOG.md · 0.15.0: variables at their limits during the solve (P-014)
+- crates/frg-face/HASHOUT_LOG.md · 0.15.0: lid_relax fades out in a blink (P-017)
+- crates/frg-tissue/HASHOUT_LOG.md · 0.15.0: sanity limits on a registration (P-027); an external load input, one way, and the garment-fit patent US 11,675,935 B2
+- crates/frg-photofit/HASHOUT_LOG.md · 0.15.0: the pose fit refuses a head behind the camera (P-027)
+- crates/frg-mouth/HASHOUT_LOG.md · 0.15.0: MHR's mouth opens (the band and the bag); teeth seated inside the skin of every expression; no lingual relief (P-026)
+- crates/frg-dna/HASHOUT_LOG.md · 0.15.0: the export's wording
+- crates/form3d-export/HASHOUT_LOG.md · 0.15.0: the groom attribute convention (P-022)
+- crates/form3d-view/HASHOUT_LOG.md · 0.15.0: square corners and a lift in pixels (S-formshot-009)
+- crates/frg-hairsim/HASHOUT_LOG.md · 0.15.0: porting settings (P-025)
+- crates/frg-groom/HASHOUT_LOG.md · 0.16.0: hair rebuilt (followers, curl that keeps length, rope plies and plaits, whorl, the face, strand brows and lashes, rider, parity items P-018 to P-024, compatibility, checks)
+- crates/frg-hairsim/HASHOUT_LOG.md · 0.16.0: stretch held in fast swings; colliders that move; the patent record for the changes; what was measured
+- crates/form3d-view/HASHOUT_LOG.md · 0.16.0: the hair pass and its patent check
+- crates/frg-anim/HASHOUT_LOG.md (new) · 0.16.0: MHR's joint names (the range of motion join)
+- crates/frg-look/HASHOUT_LOG.md · 0.16.0: the epidermis reflects as a thin forward-scattering layer, and where that holds (P-023); the subsurface colour is the whole skin's albedo (S-formshot-011)
+- crates/frg-toon/HASHOUT_LOG.md · 0.16.0: the eyeballs are a region of the mesh: split them, seat by the docs (S-formcharacter-013); `only` on a mesh put together by hand
+- crates/frg-facesolve/HASHOUT_LOG.md · 0.16.0: MHR's eyes open and the balls sit on their joints (S-formrig-013); the ball's radius belongs to the band that is left
+- crates/frg-mouth/HASHOUT_LOG.md · 0.16.0: the mouth follows the face controls (S-formrig-012); patents; a control or pose left short is an error; what the linear blend does
+- crates/form3d-export/HASHOUT_LOG.md · 0.16.0: the mouth follows the face controls in a GLB (S-formrig-012)
+- crates/frg-photofit/HASHOUT_LOG.md · 0.16.0: the per-base calibration (S-formcharacter-005), checked on renders it was not tuned on, and what binds it (J-M1)
+- crates/frg-body/HASHOUT_LOG.md · 0.16.0: a digest of the body file
+- crates/frg-body/HASHOUT_LOG.md · 0.17.0: MHR pose correctives are off by default (the owner's decision, US 10,395,411 B2 and US 11,017,577 B2, the opt-in, the warning), and why the saved name changed
+- crates/frg-gnm (new) · the pose correctives regressor (patent check: not applied, not carried); exactly the reference and how it was checked; what v4.0 does not use; F3GNM without quantization; triangles, UDIM, groups; the OpenXR conversion; GNM's decoders, our latent draw; the markers, the face mask, the basis, the rig table; the GNM head on a body; adults only; inputs that do not fit are errors; GNM's own teeth, and why the mouth lives here (its own `crates/frg-gnm/HASHOUT_LOG.md`)
+- crates/frg-basemesh (new) · refinement numbering, levels as prefixes; shape key weights and the children's heads; joints that follow the sculpt; the eyes follow the skin around them; one call to a posable body; weights to a level; four influences and patents; what is refused (its own `crates/frg-basemesh/HASHOUT_LOG.md`)
+- crates/frg-facesolve/HASHOUT_LOG.md · 0.17.0: the opposed pairs and eye channels for other expression bases
+- crates/frg-photofit/HASHOUT_LOG.md · 0.17.0: fitting GNM to landmarks; MediaPipe's landmarks measured on GNM; the adult range in the fit
+- crates/frg-pose/HASHOUT_LOG.md · 0.17.0: a centre joint's frame lies in the mid-plane; the base meshes' limits and measuring any skinned mesh; pose libraries
+- crates/frg-motion/HASHOUT_LOG.md · 0.17.0: the base meshes' map; a pose library onto a skeleton
+- crates/frg-hairsim/HASHOUT_LOG.md · 0.17.1: hair held by its length lets go where the body comes to it; the guard tried inside the solve and dropped; patents
+- crates/frg-measure/HASHOUT_LOG.md · 0.17.1: girths follow the fat (S-formsculpt-006)
+- crates/frg-look/HASHOUT_LOG.md · 0.17.1: freckles gather on the face, not the scalp (S-formsculpt-020), and why the crate keeps 0.16.0
+- crates/frg-motion/HASHOUT_LOG.md · 0.17.2: no joint under a head says where the head points (FF-J1)
+- crates/frg-core/src/doc.rs · 0.17.2: a material keeps what the file said
 - Cargo.toml · wgpu in the table; the pack's version in workspace metadata
 - Cargo.lock · wgpu's packages added, FormRig's pins kept; versions pinned to FormRig's
 - pack.py · widened for wgpu; what it refuses; a reproducible archive from a commit
@@ -101,6 +141,19 @@ The eight named crates need three more FormRig crates: `frg-drive` and `frg-cont
 - logged: v0.1.0 · 2026-12-20
 
 Each FormRig crate has a `tests/` folder, and seven of them reach `frg-core/tests/support/humanoid.rs` through `#[path]`. They are FormRig's tests and keep running there (the FormRig addendum: units FormRig already has keep FormRig's own tests); the family rule is that no test is added to a repository unless the owner asks. `cargo check --workspace` does not need them, and no crate has dev-dependencies. If the owner wants them here, they copy over unchanged with the support folder and still resolve.
+
+## crates/frg-core/src/doc.rs
+
+### a material keeps what the file said
+- refers-to: crates/frg-core/src/doc.rs :: Material, AlphaMode
+- kind: fix
+- logged: v0.17.2 · 2026-12-22
+
+FormRig drew and exported Ellie as dark metal. 27 of her 62 materials carry `metallicFactor` 0 beside a metallic-roughness texture; `Material` had no field for it, so FormRig's reader dropped it and both its writers put 1.0. The same place lost `roughnessFactor` (12 of hers), `doubleSided` (all 62), `alphaMode` (two blended, one cut out) with its cutoff, the normal texture's scale and the occlusion strength. All are fields now; `base_color` and `emissive` were there already.
+
+The defaults are what FormRig's glTF writer put for a plain material (metallic 0, roughness 0.8, one-sided) and not glTF's own 1 and 1, so a material made in code looks as before. `AlphaMode::Auto` leaves the writer's old rule in place: blended where the colour's alpha is below 1. A reader of a file sets every field. The struct has no serde and gets none here: FormRig writes documents itself.
+
+A material written with every field named stops compiling, which is one line in FormRig's `gltf_in.rs`; everything that ends in `..Material::default()` goes on. Reading and writing glTF is FormRig's `frg-io` and `frg-gameexport`, which are not part of form3d.
 
 ## crates/frg-core/src/host.rs
 

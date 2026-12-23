@@ -122,9 +122,47 @@ pub struct ToonMesh {
     pub regions: Vec<Region>,
 }
 
+impl ToonMesh {
+    /// The triangles of the given regions as a mesh of their own, unused vertices dropped, order kept. Draw
+    /// `only(&[Region::Skin, Region::Neck])` with an eyeball of your own at each `ToonEye`, or the whole mesh, never
+    /// both: the mesh's `Eye` caps lie exactly on `ToonEye::center` and `radius`, so a second ball there depth-fights.
+    /// On a mesh put together by hand, a triangle that names a vertex past `positions` is left out, and normals or
+    /// texture coordinates that are not one per vertex are left out whole, so the result's arrays always agree.
+    pub fn only(&self, regions: &[Region]) -> ToonMesh {
+        let count = self.positions.len();
+        let (normals, uvs) = (self.normals.len() == count, self.uvs.len() == count);
+        let mut map = vec![u32::MAX; count];
+        let mut out = ToonMesh::default();
+        for (t, r) in self.indices.as_chunks::<3>().0.iter().zip(&self.regions) {
+            if !regions.contains(r) || t.iter().any(|v| *v as usize >= count) {
+                continue;
+            }
+            for v in t {
+                let vi = *v as usize;
+                if map[vi] == u32::MAX {
+                    map[vi] = out.positions.len() as u32;
+                    out.positions.push(self.positions[vi]);
+                    if normals {
+                        out.normals.push(self.normals[vi]);
+                    }
+                    if uvs {
+                        out.uvs.push(self.uvs[vi]);
+                    }
+                }
+                out.indices.push(map[vi]);
+            }
+            out.regions.push(*r);
+        }
+        out
+    }
+}
+
 /// One eye: the aperture's closed outline on the skin, the eyeball's centre and radius (metres). The eyeball's
 /// texture coordinates follow frg-look's eye texture: the front hemisphere about the optical axis, radius 0.5 at 90
-/// degrees.
+/// degrees. Seating: the skin is open inside the aperture (its rim is an open boundary of the skin), the eyeball's
+/// front is `EyeParams::inset` head heights behind the skin surface at the aperture's centre, and outside the aperture
+/// the skin stays in front of the ball (2.5 mm or more at the default head, 0.23 m). The head's mesh already holds this
+/// eyeball as its `Eye` region; see `ToonMesh::only`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ToonEye {
     pub aperture: Vec<[f32; 3]>,
@@ -140,8 +178,9 @@ pub struct Paint {
     pub rgba: Vec<u8>,
 }
 
-/// A generated stylised head: the mesh (skin, eyeballs, neck), the eyes, the painted mouth as a texture in the skin's
-/// texture coordinates and as a line on the surface.
+/// A generated stylised head: the mesh (skin, eyeballs, neck, told apart by `ToonMesh::regions`), the eyes, the
+/// painted mouth as a texture in the skin's texture coordinates and as a line on the surface. Colour the mesh by
+/// region: the `Eye` triangles carry the eye texture's coordinates, not the skin's.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ToonHead {
     pub mesh: ToonMesh,

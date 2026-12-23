@@ -64,7 +64,20 @@ pub struct Lashes {
     pub map: [u32; 2],
     pub colour: [f32; 3],
     pub lids: [Lids; 2],
+    pub hairs: Vec<Vec<[f32; 3]>>,
+    pub radius: Vec<f32>,
+    pub colours: Vec<[f32; 3]>,
 }
+
+impl Lashes {
+    /// The lashes as curved tapered strands rooted along the lid margins, eight points each.
+    pub fn fibres(&self) -> crate::fibre::Fibres {
+        crate::strands::short_fibres(&self.hairs, &self.radius, &self.colours, 8)
+    }
+}
+
+const LASH_POINTS: usize = 7;
+const LASH_RADIUS: f32 = 0.0009;
 
 fn profile(v: [f32; 3], s: f32) -> f32 {
     if s < 0.5 {
@@ -203,7 +216,7 @@ pub fn lids(head: &Head, side: usize) -> Lids {
 impl LashStyle {
     /// Grows the lashes of both eyes on `head` and draws the coverage map.
     pub fn grow(&self, head: &Head) -> Result<Lashes, String> {
-        let colour = self.pigment.colour();
+        let colour = self.pigment.coarse_colour();
         let mut out = Lashes { colour, map: self.map, ..Default::default() };
         for side in 0..2usize {
             let l = lids(head, side);
@@ -212,13 +225,68 @@ impl LashStyle {
             }
             let sign = if side == 0 { 1.0 } else { -1.0 };
             self.card(&mut out.cards, &l.upper, sign, 1.0, 0.0, colour);
+            self.strands(&mut out, &l.upper, sign, 1.0, colour, side as u64 * 2);
             if self.lower > 0.0 && l.lower.len() >= 2 {
                 self.card(&mut out.cards, &l.lower, sign, -self.lower, 0.5, colour);
+                self.strands(&mut out, &l.lower, sign, -self.lower, colour, side as u64 * 2 + 1);
             }
             out.lids[side] = l;
         }
         out.coverage = self.coverage(colour);
         Ok(out)
+    }
+
+    /// Lash strands along one lid line: lashes per millimetre of lid by the density (lower lids at 0.6 of it),
+    /// each leaving the margin forward and a little up (down for the lower lid), curling by the profile's lift
+    /// toward the tip, leaning outward toward the outer corner, gathered at the tips into small clumps.
+    fn strands(&self, out: &mut Lashes, lid: &[[f32; 3]], sign: f32, scale: f32, colour: [f32; 3], stream: u64) {
+        let lid: Vec<Vec3> = lid.iter().map(|p| Vec3::from(*p)).collect();
+        let cum = curve::arc_lengths(&lid);
+        let total = *cum.last().unwrap_or(&0.0);
+        if total <= 0.0 {
+            return;
+        }
+        let up = if scale >= 0.0 { Vec3::Y } else { Vec3::NEG_Y };
+        let size = scale.abs();
+        let count = (self.density * total * 1000.0 * if scale >= 0.0 { 1.0 } else { 0.6 }).round() as usize;
+        let mut rng = Rng::new(hash(self.seed, 0x1A50 + stream));
+        let per_clump = 3 + (4.0 * self.clump.clamp(0.0, 1.0)) as usize;
+        let mut lashes: Vec<Vec<Vec3>> = Vec::with_capacity(count);
+        for k in 0..count {
+            let s = ((k as f32 + 0.5 + 0.35 * rng.signed()) / count.max(1) as f32).clamp(0.0, 1.0);
+            let root = curve::at(&lid, &cum, s * total);
+            let len = 0.001 * profile(self.length, s) * size * rng.range(0.7, 1.0) * (0.55 + 0.45 * (std::f32::consts::PI * s).sin().max(0.35));
+            let lift = (profile(self.curl, s) * rng.range(0.85, 1.15)).to_radians();
+            let out_dir = Vec3::new(sign * (0.08 + 0.45 * (s - 0.35).max(0.0)), 0.0, 1.0).normalize();
+            let base = (if scale >= 0.0 { 8.0f32 } else { -4.0 }).to_radians();
+            let mut p = root;
+            let mut lash = vec![p];
+            for j in 1..LASH_POINTS {
+                let f = j as f32 / (LASH_POINTS - 1) as f32;
+                let a = base + lift * f.powf(1.3);
+                let dir = (out_dir * a.cos() + up * a.sin()).normalize();
+                p += dir * (len / (LASH_POINTS - 1) as f32);
+                lash.push(p);
+            }
+            lashes.push(lash);
+        }
+        let clump = self.clump.clamp(0.0, 1.0);
+        for group in lashes.chunks_mut(per_clump) {
+            let tip = group.iter().map(|l| *l.last().unwrap_or(&Vec3::ZERO)).sum::<Vec3>() / group.len().max(1) as f32;
+            for l in group.iter_mut() {
+                let n = l.len();
+                let own = l[n - 1];
+                for (j, q) in l.iter_mut().enumerate() {
+                    let f = j as f32 / (n - 1) as f32;
+                    *q += (tip - own) * (0.6 * clump * f * f);
+                }
+            }
+        }
+        for l in lashes {
+            out.hairs.push(l.iter().map(|q| q.to_array()).collect());
+            out.radius.push(LASH_RADIUS * self.thickness * rng.range(0.8, 1.1));
+            out.colours.push(colour.map(|c| c * (1.0 + 0.1 * rng.signed())));
+        }
     }
 
     fn card(&self, cards: &mut Ribbons, lid: &[[f32; 3]], sign: f32, scale: f32, v0: f32, colour: [f32; 3]) {

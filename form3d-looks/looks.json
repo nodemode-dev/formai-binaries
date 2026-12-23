@@ -1,5 +1,5 @@
 {
-  "version": "0.1.0",
+  "version": "0.2.0",
   "format": 1,
   "tiles": {
     "face-fine": {"size_px": 512, "tile_mm": 40.0, "pore_density": 160.0, "pore_size_mm": 0.09, "pore_depth_mm": 0.04, "line_spacing_mm": 0.6, "line_width_mm": 0.05, "line_depth_mm": 0.018, "dryness": 0.05, "micro": 0.4, "seed": 11},

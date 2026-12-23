@@ -45,6 +45,12 @@ own hemoglobin band model; the Prahl hemoglobin table (omlc.org, copyright,
 no licence) is not used. The baked look data is the separate form3d-looks
 pack (Apache-2.0, the owner's own).
 
+The GNM head crate frg-gnm (form3d's own, since 0.17.0) adds no crates.io
+dependency. Parts of its code are ported from Google's GNM (Apache-2.0); the
+notice, and that of the model's tongue (MIT, Salvador Medina), follow the
+Momentum Human Rig's. An app that links frg-gnm carries them. The model itself
+is in the separate form3d-gnm pack with its own notice.
+
 ==============================================================================
 data: ICT-FaceKit Light, inside the archive
 Licence: MIT
@@ -119,6 +125,53 @@ channel's coefficients times the ranges of the parameters that drive it, and
 to twist shares for the *_proc joints (each procedural twist joint's
 coefficient over its driver's). No geometry, weights, shapes or other rig
 data are included. The licence text is form3d's LICENSE (Apache-2.0).
+
+==============================================================================
+code: GNM, parts ported inside the archive
+Licence: Apache-2.0
+Source: https://github.com/google/GNM, commit
+84f17b668ce1dc41722fe9ab3ee6a7be75dd7ff7
+Where: crates/frg-gnm/src/eval.rs, mesh.rs, openxr.rs, sampler.rs and the
+decoder in pack.rs (compiled into every build that links frg-gnm)
+
+Copyright 2026 Google LLC
+
+Changes: rewritten in Rust; the evaluation (gnm_common.py, gnm_xnp.py,
+gnm_numpy.py, gnm_landmarks.py) without the pose correctives, the UDIM tile
+table (gnm_udim.py), the semantic sampler's decoder (semantic_sampler.py) and
+the OpenXR to full-head conversion (conversion/openxr/openxr_to_pca). GNM has
+no NOTICE file. The full list is in crates/frg-gnm/NOTICE.md. No GNM model
+data is included. The licence text is form3d's LICENSE (Apache-2.0).
+
+==============================================================================
+data: the tongue of the GNM Head, not inside the archive (form3d-gnm pack)
+Licence: MIT
+Where: drawn by crates/frg-gnm from the form3d-gnm pack
+
+The tongue vertices and the tongue expression components of GNM Head were
+adapted by Google from tongue animation meshes by Salvador Medina.
+
+  MIT License
+
+  Copyright (c) 2022 Salvador Medina
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
 
 ==============================================================================
 crates from crates.io, downloaded by cargo, not inside the archive

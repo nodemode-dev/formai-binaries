@@ -57,6 +57,13 @@ The plan (PLAN_full_scope.md, form3d 0.12.0) names `frg-tissue` for body and fac
 
 ## src/body.rs
 
+### an external load input, one way, and the garment-fit patent (round 5's tissue load item)
+- refers-to: src/body.rs :: SoftTissue::step_loaded, SoftTissue::pressure_forces, SoftTissue::advance, LOAD_SHARE
+- kind: decision
+- logged: v0.15.0 · 2026-12-21
+
+The round asked for a garment pressure input to the body tissue only if a method clearly different from US 11,675,935 B2 exists. Read on Google Patents on 21 December 2026 (EST): Vital Mechanics Research Inc, "Methods and systems for computer-based prediction of fit and function of garments on soft bodies", priority 2018-06-13, granted 2023-06-13, active, anticipated expiry 2039-06-13. Its independent claims (1, 4, 8, 16) all obtain a body model and a garment representation and simulate their interaction so that the body is deformed by the garment and the garment by the body, then display both; claim 1 optimises an energy over both with non-penetration constraints through an intermediate implicit surface built from the body's outer surface; claims 4 and 16 constrain the body mesh against an inner implicit body surface with interior vertices sliding under a coupling energy; claim 8 adds a frictional pseudo-potential and a per-contact frictional impulse bounded by the friction coefficient times the contact multiplier. Ours is clearly different: frg-tissue never holds or sees a garment, solves no contact, builds no implicit surface, has no friction and optimises only its own tissue energy; the load is a given external force per skin node, held constant over a step exactly like gravity (it enters the implicit Euler inertial target, y = x + h v + h^2 (g + f / m)), and the deep layer is carried by the posed body (held, no sliding). `step_loaded` takes forces in newtons per body vertex of the region; `pressure_forces` turns pascals into those forces from each vertex's share of the current skin triangles' area along the inward normal. It is one way: an app computes the pressure from its own garment solve (FormFabric's) and passes it in; feeding the tissue's result back into a joint garment-and-body optimisation with contact constraints is what the patent claims, and no form3d crate does it (apps must not either; noted for the integrator). Safeguard: our energy has no inversion barrier (the stable Neo-Hookean form, see the patent entry above), so a large constant load could press a node through the deep layer; each skin node's load is capped at what its own stiffness (the diagonal block of the linear stiffness along the load) would yield to over its tissue depth (`LOAD_SHARE` 1). Checked on MHR's belly at 1.75 m, one second at 1/60 s: 0, 1, 2 and 4 kPa (a tight waistband is about 2 to 4 kPa) give a mean inward skin offset of 0.03, 1.54, 2.68 and 2.91 mm and a deepest of 0.65, 4.4, 8.9 and 13.6 mm (tissue depth 35 mm); 8 and 20 kPa stay at the cap; without the cap 4 kPa had collapsed a node by 0.4 m. `step` is unchanged (it is `step_loaded` with no load). This is an engineering record, not legal clearance.
+
 ### implicit Euler, not XPBD
 - refers-to: src/body.rs :: SoftTissue::step
 - kind: decision
@@ -86,6 +93,13 @@ Nine regions (breasts, glutes, belly, thighs, upper arms) as smooth bells of wei
 Ours, chosen from published adipose and glandular stiffness ranges (about 0.5 to 25 kPa) and tuned on renders and numbers of both default bodies: depths 4.5 cm breast, 4 cm glute, 3.5 cm belly, 3 cm thigh, 2 cm upper arm; outer layer 1.5 kPa, inner 4 kPa, Poisson 0.45, density 1000 kg/m^3; layers meet at 45 % of the depth. Rest sag under gravity comes out 2 to 5 mm. The body's rest shape already includes gravity, so an app that wants no rest sag runs a few steps at rest and treats that as its zero, or passes zero gravity.
 
 ## src/register.rs
+
+### sanity limits on a registration (P-027)
+- refers-to: src/register.rs :: similarity_checked, SCALE_RANGE, register
+- kind: fix
+- logged: v0.15.0 · 2026-12-21
+
+`similarity` (Horn's closed form) answers any point sets, so degenerate or extreme input registered silently: round 4's replay (unit photo-fit-core) gave a scale of 1000 where the reference refuses with a message an app can show (case 7), and a far-shifted view (case 8). `similarity` is unchanged (law 7); `similarity_checked` refuses fewer than three matched points, non-finite points, a source or destination that is one point or one line (its largest distance off the line through its centroid and farthest point below a millionth of its size), a scale outside the caller's range (default `SCALE_RANGE`, 0.2 to 5, for point sets in the same units) and, when the caller gives one, a translation longer than a limit. `register` now uses it for both of its fits, so a skull atlas that does not fit a head is an error naming the body; checked on form3d-bodies 0.3.0 with form3d-anatomy 0.1.0: MHR registers at scale 0.949 and MPFB2 at 0.903, as before. Replay with the checked form (same units, translation limit 10 frame units for normalised photo coordinates): 4 of 4 before (cases 7 and 8 were not comparable), 6 of 6 after (both refused). Our words, not the reference's.
 
 ### landmark pairs with tissue depths
 - refers-to: src/register.rs :: register

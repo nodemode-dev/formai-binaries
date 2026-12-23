@@ -9,5 +9,5 @@ mod archive;
 mod dna;
 mod layers;
 
-pub use dna::{export_neutral, Accepted, Dna, Frame, RawLayer, WARNING};
+pub use dna::{export_neutral, Accepted, Dna, Frame, RawLayer, EXPORT_WARNING, WARNING};
 pub use layers::{AnimatedMaps, Behavior, BlendShapeChannels, BlendShapeTarget, ConditionalTable, Controls, Definition, Descriptor, DescriptorExt, JointGroup, Joints, LodMapping, Mesh, PsdMatrix, SkinWeights, Vectors};

@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::brow::BrowStyle;
 use crate::edit::Edit;
-use crate::groom::{Curl, Groom, Guide, Tint};
+use crate::groom::{Curl, CurlShape, Groom, Guide, Plait, Tint};
 use crate::lash::LashStyle;
 use crate::recipe::Recipe;
 use crate::scalp::Binding;
@@ -13,6 +13,8 @@ pub const MAGIC: &[u8; 8] = b"FGROOM\0\0";
 /// The `.fgroom` format this crate reads and writes.
 pub const FORMAT: u32 = 1;
 const GUIDE_WORDS: usize = 4 + 1 + 10 + 16 + SAMPLES * 3;
+const CURL_WORDS: usize = 4;
+const PLAIT_WORDS: usize = 5;
 
 /// What a `.fgroom` file carries.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -29,7 +31,11 @@ pub enum Kind {
 /// (u32), a table of (tag, offset, length) as 4 bytes and two u32, then the sections, each 4-byte aligned:
 /// `META` (UTF-8 JSON, required: `{"format": 1, "file": <this struct without the guides>, "guides": <count>}`) and `GUID` (u32 guide count, u32 stations per guide, then per guide the root
 /// triangle as u32, its three barycentric weights, the lock as u32, hold, end, pin, the curl's four values,
-/// thickness, gather, stagger, four tints of colour and weight, and the stations, all f32).
+/// thickness, gather, stagger, four tints of colour and weight, and the stations, all f32), and when any guide's
+/// curl has them, `CURL` (per guide the curl's start, tip and flatness as f32 and a u32 of flags: 1 winds left, 2
+/// lets the curl lengthen the hair; the guide's `CurlShape`), and when any guide is plaited, `PLAT` (per guide a u32 flag, 1 for a plait,
+/// then its start, its strand as u32, width and period); a reader that does not know `CURL` or `PLAT` skips them
+/// and gets the plain curl and no plait.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct GroomFile {
     pub name: String,
@@ -89,6 +95,26 @@ impl GroomFile {
                 gd.points.iter().flatten().for_each(|x| f(*x));
             }
             sections.push((*b"GUID", g));
+            if guides.iter().any(|gd| gd.shape != CurlShape::default()) {
+                let mut c = Vec::with_capacity(guides.len() * CURL_WORDS * 4);
+                for gd in &guides {
+                    let flags = u32::from(gd.shape.left) | (u32::from(!gd.shape.keep_length) << 1);
+                    for x in [gd.shape.start, gd.shape.tip, gd.shape.flatness, f32::from_bits(flags)] {
+                        c.extend_from_slice(&x.to_le_bytes());
+                    }
+                }
+                sections.push((*b"CURL", c));
+            }
+            if guides.iter().any(|gd| gd.plait.is_some()) {
+                let mut c = Vec::with_capacity(guides.len() * PLAIT_WORDS * 4);
+                for gd in &guides {
+                    let p = gd.plait.unwrap_or(Plait { start: 0.0, strand: 0, width: 0.0, period: 0.0 });
+                    for x in [f32::from_bits(u32::from(gd.plait.is_some())), p.start, f32::from_bits(p.strand), p.width, p.period] {
+                        c.extend_from_slice(&x.to_le_bytes());
+                    }
+                }
+                sections.push((*b"PLAT", c));
+            }
         }
         let mut out = Vec::new();
         out.extend_from_slice(MAGIC);
@@ -130,6 +156,8 @@ impl GroomFile {
         }
         let mut meta: Option<&[u8]> = None;
         let mut guid: Option<&[u8]> = None;
+        let mut curl: Option<&[u8]> = None;
+        let mut plat: Option<&[u8]> = None;
         for k in 0..count {
             let at = 16 + 12 * k;
             let tag = bytes.get(at..at + 4).ok_or("the section table is cut short")?;
@@ -138,6 +166,8 @@ impl GroomFile {
             match tag {
                 b"META" => meta = Some(data),
                 b"GUID" => guid = Some(data),
+                b"CURL" => curl = Some(data),
+                b"PLAT" => plat = Some(data),
                 _ => {}
             }
         }
@@ -172,10 +202,37 @@ impl GroomFile {
                     stagger: f(14),
                     tint: [tint(15), tint(19), tint(23), tint(27)],
                     points,
+                    plait: None,
+                    shape: CurlShape::default(),
                 });
             }
             if meta.guides != n {
                 return Err(format!("META names {} guides, GUID holds {n}", meta.guides));
+            }
+            if let Some(c) = curl {
+                if c.len() != n * CURL_WORDS * 4 {
+                    return Err(format!("CURL holds {} bytes for {n} guides", c.len()));
+                }
+                for (i, gd) in groom.guides.iter_mut().enumerate() {
+                    let f = |k: usize| {
+                        let at = (i * CURL_WORDS + k) * 4;
+                        f32::from_le_bytes([c[at], c[at + 1], c[at + 2], c[at + 3]])
+                    };
+                    let flags = f(3).to_bits();
+                    gd.shape = CurlShape { start: f(0), tip: f(1), flatness: f(2), left: flags & 1 != 0, keep_length: flags & 2 == 0 };
+                }
+            }
+            if let Some(p) = plat {
+                if p.len() != n * PLAIT_WORDS * 4 {
+                    return Err(format!("PLAT holds {} bytes for {n} guides", p.len()));
+                }
+                for (i, gd) in groom.guides.iter_mut().enumerate() {
+                    let f = |k: usize| {
+                        let at = (i * PLAIT_WORDS + k) * 4;
+                        f32::from_le_bytes([p[at], p[at + 1], p[at + 2], p[at + 3]])
+                    };
+                    gd.plait = (f(0).to_bits() & 1 == 1).then(|| Plait { start: f(1), strand: f(2).to_bits(), width: f(3), period: f(4) });
+                }
             }
         }
         if let Some(g) = &file.groom {

@@ -292,8 +292,21 @@ fn spans(flags: &[bool], gap: usize, min: usize) -> Vec<(usize, usize)> {
 /// slot by slot through the two name maps, chains of different joint counts matched by cumulative length
 /// fraction; the root's travel is scaled by the ratio of the two pelvis heights; then the full-body IK draws the
 /// planted ankles to their holds and the stance pass puts them there exactly in the knee plane without stretching.
-/// MHR's twist joints follow through frg-pose's limits. The result is a clip on the target skeleton.
+/// Both heads count as upright in their own binds, looking straight ahead of their eyes (or hips, where no eyes are
+/// mapped), and the eyes and jaw as at rest in them, so no joint under a head is taken for its direction. MHR's twist
+/// joints follow through frg-pose's limits. The result is a clip on the target skeleton.
 pub fn retarget(clip: &Clip, source_map: &NameMap, target: &Skeleton, target_map: &NameMap, options: &Options) -> Result<Retargeted, String> {
+    retarget_with(clip, source_map, target, target_map, options, false)
+}
+
+/// `retarget` for a held pose or a pose preview: both ankles are planted at the target's rest ankle positions on
+/// every frame, whatever the source's feet do (contact detection is not used), and the stance pass keeps the legs
+/// from stretching by lowering the body. Needs `options.stance` or `options.body_ik` to act.
+pub fn retarget_planted(clip: &Clip, source_map: &NameMap, target: &Skeleton, target_map: &NameMap, options: &Options) -> Result<Retargeted, String> {
+    retarget_with(clip, source_map, target, target_map, options, true)
+}
+
+fn retarget_with(clip: &Clip, source_map: &NameMap, target: &Skeleton, target_map: &NameMap, options: &Options, planted: bool) -> Result<Retargeted, String> {
     clip.check()?;
     let sk = &clip.skeleton;
     let (bind_r, bind_p) = sk.bind_world();
@@ -332,10 +345,24 @@ pub fn retarget(clip: &Clip, source_map: &NameMap, target: &Skeleton, target_map
         da.lerp(db, s).normalize_or_zero()
     };
 
+    let left = |map: &NameMap, names: &[String], p: &[Vec3]| {
+        let at = |slot: &str| resolve(map, slot, names).ok().flatten().map(|j| p[j[0]]);
+        at("eye_l").zip(at("eye_r")).or_else(|| at("thigh_l").zip(at("thigh_r"))).map(|(l, r)| l - r)
+    };
+    let facing = left(target_map, &target.names, &rest_p).zip(left(source_map, &sk.names, &bind_p)).and_then(|(t, s)| twist_about(Vec3::Y, t, s)).unwrap_or(Quat::IDENTITY);
     let mut cal = target.rest_rotations();
     for (j, own) in owner.iter().enumerate() {
         let Some((s, k)) = *own else { continue };
         let pair = &pairs[s];
+        match pair.name {
+            "head" => {
+                let up = target.parents[j].map_or(Quat::IDENTITY, |p| target.world_rotations(&cal)[p]);
+                cal[j] = (up.inverse() * facing * rest_r[j]).normalize();
+                continue;
+            }
+            "jaw" | "eye_l" | "eye_r" => continue,
+            _ => {}
+        }
         let w = target.world(&cal, Vec3::ZERO);
         let (wp, wr): (Vec<Vec3>, Vec<Quat>) = (w.iter().map(|f| f.p).collect(), w.iter().map(|f| f.r).collect());
         let have = segment(&pair.tgt, k, pair.tgt_end, &tgt_topo, &wp, &wr, 1.0);
@@ -370,6 +397,9 @@ pub fn retarget(clip: &Clip, source_map: &NameMap, target: &Skeleton, target_map
     let target_height = cw[tp].p.y - tgt_ankle;
     if source_height <= 1e-4 || target_height <= 1e-4 {
         return Err("a pelvis does not stand above its ankles in the bind".into());
+    }
+    if cw[tp].p.y.is_nan() || cw[tp].p.y <= 1e-4 {
+        return Err("the target's pelvis is not above the ground (y = 0) at rest; a frg-pose skeleton stands on the floor".into());
     }
     let scale = target_height / source_height;
     let tgt_clear = (target.clearance[0] + target.clearance[1]) * 0.5;
@@ -428,7 +458,10 @@ pub fn retarget(clip: &Clip, source_map: &NameMap, target: &Skeleton, target_map
             locals[*tw] = (twist * cal[*tw]).normalize();
         }
         let src_pelvis = wp[sp];
-        let want = Vec3::new(src_pelvis.x * scale, tgt_clear + (src_pelvis.y - src_ankle) * scale, src_pelvis.z * scale);
+        if !(src_pelvis.y - src_ankle).is_finite() || src_pelvis.y - src_ankle <= 0.0 {
+            return Err(format!("frame {f}: the source pelvis is not above the ground (its bind ankle height); the clip cannot be placed"));
+        }
+        let want =Vec3::new(src_pelvis.x * scale, tgt_clear + (src_pelvis.y - src_ankle) * scale, src_pelvis.z * scale);
         let fk = target.world(&locals, Vec3::ZERO);
         out_root.push(want - fk[tp].p);
         out_locals.push(locals);
@@ -454,7 +487,7 @@ pub fn retarget(clip: &Clip, source_map: &NameMap, target: &Skeleton, target_map
                 ha.min(ht) < c.height * source_height && v.length() < c.speed * source_height
             })
             .collect();
-        contacts[k] = spans(&flags, c.gap_frames, c.min_frames);
+        contacts[k] = if planted { vec![(0, n - 1)] } else { spans(&flags, c.gap_frames, c.min_frames) };
     }
 
     let mut report = Report { scale, source_height, target_height, contacts: contacts.clone(), slots: pairs.iter().map(|p| p.name.to_string()).collect(), ..Report::default() };
@@ -472,6 +505,9 @@ pub fn retarget(clip: &Clip, source_map: &NameMap, target: &Skeleton, target_map
                 drops.push((w[ankle].p, w[ankle].p.y - low));
             }
             lock /= (b - a + 1) as f32;
+            if planted {
+                lock = rest_p[ankle];
+            }
             let blend = c.blend_frames.min((b - a) / 2) as f32;
             for (i, (fk, drop)) in drops.into_iter().enumerate() {
                 let f = a + i;

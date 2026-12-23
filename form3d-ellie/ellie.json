@@ -1,0 +1,39 @@
+{
+  "version": "0.1.0",
+  "format": 1,
+  "name": "Ellie",
+  "credit": {
+    "title": "Ellie from Sprite Fright",
+    "author": "Blender Studio",
+    "copyright": "(c) Blender Foundation / Blender Studio",
+    "licence": "CC-BY",
+    "source": "https://studio.blender.org/projects/sprite-fright/ellie/",
+    "line": "Ellie from Sprite Fright, (c) Blender Foundation / Blender Studio, CC-BY; converted to glTF and given a bodysuit by NodeAgentc, Inc."
+  },
+  "source": {
+    "zip": { "name": "ellie_GLB_glTF.zip", "sha256": "4071321256dc4051bf4501d6abb4c19e7defc844535cab993b9b1c668b88fb1f" },
+    "note": "the owner's conversion of ellie_animation.blend (Ellie Pose Library v2.0.0, SHA-256 f0a1cad1bc4d7e273d37d1e2877b233a07b600302df0605784c6b5bd4387cf0a)",
+    "characters": [
+      { "id": "ellie", "name": "Ellie, ponytail", "file": "GLB/ellie.glb" },
+      { "id": "ellie_short_hair", "name": "Ellie, short hair", "file": "GLB/ellie_short_hair.glb" }
+    ]
+  },
+  "garments": [
+    { "id": "jacket", "name": "Denim jacket", "regions": ["torso", "upper_arms"], "parts": ["Ellie_jacket", "Ellie_jacket_buttons", "Ellie_jacket_pin_1", "Ellie_jacket_pin_2", "Ellie_jacket_pin_3", "Ellie_jacket_pin_4", "Ellie_jacket_pin_5"] },
+    { "id": "shorts", "name": "Shorts", "regions": ["hips", "thighs"], "parts": ["Ellie_trousers"] },
+    { "id": "boots", "name": "Boots and socks", "regions": ["feet", "shins"], "parts": ["Ellie_boots"] },
+    { "id": "handkerchief", "name": "Neckerchief", "regions": ["neck"], "parts": ["Ellie_handkerchief"] },
+    { "id": "fannypack", "name": "Waist bag", "regions": ["waist"], "parts": ["Ellie_fannypack_buckle_ext", "Ellie_fannypack_buckle_int", "Ellie_fannypack_main", "Ellie_fannypack_strap", "Ellie_fannypack_strap_slide", "Ellie_fannypack_zipper_pull", "Ellie_fannypack_zipper_stop", "Ellie_fannypack_zippers"] },
+    { "id": "watch", "name": "Watch", "regions": ["left_wrist"], "parts": ["Ellie_watch"] },
+    { "id": "earrings", "name": "Earrings", "regions": ["ears"], "parts": ["Ellie_earrings"] }
+  ],
+  "hair": ["Ellie_hair", "Ellie_hair_cut", "Ellie_scrunchy"],
+  "bone_map": {
+    "pelvis": ["DEF-Spine"], "spine": ["DEF-Belly", "DEF-Chest"], "neck": ["DEF-Neck"], "head": ["DEF-Head"], "jaw": ["DEF-Jaw"],
+    "eye_*": ["DEF-Eye.*"], "clavicle_*": ["DEF-Shoulder.*"], "upperarm_*": ["DEF-UpperArm1.*"], "lowerarm_*": ["DEF-Forearm1.*"], "hand_*": ["DEF-Wrist.*"],
+    "thumb_*": ["DEF-Finger_Thumb1.*", "DEF-Finger_Thumb2.*", "DEF-Finger_Thumb3.*_seg1"], "index_*": ["DEF-Finger_Index1.*", "DEF-Finger_Index2.*", "DEF-Finger_Index3.*"],
+    "middle_*": ["DEF-Finger_Middle1.*", "DEF-Finger_Middle2.*", "DEF-Finger_Middle3.*_seg1"], "ring_*": ["DEF-Finger_Ring1.*", "DEF-Finger_Ring2.*", "DEF-Finger_Ring3.*"],
+    "pinky_*": ["DEF-Finger_Pinky1.*", "DEF-Finger_Pinky2.*", "DEF-Finger_Pinky3.*"],
+    "thigh_*": ["DEF-Thigh1.*"], "shin_*": ["DEF-Knee1.*"], "foot_*": ["DEF-Foot.*"], "toe_*": ["DEF-Toes.*_seg1"]
+  }
+}

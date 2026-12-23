@@ -8,10 +8,12 @@
 mod bvh;
 mod contour;
 mod crown;
+mod follow;
 mod gum;
 mod lips;
 mod mesh;
 mod occlusion;
+mod opening;
 mod place;
 mod rng;
 mod shadow;
@@ -21,11 +23,13 @@ mod tongue;
 
 pub use contour::{LipContour, LipFit, LipTrace};
 pub use crown::{fdi, parse_fdi, template, templates, Template, ToothKind};
+pub use follow::ArchMotion;
 pub use gum::GumParams;
 pub use lips::{lip_maps, LipMaps, LipParams, Strip};
 pub use mesh::Mesh;
 pub use occlusion::{close_on_hinge, contact, contact_meshes, hinge, Contact, HingeClosure, Occlusion};
-pub use place::{Jaw, Placement, PlacementParams};
+pub use opening::{MouthOpening, OpenMouth, BAG_DEPTH_MM, BAG_HALF_HEIGHT_MM, BAG_RINGS};
+pub use place::{Jaw, Placement, PlacementParams, SEAT_LIMIT_MM, SKIN_CLEARANCE_MM};
 pub use rng::Rng;
 pub use shadow::{shadow, ShadowParams};
 pub use teeth::{upper_curve, ArchForm, Dentition, TeethParams, Tooth, ToothParams};

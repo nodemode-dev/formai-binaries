@@ -16,7 +16,19 @@ Face solving on a `frg-body` head: markers on each base's head, marker sculpting
 
 ## Precision layer
 
-`Precision` holds up to 256 handles, each a head vertex with a kernel radius (default 22 mm, 4 to 90 mm) and an offset (at most 20 mm per axis). They are solved together as one interpolation with Wendland's C2 kernel, (1 - d)^4 (4 d + 1): the kernel matrix K_ij = phi_j(|x_i - x_j| / r_j) is factored by LU with row pivoting once per layout, and each drag step solves three right-hand sides. Every vertex moves by the sum of the kernels' weights, its length capped at 25 mm, scaled by the layer's strength and the head mask. Each handle lands exactly on its offset.
+`Precision` holds up to 256 handles, each a head vertex with a kernel radius (default 22 mm, 4 to 90 mm) and an offset (at most 20 mm per axis). They are solved together as one interpolation with Wendland's C2 kernel, (1 - d)^4 (4 d + 1): the kernel matrix K_ij = phi_j(|x_i - x_j| / r_j) is factored by LU with row pivoting once per layout, and each drag step solves three right-hand sides. Every vertex moves by the sum of the kernels' weights, its length capped at 25 mm, scaled by the layer's strength and the mask factor (since 0.15.0: 1 where the head mask is 0.9 or more, falling linearly to 0 at mask 0; before, the mask itself). `add_masked` (0.15.0) refuses a handle whose vertex has a head mask below 0.9, so each handle lands exactly on its offset.
+
+Since 0.15.0 the layer has a versioned record, `PrecisionRecord` (UTF-8 JSON: `format` 1, `strength` 0 to 1, `handles` with `vertex`, `offset_mm` and an optional `radius_mm`), written by `to_record` or `to_bytes` and read by `from_record` or `from_bytes` against the head mask: another format is refused, and handles off the head, below the mask threshold, repeated or not finite are skipped and named.
+
+Defaults and units, for an app porting settings from another tool:
+
+| Field | Unit | Default | Range | Note |
+| --- | --- | --- | --- | --- |
+| offset per axis | mm in the record, model units in `add` | none | -20 to 20 | clamped per axis |
+| radius | mm in the record, model units in `add` | 22 | 4 to 90 | clamped; our own default |
+| displacement length | mm | | at most 25 | our own cap |
+| strength | fraction | 1 | 0 to 1 | not a percentage |
+| head mask threshold | fraction | | 0.9 | handles below it are refused |
 
 ## Fairing
 
@@ -31,9 +43,14 @@ Face solving on a `frg-body` head: markers on each base's head, marker sculpting
 - **Controls**: 72 named controls (`data/controls.json`, our ids such as `brow_inner_up_l`, `lid_close_r`, `mouth_corner_up_l`, `jaw_open`), each driving MHR's expression shapes (Apache-2.0) by weight, grouped as brow, lids, gaze, cheek, nose, lips, mouth, chin and jaw, with a side (`l` is the character's left, +X). Opposed pairs (jaw and mouth sideways, eye left and right, corner up and down, nostril flare and narrow, cheek puff and hollow) net out before each control is clamped to 0..1. `pose(name)` gives 18 built-in expressions (`data/poses.json`: smile, grin, frown, surprise, fear, anger, disgust, sadness, contempt, kiss, blow, wide_open, squint, blink, winks, pout, sneer_left). `from_capture(scheme, values, mirror)` reads common capture naming (`data/capture.json`: the 52 `arkit` names, and `facs` action units with an optional side such as `AU12L`), reporting what it cannot map (a tongue); `mirror_control` flips sides. MPFB2 has no expression basis, so it has no controls; its jaw edits and gaze work.
 - **Jaw edits** (`JawEdit`, millimetres and degrees): rest opening, protrusion and sideways set about the jaw pivot, and width at the jaw angles, angle height, chin projection, chin length and chin width. They act on the neutral face (plus any face layer) before the expression, whose deltas are carried through the edit's local linear map, so expressions act on the edited jaw. The motion weight is the jaw joint's skin weight where the base has one (MHR); the shape edits act on the lower face below the plane through the anatomical jaw hinge and the mouth line. Both fade with the head mask, so the neck transition stays the body's.
 - **Eyes**: `FaceInput::gaze` turns the eye joints (MHR's `l_eye` and `r_eye`) by yaw and pitch in the head's rest frame, so `Evaluated::joints` carries each eye's orientation for eye geometry; `add_eyes` takes a frame of `frg-face`'s eye motion generator and adds its twelve channels as controls (`eye_channels` in `data/controls.json`) and its directions as the gaze.
-- **Evaluation**: `evaluate(model, shape, pose, options, input, layer)` is `BodyModel::evaluate_with` on the neutral shape with the face's offsets and the eye and jaw joint rotations added to the pose, so the body's pose correctives (which MHR provides for the neck, head, jaw and eye joints) see them; expression shapes given in the shape join the face's. `offsets` and `pose` give the two halves for an app that evaluates itself.
+- **Evaluation**: `evaluate(model, shape, pose, options, input, layer)` is `BodyModel::evaluate_with` on the neutral shape with the face's offsets and the eye and jaw joint rotations added to the pose, so the body's pose correctives (which MHR provides for the neck, head, jaw and eye joints, and which are off unless `Options::correctives` is turned on) see them; expression shapes given in the shape join the face's. `offsets` and `pose` give the two halves for an app that evaluates itself.
 - **Teeth**: `jaw_motion` gives the lower jaw's rigid transform in rest space (the edit's rigid part, then the best rigid fit of the expression's jaw controls), for teeth and a tongue to ride.
 - **Morph targets**: `write_morphs` writes every control as a named morph target, carried through the jaw edit, onto the document from `BodyModel::rigged` with the same shape and options, for apps that animate by morph weights.
+- **Open eyes on MHR (0.16.0)**: MHR's lids are sealed by a band of skin across each eye. `EyeOpening::find(model, shape, options)` finds the bands (the triangles that collapse when the lids close, the same on both sides) and seats a ball on each eye joint, as large as fits `LID_CLEARANCE_MM` inside the skin at rest and with the lids closed, widened or tensed. Draw `open_indices(&render_mesh.indices)` instead of the body's triangles and an eyeball of `seats[k].radius` at `ball(&posed, k)` (its own frame: centre at the origin, +Z the line of sight, as form3d-view's eye shading takes it); the gaze turns it with the joint and the lids close over it. Display only; MPFB2 is refused (its lids are open).
+
+## On a GNM head (0.17.0)
+
+`frg-gnm` builds a `Face` for Google's GNM Head (`GnmModel::face`: its face mask, our markers on GNM, its head identity components as the basis), so `MarkerSolve` and `Precision` run on it unchanged, and drives the same controls on GNM's OpenXR-named expressions (`frg_gnm::GnmRig`). `opposed_controls` and `eye_channel_controls` expose this crate's opposed pairs and eye channel table for such a rig.
 
 ## Use
 

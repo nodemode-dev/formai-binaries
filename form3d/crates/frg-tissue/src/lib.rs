@@ -20,4 +20,4 @@ pub use brow::{BrowModel, BrowSolved};
 pub use face::{Cable, CageSpec, Embedded, FaceTissue, JawCount, Solved};
 pub use fem::{cofactor, neo_hookean, Element, Material};
 pub use prism::{normals, Layers, DEEP, MID, SKIN};
-pub use register::{register, similarity, Pair, Registration};
+pub use register::{register, similarity, similarity_checked, Pair, Registration, SCALE_RANGE};

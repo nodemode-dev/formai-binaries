@@ -79,7 +79,7 @@ pub struct Object {
     pub visible: bool,
     pub pickable: bool,
     pub skin: Option<SkinBinding>,
-    /// Linear RGBA per vertex, multiplying the material's base colour (alpha unused); None is white.
+    /// Linear RGBA per vertex, multiplying the material's base colour (alpha scales its gloss); None is white.
     pub colors: Option<Arc<Vec<[f32; 4]>>>,
     /// How the object is shaded: the standard look or a skin, eye or toon preview.
     pub shading: Shading,
@@ -150,7 +150,8 @@ impl Scene {
         self.uid
     }
 
-    /// Sets an object's per-vertex colours (linear RGBA, one per vertex) or clears them.
+    /// Sets an object's per-vertex colours (linear RGBA, one per vertex) or clears them. The colour multiplies the
+    /// base colour; the alpha scales the surface's gloss (1 leaves it, 0 is fully matte), as for a scalp under hair.
     pub fn set_colors(&mut self, id: ObjectId, colors: Option<Vec<[f32; 4]>>) -> Result<()> {
         let revision = self.tick();
         let object = self.objects.get_mut(&id).ok_or_else(|| Error::Scene(format!("there is no object {id}")))?;

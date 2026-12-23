@@ -2,7 +2,50 @@
 
 Living context log for `crates/frg-facesolve/`. The crate's 0.4.0 reasons (markers, the marker solve, the precision layer, the first fairing) are in form3d's own `HASHOUT_LOG.md`; this file holds what came after. Newest entry first.
 
-## src/rig.rs, src/controls.rs, data/
+## src/eyelids.rs
+
+### the ball's radius belongs to the band that is left (review)
+- refers-to: src/eyelids.rs :: EyeOpening::find
+- kind: fix
+- logged: v0.16.0 · 2026-12-21
+
+The loop that puts back band triangles the ball would not fill took the radius, then shrank the band, at most three times. Had the third pass still shrunk it, the radius would have been measured without the triangles it had just put back, and the ball could poke through them. The loop now runs until a pass leaves the band alone (it only ever shrinks, so it ends), and the radius it returns is the one measured against that band. MHR's default body already settled within the three passes, so its seats are unchanged. Units: distances here scale with the eye spacing over 64 mm, while frg-mouth's `follow.rs` works in metres; both are right for frg-body, which returns metres for every base.
+
+### MHR's eyes open and the balls sit on their joints (S-formrig-013)
+- refers-to: src/eyelids.rs :: EyeOpening::find, EyeOpening::socket, EyeOpening::open_indices, EyeOpening::ball, EyeSeat, BAND_SHRINK, LID_CLEARANCE_MM
+- kind: fix
+- logged: v0.16.0 · 2026-12-21
+
+FormRig drew MHR's eye meshes and saw only skin: MHR's LOD 1 is one closed surface, and across each eye a band of large triangles (5 to 18 mm^2, no vertex inside the opening) joins the upper lid's margin to the lower lid's, so the lids look open but are sealed. Measured on form3d-bodies 0.3.0 at 1.75 m: the band lies at least 1.9 mm in front of a 12 mm ball on the eye joint within 6 mm of its axis (FormRig's export put its 24 mm balls there and measured 4 to 6 mm of skin in front). The same kind of cause as the closed mouth (frg-mouth's `MouthOpening`), so the same kind of answer, for display: `EyeOpening::find` evaluates the face rig with `lid_close`, `lid_widen` and `lid_tense` on both sides; the band is the triangles that collapse when the lids close (closed area under `BAND_SHRINK`, 0.35, of the rest area; band triangles fall to 0.03 to 0.3, lid skin stays above 0.5 except in the corner folds), grown across shared edges from the triangle the eye joint's forward ray meets, within 0.45 of the eye spacing. MHR's two sides are not quite the same mesh (one inner-corner triangle collapses to 0.37 on the left and under 0.35 on the right), so each eye's band is joined with the mirror of the other's (vertex by nearest mirrored position, triangle by its three corners) and the two eyes open alike. The ball sits on the eye joint's rest position, so turning the joint (gaze) never moves its surface; its radius is the nearest skin (point to triangle, every triangle within half the eye spacing except the band) at rest and in the three lid poses, less `LID_CLEARANCE_MM` (0.6 mm, scaled by the eye spacing over 64 mm). Band triangles the ball would not fill (a corner outside its radius from the eye's axis) are put back and the radius taken again, so no opening shows past the ball; this keeps a small skin fold at the inner corner, like the caruncle. Result at 1.75 m: 64 triangles out (32 per eye), two 30-vertex rims, balls of 14.26 and 14.39 mm (MHR's joints sit deeper than an anatomical eye centre, so a ball on the joint is larger than a 12 mm eye; a smaller ball moved forward off the joint would swing into the lids when the gaze turns), found in under 0.2 s. A radius outside 6 to 20 mm (scaled) or no band in front of an eye is refused. `ball` gives the eye's own frame (centre at the origin, +Z the line of sight, as form3d-view's eye shading and frg-look's eye texture expect) on a posed body through the eye joint. Display only: evaluation, vertex count and skinning are unchanged; MPFB2 is refused (no expression basis; its lids are open already). Not a deformer, so law 9 is not engaged. Renders: shots5/engine/S-formrig-013-before.png (the full mesh with 12 mm balls on the joints: lids sealed) and -after.png, -after-side.png (band left out, seated balls, frg-look's default eye); checked also with the gaze turned 25 degrees and with the lids closed (the ball never shows through).
+
+## src/controls.rs
+
+### the opposed pairs and eye channels for other expression bases
+- refers-to: src/controls.rs :: opposed_controls, eye_channel_controls; ../frg-gnm/src/face.rs :: GnmRig
+- kind: decision
+- logged: v0.17.0 · 2026-12-21
+
+frg-gnm's face rig drives the same 72 controls on GNM's OpenXR-named expressions and must net the same opposed pairs and read the same eye channel table as `FaceRig`. Both tables live in `data/controls.json` behind the crate-private `tables()`; two read-only accessors expose them instead of copying the data into frg-gnm. Additive (law 7): nothing existing changes. GNM's `Face` (markers, face mask, identity basis) is built in frg-gnm from this crate's public `Face`, `Head`, `Landmark` and `Basis`, so `MarkerSolve` and `Precision` run on GNM unchanged (frg-gnm's log has the numbers).
+
+## src/precision.rs
+
+### the mask factor, masked handles and the precision record (P-001 to P-004, P-025)
+- refers-to: src/precision.rs :: mask_factor, Precision::add_masked, Precision::displacement, PrecisionRecord, Precision::from_record
+- kind: fix
+- logged: v0.15.0 · 2026-12-21
+
+Round 4's replay of the reference's precision layer (parity unit edit-layers) agreed to float precision on the kernel and the joint solve, and differed in four ways. Root cause of the first two: `displacement` scaled every vertex by its head mask, and `add` took a handle anywhere, so a handle on a vertex with mask 0.95 landed on 95 % of its offset, which broke the layer's own promise that each handle lands exactly. Now the scale is `mask_factor`: 1 from mask 0.9 up, falling linearly to 0 at mask 0 (the neck transition still fades the layer), and `add_masked` refuses a handle whose vertex is below 0.9, so every accepted handle lands exactly. `add` keeps its old behaviour for callers that place handles themselves (law 7). The reference divides by max(0.9, mask) in the value it returns (0.5 mask gives 1.11 times the field), which only makes sense with a later multiply by the mask in its own pipeline; ours is the final displacement, so on partly masked vertices the replay still differs by design (case 3 layers 1 and 3, 4 vertices each). Replay: 23 of 30 layers before, 26 after (case 9 layers 0 and 1 and case 10 layer 0 now pass).
+
+The record: form3d now owns the layer as `PrecisionRecord`, our own JSON shape (`format`, `strength`, `handles` with `vertex`, `offset_mm`, `radius_mm`), read against the mask: a format other than 1 is an error, bad handles are skipped and named for the app to show. Vertex ids are JSON numbers, so the key checks a string-keyed document needs do not arise.
+
+Kept on purpose (P-003): the default radius 22 mm and the length cap 25 mm are our own constants, chosen against MHR's and MPFB2's heads in 0.4.0; the reference's are 23 mm and 24 mm (case 3 layer 4 and case 6 still differ by those). P-025: the README now has a table of defaults, units and ranges for apps porting settings.
+
+### clippy at the pinned toolchain
+- refers-to: src/precision.rs :: Precision::displacement; src/marker.rs :: drag_delta, stage
+- kind: fix
+- logged: v0.15.0 · 2026-12-21
+
+The integrator ran `cargo clippy -- -D warnings` (Rust 1.99.1, `rust-toolchain.toml`) on every crate 0.15.0 changed. `displacement` sums the kernels over centres, handles and coefficients zipped together instead of by index; the pinned-row columns of the marker solve are built for the three axes at once with `std::array::from_fn`, in the same order; `drag_delta` keeps its eight arguments under an allow, because a new signature would break the apps that call it (law 7). Same results. CI does not run clippy; the release does.
 
 ### morph targets through frg-body's seam map
 - refers-to: src/rig.rs :: FaceRig::write_morphs; ../frg-body/src/pack.rs :: BodyModel::seam_map

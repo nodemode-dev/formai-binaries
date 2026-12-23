@@ -1,0 +1,53 @@
+{
+  "format": 1,
+  "version": "0.1.1",
+  "models": {
+    "gnm-head": {"weights": "v4_0/gnm_head.npz", "decoders": true},
+    "gnm-openxr-head": {"weights": "v4_0/gnm_openxr_head.npz", "decoders": false}
+  },
+  "weights": {
+    "name": "GNM Head v4.0 weights",
+    "repository": "https://huggingface.co/google/gnm-v4",
+    "revision": "e79c193317f634d9d608118cd15035fe7ed69a03",
+    "licence": "Apache-2.0",
+    "files": {
+      "v4_0/gnm_head.npz": {
+        "url": "https://huggingface.co/google/gnm-v4/resolve/e79c193317f634d9d608118cd15035fe7ed69a03/v4_0/gnm_head.npz",
+        "sha256": "89bfb586614cf9baf7afbbe552877d6e96ea9d1877117fb8d01ebca0b0a2fc44"
+      },
+      "v4_0/gnm_openxr_head.npz": {
+        "url": "https://huggingface.co/google/gnm-v4/resolve/e79c193317f634d9d608118cd15035fe7ed69a03/v4_0/gnm_openxr_head.npz",
+        "sha256": "92b12b276fa9612c529ff58ff68847691ba31ec3551f498f8f7e32a5dc544229"
+      },
+      "README.md": {
+        "url": "https://huggingface.co/google/gnm-v4/resolve/e79c193317f634d9d608118cd15035fe7ed69a03/README.md",
+        "sha256": "db2acc63913992a002642c025ada737b4cf2939b41e263c56fe1361bdca990d7"
+      }
+    }
+  },
+  "code": {
+    "name": "GNM",
+    "repository": "https://github.com/google/GNM",
+    "commit": "84f17b668ce1dc41722fe9ab3ee6a7be75dd7ff7",
+    "licence": "Apache-2.0",
+    "files": {
+      "LICENSE": {
+        "url": "https://raw.githubusercontent.com/google/GNM/84f17b668ce1dc41722fe9ab3ee6a7be75dd7ff7/LICENSE",
+        "sha256": "ba12fffb7f905c67daa3e0d9656e8638d3a0d0eee70862ec17da7db429be19f0"
+      },
+      "gnm/shape/data/landmarks/head_sparse_68.txt": {
+        "url": "https://raw.githubusercontent.com/google/GNM/84f17b668ce1dc41722fe9ab3ee6a7be75dd7ff7/gnm/shape/data/landmarks/head_sparse_68.txt",
+        "sha256": "d8b6066a87ca37c48bcf4d0834542db841709b65cb983e873fa1e441a22219d0"
+      },
+      "gnm/shape/data/semantic_sampler/identity_decoder_model.npz": {
+        "url": "https://raw.githubusercontent.com/google/GNM/84f17b668ce1dc41722fe9ab3ee6a7be75dd7ff7/gnm/shape/data/semantic_sampler/identity_decoder_model.npz",
+        "sha256": "8fea40438bcf168a4e921964900576f45b480fad5bb7bd73601aab6f7b2ea309"
+      },
+      "gnm/shape/data/semantic_sampler/expression_decoder_model.npz": {
+        "url": "https://raw.githubusercontent.com/google/GNM/84f17b668ce1dc41722fe9ab3ee6a7be75dd7ff7/gnm/shape/data/semantic_sampler/expression_decoder_model.npz",
+        "sha256": "c49f8c409bb179ead7765aaea1606eaf3b7d2220064f8bdfe3db4a1b833eec4a"
+      }
+    },
+    "licence_file": {"path": "LICENSE", "copy": "licences/GNM-LICENSE.txt"}
+  }
+}

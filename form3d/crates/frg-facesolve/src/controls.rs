@@ -57,6 +57,17 @@ pub fn controls() -> &'static [Control] {
     &tables().controls
 }
 
+/// The opposed control pairs that net out before each control is clamped (jaw and mouth sideways, eye left and
+/// right, corner up and down, nostril flare and narrow, cheek puff and hollow), for a rig on another expression basis.
+pub fn opposed_controls() -> &'static [(String, String)] {
+    &tables().opposed
+}
+
+/// The eye motion channels' control patterns (`{s}` stands for the side), for a rig on another expression basis.
+pub fn eye_channel_controls() -> &'static BTreeMap<String, Vec<(String, f32)>> {
+    &tables().eye_channels
+}
+
 /// The names of the built-in expression poses.
 pub fn pose_names() -> Vec<&'static str> {
     tables().poses.keys().map(|k| k.as_str()).collect()

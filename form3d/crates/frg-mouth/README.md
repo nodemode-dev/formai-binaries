@@ -47,3 +47,18 @@ let lips = place.lips_world(&body.joints);                           // the lip 
 ```
 
 `Placement::fit` finds the mouth in the head from frg-facesolve's landmarks: the upper incisal edges just below the mouth line, their labial faces just behind the upper lip's inner face where the head has a mouth cavity (MPFB2) or a lip's thickness behind its front where it has none (MHR), the bite plane tilted up toward the back. The upper arch rides the head joint. The lower arch and the tongue ride MHR's `c_jaw` (so turning that joint opens the teeth with the chin); MPFB2's rig has no jaw joint, so there they ride the head and `Jaw` opens them about our hinge in front of the ears. A jaw opened by the face rig (an expression's jaw controls or a `JawEdit`) reaches the teeth through `Placement::jaw_from(&placement.rest_map(..), &face_rig.jaw_motion(..))`, which gives the `Jaw` for `lower` on either base. `Placement::lips` is a first lip contour from the landmarks; a traced fit replaces it. Nothing here skins: every part moves rigidly with a joint (form3d law 9 is not engaged).
+
+## The open mouth on MHR (0.15.0)
+
+MHR's LOD 1 head has no slit between the lips: opening its jaw pulls a band of skin into a cup, so teeth cannot show. `MouthOpening::find(&model, &shape, &options)` finds that band (the triangles between the upper lip's row, which barely moves when the face rig opens the jaw, and the lower lip's, which moves with the chin), and `open(&posed)` or `open_render(&posed, &model.render_mesh(&posed))` gives the body without it plus a mouth bag hung from the edge of the hole, for a dark interior material; the bag follows the lower lip and the head. The body's evaluation is unchanged; only what is drawn differs. Before drawing teeth on MHR, `Placement::seat_inside(&[(&face, jaw), ..], &opening.removed, &teeth)` moves them back (at most 8 mm) until no crown or cuff shows through the skin of the faces given (the rest face and the expressions offered, each with its lower jaw), which keeps the upper cuff from showing under the nose when an expression draws that skin back; it takes about 1.5 s per face on a two-core machine, so run it once per shape.
+
+```rust
+let opening = frg_mouth::MouthOpening::find(&model, &shape, &options)?;
+let faces = [(&rest_face, frg_mouth::Jaw::default()), (&open_face, open_jaw)];
+place.seat_inside(&faces, &opening.removed, &teeth);
+let (head_mesh, bag) = opening.open_render(&posed, &model.render_mesh(&posed));
+```
+
+## The mouth follows the face controls (0.16.0)
+
+On MHR every face control, `jaw_open` included, is a blend shape: no joint turns, so teeth riding `c_jaw` and the head cannot follow the lips or the jaw by themselves. `Placement::control_motions(&model, &shape, &options, &teeth, &opening.removed)` gives one `ArchMotion` per control that moves the mouth: the lower arch's rigid motion from the face rig's jaw, and a set-back of each arch solved so that every control alone and every built-in pose keeps the crowns and cuffs inside the skin. Seat the rest face first (`seat_inside` with the rest face only), then compute the motions once per shape (about 1.4 s). Apps that draw live blend them with `ArchMotion::apply(upper, point, weight)` by the control weights; an export writes them as morph targets with form3d-export's `add_mouth_morphs`, named like the skin's targets. The blend is linear in position, so at half weight of `jaw_open` the lower teeth are about 1 percent smaller about the hinge, and "inside the skin" is checked at each control's full weight and at the built-in poses' weights, not at every mix; a body where a control or pose cannot be covered gives an error, not a motion. `seat_depth` is the one-skin test on its own.
