@@ -26,6 +26,7 @@ Branch from main (`feat/<topic>`, `fix/<topic>`, `docs/<topic>`, `chore/<topic>`
 | `build.yml` | By hand | Builds FFmpeg for Linux and Windows and keeps them as artifacts |
 | `build-android.yml` | Pushes to main that touch it or `build/android.sh`, or by hand | Builds FFmpeg for Android and publishes the next release |
 | `formmark-ttfautohint.yml` | Pushes to main that touch it, `formmark/build/` or `formmark/tools/fmbin.py`, or by hand | Builds ttfautohint for five triples and publishes it |
+| `android-emulation-engine.yml` | Pull requests that touch `android-emulation-engine/`, or by hand for one app | Runs a Form app's released APK on an emulated Android 14 device and keeps the report. A fault in the app is a warning; the run is red only when the engine could not work |
 | `wiki.yml` | Pushes to main that touch `.docs/wiki/`, or by hand | Publishes this wiki |
 
 ## Related

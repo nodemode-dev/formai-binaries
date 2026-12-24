@@ -1,0 +1,79 @@
+name: android-emulation-engine
+
+# Runs a Form app's released APK on an emulated Android 14 device with
+# android-emulation-engine/ and keeps the report with its screenshots. By hand:
+# name an app with a profile in android-emulation-engine/apps/ and a published
+# version. On a pull request that touches the engine: FormBlocks' newest release,
+# to show the engine itself still runs. A fault in an app is a warning here,
+# never a red run; the run is red only when the engine could not do its work.
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: "The app, as in android-emulation-engine/apps (formblocks)"
+        type: string
+        required: true
+        default: formblocks
+      version:
+        description: "A published version, such as 0.29.1; empty for the newest"
+        type: string
+        required: false
+      device:
+        description: "The device"
+        type: choice
+        options: [tablet, phone]
+        default: tablet
+  pull_request:
+    paths:
+      - android-emulation-engine/**
+      - .github/workflows/android-emulation-engine.yml
+
+concurrency:
+  group: android-emulation-engine-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      APP: ${{ inputs.app || 'formblocks' }}
+      VERSION: ${{ inputs.version || '' }}
+      DEVICE: ${{ inputs.device || 'tablet' }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - name: Let this job use the runner's KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run the APK and check it
+        run: |
+          case "$APP" in *[!A-Za-z0-9._-]*|"") echo "::error::$APP is not an app name"; exit 1 ;; esac
+          if [ -z "$VERSION" ]; then
+            repository="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["repository"])' "android-emulation-engine/apps/$APP.json")"
+            VERSION="$(gh release view -R "$repository" --json tagName --jq .tagName)"
+          fi
+          code=0
+          python3 android-emulation-engine/emulate.py check "$APP" --release "${VERSION#v}" --device "$DEVICE" --accel kvm --out "$RUNNER_TEMP/report" || code=$?
+          [ ! -f "$RUNNER_TEMP/report/report.md" ] || cat "$RUNNER_TEMP/report/report.md" >> "$GITHUB_STEP_SUMMARY"
+          case "$code" in
+            0) ;;
+            1) echo "::warning title=$APP on Android::the emulated device showed a fault; the job summary lists it" ;;
+            *) echo "::error title=android-emulation-engine::the engine could not run, which says nothing about $APP"; exit 1 ;;
+          esac
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: android-emulation-${{ env.APP }}
+          path: ${{ runner.temp }}/report/
+          if-no-files-found: warn

@@ -1,0 +1,51 @@
+{
+  "version": "0.1.0",
+  "packages": {
+    "emulator": {
+      "version": "37.3.10",
+      "archive": "emulator-linux_x64-16970787.zip",
+      "size": 350068887,
+      "sha256": "a4405349d8a9c52136ab7861e5331dc40e85574bd91cb8889a298a2ff4c52e26",
+      "top": "emulator",
+      "folder": "emulator"
+    },
+    "platform-tools": {
+      "version": "37.0.3",
+      "archive": "platform-tools_r37.0.3-linux.zip",
+      "size": 9571024,
+      "sha256": "214548146cadb2ca3508143d8a1d4be4c59de5bb837253e3ede89ed74cf450d1",
+      "top": "platform-tools",
+      "folder": "platform-tools"
+    },
+    "build-tools": {
+      "version": "35.0.0",
+      "archive": "build-tools_r35_linux.zip",
+      "size": 61958799,
+      "sha256": "bd3a4966912eb8b30ed0d00b0cda6b6543b949d5ffe00bea54c04c81e1561d88",
+      "top": "android-15",
+      "folder": "build-tools/35.0.0"
+    },
+    "image-34": {
+      "version": "r14",
+      "archive": "sys-img/google_apis/x86_64-34_r14.zip",
+      "size": 1563721130,
+      "sha256": "783a40134baf4f3012d4464fbe1571b1612a0dbd2e7a44d14bd8328923443833",
+      "top": "x86_64",
+      "folder": "system-images/android-34/google_apis/x86_64",
+      "api": 34,
+      "tag": "google_apis"
+    }
+  },
+  "devices": {
+    "tablet": {"width": 1280, "height": 800, "density": 160, "form": "tablet"},
+    "phone": {"width": 824, "height": 1830, "density": 320, "form": "phone"}
+  },
+  "quiet": [
+    "com.google.android.googlequicksearchbox", "com.google.android.gms", "com.android.vending", "com.google.android.apps.messaging",
+    "com.google.android.dialer", "com.google.android.youtube", "com.google.android.apps.photos", "com.google.android.apps.maps",
+    "com.google.android.gm", "com.google.android.calendar", "com.google.android.apps.wellbeing", "com.google.android.as",
+    "com.google.android.apps.docs", "com.google.android.apps.youtube.music", "com.android.chrome", "com.google.android.contacts",
+    "com.google.android.tts", "com.google.android.partnersetup", "com.google.android.projection.gearhead", "com.google.android.apps.restore",
+    "com.google.android.deskclock"
+  ]
+}
