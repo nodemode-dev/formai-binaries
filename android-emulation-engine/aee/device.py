@@ -75,12 +75,6 @@ class Device:
                    "settings put secure show_ime_with_hard_keyboard 1; settings put secure immersive_mode_confirmations confirmed; "
                    "settings put global hide_error_dialogs 1; svc power stayon true; input keyevent 82; wm dismiss-keyguard", limit=120)
 
-    def keep(self) -> bool:
-        said = self.adb("emu", "avd", "snapshot", "save", READY, limit=300)
-        kept = said.strip().endswith("OK")
-        say("the booted device is kept, so the next run starts from it" if kept else f"the booted device could not be kept: {said.strip()[-200:] or 'no answer'}")
-        return kept
-
     def picture(self, target: Path) -> Path | None:
         target.parent.mkdir(parents=True, exist_ok=True)
         try:
@@ -189,18 +183,18 @@ def boot(shape_name: str, api: str, accel: str, logs: Path, port: int = 5580, fr
     memory = 4096 if accel == "kvm" else 2560
     name = f"formai-{shape_name}-{api}"
     base = home() / "avd"
-    kept = accel == "software" and not fresh and (base / f"{name}.avd" / "snapshots" / READY).is_dir()
+    mark = base / f"{name}.avd" / READY
+    kept = accel == "software" and not fresh and mark.is_file() and mark.read_text(encoding="utf-8").strip() == image["sha256"]
     if not kept:
         write_avd(name, shape, image, cores, memory)
     logs.mkdir(parents=True, exist_ok=True)
     env = {**os.environ, "ANDROID_SDK_ROOT": str(sdk_root()), "ANDROID_HOME": str(sdk_root()), "ANDROID_AVD_HOME": str(base)}
     line = [str(tool("emulator")), "-avd", name, "-port", str(port), "-no-window", "-no-audio", "-no-boot-anim", "-no-metrics", "-no-sim",
-            *(["-snapshot", READY, "-no-snapshot-save"] if kept else ["-no-snapshot"]),
-            "-skip-adb-auth", "-gpu", "swiftshader_indirect", "-timezone", "America/New_York", "-cores", str(cores), "-memory", str(memory)]
+            "-no-snapshot", "-skip-adb-auth", "-gpu", "swiftshader_indirect", "-timezone", "America/New_York", "-cores", str(cores), "-memory", str(memory)]
     if accel == "software":
         env["ANDROID_I_WANT_MY_TCG"] = "yes"
         line += ["-accel", "off", "-qemu", "-tb-size", "768"]
-    say(f"{'resuming' if kept else 'booting'} {shape_name} (API {api}, {accel})")
+    say(f"booting {'the kept ' if kept else ''}{shape_name} (API {api}, {accel})")
     with (logs / "emulator.log").open("wb") as out:
         process = subprocess.Popen(line, env=env, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
     device = Device(f"emulator-{port}", SOFTWARE_PACE if accel == "software" else 1.0, process)
@@ -217,8 +211,8 @@ def boot(shape_name: str, api: str, accel: str, logs: Path, port: int = 5580, fr
     say(f"Android is up after {round(time.monotonic() - began)} s")
     if device.root() and not kept:
         device.quiet()
-        if accel == "software":
-            device.keep()
+        mark.write_text(image["sha256"] + "\n", encoding="utf-8")
+    device.shell("svc bluetooth disable")
     return device
 
 

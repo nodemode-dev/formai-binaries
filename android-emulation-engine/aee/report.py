@@ -19,6 +19,13 @@ def cell(text: str) -> str:
     return " ".join(str(text).replace("|", "/").split())
 
 
+def annotation(result: dict) -> str:
+    """One result as a GitHub annotation, which anyone who can open the run can read without signing in."""
+    title = result["title"].replace("%", "%25").replace(":", "%3A").replace(",", "%2C")
+    text = f"{WORDS[result['state']]}. {result['said']}".replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+    return f"::{'warning' if result['state'] == 'fail' else 'notice'} title={title}::{text}"
+
+
 def write(folder: Path, facts: dict, results: list[dict]) -> Path:
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "report.json").write_text(json.dumps({**facts, "results": results}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

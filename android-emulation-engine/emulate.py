@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -106,6 +107,8 @@ def do_check(args) -> int:
         what += ", software emulation" if device.pace > 1 else ""
         facts = {"title": app["title"], "app": app["app"], "version": found.get("version", args.release or ""), "apk": apk.name, "sha256": sha256(apk), "device": what, "engine": settings["version"], "written": report.now()}
         say(f"report: {report.write(out, facts, results)}")
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            print("\n".join(report.annotation(r) for r in results), flush=True)
     finally:
         if not args.keep:
             device.stop()

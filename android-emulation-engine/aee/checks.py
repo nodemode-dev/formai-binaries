@@ -47,9 +47,13 @@ class Run:
         return self.page.attach(limit) and bool(self.page.until(self.profile["ready"], 60))
 
     def crash(self) -> str:
-        text = self.device.shell(f"logcat -d -b crash | grep -A 12 -E '{re.escape(self.profile['package'])}|signal [0-9]+ '")
-        lines = [line.split(": ", 1)[-1].strip() for line in text.splitlines() if ": " in line]
-        return " / ".join(lines[:4])[:400]
+        package, writers = self.profile["package"], {}
+        for line in self.device.shell("logcat -d -b crash -v threadtime").splitlines():
+            row = re.match(r"\S+ \S+\s+(\d+)\s+\d+ \w (.*?)\s*: (.*)", line)
+            if row:
+                writers.setdefault(row.group(1), []).append(row.group(3).strip())
+        ours = [said for said in writers.values() if any(re.search(rf"{re.escape(package)}(?![\w.])|\({re.escape(package[-15:])}\)", text) for text in said)]
+        return " / ".join(text for said in ours for text in said if text)[:400]
 
     def notice(self) -> str:
         return str(self.page.run(self.profile["notice"]) or "").strip()
@@ -149,6 +153,7 @@ def ask_export(run: Run, export: dict) -> str:
 
 def one_export(run: Run, export: dict) -> tuple[str, str]:
     device, name = run.device, export["name"]
+    had = device.shared(export["file"])
     before = ask_export(run, export)
     claim: list[str] = []
 
@@ -168,8 +173,8 @@ def one_export(run: Run, export: dict) -> tuple[str, str]:
             first = "sheet"
     if first != "sheet":
         device.picture(run.out / f"export-{slug(name)}.png")
-        if claim and run.claims(claim[-1]) and not device.shared(export["file"]):
-            return "fail", f"{name}: the window says \"{claim[-1]}\", no save sheet opened and no {export['file']} is on the device"
+        if claim and run.claims(claim[-1]) and device.shared(export["file"]).keys() <= had.keys():
+            return "fail", f"{name}: the window says \"{claim[-1]}\", no save sheet opened and no new {export['file']} is on the device"
         return "unknown", f"{name}: no save sheet opened" + (f"; the window says \"{claim[-1]}\"" if claim else " and the window says nothing")
     device.picture(run.out / f"export-{slug(name)}-sheet.png")
     device.back()
@@ -178,7 +183,6 @@ def one_export(run: Run, export: dict) -> tuple[str, str]:
     after = run.notice()
     if after != before and run.claims(after):
         return "fail", f"{name}: the sheet was cancelled and the window says \"{after}\""
-    had = device.shared(export["file"])
     ask_export(run, export)
     if not device.sheet(export.get("seconds", 30)):
         return "unknown", f"{name}: the sheet opened once and not a second time"
