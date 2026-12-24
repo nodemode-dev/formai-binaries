@@ -1,0 +1,38 @@
+{
+  "app": "formblocks",
+  "title": "FormBlocks",
+  "repository": "nodemode-dev/formblocks",
+  "package": "ai.nodemode.formblocks",
+  "activity": "ai.nodemode.formblocks.MainActivity",
+  "data": "files/FormBlocks",
+  "ready": "!!document.querySelector('.ui-status-message') && !!document.querySelector('.ui-doctab')",
+  "notice": "(document.querySelector('.ui-status-message') || {}).textContent || ''",
+  "claims": "saved|exported|downloaded|written|recorded",
+  "dismiss": ["Escape"],
+  "exports": [
+    {"name": "Save As", "keys": ["ctrl+shift+s"], "file": "*.fblk"},
+    {"name": "Export Model", "keys": ["ctrl+e"], "file": "*.glb"},
+    {
+      "name": "Play Build, Record",
+      "before": "document.querySelector('.ui-play-bar').hidden",
+      "keys": ["shift+p"],
+      "wait": "!document.querySelector('.ui-play-bar').hidden",
+      "click": "document.querySelector('.ui-play-bar [data-a=record]')",
+      "file": "*.webm"
+    }
+  ],
+  "open": {
+    "name": "aee-sample.ldr",
+    "mime": "application/x-ldraw",
+    "text": "0 aee sample\n0 Name: aee-sample.ldr\n0 Author: android-emulation-engine\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n1 1 0 -24 0 1 0 0 0 1 0 0 0 1 3001.dat\n0 STEP\n",
+    "opened": "[...document.querySelectorAll('.ui-doctab-name')].some((e) => /aee-sample/.test(e.textContent))"
+  },
+  "outside": {
+    "path": "/api/commands/run",
+    "header": "X-FormBlocks-Token",
+    "token": "window.__FORMBLOCKS_TOKEN",
+    "body": {"name": "tabs.new", "params": {}},
+    "count": "document.querySelectorAll('.ui-doctab').length"
+  },
+  "buttons": "button, [role=button], [role=tab], select, input"
+}
