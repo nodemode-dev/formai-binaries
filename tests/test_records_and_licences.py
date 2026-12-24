@@ -172,7 +172,7 @@ def test_release_names_have_the_documented_form(records):
     for name, rec in records.items():
         assert RELEASE_FORM[name].fullmatch(rec["release"]), (name, rec["release"])
     assert records["mesher"]["release"] == "6.2.2608"
-    assert records["occt"]["release"] == "8.0.1"
+    assert records["occt"]["release"] == "8.0.1-2"
     ff = records["ffmpeg"]
     assert ff["release"].split("-")[0] == ff["source"]["ffmpeg"]["version"]
 
