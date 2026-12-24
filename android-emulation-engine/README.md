@@ -30,7 +30,7 @@ The first run downloads the pinned emulator, tools and Android image from Google
 
 Needs: x86_64 Linux, Python 3.11 or newer (standard library only), `unzip`, 8 GB of memory and `/dev/kvm`. GitHub's Ubuntu runners have KVM.
 
-**Without KVM** the engine falls back to software emulation and gives every wait ten times as long. The first boot takes about 11 minutes on 2 CPUs; the booted device is kept and later runs start from it, unless `--fresh` is given. HASHOUT_LOG.md has the measurements.
+**Without KVM** the engine falls back to software emulation and gives every wait ten times as long. The first boot takes about 11 minutes on 2 CPUs; the device is kept, and later boots take about 4, unless `--fresh` is given. HASHOUT_LOG.md has the measurements.
 
 **On a real phone** the checks erase the app's data, so a phone that already has the app is refused until `--erase` is added.
 

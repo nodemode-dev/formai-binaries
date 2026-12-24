@@ -46,7 +46,15 @@ The other folders here publish an archive under a tag because an app installs it
 
 The emulator refuses to start without a CPU accelerator and names its own switch for going on in software, `ANDROID_I_WANT_MY_TCG=yes`; `--accel software` sets it. Every wait is then ten times as long.
 
-Measured on a cloud machine with 2 CPUs, 8 GB and no KVM: a first boot took 589 s with a 2560 by 1600 screen. The first run gave the guest 4 GB and the emulator was killed for memory at 6.2 GB while an app started, so in software the guest gets 2560 MB and the translation cache 768 MB (`-tb-size`), which held at about 3.3 GB. A device booted in software is saved as the snapshot `formai-ready` and the next run resumes it; `--fresh` boots again. With KVM a boot is short and the runner is new each time, so nothing is kept there.
+Measured on a cloud machine with 2 CPUs, 8 GB and no KVM: a first boot took 589 s with a 2560 by 1600 screen. The first run gave the guest 4 GB and the emulator was killed for memory at 6.2 GB while an app started, so in software the guest gets 2560 MB and the translation cache 768 MB (`-tb-size`), which held at about 3.3 GB. With KVM a boot is short and the runner is new each time, so nothing is kept there.
+
+### boot, READY · a kept device is its disk, not a snapshot
+- kind: fix (replaces the snapshot of v0.1.0)
+- logged: v0.1.1 · 2026-12-24
+
+v0.1.0 saved a snapshot after the first boot and resumed it. It saved in 3 s and never loaded: the emulator answered "Length mismatch: : 0x4000000 in != 0x10000" for a nameless block of memory and booted from nothing, without saying so to the engine. What makes a first boot long is Android preparing its own apps, and that stays on the device's disk, so the disk is what is kept. The file `formai-ready` in the device's folder holds the SHA-256 of the image it was made from; another image, or `--fresh`, makes a new device. On the machine above the first boot took about 11 minutes and two boots from the kept disk 232 s and 213 s, with Google's apps still switched off.
+
+`svc bluetooth disable` runs after every boot: the image's Bluetooth app aborts and restarts about every 110 seconds on software emulation, and the switch does not last over a restart.
 
 ### quiet · Google's own apps are switched off
 - refers-to: engine.json :: quiet
@@ -71,7 +79,27 @@ The `start` check clears the app's data so that a first start is a first start. 
 
 zipalign and most tools look at `lib/` only. In a Chaquopy app numpy, cryptography, pydantic-core and the standard library's extensions are `.so` files inside `assets/chaquopy/*.imy`, which are zip archives, and they are unpacked and loaded on the device like any other. They count for the 16 KB rule as much, so they are read too. FormBlocks 0.29.1: 92 native files, all arm64, every LOAD segment aligned for 16 KB.
 
+## aee/report.py
+
+### annotation · the result can be read without signing in
+- kind: feature
+- logged: v0.1.1 · 2026-12-24
+
+GitHub shows a run's logs, job summary and artifacts to signed-in people only, but its annotations to anyone who can open the run. The first run on GitHub (pull request #37) said only that there was a fault, and where was out of reach for the chat that has to fix it. On a runner each result is now one annotation, a warning for a fault and a notice otherwise. GitHub shows at most ten of each per step; there are nine checks.
+
 ## aee/checks.py
+
+### Run.crash · only the app's own crash counts
+- kind: fix
+- logged: v0.1.1 · 2026-12-24
+
+It took any line with a signal in Android's crash log, so the image's Bluetooth app, which aborts by itself, could have been reported as the app stopping. The lines are now grouped by the process that wrote them, and a group counts only when it names the app's package, or its last 15 characters in brackets, which is how libc writes a process name.
+
+### one_export · only a new file counts
+- kind: fix
+- logged: v0.1.1 · 2026-12-24
+
+The files present are listed before the export starts. On a kept device a file left by an earlier run would otherwise have hidden a window that claims a download and writes nothing.
 
 ### states · could not tell is not a pass
 - kind: decision
