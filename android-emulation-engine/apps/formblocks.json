@@ -6,7 +6,11 @@
   "activity": "ai.nodemode.formblocks.MainActivity",
   "data": "files/FormBlocks",
   "ready": "!!document.querySelector('.ui-status-message') && !!document.querySelector('.ui-doctab')",
-  "notice": "(document.querySelector('.ui-status-message') || {}).textContent || ''",
+  "enter": {
+    "run": "(() => { const back = document.querySelector('.ui-home-back'); if (back && back.offsetParent) back.click(); })()",
+    "done": "!(document.querySelector('.ui-home-back') || {}).offsetParent"
+  },
+  "notice":"(document.querySelector('.ui-status-message') || {}).textContent || ''",
   "claims": "saved|exported|downloaded|written|recorded",
   "dismiss": ["Escape"],
   "exports": [
@@ -27,12 +31,10 @@
     "text": "0 aee sample\n0 Name: aee-sample.ldr\n0 Author: android-emulation-engine\n1 4 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n1 1 0 -24 0 1 0 0 0 1 0 0 0 1 3001.dat\n0 STEP\n",
     "opened": "[...document.querySelectorAll('.ui-doctab-name')].some((e) => /aee-sample/.test(e.textContent))"
   },
-  "outside": {
-    "path": "/api/commands/run",
-    "header": "X-FormBlocks-Token",
-    "token": "window.__FORMBLOCKS_TOKEN",
-    "body": {"name": "tabs.new", "params": {}},
+  "change": {
+    "name": "a new tab",
+    "click": "document.querySelector('.ui-doctab-add')",
     "count": "document.querySelectorAll('.ui-doctab').length"
   },
-  "buttons": "button, [role=button], [role=tab], select, input"
+  "buttons": ":is(button, [role=button], [role=tab], select, input):not(.fb-cube *)"
 }

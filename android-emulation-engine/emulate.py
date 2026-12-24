@@ -19,6 +19,7 @@ import json
 import os
 import sys
 import time
+import traceback
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -76,6 +77,12 @@ def run_checks(run: Run, only: list[str]) -> list[dict]:
             except PageGone as problem:
                 state, said, facts = "unknown", str(problem), {}
                 run.page.close()
+            except Stop:
+                raise
+            except Exception as problem:
+                traceback.print_exc()
+                state, said, facts = "broken", f"{type(problem).__name__}: {problem}. This is a fault of the check, not of the app", {}
+                run.page.close()
         results.append({"check": name, "title": title, "state": state, "said": said, "seconds": round(time.monotonic() - began), "facts": facts})
         say(f"{title}: {report.WORDS[state]}. {said}")
     return results
@@ -112,7 +119,8 @@ def do_check(args) -> int:
     finally:
         if not args.keep:
             device.stop()
-    return 1 if any(r["state"] == "fail" for r in results) else 0
+    states = {r["state"] for r in results}
+    return 2 if "broken" in states else 1 if "fail" in states else 0
 
 
 def main() -> int:
@@ -154,4 +162,9 @@ if __name__ == "__main__":
         sys.exit(main())
     except Stop as problem:
         print(f"STOP: {problem}", file=sys.stderr)
+        report.stopped(str(problem))
+        sys.exit(2)
+    except Exception as problem:
+        traceback.print_exc()
+        report.stopped(f"{type(problem).__name__}: {problem}")
         sys.exit(2)

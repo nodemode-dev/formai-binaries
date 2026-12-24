@@ -40,6 +40,22 @@ class Device:
             raise Stop(f"adb {' '.join(args[:3])} failed: {(done.stderr or done.stdout).strip()[-400:]}")
         return done.stdout.replace("\r\n", "\n")
 
+    def install(self, apk: Path) -> tuple[bool, str]:
+        """Whether Android took the APK, and adb's or Android's reason when it did not."""
+        said = "adb gave no answer in time"
+        for attempt in range(2):
+            try:
+                done = subprocess.run([str(tool("adb")), "-s", self.serial, "install", "-r", "-g", str(apk)], capture_output=True, text=True, errors="replace", timeout=300 * max(1.0, self.pace / 3))
+            except subprocess.TimeoutExpired:
+                continue
+            said = " ".join(line.strip() for line in (done.stdout + "\n" + done.stderr).splitlines() if line.strip() and "Performing" not in line)
+            if done.returncode == 0 and "Success" in said:
+                return True, said
+            if "INSTALL_" in said:
+                return False, said
+            time.sleep(10 * self.pace / 2)
+        return False, said
+
     def shell(self, command: str, limit: float = 60) -> str:
         return self.adb("shell", command, limit=limit)
 

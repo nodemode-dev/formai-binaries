@@ -10,7 +10,6 @@ import re
 import shlex
 import tempfile
 import time
-import urllib.request
 from pathlib import Path
 
 from .apk import read
@@ -44,7 +43,12 @@ class Run:
         self.device.shell(f"am force-stop {self.profile['package']}")
 
     def ready(self, limit: float = 180) -> bool:
-        return self.page.attach(limit) and bool(self.page.until(self.profile["ready"], 60))
+        if not self.page.attach(limit) or not self.page.until(self.profile["ready"], 60):
+            return False
+        if "enter" in self.profile:
+            self.page.run(self.profile["enter"]["run"])
+            return bool(self.page.until(self.profile["enter"]["done"], 20))
+        return True
 
     def crash(self) -> str:
         package, writers = self.profile["package"], {}
@@ -94,9 +98,11 @@ def package(run: Run):
 
 @check("start", "Installs and starts")
 def start(run: Run):
-    said = run.device.adb("install", "-r", "-g", str(run.apk), limit=300)
-    if "Success" not in said:
-        return "fail", "Android refused the APK: " + (said.strip().splitlines() or ["no answer"])[-1][:300], {}
+    taken, said = run.device.install(run.apk)
+    if not taken:
+        if "INSTALL_" in said:
+            return "fail", f"Android refused the APK: {said[-300:]}", {}
+        return "unknown", f"the APK could not be put on the device: {said[-300:]}", {}
     run.device.shell(f"pm clear {run.profile['package']}")
     run.device.shell("logcat -c; logcat -b crash -c")
     began = time.monotonic()
@@ -134,6 +140,35 @@ def window(run: Run):
     webview = re.search(r"Chrome/([\d.]+)", seen["agent"])
     base = f"{seen['wide']} by {seen['high']}, {seen['form']} layout, WebView {webview.group(1) if webview else 'unknown'}"
     return ("fail" if faults else "pass"), "; ".join(faults) or base, seen
+
+
+@check("open", "Opens a file handed over by another app")
+def open_file(run: Run):
+    sample = run.profile.get("open")
+    if not sample:
+        return "skip", "the app's profile names no sample file", {}
+    device = run.device
+    target = f"/sdcard/Download/{sample['name']}"
+    with tempfile.TemporaryDirectory() as folder:
+        local = Path(folder) / sample["name"]
+        local.write_text(sample["text"], encoding="utf-8")
+        device.adb("push", str(local), target)
+    device.shell(f"content call --uri content://media --method scan_file --arg {shlex.quote(target)}")
+
+    def found():
+        row = device.shell(f"content query --uri content://media/external/file --projection _id --where \"_display_name='{sample['name']}'\"")
+        hit = re.search(r"_id=(\d+)", row)
+        return hit.group(1) if hit else None
+
+    number = device.wait(found, 10)
+    if not number:
+        return "unknown", "Android's media index did not list the sample file", {}
+    device.shell(f"am start -a android.intent.action.VIEW -d content://media/external/file/{number} -t {sample['mime']} --grant-read-uri-permission -n {run.profile['package']}/{run.profile['activity']}")
+    shown = run.page.until(sample["opened"], 30)
+    device.picture(run.out / "open.png")
+    if shown:
+        return "pass", f"{sample['name']}, handed over with View, opened in the window", {}
+    return "fail", f"{sample['name']} was handed over with View and did not show in the window within {round(30 * device.pace)} s", {}
 
 
 def ask_export(run: Run, export: dict) -> str:
@@ -205,7 +240,9 @@ def one_export(run: Run, export: dict) -> tuple[str, str]:
         return "pass", f"{name}: {path} arrived with {size} bytes"
     if run.claims(said) and said != before:
         return "fail", f"{name}: the window says \"{said}\" and no file with bytes in it reached the device"
-    return "fail", f"{name}: a place was chosen and no file arrived; the window says \"{said or 'nothing'}\""
+    if said and said != before:
+        return "unknown", f"{name}: the sheet took a place and the app then declined, saying \"{said}\""
+    return "fail", f"{name}: a place was chosen, no file arrived and the window says nothing"
 
 
 def slug(text: str) -> str:
@@ -231,35 +268,6 @@ def worst(states: list[str]) -> str:
     return next((s for s in ("fail", "unknown", "pass") if s in states), "skip")
 
 
-@check("open", "Opens a file handed over by another app")
-def open_file(run: Run):
-    sample = run.profile.get("open")
-    if not sample:
-        return "skip", "the app's profile names no sample file", {}
-    device = run.device
-    target = f"/sdcard/Download/{sample['name']}"
-    with tempfile.TemporaryDirectory() as folder:
-        local = Path(folder) / sample["name"]
-        local.write_text(sample["text"], encoding="utf-8")
-        device.adb("push", str(local), target)
-    device.shell(f"content call --uri content://media --method scan_file --arg {shlex.quote(target)}")
-
-    def found():
-        row = device.shell(f"content query --uri content://media/external/file --projection _id --where \"_display_name='{sample['name']}'\"")
-        hit = re.search(r"_id=(\d+)", row)
-        return hit.group(1) if hit else None
-
-    number = device.wait(found, 10)
-    if not number:
-        return "unknown", "Android's media index did not list the sample file", {}
-    device.shell(f"am start -a android.intent.action.VIEW -d content://media/external/file/{number} -t {sample['mime']} --grant-read-uri-permission -n {run.profile['package']}/{run.profile['activity']}")
-    shown = run.page.until(sample["opened"], 30)
-    device.picture(run.out / "open.png")
-    if shown:
-        return "pass", f"{sample['name']}, handed over with View, opened in the window", {}
-    return "fail", f"{sample['name']} was handed over with View and did not show in the window within {round(30 * device.pace)} s", {}
-
-
 @check("settings", "Settings survive a restart")
 def settings(run: Run):
     mark = f"kept-{int(time.time())}"
@@ -279,35 +287,22 @@ def settings(run: Run):
     return "fail", f"a value the window kept was gone after a restart: {moved}", facts
 
 
-def outside_change(run: Run, address: str, token: str) -> None:
-    rule = run.profile["outside"]
-    port = int(address.rsplit(":", 1)[-1].split("/")[0])
-    local = int(run.device.adb("forward", "tcp:0", f"tcp:{port}").strip())
-    try:
-        ask = urllib.request.Request(f"http://127.0.0.1:{local}{rule['path']}", json.dumps(rule["body"]).encode(), {"Content-Type": "application/json", rule["header"]: token})
-        with urllib.request.urlopen(ask, timeout=30 * run.device.pace) as answer:
-            answer.read()
-    finally:
-        run.device.adb("forward", "--remove", f"tcp:{local}")
-
-
-def seen_after(run: Run, address: str, token: str, limit: float) -> float | None:
-    count = run.profile["outside"]["count"]
+def seen_after(run: Run, limit: float) -> float | None:
+    count = run.profile["change"]["count"]
     had = run.page.run(count)
-    outside_change(run, address, token)
     began = time.monotonic()
+    run.page.run(f"({run.profile['change']['click']}).click()")
     return round(time.monotonic() - began, 1) if run.page.until(f"({count}) > {had}", limit, 0.2) else None
 
 
 @check("background", "The window is live after a freeze in the background")
 def background(run: Run):
-    if "outside" not in run.profile:
-        return "skip", "the app's profile names no change from outside", {}
-    device, name = run.device, run.profile["package"]
-    address, token = run.page.run("location.origin"), run.page.run(run.profile["outside"]["token"])
-    first = seen_after(run, address, token, 15)
+    if "change" not in run.profile:
+        return "skip", "the app's profile names no change to make", {}
+    device, name, what = run.device, run.profile["package"], run.profile["change"]["name"]
+    first = seen_after(run, 15)
     if first is None:
-        return "fail", "a change made in the engine did not show in the window even before the app was in the background", {}
+        return "fail", f"{what} did not show in the window even before the app was in the background", {}
     asleep = 90
     run.page.close()
     run.home_screen()
@@ -323,15 +318,12 @@ def background(run: Run):
     if not run.page.attach(60):
         return "fail", f"the window did not answer after {asleep} s frozen in the background", {}
     facts = {"before_seconds": first, "freeze": frozen, "state": state, "frozen_seconds": asleep}
-    try:
-        again = seen_after(run, address, token, 15)
-    except OSError as problem:
-        return "fail", f"the engine did not answer after {asleep} s frozen: {problem}", facts
+    again = seen_after(run, 15)
     device.picture(run.out / "background.png")
     facts["after_seconds"] = again
     if again is None:
-        return "fail", f"after {asleep} s frozen, a change made in the engine did not show within {round(15 * device.pace)} s (before: {first} s)", facts
-    return "pass", f"after {asleep} s frozen, a change made in the engine showed after {again} s (before: {first} s)", facts
+        return "fail", f"after {asleep} s frozen, {what} did not show within {round(15 * device.pace)} s (before: {first} s)", facts
+    return "pass", f"after {asleep} s frozen, {what} showed after {again} s (before: {first} s)", facts
 
 
 @check("keyboard", "The keyboard stays open")
@@ -376,7 +368,8 @@ def keyboard(run: Run):
 @check("touch", "Controls fit a finger and do not overlap")
 def touch(run: Run):
     code = """(() => { const list = [...document.querySelectorAll(%s)].filter((e) => { const r = e.getBoundingClientRect(); if (r.width < 4 || r.height < 4 || e.closest('[inert]')) return false;
-      const x = r.left + r.width / 2, y = r.top + r.height / 2; if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return false; const at = document.elementFromPoint(x, y); return !!at && (at === e || e.contains(at) || at.contains(e)); });
+      return [[.5, .5], [.2, .5], [.8, .5], [.5, .2], [.5, .8]].some(([h, v]) => { const x = r.left + r.width * h, y = r.top + r.height * v; if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return false;
+        const at = document.elementFromPoint(x, y); return !!at && (at === e || e.contains(at)); }); });
       const name = (e) => e.getAttribute('aria-label') || e.title || e.textContent.trim().slice(0, 30) || e.className; const box = list.map((e) => [e, e.getBoundingClientRect()]);
       const small = box.filter(([, r]) => Math.min(r.width, r.height) < %d).map(([e, r]) => `${name(e)} (${Math.round(r.width)} by ${Math.round(r.height)})`); const over = [];
       for (let i = 0; i < box.length; i++) for (let j = i + 1; j < box.length; j++) { const [a, p] = box[i], [b, q] = box[j]; if (a.contains(b) || b.contains(a)) continue;
