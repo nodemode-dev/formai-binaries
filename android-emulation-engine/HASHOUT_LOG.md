@@ -89,6 +89,28 @@ GitHub shows a run's logs, job summary and artifacts to signed-in people only, b
 
 ## aee/checks.py
 
+### background, seen_after · the app's own button, not its key
+- refers-to: apps/formblocks.json :: change
+- kind: fix
+- logged: v0.1.2 · 2026-12-24
+
+The check sent a request with the window's key, read from the page. FormBlocks deletes the key from the page as soon as it has read it, so the header was empty, Python raised a TypeError, and the run ended with exit code 1, the code for a fault in the app. The first two runs on GitHub were reported as a fault in FormBlocks for that reason alone.
+
+The check now presses a button whose effect reaches the window only through its live link (FormBlocks: New Tab). That is also what a person does, and no check has to hold a key.
+
+### states · a broken check is its own state
+- refers-to: ../emulate.py :: run_checks, do_check; report.py :: ORDER, WORDS, stopped
+- kind: fix
+- logged: v0.1.2 · 2026-12-24
+
+Python ends with exit code 1 on any uncaught error, and 1 meant a fault. Every error in a check is now caught and reported as `broken`, with its text, and the run ends with 2; an error outside the checks ends with 2 as well and is an annotation on GitHub. The workflow also treats a run without a report as an engine that did not work.
+
+### touch · five points, not the middle
+- kind: fix
+- logged: v0.1.2 · 2026-12-24
+
+A control counted only when the page answered it at its middle point, so a button lying under another one was dropped before the overlaps were looked for, which is the very case the check is for. It now counts when any of five points answers. FormBlocks' Step Back touch key under the view buttons at the lower right was found this way.
+
 ### Run.crash · only the app's own crash counts
 - kind: fix
 - logged: v0.1.1 · 2026-12-24

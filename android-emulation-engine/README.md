@@ -26,7 +26,7 @@ The first run downloads the pinned emulator, tools and Android image from Google
 | --- | --- |
 | 0 | no check found a fault |
 | 1 | a check found a fault in the app |
-| 2 | the engine itself could not run, which says nothing about the app |
+| 2 | the engine could not run, or one of its checks broke; the report says which, and a broken check says nothing about the app |
 
 Needs: x86_64 Linux, Python 3.11 or newer (standard library only), `unzip`, 8 GB of memory and `/dev/kvm`. GitHub's Ubuntu runners have KVM.
 
@@ -61,7 +61,8 @@ Write `apps/<app>.json`, named as the app's entry in formcompiler's `apps/`. Sta
 | `notice`, `claims` | JavaScript that answers the text of the notice line, and a pattern of the words that claim a save |
 | `exports` | one entry per export: the `keys` that start it, optionally `before`, `wait` and `click`, and `file`, the name pattern to look for |
 | `open` | a small sample file, its type, and JavaScript that is true once it is open |
-| `outside` | a request that changes something in the engine, and JavaScript that counts it in the window |
+| `enter` | optional: JavaScript that leaves a start page (`run`), and JavaScript that is true once it is gone (`done`) |
+| `change` | a change that reaches the window through its live link: its `name`, the button to `click`, and JavaScript that `count`s it in the window |
 | `buttons` | the selector for the controls `touch` measures |
 
 A new kind of check is one function in `aee/checks.py` with `@check(name, title)`.

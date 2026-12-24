@@ -1,5 +1,14 @@
 # android-emulation-engine changes
 
+## v0.1.2 · 2026-12-24
+
+- An error inside a check is reported as "check broke" with its text, the other checks go on, the report is written, and the exit code is 2. In 0.1.0 and 0.1.1 such an error ended the run with exit code 1, which reads as a fault in the app: both runs on GitHub said so about FormBlocks 0.29.1 and neither had finished.
+- The background check presses a button of the app instead of sending a request with the window's key. FormBlocks takes that key out of the page once it is read, and the check broke on it.
+- A profile can leave the app's start page first (`enter`). The keyboard and touch checks had measured FormBlocks' start page.
+- The sample file is opened before the exports, so that there is something to export. An app that takes a place and then says why it cannot export is "could not tell", not a fault.
+- An overlap is found when the middle of one control is covered. FormBlocks' view cube is left out of the measuring.
+- Android's own reason is kept when an APK does not install, and only a refusal by Android is a fault.
+
 ## v0.1.1 · 2026-12-24
 
 - On GitHub every result is an annotation of the run, so it can be read without signing in.

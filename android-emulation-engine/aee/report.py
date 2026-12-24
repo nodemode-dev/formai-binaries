@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import datetime
 import json
+import os
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-ORDER = ("fail", "unknown", "pass", "skip")
-WORDS = {"fail": "FAULT", "unknown": "could not tell", "pass": "works", "skip": "skipped"}
+ORDER = ("broken", "fail", "unknown", "pass", "skip")
+WORDS = {"broken": "check broke", "fail": "FAULT", "unknown": "could not tell", "pass": "works", "skip": "skipped"}
 
 
 def now() -> str:
@@ -19,11 +20,20 @@ def cell(text: str) -> str:
     return " ".join(str(text).replace("|", "/").split())
 
 
+def github(level: str, title: str, text: str) -> str:
+    title = title.replace("%", "%25").replace(":", "%3A").replace(",", "%2C")
+    return f"::{level} title={title}::" + text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+
 def annotation(result: dict) -> str:
     """One result as a GitHub annotation, which anyone who can open the run can read without signing in."""
-    title = result["title"].replace("%", "%25").replace(":", "%3A").replace(",", "%2C")
-    text = f"{WORDS[result['state']]}. {result['said']}".replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
-    return f"::{'warning' if result['state'] == 'fail' else 'notice'} title={title}::{text}"
+    level = {"broken": "error", "fail": "warning"}.get(result["state"], "notice")
+    return github(level, result["title"], f"{WORDS[result['state']]}. {result['said']}")
+
+
+def stopped(why: str) -> None:
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        print(github("error", "android-emulation-engine stopped", why), flush=True)
 
 
 def write(folder: Path, facts: dict, results: list[dict]) -> Path:

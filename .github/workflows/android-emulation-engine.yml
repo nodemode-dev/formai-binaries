@@ -65,7 +65,7 @@ jobs:
           fi
           code=0
           python3 android-emulation-engine/emulate.py check "$APP" --release "${VERSION#v}" --device "$DEVICE" --accel kvm --out "$RUNNER_TEMP/report" || code=$?
-          [ ! -f "$RUNNER_TEMP/report/report.md" ] || cat "$RUNNER_TEMP/report/report.md" >> "$GITHUB_STEP_SUMMARY"
+          if [ -f "$RUNNER_TEMP/report/report.md" ]; then cat "$RUNNER_TEMP/report/report.md" >> "$GITHUB_STEP_SUMMARY"; else code=2; fi
           case "$code" in
             0) ;;
             1) echo "::warning title=$APP on Android::the emulated device showed a fault; the job summary lists it" ;;
