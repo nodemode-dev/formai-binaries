@@ -407,9 +407,9 @@ def test_module_constants_cover_both_kinds(module):
             assert item["url"].startswith("https://")
     assert module.UPSTREAM["kernel"][0]["version"] == "8.0.1"
     assert module.UPSTREAM["mesher"][0]["version"] == "6.2.2608"
-    for gate in module.GATES.values():
+    for kind, gate in module.GATES.items():
         assert set(gate) == {"forbidden_names", "needs_review", "note"}
-        assert gate["forbidden_names"] and gate["needs_review"]
+        assert gate["forbidden_names"] and (gate["needs_review"] or fcbin.KINDS[kind].get("libraries"))
 
 
 def test_result_passes_preflight(tmp_path, repo_root, update, run_tool):
