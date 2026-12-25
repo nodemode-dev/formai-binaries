@@ -5,6 +5,7 @@ fail is a fault in the app that was seen. unknown means the check could not reac
 
 from __future__ import annotations
 
+import base64
 import json
 import re
 import shlex
@@ -151,7 +152,7 @@ def open_file(run: Run):
     target = f"/sdcard/Download/{sample['name']}"
     with tempfile.TemporaryDirectory() as folder:
         local = Path(folder) / sample["name"]
-        local.write_text(sample["text"], encoding="utf-8")
+        local.write_bytes(base64.b64decode(sample["base64"]) if "base64" in sample else sample["text"].encode())
         device.adb("push", str(local), target)
     device.shell(f"content call --uri content://media --method scan_file --arg {shlex.quote(target)}")
 
