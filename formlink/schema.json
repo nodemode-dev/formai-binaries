@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/nodemode-dev/formai-binaries/formlink/schema.json",
+  "title": "formlink records, schema 1",
+  "description": "The three records in <family>/link. Fields a reader does not know are ignored. SPEC.md has the rules a schema cannot say.",
+  "oneOf": [
+    { "$ref": "#/$defs/presence" },
+    { "$ref": "#/$defs/known" },
+    { "$ref": "#/$defs/parcel" }
+  ],
+  "$defs": {
+    "app": { "type": "string", "maxLength": 32, "pattern": "^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$" },
+    "format": { "type": "string", "pattern": "^[a-z0-9]{1,16}$" },
+    "kind": { "enum": ["vector", "picture", "layout", "document", "audio", "video", "timeline"] },
+    "accepts": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "required": ["kind", "formats"],
+        "properties": {
+          "kind": { "$ref": "#/$defs/kind" },
+          "formats": { "type": "array", "minItems": 1, "maxItems": 64, "items": { "$ref": "#/$defs/format" } }
+        }
+      }
+    },
+    "does": { "type": "array", "maxItems": 64, "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,63}$" } },
+    "back": {
+      "type": "object",
+      "required": ["app", "document", "object"],
+      "properties": {
+        "app": { "$ref": "#/$defs/app" },
+        "document": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "object": { "type": "string", "maxLength": 512 }
+      }
+    },
+    "known": {
+      "title": "link/known/<app>.json",
+      "type": "object",
+      "required": ["schema", "app", "name", "version", "accepts", "does"],
+      "not": { "anyOf": [{ "required": ["pid"] }, { "required": ["files"] }] },
+      "properties": {
+        "schema": { "const": 1 },
+        "app": { "$ref": "#/$defs/app" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "version": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "accepts": { "$ref": "#/$defs/accepts" },
+        "does": { "$ref": "#/$defs/does" }
+      }
+    },
+    "presence": {
+      "title": "link/apps/<app>.json",
+      "type": "object",
+      "required": ["schema", "app", "name", "version", "url", "pid", "accepts", "does"],
+      "properties": {
+        "schema": { "const": 1 },
+        "app": { "$ref": "#/$defs/app" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "version": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "url": { "type": "string", "pattern": "^http://(?:localhost|127\\.[0-9.]+|\\[::1\\]):[0-9]{1,5}$" },
+        "pid": { "type": "integer", "minimum": 1, "maximum": 4294967295 },
+        "accepts": { "$ref": "#/$defs/accepts" },
+        "does": { "$ref": "#/$defs/does" }
+      }
+    },
+    "parcel": {
+      "title": "link/inbox/<app>/<id>/parcel.json",
+      "type": "object",
+      "required": ["schema", "id", "from", "to", "kind", "title", "files", "back", "made"],
+      "properties": {
+        "schema": { "const": 1 },
+        "id": { "type": "string", "pattern": "^[0-9]{8}t[0-9]{6}-[0-9a-f]{32}$" },
+        "from": { "$ref": "#/$defs/app" },
+        "to": { "$ref": "#/$defs/app" },
+        "kind": { "$ref": "#/$defs/kind" },
+        "title": { "type": "string", "maxLength": 200 },
+        "files": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 256,
+          "items": {
+            "type": "object",
+            "required": ["name", "format", "sha256"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1, "maxLength": 200, "pattern": "^(?![. ])(?!.*\\.\\.)[^/\\\\:*?\"<>|\\u0000-\\u001f\\u007f]*[^/\\\\:*?\"<>|\\u0000-\\u001f\\u007f. ]$" },
+              "format": { "$ref": "#/$defs/format" },
+              "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+            }
+          }
+        },
+        "back": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/back" }] },
+        "made": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$" }
+      }
+    }
+  }
+}
