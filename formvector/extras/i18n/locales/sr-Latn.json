@@ -162,5 +162,9 @@
 "Snap reach": "Domet privlačenja",
 "Merge": "Spoji",
 "Palette {0}": "Paleta {0}",
-"Gradient {0}": "Prelaz {0}"
+"Gradient {0}": "Prelaz {0}",
+"Choose a fill color first.": "Prvo izaberite boju ispune.",
+"Keep in My Styles": "Zadrži u „Moji stilovi”",
+"My Styles": "Moji stilovi",
+"Not kept for other drawings: the storage is full.": "Nije zadržano za druge crteže: skladište je puno."
 }

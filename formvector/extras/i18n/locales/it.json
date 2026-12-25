@@ -162,5 +162,9 @@
 "Snap reach": "Raggio di aggancio",
 "Merge": "Unisci",
 "Palette {0}": "Tavolozza {0}",
-"Gradient {0}": "Sfumatura {0}"
+"Gradient {0}": "Sfumatura {0}",
+"Choose a fill color first.": "Scegli prima un colore di riempimento.",
+"Keep in My Styles": "Conserva in I miei stili",
+"My Styles": "I miei stili",
+"Not kept for other drawings: the storage is full.": "Non conservato per altri disegni: lo spazio di archiviazione è pieno."
 }

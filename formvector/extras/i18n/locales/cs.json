@@ -162,5 +162,9 @@
 "Snap reach": "Dosah přichytávání",
 "Merge": "Sloučit",
 "Palette {0}": "Paleta {0}",
-"Gradient {0}": "Přechod {0}"
+"Gradient {0}": "Přechod {0}",
+"Choose a fill color first.": "Nejprve vyberte barvu výplně.",
+"Keep in My Styles": "Ponechat v části Moje styly",
+"My Styles": "Moje styly",
+"Not kept for other drawings: the storage is full.": "Pro další kresby se neponechalo: úložiště je plné."
 }

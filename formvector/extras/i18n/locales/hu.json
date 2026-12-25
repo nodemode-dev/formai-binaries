@@ -162,5 +162,9 @@
 "Snap reach": "Illesztés hatótávja",
 "Merge": "Egyesítés",
 "Palette {0}": "Paletta {0}",
-"Gradient {0}": "Színátmenet {0}"
+"Gradient {0}": "Színátmenet {0}",
+"Choose a fill color first.": "Először válassz kitöltési színt.",
+"Keep in My Styles": "Megtartás a Saját stílusok között",
+"My Styles": "Saját stílusok",
+"Not kept for other drawings: the storage is full.": "Más rajzokhoz nem maradt meg: a tárhely megtelt."
 }

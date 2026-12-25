@@ -162,5 +162,9 @@
 "Snap reach": "吸附范围",
 "Merge": "合并",
 "Palette {0}": "调色板 {0}",
-"Gradient {0}": "渐变 {0}"
+"Gradient {0}": "渐变 {0}",
+"Choose a fill color first.": "请先选择填充颜色。",
+"Keep in My Styles": "保留在“我的样式”中",
+"My Styles": "我的样式",
+"Not kept for other drawings: the storage is full.": "未为其他绘图保留：存储空间已满。"
 }

@@ -162,5 +162,9 @@
 "Snap reach": "Jangkauan jepret",
 "Merge": "Gabung",
 "Palette {0}": "Palet {0}",
-"Gradient {0}": "Gradien {0}"
+"Gradient {0}": "Gradien {0}",
+"Choose a fill color first.": "Pilih warna isian dulu.",
+"Keep in My Styles": "Simpan di Gaya Saya",
+"My Styles": "Gaya Saya",
+"Not kept for other drawings: the storage is full.": "Tidak disimpan untuk gambar lain: penyimpanan penuh."
 }

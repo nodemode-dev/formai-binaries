@@ -162,5 +162,9 @@
 "Snap reach": "スナップの範囲",
 "Merge": "結合",
 "Palette {0}": "パレット {0}",
-"Gradient {0}": "グラデーション {0}"
+"Gradient {0}": "グラデーション {0}",
+"Choose a fill color first.": "先に塗りのカラーを選んでください。",
+"Keep in My Styles": "「マイスタイル」に残す",
+"My Styles": "マイスタイル",
+"Not kept for other drawings: the storage is full.": "ほかの描画用に残せませんでした。保存領域がいっぱいです。"
 }

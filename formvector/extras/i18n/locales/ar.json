@@ -162,5 +162,9 @@
 "Snap reach": "مدى الالتقاط",
 "Merge": "دمج",
 "Palette {0}": "لوحة الألوان {0}",
-"Gradient {0}": "التدرج {0}"
+"Gradient {0}": "التدرج {0}",
+"Choose a fill color first.": "اختر لون التعبئة أولًا.",
+"Keep in My Styles": "الاحتفاظ به في «أنماطي»",
+"My Styles": "أنماطي",
+"Not kept for other drawings: the storage is full.": "لم يُحتفظ به للرسوم الأخرى: مساحة التخزين ممتلئة."
 }

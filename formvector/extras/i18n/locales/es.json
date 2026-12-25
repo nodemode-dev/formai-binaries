@@ -162,5 +162,9 @@
 "Snap reach": "Alcance del ajuste",
 "Merge": "Fusionar",
 "Palette {0}": "Paleta {0}",
-"Gradient {0}": "Degradado {0}"
+"Gradient {0}": "Degradado {0}",
+"Choose a fill color first.": "Elige primero un color de relleno.",
+"Keep in My Styles": "Conservar en Mis estilos",
+"My Styles": "Mis estilos",
+"Not kept for other drawings: the storage is full.": "No se conserva para otros dibujos: el almacenamiento está lleno."
 }
