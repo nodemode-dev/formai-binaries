@@ -72,7 +72,7 @@ def finish(args, record, out, made):
         made.append(out / "requirements.lock")
     sums = "".join(f"{fcbin.sha256_file(p)}  {p.name}\n" for p in sorted(made, key=lambda p: p.name))
     (out / "SHA256SUMS").write_text(sums, encoding="utf-8")
-    notes = release_notes(kind, record, [p.name for p in made])
+    notes = release_notes(kind, record, [p.name for p in made], {p.name: fcbin.sha256_file(p) for p in made})
     (out / "RELEASE_NOTES.md").write_text(notes, encoding="utf-8")
     print(f"wrote SHA256SUMS ({len(made)} entries) and RELEASE_NOTES.md in {out}")
 
@@ -153,7 +153,7 @@ def build_web_asset(args, record, out):
     return archive
 
 
-def release_notes(kind, record, assets):
+def release_notes(kind, record, assets, hashes=None):
     tag = f"{kind['tag']}-{record['release']}"
     lines = [
         f"# {kind.get('title', kind['program'])} {record['release']}",
@@ -163,7 +163,7 @@ def release_notes(kind, record, assets):
         "## Assets",
         "",
     ]
-    lines += [f"- `{a}`" for a in sorted(assets)]
+    lines += [f"- `{a}`, sha256 `{hashes[a]}`" if hashes else f"- `{a}`" for a in sorted(assets)]
     source = [
         "## Source and written offer",
         "",
@@ -231,7 +231,9 @@ def check(args):
         sums[name] = digest
     bad = []
     for name, digest in sums.items():
-        if fcbin.sha256_file(out / name) != digest:
+        if not (out / name).is_file():
+            bad.append(f"{name} is missing")
+        elif fcbin.sha256_file(out / name) != digest:
             bad.append(name)
     for triple, target in record["targets"].items():
         archive = out / target["archive"]

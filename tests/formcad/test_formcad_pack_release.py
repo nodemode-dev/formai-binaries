@@ -251,7 +251,6 @@ def test_release_notes_name_kind_release_assets_and_offer(packed):
     assert f"- `{TRIPLE}`: {len(packed.contents)} files, minimum OS glibc 2.35" in notes
 
 
-@pytest.mark.xfail(strict=True, reason="defect: RELEASE_NOTES.md lists the assets by name only, without their SHA-256")
 def test_release_notes_give_each_asset_hash(packed):
     notes = (packed.out / "RELEASE_NOTES.md").read_text(encoding="utf-8")
     for name, digest in read_sums(packed.out).items():
@@ -326,7 +325,6 @@ def test_check_exits_non_zero_and_names_a_missing_asset(packed, run_tool):
     assert "check passed" not in result.stdout
 
 
-@pytest.mark.xfail(strict=True, reason="defect: check on a missing asset dies with a FileNotFoundError traceback instead of a check failed message")
 def test_check_reports_a_missing_asset_without_a_traceback(packed, run_tool):
     (packed.out / packed.archive_name).unlink()
     result = run_tool(TOOL, *packed.args("check"))
