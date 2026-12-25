@@ -3,12 +3,16 @@ import type { Paint } from '../../tools/registry';
 export interface StagePaint extends Paint { checkerA: string; checkerB: string; grid: string; edge: string; rulerBg: string; rulerText: string; rulerLine: string; pasteboard: string; artboard: string; artboardEdge: string; guide: string; danger: string }
 
 let cache: StagePaint | null = null;
+let from: Element | null = null;
+
+/** Reads the Stage's colors from `node` instead of the page (null: the page again). */
+export function paintFrom(node: Element | null): void { from = node; cache = null; }
 
 /** The Stage’s colors, read once from the page: each from its kit token (`--kit-accent` for `--accent-color`,
  *  `--kit-cv-handle-fill` for `--cv-handle-fill`, and so on) when the host maps one, else from the shared name. */
 export function paint(): StagePaint {
   if (cache) return cache;
-  const cs = getComputedStyle(document.documentElement);
+  const cs = getComputedStyle(from ?? document.documentElement);
   const v = (name: string): string => (cs.getPropertyValue(`--kit-${name.slice(2).replace(/-color$/, '')}`).trim() || cs.getPropertyValue(name).trim());
   const p: StagePaint = {
     accent: v('--accent-color'), handle: v('--cv-handle-fill'), antsA: v('--cv-ants-a'), antsB: v('--cv-ants-b'),

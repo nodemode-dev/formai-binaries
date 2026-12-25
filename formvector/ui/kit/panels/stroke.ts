@@ -3,7 +3,7 @@ import { ARROWHEADS, CUSTOM_WIDTH_PROFILES, WIDTH_PROFILES } from '../../../engi
 import { firstStroke, stroke as makeStroke } from '../../../engine/paint';
 import { el, q, setDisabled, setHidden } from '../dom';
 import { askForm } from '../form-dialog';
-import { icon, t, tf } from '../host';
+import { icon, t, tf, whenDone } from '../host';
 import { customProfileNames, deleteWidthProfile, isCustomProfile, onWidthProfiles, resetWidthProfiles, saveWidthProfile } from '../width-profiles';
 import { check, numField, row, section, seg, selectCtl } from './kit';
 
@@ -69,7 +69,7 @@ export class StrokePanel {
       del: pbtn('delete', 'Delete Profile', () => this.removeProfile()),
       reset: pbtn('refresh', 'Reset Profiles', () => void this.resetProfiles()),
     };
-    onWidthProfiles(() => this.queue());
+    whenDone(onWidthProfiles(() => this.queue()));
     this.body.append(
       row(this.weight.el, this.miter.el),
       section('Cap'), this.cap.el,

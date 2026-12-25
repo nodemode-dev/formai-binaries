@@ -13,5 +13,7 @@ export { vt, vtx, vf, vn, templateKey, setVectorText, useVectorLanguage, vectorT
 export * as extras from './extras';
 export { registerExtras } from './extras';
 export * as kit from './ui/kit';
+export { openVectorEditor, type VectorEditor, type VectorEditorOptions, type VectorEditorResult } from './ui/kit/embed';
+export { exportRegion, exportSvg, importSvg, readSvg, type SvgImport, type SvgOptions } from './io/svg';
 
 export const FORMVECTOR_VERSION = '0.6.0';

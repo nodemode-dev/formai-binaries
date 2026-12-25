@@ -16,6 +16,7 @@ formvector/
 ├── i18n/                 keys.json, locales/<lang>.json (29), own.json, hand/<lang>.json, composed.json, ignore.json, index.ts, text.ts
 ├── extras/               features ported from FormMorpheus (agent X's folder)
 ├── motion/               easing, keyed values, the playback clock, the timeline's scale; stands alone
+├── io/                   reading and writing SVG, FormPath's own
 ├── fx/                   the effect registry, the effects, their pixel filters; stands alone
 ├── pack.py               the archive, the record, SHA256SUMS, release notes
 ├── strings.py            the strings' rows from a FormPath and a FormMorpheus checkout and the hand tables; --check fails on any gap
@@ -26,6 +27,7 @@ formvector/
 ## Table of contents
 
 - the library as a whole · a loop belongs to a key; motion and fx stand alone; where it comes from
+- io/svg.ts · FormPath's SVG in and out
 - tools/registry.ts · a press that goes on with work; every tool edits through the hidden or locked check; acts, kinds and panels
 - tools/live-stroke.ts · the line as it will be, while it is drawn
 - tools/snap-ends.ts · one Snap for every drawing tool, and the box that shows the place
@@ -81,6 +83,17 @@ FormMorpheus 0.92.0 carried copies of FormPath's rail, bars, panels and dialogs 
 - logged: v0.1.0 · 2026-12-19
 
 The base is FormPath's code at 0.73.0 (origin/main 253f505): `frontend/src/engine/` whole, `frontend/src/tools/`, `extensions/registry.ts` (now `tools/registry.ts`), `ui/cursors.ts` and `ui/icons-vector.ts`. The owner's decision is one vector library for FormPath and FormMorpheus, kept here so every Form app takes it the way it takes its binaries. It was extracted, not redesigned: FormPath must behave the same after it switches. The tools changed only in their imports: `../extensions/registry` is `./registry`, `../ui/dom` is `../ui/platform` (the `isMac` line, the only thing the select tool took from it), and `../ui/text-editor` and `../io/fonts` are `./host`. The text editor is a DOM class bound to FormPath's stage, and `io/fonts.ts` loads HarfBuzz and calls the engine service, so both stay in the app. The engine still makes a canvas with `document.createElement` where `OffscreenCanvas` is missing, as in FormPath; that fallback was kept so behaviour stays the same. `CUT.md` in the sprint folder has the dependency graph.
+
+## io/svg.ts
+
+### io/svg.ts, svg-refs.ts, svg-text.ts, svg-filter.ts, native.ts · FormPath's SVG in and out
+- refers-to: io/svg.ts :: readSvg, importSvg, exportSvg, SvgOptions; engine/index.ts :: Engine.attach, Engine.detach
+- kind: rationale
+- logged: unreleased · 2026-12-25
+
+`openVectorEditor` takes an SVG and gives one back, so FormPath's reader and writer came here from `frontend/src/io/` at v0.78.0. They had three ties to the app: text outlines from its font files, its project manifest, and its lowering, which is `lowerDoc`. The first two are now options (`outlineText`, `manifest`); a manifest inside an SVG is still read (`native.ts`). FormPath keeps its own copies until it takes these, with `outlineText: (n) => outlineText(n, swapped)` and `manifest: (p) => serialize(p).manifest`. `readSvg` is the import without a promise, since nothing in it waits. New: a picture the file only links to is named in `leftOut`, where it was dropped in silence, and `sized` writes 210mm for a document in millimeters.
+
+An `Engine` takes the traced-picture and 3D-model callbacks in its constructor, which left the app's own engine deaf once an embedded one had been made. `attach` gives them back, and `detach` lets go of the last one.
 
 ## tools/registry.ts
 

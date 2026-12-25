@@ -146,8 +146,22 @@ export class Engine extends Emitter<EngineEvents> {
   private dragName = '';
   private bakes: ReadonlyMap<string, VNode> | null = null;
 
+  private static live: Engine | null = null;
+  /** The engine that traced pictures and 3D models report to: the newest one, until `attach` names another. */
+  static get attached(): Engine | null { return Engine.live; }
+  static detach(): void {
+    Engine.live = null;
+    onTraceReady(() => undefined);
+    setMeshSource(() => undefined, () => undefined);
+  }
+
   constructor() {
     super();
+    this.attach();
+  }
+
+  attach(): void {
+    Engine.live = this;
     onTraceReady(() => { invalidateLayers(); this.emit('render', null); });
     setMeshSource((key) => { for (const p of this.projects) { const b = p.assets.get(key); if (b) return b; } return undefined; }, () => { invalidateLayers(); this.emit('render', null); });
   }
