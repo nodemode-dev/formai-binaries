@@ -8,7 +8,7 @@
     python3 emulate.py list                                       the apps with a profile, and the checks
 
 check takes --device tablet|phone, --accel auto|kvm|software, --only a,b, --keep, and --attach SERIAL for a device
-that already runs, a real one included. Exit code: 0 when no check found a fault, 1 when one did, 2 when the engine
+that already runs, a real one included; without --device its screen decides phone or tablet. Exit code: 0 when no check found a fault, 1 when one did, 2 when the engine
 itself could not run, which says nothing about the app. Python 3.11 or newer on x86_64 Linux, standard library only.
 """
 
@@ -90,6 +90,11 @@ def run_checks(run: Run, only: list[str]) -> list[dict]:
 
 def do_check(args) -> int:
     app = profile(args.app)
+    only = [n.strip() for n in args.only.split(",") if n.strip()]
+    names = [name for name, _, _ in CHECKS]
+    unknown = [n for n in only if n not in names]
+    if unknown:
+        raise Stop(f"there is no check named {', '.join(unknown)}; the checks are {', '.join(names)}")
     out = Path(args.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     settings = config()
@@ -101,16 +106,18 @@ def do_check(args) -> int:
             raise Stop(f"{args.attach} does not answer or has not finished booting")
         if not device.emulated() and not args.erase and app["package"] in device.shell(f"pm list packages {app['package']}").replace("package:", "").split():
             raise Stop(f"{app['title']} is already on {args.attach}, and the checks erase its data there. Add --erase if that is all right")
+        shape = args.device or device.form()
         device.root()
     else:
-        device = boot(args.device, args.api, args.accel, out, fresh=args.fresh)
+        shape = args.device or "tablet"
+        device = boot(shape, args.api, args.accel, out, fresh=args.fresh)
     try:
-        run = Run(device, app, apk, out, settings["devices"][args.device]["form"])
-        results = run_checks(run, [n for n in args.only.split(",") if n])
+        run = Run(device, app, apk, out, settings["devices"][shape]["form"])
+        results = run_checks(run, only)
         (out / "logcat.txt").write_text(device.adb("logcat", "-d", limit=60), encoding="utf-8")
         run.page.close()
         found = next((r["facts"] for r in results if r["check"] == "package"), {})
-        what = f"{device.prop('ro.product.model')}, Android {device.prop('ro.build.version.release')} (API {device.prop('ro.build.version.sdk')}), {args.device}"
+        what = f"{device.prop('ro.product.model')}, Android {device.prop('ro.build.version.release')} (API {device.prop('ro.build.version.sdk')}), {shape}"
         what += ", software emulation" if device.pace > 1 else ""
         facts = {"title": app["title"], "app": app["app"], "version": found.get("version", args.release or ""), "apk": apk.name, "sha256": sha256(apk), "device": what, "engine": settings["version"], "written": report.now()}
         say(f"report: {report.write(out, facts, results)}")
@@ -131,7 +138,7 @@ def main() -> int:
         part = parts.add_parser(name)
         part.add_argument("--api", default="34")
         if name != "setup":
-            part.add_argument("--device", default="tablet", choices=sorted(config()["devices"]))
+            part.add_argument("--device", choices=sorted(config()["devices"]))
             part.add_argument("--accel", default="auto", choices=["auto", "kvm", "software"])
             part.add_argument("--fresh", action="store_true")
         if name == "check":
@@ -153,7 +160,7 @@ def main() -> int:
         return do_check(args)
     setup([*NEEDED, "emulator", f"image-{args.api}"])
     if args.part == "boot":
-        print(boot(args.device, args.api, args.accel, home() / "logs", fresh=args.fresh).serial)
+        print(boot(args.device or "tablet", args.api, args.accel, home() / "logs", fresh=args.fresh).serial)
     return 0
 
 
