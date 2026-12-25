@@ -131,7 +131,7 @@ function trail(sp: SubPath, tol: number): { pts: Pt[]; at: number[] } {
 
 const CORNER = 0.75;
 
-/** Whether the line through P turns by a corner (over 41 degrees) at P[i] seen from `reach` away on both sides, so smaller steps are none. */
+/** Whether the line through P turns by a corner (over 41 degrees) at P[i], seen at the distance `reach` on both sides, so smaller steps are none. */
 function turnsAt(P: Pt[], i: number, closed: boolean, reach: number): boolean {
   const away = (dir: 1 | -1): Pt => {
     let k = i;

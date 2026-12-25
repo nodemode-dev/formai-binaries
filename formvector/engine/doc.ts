@@ -10,11 +10,11 @@ let counter = 0;
 const salt = Math.random().toString(36).slice(2, 6);
 export function newId(prefix = 'n'): string { counter += 1; return `${prefix}${salt}${counter.toString(36)}`; }
 
-/** A numbered default name that none of `taken` has: the number goes up from `from` until the name is free. */
-export function freeName(name: (n: number) => string, from: number, taken: Iterable<string | undefined>): string {
+/** A numbered default name that none of `taken` has: the number goes up, `first` being the first tried, until the name is free. */
+export function freeName(name: (n: number) => string, first: number, taken: Iterable<string | undefined>): string {
   const have = new Set(taken);
-  for (let n = from; n <= from + have.size; n++) { const s = name(n); if (!have.has(s)) return s; }
-  return name(from);
+  for (let n = first; n <= first + have.size; n++) { const s = name(n); if (!have.has(s)) return s; }
+  return name(first);
 }
 
 export function isContainer(n: VNode): n is ContainerNode {
