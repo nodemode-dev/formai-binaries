@@ -16,7 +16,7 @@ TRIPLES = {
 RELEASE_FORM = {
     "ffmpeg": re.compile(r"\d+\.\d+\.\d+(-\d+)?"),
     "occt": re.compile(r"\d+\.\d+\.\d+(-\d+)?"),
-    "mesher": re.compile(r"\d+\.\d+\.\d+"),
+    "mesher": re.compile(r"\d+\.\d+\.\d+(-\d+)?"),
 }
 RECORD_FILES = {
     "ffmpeg": "ffmpeg-licence.json",
@@ -294,13 +294,13 @@ def test_templates_hold_only_placeholders_the_stage_tool_fills(repo_root):
     assert names == [
         "README-bim-web.md", "README-bim.md", "README-dwg.md", "README-mesher.md", "README-occt.md",
         "THIRD-PARTY-NOTICES-bim.txt", "THIRD-PARTY-NOTICES-dwg.txt", "THIRD-PARTY-NOTICES-kernel.txt", "THIRD-PARTY-NOTICES-mesher.txt",
-        "libraries-bim.json", "web-bim.json",
+        "libraries-bim.json", "libraries-kernel.json", "libraries-mesher.json", "web-bim.json",
     ]
     for name in (n for n in names if not n.endswith(".json")):
         text = (folder / name).read_text(encoding="utf-8")
         fields = {f for _, f, _, _ in string.Formatter().parse(text) if f is not None}
         assert fields, name
-        more = {"README-bim-web.md": {"version", "source"}, "THIRD-PARTY-NOTICES-bim.txt": {"libraries"}}
+        more = {"README-bim-web.md": {"version", "source"}, **{f"THIRD-PARTY-NOTICES-{kind}.txt": {"libraries"} for kind in ("bim", "kernel", "mesher")}}
         assert fields <= {"release", "triple"} | more.get(name, set()), (name, fields)
         assert "release" in fields, name
         text.format(release="9.9.9", triple="x86_64-unknown-linux-gnu", version="0.9.1", source="its repository", libraries="a table")
@@ -372,8 +372,10 @@ def test_formcad_versions_in_docs_match_the_records(repo_root, formcad):
     readme = read(repo_root, "formcad/README.md").decode("utf-8")
     sources = read(repo_root, "formcad/SOURCES.md").decode("utf-8")
     assert f"OpenCascade Technology {formcad['occt']['source']['upstream'][0]['version']}" in readme
-    assert f"Netgen {formcad['mesher']['release']}" in readme
-    assert f"Netgen {formcad['mesher']['release']}" in sources
+    netgen = formcad["mesher"]["source"]["upstream"][0]["version"]
+    assert formcad["mesher"]["release"].split("-")[0] == netgen
+    assert f"Netgen {netgen}" in readme
+    assert f"Netgen {netgen}" in sources
 
 
 @pytest.mark.xfail(

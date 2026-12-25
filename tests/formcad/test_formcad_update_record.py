@@ -11,8 +11,8 @@ PREFLIGHT = "formcad/tools/preflight.py"
 LINUX = "x86_64-unknown-linux-gnu"
 WINDOWS = "x86_64-pc-windows-msvc"
 MAC = "aarch64-apple-darwin"
-KERNEL_DOCS = ["LGPL-2.1.txt", "OCCT-EXCEPTION.txt", "THIRD-PARTY-NOTICES.txt"]
-MESHER_DOCS = ["LGPL-2.1.txt", "NETGEN-LICENSE.txt", "THIRD-PARTY-NOTICES.txt"]
+KERNEL_DOCS = ["LGPL-2.1.txt", "OCCT-EXCEPTION.txt", "KERNEL-LIBRARIES-LICENCES.txt", "THIRD-PARTY-NOTICES.txt"]
+MESHER_DOCS = ["LGPL-2.1.txt", "OCCT-EXCEPTION.txt", "NETGEN-LICENSE.txt", "MESHER-LIBRARIES-LICENCES.txt", "THIRD-PARTY-NOTICES.txt"]
 TOP_KEYS = {"schema", "program", "release", "licence", "documents", "source", "targets", "licence_gates"}
 TARGET_KEYS = {
     "protocol",
@@ -424,7 +424,7 @@ def test_result_passes_preflight(tmp_path, repo_root, update, run_tool):
     result = update(*arguments(stage, records / "occt-licence.json"))
     assert result.returncode == 0, result.stderr
     mesher_stage = make_stage(tmp_path / "mesher", repo_root, kind="mesher", triple=WINDOWS)
-    result = update(*arguments(mesher_stage, records / "mesher-licence.json", kind="mesher", triple=WINDOWS, release="6.2.2608"))
+    result = update(*arguments(mesher_stage, records / "mesher-licence.json", kind="mesher", triple=WINDOWS, release="6.2.2608-2"))
     assert result.returncode == 0, result.stderr
     for kind in ("kernel", "mesher"):
         check = run_tool(repo_root / PREFLIGHT, "--records", records, "--published", "--kind", kind)
