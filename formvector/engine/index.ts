@@ -551,13 +551,15 @@ export class Engine extends Emitter<EngineEvents> {
     return { parent: lp, index: (childrenOf(l) ?? []).length };
   }
   private insideOf: string | null = null;
-  /** What Draw Inside draws into: a clip group that is there (`made`), or a selected shape to make one of. */
+  /** What Draw Inside draws into: a clip group that is there (`made`), or a selected shape to make one of. Of a line picked with the fill inside it, the fill. */
   private insideTarget(p: Project): { id: string; made: boolean } | null {
-    const sel = this.options.shapeMode === 'inside' ? this.selected() : [], n = sel[0];
+    const all = this.options.shapeMode === 'inside' ? this.selected() : [], shape = all.length === 2 ? this.pickedShapes()[0] : undefined;
+    const sel = shape ? all.filter((s) => s.id === shape.fill) : all, n = sel[0];
     if (!n) return null;
     const home = parentOf(p.doc, n.id), clips = (g: VNode | null): g is GroupNode | LayerNode => (g?.kind === 'group' || g?.kind === 'layer') && !!g.clip && g.children.length > 1;
     if (home?.id === this.insideOf && sel.every((s) => parentOf(p.doc, s.id)?.id === home?.id)) return { id: home.id, made: true };
     if (sel.length > 1) return null;
+    if (home?.kind === 'group' && home.children.length === 2 && home.children[0] === n && home.children[1].id === this.insideOf) return { id: this.insideOf, made: true };
     if (clips(n)) return { id: n.id, made: true };
     if (clips(home) && home.children[clipIndexOf(home)].id === n.id) return { id: home.id, made: true };
     return clipsInside(p.doc, n) ? { id: n.id, made: false } : null;
@@ -568,7 +570,7 @@ export class Engine extends Emitter<EngineEvents> {
     const p = this.current;
     if (!p || !nodes.length) return [];
     if (!p.doc.layers.length) this.edit('New Layer', (d) => ({ ...d, layers: [makeLayer(vf('Layer {n}', { n: 1 }), 0)] }));
-    const target = opts.layer || opts.above ? null : this.insideTarget(p), select = opts.select === false ? undefined : nodes.map((n) => n.id);
+    const target = opts.layer || opts.above ? null : this.insideTarget(p), select = opts.select !== false ? nodes.map((n) => n.id) : target && !target.made ? [target.id] : undefined;
     const ok = this.edit(name, (was) => {
       const d = opts.first ? opts.first(was) : was;
       if (target) {
