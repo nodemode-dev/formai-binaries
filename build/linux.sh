@@ -99,8 +99,9 @@ make install >/dev/null
 echo "== the shipped layout: programs beside lib-$TRIPLE/, found through RUNPATH"
 rm -rf "$STAGE" && mkdir -p "$STAGE/lib-$TRIPLE"
 cp "$OUT/bin/ffmpeg" "$STAGE/ffmpeg-$TRIPLE" && cp "$OUT/bin/ffprobe" "$STAGE/ffprobe-$TRIPLE"
-cp -P "$OUT"/lib/lib*.so* "$STAGE/lib-$TRIPLE/"
-cp -P "$DEPS"/lib/libva.so* "$DEPS"/lib/libva-drm.so* "$DEPS"/lib/libdrm.so* "$STAGE/lib-$TRIPLE/"
+for library in "$OUT"/lib/lib*.so.* "$DEPS"/lib/libva.so.* "$DEPS"/lib/libva-drm.so.* "$DEPS"/lib/libdrm.so.*; do
+  if [[ "${library##*/}" =~ \.so\.[0-9]+$ ]]; then cp -L "$library" "$STAGE/lib-$TRIPLE/"; fi
+done
 for program in "$STAGE/ffmpeg-$TRIPLE" "$STAGE/ffprobe-$TRIPLE"; do patchelf --set-rpath "\$ORIGIN/lib-$TRIPLE" "$program"; done
 for library in "$STAGE/lib-$TRIPLE"/*.so.*; do [ -L "$library" ] || patchelf --set-rpath '$ORIGIN' "$library"; done
 

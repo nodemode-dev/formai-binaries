@@ -165,7 +165,6 @@ def test_nvidia_headers_are_cloned_at_the_pinned_tag(repo_root, script):
     assert "nv-codec-headers 12.0.16.1" in read(repo_root, "THIRD-PARTY-NOTICES.txt")
 
 
-@pytest.mark.xfail(strict=True, reason="defect: windows-cross.sh clones the AMF headers from the default branch with no tag or commit pin")
 def test_every_git_clone_names_a_pinned_tag_or_commit(repo_root):
     for script in SCRIPTS:
         clones = [line for line in read(repo_root, script).splitlines() if "git clone" in line]

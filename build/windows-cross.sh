@@ -59,8 +59,10 @@ make -C nv-codec-headers install PREFIX="$DEPS" >/dev/null
 git -C nv-codec-headers rev-parse HEAD > "$WORK/nv-codec-headers.commit"
 
 echo "== AMF headers"
-rm -rf AMF && git clone -q --depth 1 --filter=blob:none --sparse https://github.com/GPUOpen-LibrariesAndSDKs/AMF.git
+rm -rf AMF && git init -q AMF && git -C AMF remote add origin https://github.com/GPUOpen-LibrariesAndSDKs/AMF.git
 git -C AMF sparse-checkout set amf/public/include
+git -C AMF fetch -q --depth 1 --filter=blob:none origin 6277e353fd625121a8f627b1d0540323ef372a49
+git -C AMF checkout -q FETCH_HEAD
 mkdir -p "$DEPS/include/AMF" && cp -r AMF/amf/public/include/* "$DEPS/include/AMF/"
 git -C AMF rev-parse HEAD > "$WORK/amf.commit"
 
