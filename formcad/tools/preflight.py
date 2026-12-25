@@ -9,6 +9,7 @@ import fcbin
 
 HERE = Path(__file__).resolve().parent.parent
 HEX = re.compile(r"^[0-9a-f]{64}$")
+VERSION = re.compile(r"^[0-9][0-9A-Za-z.\-]*$")
 
 
 def check_record(kind_name, path, problems):
@@ -19,7 +20,12 @@ def check_record(kind_name, path, problems):
             problems.append(f"{path.name}: missing {key}")
     if record.get("schema") != 2 or record.get("program") != kind["program"]:
         problems.append(f"{path.name}: wrong schema or program")
+    release = record.get("release")
+    if release and not VERSION.match(str(release)):
+        problems.append(f"{path.name}: release {release} must be the version alone, the tag adds {kind['tag']}-")
     for name, digest in record.get("documents", {}).items():
+        if not HEX.match(str(digest)):
+            problems.append(f"{path.name}: document {name} has no valid sha256")
         licence = HERE / "licences" / name
         if licence.is_file() and fcbin.sha256_file(licence) != digest:
             problems.append(f"{path.name}: document {name} differs from licences/{name}")
@@ -30,9 +36,15 @@ def check_record(kind_name, path, problems):
         files = target.get("files", [])
         if not files or files[0]["path"] != program:
             problems.append(f"{path.name}/{triple}: the program must be the first file")
+        seen = set()
         for entry in files:
-            if not HEX.match(entry["sha256"]) or entry["bytes"] < 0:
+            if not HEX.match(entry["sha256"]) or not isinstance(entry["bytes"], int) or entry["bytes"] < 0:
                 problems.append(f"{path.name}/{triple}: bad entry {entry['path']}")
+            if entry["path"].startswith("/") or ".." in entry["path"].split("/"):
+                problems.append(f"{path.name}/{triple}: {entry['path']} must be a path inside the archive folder")
+            if entry["path"] in seen:
+                problems.append(f"{path.name}/{triple}: {entry['path']} is listed twice")
+            seen.add(entry["path"])
         for key in ("protocol", "archive", "folder", "library_dir", "system_libraries_needed"):
             if key not in target:
                 problems.append(f"{path.name}/{triple}: missing {key}")

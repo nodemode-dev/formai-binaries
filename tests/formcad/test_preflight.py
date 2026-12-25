@@ -187,7 +187,6 @@ def test_program_of_the_other_kind_is_reported(check, records):
     rejected(check(records), "mesher-licence.json")
 
 
-@pytest.mark.xfail(strict=True, reason="defect: preflight never checks the release against the kind, so a mesher record with release occt-8.0.1 passes")
 def test_release_name_of_the_other_kind_is_reported(check, records, repo_root):
     records["mesher"] = make_record(repo_root, "mesher", release="occt-8.0.1")
     rejected(check(records), "mesher-licence.json")
@@ -199,7 +198,6 @@ def test_file_sha256_that_is_not_64_lower_case_hex_digits_is_reported(check, rec
     rejected(check(records), "mesher-licence.json")
 
 
-@pytest.mark.xfail(strict=True, reason="defect: a documents sha256 is only compared when the notice is in formcad/licences, so a malformed THIRD-PARTY-NOTICES.txt digest passes")
 def test_document_sha256_that_is_not_lower_case_hex_is_reported(check, records):
     records["mesher"]["documents"]["THIRD-PARTY-NOTICES.txt"] = "Z" * 64
     rejected(check(records), "mesher-licence.json")
@@ -207,7 +205,7 @@ def test_document_sha256_that_is_not_lower_case_hex_is_reported(check, records):
 
 @pytest.mark.parametrize(
     "value",
-    [-1, pytest.param(1.5, marks=pytest.mark.xfail(strict=True, reason="defect: bytes is only checked for being negative, so 1.5 passes"))],
+    [-1, 1.5],
 )
 def test_size_that_is_not_a_whole_number_is_reported(check, records, value):
     records["mesher"]["targets"][TRIPLE]["files"][-1]["bytes"] = value
@@ -219,14 +217,12 @@ def test_size_written_as_text_fails(check, records):
     rejected(check(records))
 
 
-@pytest.mark.xfail(strict=True, reason="defect: preflight does not look for a file path listed twice")
 def test_duplicate_file_path_is_reported(check, records):
     files = records["mesher"]["targets"][TRIPLE]["files"]
     files.append(dict(files[-1]))
     rejected(check(records), "mesher-licence.json")
 
 
-@pytest.mark.xfail(strict=True, reason="defect: preflight accepts an absolute file path or one that climbs out with ..")
 @pytest.mark.parametrize("path", ["/usr/lib/libexample.so", "_internal/../../libexample.so"])
 def test_absolute_or_parent_path_is_reported(check, records, path):
     records["mesher"]["targets"][TRIPLE]["files"][-1]["path"] = path
