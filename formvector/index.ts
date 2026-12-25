@@ -14,4 +14,4 @@ export * as extras from './extras';
 export { registerExtras } from './extras';
 export * as kit from './ui/kit';
 
-export const FORMVECTOR_VERSION = '0.4.0';
+export const FORMVECTOR_VERSION = '0.5.0';

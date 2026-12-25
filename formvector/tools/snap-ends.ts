@@ -112,7 +112,7 @@ export function snapAt(ctx: ToolContext, p: Pt): { p: Pt; on: boolean } {
   return q ? { p: q, on: true } : { p, on: false };
 }
 
-/** Where a line being drawn from `start` ends when let go at `p`: on its own start (with `close`), else on another line.
+/** Where a line begun at `start` ends when let go at `p`: on its own start (with `close`), else on another line.
  *  `left` says the line has been farther from its start than the reach, so a short line is not pulled back onto it. */
 export function snapLineEnd(ctx: ToolContext, start: Pt, p: Pt, left: boolean, close: boolean): { p: Pt; on: boolean; own: boolean } {
   if (!left) return { p, on: false, own: false };
