@@ -13,6 +13,8 @@
 - Shift with a second Lasso loop on the same path keeps the points picked before.
 - A closed Pencil or Paintbrush line is no longer dented beside its start.
 - The Paintbrush's Brush list shows Basic when no brush is chosen; it was empty.
+- The right-click menu of the Layers panel and the canvas has **Delete**, last in the list. A host with a `delete` command of its own runs that.
+- With several objects selected, Properties says how many ("3 Objects"); it read "{0} Objects". The same for the name offered for a new width profile and the note after saving one.
 - Whole Lines on the Stroke Eraser finds a straight stroke crossed anywhere along its length, not only near its points.
 - For hosts: a tool may have `continues(ctx, p)`, which says that a press goes on with work that is there and starts no new mark; `engine.selectWhere(test, mode, deep)` picks by any test; `fitCurve` takes the directions at the two ends; `StrokeItem.brushSeed` keeps a bristle brush's hairs in place.
 - `snapEnd` and `snapEnds` are gone from `extras/vbrush/snap.ts`; `nearestEnd` in `tools/snap-ends.ts` takes their place.
