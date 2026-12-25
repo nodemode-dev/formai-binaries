@@ -288,6 +288,13 @@ An Interlace keeps which strand is on top by the strand's id, a Shaper Group the
 
 ## engine/index.ts
 
+### engine/index.ts · type in several colors keeps them as outlines
+- refers-to: engine/index.ts :: Engine.createOutlines, Engine.outlined, OutlineRun; engine/effects.ts :: threeDFaces
+- kind: fix
+- logged: v0.5.1 · 2026-12-25
+
+Create Outlines painted every letter with the first character's fill and stroke, because the host's `provider` gave one path for the whole text. A provider may now give runs, as `textOutlineRuns` does: the outlines of consecutive characters painted alike, each with its style. One run gives the compound path it always gave; more give a group of compound paths, which carries the name, opacity, blending and effects of the text. Outlines have always stretched a gradient over the whole text, so its line is fixed before the text is split. A provider that gives one path works as before. 3D effects on type had the same fault and now take the runs too.
+
 ### engine/doc.ts · default names that are free
 - refers-to: engine/doc.ts :: freeName; engine/index.ts :: Engine.addArtboard, Engine.layerName, Engine.addGraphDesign, Engine.captureDataSet, Engine.enterPatternEdit; engine/variables.ts :: variablesFromRows; tools/view.ts (the Artboard tool's copy); extras/palette/panel.ts; ui/kit/panels/stroke.ts, graph-dialogs.ts
 - kind: fix

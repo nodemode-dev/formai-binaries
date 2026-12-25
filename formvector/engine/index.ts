@@ -2,7 +2,7 @@ import { geomBounds, invalidateBounds, nodePath, selectionBounds, visualBounds }
 import { artGuides, bristleKind, defaultBrushes, TILE_KEYS } from './brushes';
 import { allNodes, ancestors, childrenOf, clip, clipIndexOf, cloneNode, cloneNodes, findNode, freeName, inDocOrder, insertInto, isContainer, isLocked, isVisible, layerOf, makeLayer, newDoc, newId, nodeAt, nodeLabel, parentOf, pathOf, removeNodes, topObjects, topSelectable, updateNodes, walk, type IndexPath } from './doc';
 import { EFFECT_IDS, effectDef, effectDefaults, has3d, onTraceReady, setTraceDraft, flipProfile, normalizeWidthPoints, widthProfileNamed } from './effects';
-import { invalidateLayers } from './render';
+import { gradientGeom, invalidateLayers } from './render';
 import { Emitter } from './events';
 import { detachFrames, reflow, threadChains } from './flow';
 import { harmonyColors, isNeutral } from './harmony';
@@ -100,6 +100,8 @@ export interface ToolOptions {
   graph?: Partial<GraphSpec>;
 }
 export interface ClipboardData { stamp: string; nodes: VNode[]; symbols: Doc['symbols']; swatches: Doc['swatches']; patterns: Doc['patterns']; brushes: Doc['brushes']; images: Doc['images']; designs?: GraphDesign[]; assets: Map<string, Blob>; bounds: Rect; ext?: Record<string, unknown> }
+
+export interface OutlineRun { d: PathData; style: CharStyle }
 
 export type RecordedOp =
   | { op: 'transform'; m: Mat; c: Pt; copy: boolean; name: string }
@@ -1190,17 +1192,31 @@ export class Engine extends Emitter<EngineEvents> {
   deleteTextStyle(kind: TextStyleKind, id: string): boolean { return this.edit('Delete Style', (d) => deleteTextStyle(d, kind, id)); }
   renameTextStyle(kind: TextStyleKind, id: string, name: string): boolean { return this.edit('Style Options', (d) => renameTextStyle(d, kind, id, name)); }
   setTextWrap(wrap: TextWrap | null, ids?: string[]): boolean { return this.applyToSelection(wrap ? 'Text Wrap' : 'Release Text Wrap', (n) => (n.kind === 'layer' ? n : ({ ...n, wrap: wrap ?? undefined }) as VNode), ids); }
-  async createOutlines(provider: (n: TextNode) => Promise<PathData | null>, ids?: string[]): Promise<boolean> {
+  private outlined(t: TextNode, runs: OutlineRun[]): VNode {
+    const b = runs.length > 1 ? layoutText(t).bounds : null, m: Mat = t.mode === 'path' ? [1, 0, 0, 1, 0, 0] : t.xf;
+    const across = (q: Paint): Paint => {
+      if (!b || q.type !== 'gradient' || q.gradient.geom || q.gradient.kind === 'freeform') return q;
+      const g = gradientGeom(q.gradient, b), a = apply(m, g.x1, g.y1), z = apply(m, g.x2, g.y2);
+      return { ...q, gradient: { ...q.gradient, geom: { x1: a.x, y1: a.y, x2: z.x, y2: z.y } } };
+    };
+    const look = { opacity: t.opacity, blend: t.blend, name: t.name };
+    const parts = runs.map(({ d, style: st }): VNode => {
+      const items = [...(st.fill.type !== 'none' ? [fill(across(st.fill))] : []), ...(st.stroke.type !== 'none' ? [stroke(across(st.stroke), st.strokeWidth)] : []), ...t.ap.items.map((i) => ({ ...i, paint: across(i.paint) }))];
+      return { id: newId('c'), kind: 'compound', rule: 'nonzero', children: d.map((sp) => ({ id: newId(), kind: 'path', d: [sp], rule: 'nonzero', opacity: 1, blend: 'normal', ap: emptyAppearance() })), opacity: 1, blend: 'normal', ap: { items, effects: b ? [] : t.ap.effects }, ...(b ? {} : look) };
+    });
+    return b ? { id: newId('g'), kind: 'group', clip: false, children: parts, ap: { items: [], effects: t.ap.effects }, ...look } : parts[0];
+  }
+  /** `provider` gives the outlines of a text, whole or as runs of characters painted alike, each with its style. Runs keep every color: more than one becomes a group with a compound path for each. */
+  async createOutlines(provider: (n: TextNode) => Promise<PathData | OutlineRun[] | null>, ids?: string[]): Promise<boolean> {
     const p = this.current; if (!p) return false;
     const texts = this.targetIds(ids).map((id) => findNode(p.doc, id)).filter((n): n is TextNode => n?.kind === 'text');
     if (!texts.length) return false;
     const made = new Map<string, VNode>();
     for (const t of texts) {
-      const d = await provider(t);
-      if (!d || !d.length) { this.notice(vf('The outlines of “{text}” need its font, {font}, which formpath could not load.', { text: clip(plainText(t), 30), font: t.spans[0]?.style.font ?? '' }), 'error'); continue; }
-      const st = t.spans[0]?.style ?? DEFAULT_CHAR;
-      const items = [...(st.fill.type !== 'none' ? [fill(st.fill)] : []), ...(st.stroke.type !== 'none' ? [stroke(st.stroke, st.strokeWidth)] : []), ...t.ap.items];
-      made.set(t.id, { id: newId('c'), kind: 'compound', rule: 'nonzero', children: d.map((sp) => ({ id: newId(), kind: 'path', d: [sp], rule: 'nonzero', opacity: 1, blend: 'normal', ap: emptyAppearance() })), opacity: t.opacity, blend: t.blend, ap: { items, effects: t.ap.effects }, name: t.name });
+      const got = (await provider(t)) ?? [], st = t.spans[0]?.style ?? DEFAULT_CHAR;
+      const runs = got.length && 'style' in got[0] ? (got as OutlineRun[]).filter((r) => r.d.length) : got.length ? [{ d: got as PathData, style: st }] : [];
+      if (!runs.length) { this.notice(vf('The outlines of “{text}” need its font, {font}, which formpath could not load.', { text: clip(plainText(t), 30), font: t.spans[0]?.style.font ?? '' }), 'error'); continue; }
+      made.set(t.id, this.outlined(t, runs));
     }
     if (!made.size) return false;
     return this.edit('Create Outlines', (d) => ({ doc: updateNodes(d, [...made.keys()], (n) => made.get(n.id) ?? n), select: [...made.values()].map((n) => n.id) }));
