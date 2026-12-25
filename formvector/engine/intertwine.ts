@@ -1,5 +1,5 @@
 import { geomBounds } from './bounds';
-import { childrenOf, clipIndexOf, cloneNode, newId } from './doc';
+import { childrenOf, clipIndexOf, cloneNode, newId, relink } from './doc';
 import { flattenSub, isEmptyRect, pathBounds, pointInPolygon, polyToPath, rectsTouch, rectToPath, transformPath } from './geometry';
 import { area, boolean, interiorPoint, regionParts, resolveSelf, strokeToPath, uniteAll } from './kernel';
 import { emptyAppearance } from './paint';
@@ -130,11 +130,18 @@ export function intertwineLasso(doc: Doc, g: GroupNode, loop: Pt[]): IntertwineS
 }
 
 function reid<T extends VNode>(n: T, sfx: string): T {
-  const out = { ...n, id: `${n.id}${sfx}` } as T;
-  const ch = childrenOf(n);
-  if (ch) (out as unknown as { children: VNode[] }).children = ch.map((c) => reid(c, sfx));
-  if (out.kind === 'text' && out.next) delete (out as { next?: string }).next;
-  return out;
+  const ids = new Map<string, string>(), fresh: VNode[] = [];
+  const go = <N extends VNode>(v: N): N => {
+    const out = { ...v, id: `${v.id}${sfx}` } as N, ch = childrenOf(v);
+    ids.set(v.id, out.id);
+    fresh.push(out);
+    if (ch) (out as unknown as { children: VNode[] }).children = ch.map((c) => go(c));
+    if (out.kind === 'text' && out.next) delete (out as { next?: string }).next;
+    return out;
+  };
+  const made = go(n);
+  relink(fresh, ids);
+  return made;
 }
 
 const overlayCache = new WeakMap<GroupNode, GroupNode[]>();

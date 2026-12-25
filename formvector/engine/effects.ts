@@ -5,7 +5,7 @@ import { cornered } from './corners';
 import { offsetPath, strokeToPath } from './kernel';
 import { mapPathNonlinear, warpPoint } from './live';
 import { parseColor, cssColor, BLACK, effect, fill, gradientAt, resolvePaint, rgb, solid, stroke, toRgb } from './paint';
-import { childrenOf } from './doc';
+import { childrenOf, relink } from './doc';
 import { textBounds, textOutline, textEpoch } from './text';
 import { modelRayMesh, rayMesh, type MatMap, type RayMap, type SurfExt } from './raymesh';
 import { meshEpoch, simplifyMesh } from './modelmesh';
@@ -572,13 +572,19 @@ export function textureImageKeys(doc: Doc): Set<string> {
 }
 
 function reid(x: VNode, prefix: string): VNode {
+  const ids = new Map<string, string>(), fresh: VNode[] = [];
   let k = 0;
   const go = (v: VNode): VNode => {
     const id = `${prefix}${k++}`, kids = childrenOf(v);
+    ids.set(v.id, id);
     if (v.kind === 'compound') return { ...v, id, children: v.children.map((c) => ({ ...c, id: `${prefix}${k++}` })) };
-    return kids ? ({ ...v, id, children: kids.map(go) } as VNode) : { ...v, id };
+    const out = kids ? ({ ...v, id, children: kids.map(go) } as VNode) : { ...v, id };
+    fresh.push(out);
+    return out;
   };
-  return go(x);
+  const made = go(x);
+  relink(fresh, ids);
+  return made;
 }
 
 function mapped(doc: Doc, art: VNode, scene: Scene, scale: number, dx: number, dy: number, prefix: string): VNode | null {

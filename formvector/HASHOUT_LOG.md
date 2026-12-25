@@ -37,7 +37,8 @@ formvector/
 - engine/effects.ts · the warp styles' names written out
 - engine/kinds.ts · Convert to Path may give a group; render and lowerings; the node-kind registry
 - engine/types.ts · the stroke node, point ids, clip below, the commit event; ext on nodes and on the document
-- engine/index.ts · default names that are free; copy follows everything the art needs; the clipboard carries what extras keep in the document; the point map on every commit, and the hidden or locked check; the seams for animating hosts
+- engine/doc.ts · copies stay linked among each other
+- engine/index.ts · type in several colors keeps them as outlines; default names that are free; copy follows everything the art needs; the clipboard carries what extras keep in the document; the point map on every commit, and the hidden or locked check; the seams for animating hosts
 - engine/history.ts · edits that merge say what they belong to
 - engine/kernel.ts · Simplify fits the curve, not the anchors
 - engine/ops/objects.ts · Draw Inside; Clean Up removes only what nothing rests on
@@ -275,6 +276,15 @@ A style on a path's own line and a stamp of several colors (M1's request 8) draw
 - logged: v0.1.0 · 2026-12-19
 
 Agent X asked for a place to keep the extras' data: the Vector Brush's centre line on its node and the custom styles on the document. Both are optional and typed only, so nothing in the engine reads them; nodes are spread when cloned and transformed and history keeps the whole document, so the field survives those. Keys are namespaced (`formvector.<extra>`). X's larger request, a registry for new node kinds, was declined for 0.1.0: export to SVG, PDF and AI lives in each app, outside the library, so a new kind could not be saved there, and adding cases in the engine would change FormPath's behaviour.
+
+## engine/doc.ts
+
+### engine/doc.ts · copies stay linked among each other
+- refers-to: engine/doc.ts :: cloneNodes, cloneNode, relink; engine/index.ts :: Engine.paste; engine/ops/objects.ts :: duplicateNodes; engine/intertwine.ts :: reid; engine/effects.ts :: reid
+- kind: fix
+- logged: v0.5.1 · 2026-12-25
+
+An Interlace keeps which strand is on top by the strand's id, a Shaper Group the source of a merged region the same way, and a text frame the id of the next one. A copy got new ids and kept the old references, so a copied Interlace lost its weave. Copying now follows the new ids in all three, also between several objects copied together, so two threaded frames copied as a pair are a thread of their own. A frame copied alone still points at the original's next frame, and `reflow` drops that link, as before. The two places that rename art for drawing (the overlays of an Interlace, art mapped on a 3D shape) use the same `relink`, so an Interlace inside another one keeps its weave there.
 
 ## engine/index.ts
 

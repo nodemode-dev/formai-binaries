@@ -1,6 +1,6 @@
 import { geomBounds, invalidateBounds, nodePath, selectionBounds, visualBounds } from './bounds';
 import { artGuides, bristleKind, defaultBrushes, TILE_KEYS } from './brushes';
-import { allNodes, ancestors, childrenOf, clip, clipIndexOf, cloneNode, findNode, freeName, inDocOrder, insertInto, isContainer, isLocked, isVisible, layerOf, makeLayer, newDoc, newId, nodeAt, nodeLabel, parentOf, pathOf, removeNodes, topObjects, topSelectable, updateNodes, walk, type IndexPath } from './doc';
+import { allNodes, ancestors, childrenOf, clip, clipIndexOf, cloneNode, cloneNodes, findNode, freeName, inDocOrder, insertInto, isContainer, isLocked, isVisible, layerOf, makeLayer, newDoc, newId, nodeAt, nodeLabel, parentOf, pathOf, removeNodes, topObjects, topSelectable, updateNodes, walk, type IndexPath } from './doc';
 import { EFFECT_IDS, effectDef, effectDefaults, has3d, onTraceReady, setTraceDraft, flipProfile, normalizeWidthPoints, widthProfileNamed } from './effects';
 import { invalidateLayers } from './render';
 import { Emitter } from './events';
@@ -2552,7 +2552,7 @@ export class Engine extends Emitter<EngineEvents> {
   paste(mode: 'center' | 'in_place' | 'front' | 'back' = 'center'): void {
     const p = this.current, c = this.clipboard;
     if (!p || !c) return;
-    let nodes = c.nodes.map((n) => cloneNode(n));
+    let nodes = cloneNodes(c.nodes);
     if (mode === 'center') {
       const v = p.viewport, ctr = v.toDoc(v.centerX, v.height / 2), b = c.bounds;
       nodes = nodes.map((n) => transformNode(n, translate(ctr.x - (b.x + b.w / 2), ctr.y - (b.y + b.h / 2))));

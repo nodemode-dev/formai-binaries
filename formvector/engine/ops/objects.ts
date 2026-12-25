@@ -1,5 +1,5 @@
 import { geomBounds, selectionBounds, visualBounds } from '../bounds';
-import { childrenOf, clipIndexOf, cloneNode, comparePaths, findNode, indexOf, inDocOrder, insertInto, newId, nodeAt, parentOf, pathOf, removeNodes, topObjects, updateAt, updateNodes, walk, withChildren, type IndexPath } from '../doc';
+import { childrenOf, clipIndexOf, cloneNode, cloneNodes, comparePaths, findNode, indexOf, inDocOrder, insertInto, newId, nodeAt, parentOf, pathOf, removeNodes, topObjects, updateAt, updateNodes, walk, withChildren, type IndexPath } from '../doc';
 import { effectDef, effectPath } from '../effects';
 import { flattenSub, mul, reversePath, signedArea, translate } from '../geometry';
 import { emptyAppearance, NONE } from '../paint';
@@ -59,18 +59,14 @@ export function arrange(doc: Doc, ids: string[], order: ArrangeOrder): Doc {
 }
 
 export function duplicateNodes(doc: Doc, ids: string[], dx = 0, dy = 0): OpResult {
-  const tops = topObjects(doc, ids);
+  const src = topObjects(doc, ids).map((id) => findNode(doc, id)).filter((n): n is VNode => !!n && n.kind !== 'layer');
+  const copies = cloneNodes(src.map((n) => (dx || dy ? transformNode(n, translate(dx, dy)) : n)));
   let out = doc;
-  const fresh: string[] = [];
-  for (const id of [...tops].reverse()) {
-    const n = findNode(out, id);
-    if (!n || n.kind === 'layer') continue;
-    const copy = cloneNode(dx || dy ? transformNode(n, translate(dx, dy)) : n);
-    const p = pathOf(out, id) as IndexPath;
-    out = insertInto(out, p.slice(0, -1), p[p.length - 1] + 1, [copy]);
-    fresh.unshift(copy.id);
+  for (let i = src.length - 1; i >= 0; i--) {
+    const p = pathOf(out, src[i].id) as IndexPath;
+    out = insertInto(out, p.slice(0, -1), p[p.length - 1] + 1, [copies[i]]);
   }
-  return { doc: out, ids: fresh };
+  return { doc: out, ids: copies.map((n) => n.id) };
 }
 
 export function transformNodes(doc: Doc, ids: string[], m: Mat, copy = false, o?: XfOpts): OpResult {
