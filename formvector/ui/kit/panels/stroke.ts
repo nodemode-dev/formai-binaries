@@ -1,4 +1,5 @@
 import type { Engine, StrokeItem } from '../../../engine';
+import { freeName } from '../../../engine/doc';
 import { ARROWHEADS, CUSTOM_WIDTH_PROFILES, WIDTH_PROFILES } from '../../../engine/effects';
 import { firstStroke, stroke as makeStroke } from '../../../engine/paint';
 import { el, q, setDisabled, setHidden } from '../dom';
@@ -90,7 +91,7 @@ export class StrokePanel {
   private async saveProfile(): Promise<void> {
     const s = currentStroke(this.engine);
     if (!s.profile?.length) { this.engine.notice('Choose a profile or use the Width tool first: the stroke has no width points to save.'); return; }
-    const v = await askForm('Add to Profiles', [{ kind: 'text', key: 'name', label: 'Name', value: tf('Profile {n}', { n: customProfileNames().length + 1 }) }], { ok: 'Add' });
+    const v = await askForm('Add to Profiles', [{ kind: 'text', key: 'name', label: 'Name', value: freeName((n) => tf('Profile {n}', { n }), customProfileNames().length + 1, customProfileNames()) }], { ok: 'Add' });
     if (!v) return;
     const key = saveWidthProfile(String(v.name), s.profile);
     if (key) this.engine.notice(tf('Added {name} to the profiles.', { name: key }));

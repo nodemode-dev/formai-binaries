@@ -2,7 +2,7 @@ import { allNodes, ancestors, isLocked, isVisible } from '../engine/doc';
 import { geomBounds } from '../engine/bounds';
 import { normRect, rectContains, translate } from '../engine/geometry';
 import { transformNode } from '../engine/transform';
-import { newId, updateNodes } from '../engine/doc';
+import { freeName, newId, updateNodes } from '../engine/doc';
 import { duplicateNodes } from '../engine/ops/objects';
 import type { Artboard, Doc, Pt, Rect } from '../engine';
 import { registerTool } from './registry';
@@ -140,7 +140,7 @@ registerTool({
       const moved: Artboard = { ...a, x: AB.base.x + dx, y: AB.base.y + dy };
       let doc: Doc;
       if (AB.copy) {
-        const copy: Artboard = { ...moved, id: newId('a'), name: vf('{name} copy', { name: a.name }) };
+        const copy: Artboard = { ...moved, id: newId('a'), name: freeName((n) => (n > 1 ? vf('{name} copy {n}', { name: a.name, n }) : vf('{name} copy', { name: a.name })), 1, base.artboards.map((x) => x.name)) };
         doc = { ...base, artboards: [...base.artboards, copy] };
         if (moveArt) { const ids = contentsOf(base, a); if (ids.length) doc = duplicateNodes(doc, ids, dx, dy).doc; }
       } else {

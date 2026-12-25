@@ -1,4 +1,4 @@
-import { clip, findNode, newId, nodeLabel, updateNodes } from './doc';
+import { clip, findNode, freeName, newId, nodeLabel, updateNodes } from './doc';
 import { cleanData, parseGrid, parseTable } from './graph';
 import { plainText, setPlainText } from './text';
 import { vf } from '../i18n/text';
@@ -89,8 +89,10 @@ export function variablesFromRows(doc: Doc, header: string[], rows: string[][], 
     }
     return v;
   });
+  const old = doc.dataSets ?? [], taken = [...old.map((s) => s.name), ...(nameCol !== null ? rows.map((r) => r[nameCol]) : [])];
+  const fresh = (k: number): string => { const s = freeName((n) => vf('Data Set {n}', { n }), old.length + k + 1, taken); taken.push(s); return s; };
   const sets: DataSet[] = rows.map((r, k) => ({
-    id: newId('ds'), name: (nameCol !== null ? r[nameCol] : '') || vf('Data Set {n}', { n: (doc.dataSets?.length ?? 0) + k + 1 }),
+    id: newId('ds'), name: (nameCol !== null ? r[nameCol] : '') || fresh(k),
     values: Object.fromEntries(cols.flatMap((v, i) => (v ? [[v.id, v.kind === 'visibility' ? asBool(r[i] ?? '') : (r[i] ?? '')]] : []))),
   }));
   return { variables: vars, sets };

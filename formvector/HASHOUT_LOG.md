@@ -37,7 +37,7 @@ formvector/
 - engine/effects.ts · the warp styles' names written out
 - engine/kinds.ts · Convert to Path may give a group; render and lowerings; the node-kind registry
 - engine/types.ts · the stroke node, point ids, clip below, the commit event; ext on nodes and on the document
-- engine/index.ts · copy follows everything the art needs; the clipboard carries what extras keep in the document; the point map on every commit, and the hidden or locked check; the seams for animating hosts
+- engine/index.ts · default names that are free; copy follows everything the art needs; the clipboard carries what extras keep in the document; the point map on every commit, and the hidden or locked check; the seams for animating hosts
 - engine/history.ts · edits that merge say what they belong to
 - engine/kernel.ts · Simplify fits the curve, not the anchors
 - engine/ops/objects.ts · Draw Inside; Clean Up removes only what nothing rests on
@@ -277,6 +277,13 @@ A style on a path's own line and a stamp of several colors (M1's request 8) draw
 Agent X asked for a place to keep the extras' data: the Vector Brush's centre line on its node and the custom styles on the document. Both are optional and typed only, so nothing in the engine reads them; nodes are spread when cloned and transformed and history keeps the whole document, so the field survives those. Keys are namespaced (`formvector.<extra>`). X's larger request, a registry for new node kinds, was declined for 0.1.0: export to SVG, PDF and AI lives in each app, outside the library, so a new kind could not be saved there, and adding cases in the engine would change FormPath's behaviour.
 
 ## engine/index.ts
+
+### engine/doc.ts · default names that are free
+- refers-to: engine/doc.ts :: freeName; engine/index.ts :: Engine.addArtboard, Engine.layerName, Engine.addGraphDesign, Engine.captureDataSet, Engine.enterPatternEdit; engine/variables.ts :: variablesFromRows; tools/view.ts (the Artboard tool's copy); extras/palette/panel.ts; ui/kit/panels/stroke.ts, graph-dialogs.ts
+- kind: fix
+- logged: v0.5.1 · 2026-12-25
+
+Default names took their number from the count, so after a delete the next object got a name that was there already: two artboards called "Artboard 3", of which Export for Screens kept one file, and the same for a second copy made with the Artboard tool. A new Linked Palette with a taken name joined the old one, and a width profile saved under the name on offer replaced the one that had it. `freeName` counts on until the name is free. Names a person types are left as they are, repeated or not.
 
 ### engine/clipboard.ts · copy follows everything the art needs
 - refers-to: engine/clipboard.ts :: docUses, DocUses; engine/index.ts :: Engine.copy, Engine.paste, ClipboardData.designs; extras/styles/clipboard.ts :: used

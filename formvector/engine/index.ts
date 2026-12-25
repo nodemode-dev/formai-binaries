@@ -1,6 +1,6 @@
 import { geomBounds, invalidateBounds, nodePath, selectionBounds, visualBounds } from './bounds';
 import { artGuides, bristleKind, defaultBrushes, TILE_KEYS } from './brushes';
-import { allNodes, ancestors, childrenOf, clip, clipIndexOf, cloneNode, findNode, inDocOrder, insertInto, isContainer, isLocked, isVisible, layerOf, makeLayer, newDoc, newId, nodeAt, nodeLabel, parentOf, pathOf, removeNodes, topObjects, topSelectable, updateNodes, walk, type IndexPath } from './doc';
+import { allNodes, ancestors, childrenOf, clip, clipIndexOf, cloneNode, findNode, freeName, inDocOrder, insertInto, isContainer, isLocked, isVisible, layerOf, makeLayer, newDoc, newId, nodeAt, nodeLabel, parentOf, pathOf, removeNodes, topObjects, topSelectable, updateNodes, walk, type IndexPath } from './doc';
 import { EFFECT_IDS, effectDef, effectDefaults, has3d, onTraceReady, setTraceDraft, flipProfile, normalizeWidthPoints, widthProfileNamed } from './effects';
 import { invalidateLayers } from './render';
 import { Emitter } from './events';
@@ -978,9 +978,10 @@ export class Engine extends Emitter<EngineEvents> {
   hideSelection(): void { const t = this.targetIds(); if (t.length) this.edit('Hide', (d) => ({ doc: setProps(d, t, { hidden: true }), select: [] })); }
   showAll(): void { const p = this.current; if (!p) return; const ids = allNodes(p.doc).filter((n) => n.hidden && n.kind !== 'layer').map((n) => n.id); if (ids.length) this.edit('Show All', (d) => ({ doc: setProps(d, ids, { hidden: false }), select: ids })); }
 
+  private layerName(doc: Doc): string { const all = allNodes(doc).filter((n) => n.kind === 'layer'); return freeName((n) => vf('Layer {n}', { n }), all.length + 1, all.map((l) => l.name)); }
   addLayer(name?: string, opts: { above?: string; sublayerOf?: string } = {}): string {
     const p = this.current; if (!p) return '';
-    const l = makeLayer(name ?? vf('Layer {n}', { n: allNodes(p.doc).filter((n) => n.kind === 'layer').length + 1 }), p.doc.layers.length);
+    const l = makeLayer(name ?? this.layerName(p.doc), p.doc.layers.length);
     this.edit('New Layer', (d) => {
       if (opts.sublayerOf) { const lp = pathOf(d, opts.sublayerOf); if (lp) { const parent = nodeAt(d, lp) as VNode; return insertInto(d, lp, (childrenOf(parent) ?? []).length, [l]); } }
       if (opts.above) { const ap = pathOf(d, opts.above); if (ap) return insertInto(d, ap.slice(0, -1), ap[ap.length - 1] + 1, [l]); }
@@ -1013,7 +1014,7 @@ export class Engine extends Emitter<EngineEvents> {
     const p = this.current; if (!p) return;
     const t = this.targetIds(ids);
     if (!t.length) return;
-    const l = makeLayer(vf('Layer {n}', { n: p.doc.layers.length + 1 }), p.doc.layers.length);
+    const l = makeLayer(this.layerName(p.doc), p.doc.layers.length);
     this.edit('Collect in New Layer', (d) => { const withL = { ...d, layers: [...d.layers, l] }; const r = moveToParent(withL, t, l.id); return { doc: r.doc, select: r.ids }; });
   }
   get layerSelection(): string[] { const p = this.current; return p ? [...p.layerSel].filter((id) => findNode(p.doc, id)?.kind === 'layer') : []; }
@@ -1076,7 +1077,7 @@ export class Engine extends Emitter<EngineEvents> {
 
   addArtboard(r: Rect, name?: string): void {
     const p = this.current; if (!p) return;
-    const a: Artboard = { id: newId('a'), name: name ?? vf('Artboard {n}', { n: p.doc.artboards.length + 1 }), x: r.x, y: r.y, w: clampArtboardSide(r.w), h: clampArtboardSide(r.h), bg: null };
+    const a: Artboard = { id: newId('a'), name: name ?? freeName((n) => vf('Artboard {n}', { n }), p.doc.artboards.length + 1, p.doc.artboards.map((b) => b.name)), x: r.x, y: r.y, w: clampArtboardSide(r.w), h: clampArtboardSide(r.h), bg: null };
     this.edit('New Artboard', (d) => ({ ...d, artboards: [...d.artboards, a] }));
     p.activeArtboard = p.doc.artboards.length - 1;
   }
@@ -2193,7 +2194,7 @@ export class Engine extends Emitter<EngineEvents> {
     const nodes = inDocOrder(p.doc, new Set(t)).map((id) => findNode(p.doc, id)).filter((n): n is VNode => !!n);
     const art: VNode = nodes.length === 1 ? cloneNode(nodes[0]) : { id: newId('g'), kind: 'group', clip: false, children: nodes.map((n) => cloneNode(n)), opacity: 1, blend: 'normal', ap: emptyAppearance() };
     const id = newId('gd');
-    return this.edit('New Design', (d) => ({ ...d, graphDesigns: [...(d.graphDesigns ?? []), { id, name: name || vf('Design {n}', { n: (d.graphDesigns?.length ?? 0) + 1 }), art }] })) ? id : null;
+    return this.edit('New Design', (d) => ({ ...d, graphDesigns: [...(d.graphDesigns ?? []), { id, name: name || freeName((n) => vf('Design {n}', { n }), (d.graphDesigns?.length ?? 0) + 1, (d.graphDesigns ?? []).map((x) => x.name)), art }] })) ? id : null;
   }
   renameGraphDesign(id: string, name: string): boolean { return this.edit('Rename Design', (d) => ({ ...d, graphDesigns: (d.graphDesigns ?? []).map((x) => (x.id === id ? { ...x, name } : x)) })); }
   deleteGraphDesign(id: string): boolean {
@@ -2236,7 +2237,7 @@ export class Engine extends Emitter<EngineEvents> {
     const p = this.current;
     if (!p || !(p.doc.variables ?? []).length) return -1;
     const n = (p.doc.dataSets ?? []).length;
-    return this.edit('Capture Data Set', (d) => ({ ...d, dataSets: [...(d.dataSets ?? []), { id: newId('ds'), name: name?.trim() || vf('Data Set {n}', { n: n + 1 }), values: captureValues(d) }], dataSet: n })) ? n : -1;
+    return this.edit('Capture Data Set', (d) => ({ ...d, dataSets: [...(d.dataSets ?? []), { id: newId('ds'), name: name?.trim() || freeName((k) => vf('Data Set {n}', { n: k }), n + 1, (d.dataSets ?? []).map((x) => x.name)), values: captureValues(d) }], dataSet: n })) ? n : -1;
   }
   updateDataSet(index?: number): boolean {
     const p = this.current, i = index ?? p?.doc.dataSet ?? -1;
@@ -2361,7 +2362,7 @@ export class Engine extends Emitter<EngineEvents> {
     if (!ok) return false;
     const b = selectionBounds(p.doc, [g]), fit = !def || (Math.abs(def.tile.w - b.w) < 0.01 && Math.abs(def.tile.h - b.h) < 0.01);
     p.patternEdit = {
-      pattern: def?.id ?? null, group: g.id, name: def?.name ?? vf('New Pattern {n}', { n: p.doc.patterns.length + 1 }), type: def?.type ?? 'grid',
+      pattern: def?.id ?? null, group: g.id, name: def?.name ?? freeName((n) => vf('New Pattern {n}', { n }), p.doc.patterns.length + 1, p.doc.patterns.map((x) => x.name)), type: def?.type ?? 'grid',
       hs: fit ? def?.hs ?? 0 : 0, vs: fit ? def?.vs ?? 0 : 0, brick: def?.brick ?? 0.5, overlap: def?.overlap ?? ['left', 'top'],
       fit, w: def?.tile.w ?? b.w, h: def?.tile.h ?? b.h, copies: 3, dim: 0.7, edge: true, mark, start, before,
     };
@@ -2458,7 +2459,7 @@ export class Engine extends Emitter<EngineEvents> {
     const brush = this.brushFrom(kind, o, ids);
     if (!brush) return '';
     const id = newId('br');
-    this.edit('New Brush', (d) => ({ ...d, brushes: [...d.brushes, { id, name: name || vf('Brush {n}', { n: d.brushes.length + 1 }), brush, colorize }] }));
+    this.edit('New Brush', (d) => ({ ...d, brushes: [...d.brushes, { id, name: name || freeName((n) => vf('Brush {n}', { n }), d.brushes.length + 1, d.brushes.map((x) => x.name)), brush, colorize }] }));
     this.currentBrush = id;
     this.emit('options', null);
     return id;

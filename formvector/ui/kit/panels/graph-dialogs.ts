@@ -1,3 +1,4 @@
+import { freeName } from '../../../engine/doc';
 import { COMBINABLE, GRAPH_DEFAULTS, GRAPH_TYPES } from '../../../engine/graph';
 import type { Engine, GraphColumnDesign, GraphSeriesType, GraphSpec, GraphType } from '../../../engine';
 import { families } from '../../../tools/host';
@@ -133,7 +134,7 @@ export class GraphDesignDialog extends Dialog {
     setText(this.empty, t('No designs yet. Select the art for a column or marker and click New Design.'));
     this.body.append(this.list, this.empty);
     const mk = (k: string, label: string, run: () => void): void => { const b = el<HTMLButtonElement>('<button class="cv-btn" type="button"></button>'); setText(b, t(label)); b.addEventListener('click', run); this.btns[k] = b; };
-    mk('new', 'New Design', () => { const n = (this.engine.doc?.graphDesigns?.length ?? 0) + 1; const id = this.engine.addGraphDesign(tf('Design {n}', { n })); if (id) this.picked = id; else this.engine.notice('Select the art to use for the design (not part of a graph).'); this.sync(); });
+    mk('new', 'New Design', () => { const all = this.engine.doc?.graphDesigns ?? []; const id = this.engine.addGraphDesign(freeName((n) => tf('Design {n}', { n }), all.length + 1, all.map((d) => d.name))); if (id) this.picked = id; else this.engine.notice('Select the art to use for the design (not part of a graph).'); this.sync(); });
     mk('rename', 'Rename', () => { const d = this.design(); if (d) void promptName('Rename Design', d.name, 'Rename').then((nm) => { if (nm) { this.engine.renameGraphDesign(d.id, nm); this.open(); this.sync(); } }); });
     mk('paste', 'Paste Design', () => { const d = this.design(); if (d) { this.engine.pasteGraphDesign(d.id); this.close(); } });
     mk('delete', 'Delete Design', () => { const d = this.design(); if (d) { this.engine.deleteGraphDesign(d.id); this.picked = null; this.sync(); } });
