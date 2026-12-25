@@ -1,4 +1,7 @@
+use std::collections::HashSet;
+
 use glam::{Mat4, Quat, Vec3};
+use serde_json::Value;
 
 use crate::{Mat, Mesh};
 
@@ -203,6 +206,19 @@ pub struct Document {
     pub ext: std::collections::BTreeMap<String, serde_json::Value>,
 }
 
+fn repeat_links(list: &mut Vec<Value>, mesh: &str, of: usize, at: usize) {
+    let more: Vec<Value> = list.iter().filter(|r| r.pointer(mesh).and_then(Value::as_u64) == Some(of as u64)).cloned().collect();
+    for mut link in more {
+        if let Some(m) = link.pointer_mut(mesh) {
+            *m = at.into();
+        }
+        if let Some(id) = link.get("id").and_then(Value::as_str).filter(|s| !s.is_empty()).map(|s| format!("{s}.{at}")) {
+            link["id"] = id.into();
+        }
+        list.push(link);
+    }
+}
+
 impl Document {
     pub fn extent(&self) -> f32 {
         if let Some(sk) = self.skeleton.as_ref().filter(|s| s.joints.len() >= 2) {
@@ -253,6 +269,45 @@ impl Document {
             }
         }
         out.into_iter().map(|m| m.unwrap_or(Mat4::IDENTITY)).collect()
+    }
+
+    /// Gives every further node that uses an unskinned mesh a copy of its own, so that each such mesh has one place in
+    /// the world and can be moved into it. Copies go to the end of `meshes` under new names; the morph tracks,
+    /// expressions and morph drivers of the mesh are repeated for them.
+    pub fn separate_meshes(&mut self) {
+        let mut names: HashSet<String> = self.meshes.iter().map(|m| m.name.clone()).collect();
+        let mut used = vec![false; self.meshes.len()];
+        for ni in 0..self.nodes.len() {
+            for slot in 0..self.nodes[ni].meshes.len() {
+                let mi = self.nodes[ni].meshes[slot];
+                let Some(seen) = used.get_mut(mi).filter(|_| !self.meshes[mi].skinned()) else { continue };
+                if !std::mem::replace(seen, true) {
+                    continue;
+                }
+                let at = self.meshes.len();
+                let mut copy = self.meshes[mi].clone();
+                copy.name = (2..).map(|k| format!("{}_{k}", copy.name)).find(|n| !names.contains(n)).unwrap_or_default();
+                names.insert(copy.name.clone());
+                self.meshes.push(copy);
+                self.nodes[ni].meshes[slot] = at;
+                self.repeat_morph_links(mi, at);
+            }
+        }
+    }
+
+    fn repeat_morph_links(&mut self, of: usize, at: usize) {
+        for clip in self.clips.iter_mut() {
+            let more: Vec<crate::MorphTrack> = clip.morphs.iter().filter(|t| t.mesh == of).map(|t| crate::MorphTrack { mesh: at, ..t.clone() }).collect();
+            clip.morphs.extend(more);
+        }
+        for e in self.ext.get_mut("expressions").and_then(Value::as_array_mut).into_iter().flatten() {
+            if let Some(binds) = e.get_mut("morphs").and_then(Value::as_array_mut) {
+                repeat_links(binds, "/mesh", of, at);
+            }
+        }
+        if let Some(drivers) = self.ext.get_mut("drive").and_then(|d| d.get_mut("drivers")).and_then(Value::as_array_mut) {
+            repeat_links(drivers, "/target/morph/mesh", of, at);
+        }
     }
 
     pub fn bounds(&self) -> Option<Bounds> {

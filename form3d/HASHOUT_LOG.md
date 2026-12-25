@@ -101,6 +101,7 @@ form3d/
 - crates/frg-core/src/doc.rs · 0.17.2: a material keeps what the file said
 - crates/frg-weights/HASHOUT_LOG.md · 0.17.3: a stack survives a file that rounds the weights
 - crates/frg-analyze/src/fixes.rs · 0.17.3: what is placed in the world moves with the model
+- crates/frg-core/src/doc.rs · 0.17.3: one place for each mesh before it is moved into the world
 - Cargo.toml · wgpu in the table; the pack's version in workspace metadata
 - Cargo.lock · wgpu's packages added, FormRig's pins kept; versions pinned to FormRig's
 - pack.py · widened for wgpu; what it refuses; a reproducible archive from a commit
@@ -158,6 +159,17 @@ The roots' own transform is now put together from its parts by the same rule as 
 Not moved, and lengths in the model's units too: the offsets and world pins of control rig controls (`ext["control"]`), a stored look-at point, and the radii of FormRig's springs and colliders. A fix belongs before those are set up; moving them needs a rule per kind.
 
 ## crates/frg-core/src/doc.rs
+
+### one place for each mesh before it is moved into the world
+- refers-to: crates/frg-core/src/doc.rs :: Document::separate_meshes, repeat_morph_links; crates/frg-rig/src/apply.rs :: flatten_meshes; crates/frg-skin/src/lib.rs :: flatten
+- kind: fix
+- logged: v0.17.3 · 2026-12-25
+
+A glTF file can place one mesh with several nodes: two shoes, eyes or gloves are often one mesh used twice. Building a skeleton and binding move each unskinned mesh into world space and set its node to identity, and both loops did that once per mesh, for the first node that used it. The second shoe then showed the first one's vertices at the first one's place. `separate_meshes` runs first and gives every further node a copy of its own, so the two loops, unchanged, find one place for each mesh. A skinned mesh stays shared: its vertices are in the bind space and its node's transform says nothing. Copies are taken even when two nodes stand at the same place, because `frg-skin`'s loop leaves the node it did not move with its old transform.
+
+What a caller sees: the document can have more meshes after a build or a bind than before. The first user keeps the mesh and its number and the copies come last, so component numbers taken before stay right. Names are the mesh's with `_2`, `_3` and so on, the first that is free, because FormRig's export check and engines want them unique. Morph tracks, expressions and joint to morph drivers name a mesh by number, so they are repeated for the copy and it goes on moving with the first; a driver's `id` gets the copy's number behind it. Other references are left to their first mesh: a corrective shape needs a skinned mesh, and a face part names one mesh for one role. A scene with one mesh placed a thousand times grows by a thousand copies; a skin needs every one of them.
+
+Both loops also turn the triangles of a mesh whose matrix mirrors it (a negative scale, the usual way to make the other shoe). The normals were right before, the winding was inside out.
 
 ### a material keeps what the file said
 - refers-to: crates/frg-core/src/doc.rs :: Material, AlphaMode
