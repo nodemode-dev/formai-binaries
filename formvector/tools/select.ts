@@ -2,6 +2,7 @@ import { allNodes, findNode, isLocked, isVisible } from '../engine/doc';
 import { anchorHit, segmentHit } from '../engine/hit';
 import { apply, flatIndex, hasIn, hasOut, invert, mul, nearestOnPath, normRect, pointInPolygon, rectContains, rotateAbout, scaleAbout, translate, unflatIndex } from '../engine/geometry';
 import { transformNodes } from '../engine/ops/objects';
+import { shapesAround, wholeShapes } from '../engine/shape-parts';
 import { constrainAngle } from '../engine/snap';
 import { framePort } from '../engine/flow';
 import { pathBrackets, pathParamAt } from '../engine/text';
@@ -275,12 +276,18 @@ function growLoop(ctx: ToolContext, pts: Pt[], p: Pt): void {
   ctx.redraw();
 }
 
+/** Adds the other part of every line or fill that is selected without it. */
+function pickWhole(e: Engine): void {
+  const pr = e.current, ids = pr ? wholeShapes(pr.doc, [...pr.selection]) : [];
+  if (pr && ids.length > pr.selection.size) e.select(ids);
+}
+
 function pickLoop(ctx: ToolContext, p: ToolPointer): void {
   const e = ctx.engine, z = ctx.view().zoom, pts = FL.pts, how = p.alt ? 'subtract' : p.shift ? 'add' : FL.how;
   S.mode = null; FL.pts = [];
   if (pts.length > 2) {
     const loop = new Loop(pts), touch = loopTouch();
-    if (loop.box.w * z > 2 || loop.box.h * z > 2) e.selectWhere((doc, n) => loopTakes(doc, n, loop, touch, 0.5 / z), how, false);
+    if (loop.box.w * z > 2 || loop.box.h * z > 2) { e.selectWhere((doc, n) => loopTakes(doc, n, loop, touch, 0.5 / z), how, false); if (how === 'replace') pickWhole(e); }
   }
   ctx.redraw();
 }
@@ -321,9 +328,10 @@ registerTool({
     }
     const hit = e.hit(p.doc);
     if (hit) {
-      const id = e.selectableFor(hit.id);
-      if (p.shift) { const was = pr.selection.has(id); e.select([id], 'toggle'); if (was) return; }
-      else if (!pr.selection.has(id)) e.select([id]);
+      // a line and the fill inside it are picked together
+      const id = e.selectableFor(hit.id), ids = wholeShapes(pr.doc, [id]);
+      if (p.shift) { const was = pr.selection.has(id); e.select(ids.filter((x) => pr.selection.has(x) === was), 'toggle'); if (was) return; }
+      else if (!pr.selection.has(id)) e.select(ids);
       beginTransform(ctx, S, p, 'move');
       return;
     }
@@ -357,7 +365,7 @@ registerTool({
     if (S.mode === 'marquee') {
       const r = normRect(S.start.x, S.start.y, p.doc.x, p.doc.y), z = ctx.view().zoom;
       S.mode = null;
-      if (r.w * z > 2 || r.h * z > 2) e.selectInRect(r, p.shift ? 'toggle' : 'replace', false);
+      if (r.w * z > 2 || r.h * z > 2) { e.selectInRect(r, p.shift ? 'toggle' : 'replace', false); if (!p.shift) pickWhole(e); }
       ctx.redraw();
       return;
     }
@@ -372,14 +380,17 @@ registerTool({
   dblclick: (ctx, p) => {
     const e = ctx.engine, pr = e.current;
     if (!pr) return;
-    if (pivotHit(ctx, p)) { setPivot(e, null); ctx.redraw(); return; }
+    if (pivotIsSet(e) && pivotHit(ctx, p)) { setPivot(e, null); ctx.redraw(); return; }
     const hit = e.hit(p.doc);
     if (!hit) { if (pr.isolation) e.isolate(null); return; }
     const leaf = findNode(pr.doc, hit.id);
     if (leaf?.kind === 'text') { e.setTool('type'); ctx.typeAt({ id: leaf.id, x: p.doc.x, y: p.doc.y }); return; }
     const top = findNode(pr.doc, e.selectableFor(hit.id));
     if (top && top.kind === 'symbol' && !pr.symbolEdit) { e.enterSymbolEdit(top.symbol, top.id); return; }
-    if (top && top.kind === 'group') e.isolate(top.id);
+    if (top && top.kind === 'group') { e.isolate(top.id); return; }
+    // a fill with all the lines around it, where more than one line makes its outline
+    const ids = top ? shapesAround(pr.doc, top.id) : [];
+    if (ids.some((id) => !pr.selection.has(id))) e.select(ids, p.shift ? 'add' : 'replace');
   },
   overlay: (ctx, g) => {
     const e = ctx.engine, pr = e.current;

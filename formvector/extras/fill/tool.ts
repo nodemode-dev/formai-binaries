@@ -1,11 +1,13 @@
 import { insertInto, pathOf } from '../../engine/doc';
 import { docArtBounds } from '../../engine/render';
 import { polyToPath } from '../../engine/geometry';
+import { withFirstFill } from '../../engine/paint';
 import { CURSORS } from '../../ui/cursors';
-import { allNodes, fill, findNode, newId, updateNodes, type Doc, type Engine, type ExtraTool, type OptionSpec, type PathNode, type Pt, type Rect, type ToolContext } from '../core';
+import { allNodes, fill, findNode, newId, updateNodes, type Doc, type Engine, type ExtraTool, type OptionSpec, type PathNode, type Pt, type Rect, type ToolContext, type VNode } from '../core';
 import { loadSettings, saveSettings } from '../settings';
 import { gapLine, makeGap } from '../strokes/ops';
 import { FILL_GAPS, fillAllIn, fillAt } from './fill';
+import { asArea, ownerOf } from './shapes';
 import { isVStroke } from '../vbrush/node';
 import type { Ring } from '../vbrush/outline';
 
@@ -32,9 +34,19 @@ function addFills(e: Engine, name: string, areas: Ring[][]): boolean {
   const p = e.current;
   if (!p || !areas.length || e.fillPaint.type === 'none') return false;
   const layer = findNode(p.doc, p.activeLayer)?.kind === 'layer' ? p.activeLayer : p.doc.layers[p.doc.layers.length - 1]?.id;
-  const nodes: PathNode[] = areas.map((rings) => ({ id: newId('p'), kind: 'path', d: ringsPath(rings), rule: 'evenodd', opacity: 1, blend: 'normal', ap: { items: [fill(e.fillPaint)], effects: [] } }));
-  return e.edit(name, (d) => { const at = layer ? pathOf(d, layer) : null; return at ? insertInto(d, at, 0, nodes) : d; });
+  const into = layer ? findNode(p.doc, layer) : null, own = new Set<string>(), nodes: PathNode[] = [], paint = e.fillPaint;
+  if (!into) return false;
+  for (const rings of areas) {
+    const d = ringsPath(rings), line = ownerOf(p.doc, into, d);
+    if (line && !own.has(line.id)) own.add(line.id);
+    else nodes.push(asArea({ id: newId('p'), kind: 'path', d, rule: 'evenodd', opacity: 1, blend: 'normal', ap: { items: [fill(paint)], effects: [] } }));
+  }
+  return e.edit(name, (doc) => { const d = updateNodes(doc, own, (n) => ({ ...n, ap: withFirstFill(n.ap, paint) }) as VNode), at = pathOf(d, into.id); return at && nodes.length ? insertInto(d, at, 0, nodes) : d; });
 }
+
+/** The Fill gaps setting as it looks on the screen: with the view zoomed out, an opening that looks small is wider in
+ *  the drawing. Tried where the setting's own size closes nothing, so an area that is closed keeps its corners. */
+const gapOnScreen = (ctx: ToolContext): number => fillSettings.gap / Math.min(1, ctx.view().zoom);
 
 function fillClick(ctx: ToolContext, at: Pt): void {
   const e = ctx.engine, doc = e.doc;
@@ -46,8 +58,10 @@ function fillClick(ctx: ToolContext, at: Pt): void {
     e.edit('Fill', (d) => updateNodes(d, [target.id], (n) => ({ ...n, ap: { ...n.ap, items: n.ap.items.map((i) => (i.kind === 'fill' ? { ...i, paint } : i)) } })));
     return;
   }
-  const r = fillAt(doc, region(doc, at), at.x, at.y, fillSettings.gap);
-  if ('rings' in r) { addFills(e, 'Fill', [r.rings]); return; }
+  const rect = region(doc, at), wide = gapOnScreen(ctx);
+  let r = fillAt(doc, rect, at.x, at.y, fillSettings.gap);
+  if ('error' in r && r.error === 'leak' && wide > fillSettings.gap) r = fillAt(doc, rect, at.x, at.y, wide);
+  if ('rings' in r) { if (e.fillPaint.type === 'none') e.notice('Choose a fill color first.', 'info'); else addFills(e, 'Fill', [r.rings]); return; }
   if (r.error === 'line' && target && isVStroke(target)) {
     const paint = e.fillPaint.type !== 'none' ? e.fillPaint : e.strokePaint;
     e.edit('Color', (d) => updateNodes(d, [target.id], (n) => ({ ...n, ap: { ...n.ap, items: n.ap.items.map((i) => (i.kind === 'fill' ? { ...i, paint } : i)) } })));
@@ -90,8 +104,11 @@ export const fillTool: ExtraTool = {
     const e = ctx.engine, doc = e.doc;
     if (d?.kind === 'lasso' && doc && d.pts.length > 2) {
       const ring: Ring = d.pts.map((q) => [q.x, q.y]);
-      const areas = fillAllIn(doc, region(doc, d.pts[0]), ring, fillSettings.gap);
-      if (!addFills(e, 'Fill', areas)) e.notice('No closed area in the lasso. Close the lines, or choose a larger gap.', 'info');
+      const rect = region(doc, d.pts[0]), wide = gapOnScreen(ctx);
+      let areas = fillAllIn(doc, rect, ring, fillSettings.gap);
+      if (!areas.length && wide > fillSettings.gap) areas = fillAllIn(doc, rect, ring, wide);
+      if (areas.length && e.fillPaint.type === 'none') e.notice('Choose a fill color first.', 'info');
+      else if (!addFills(e, 'Fill', areas)) e.notice('No closed area in the lasso. Close the lines, or choose a larger gap.', 'info');
     }
     ctx.redraw();
   },

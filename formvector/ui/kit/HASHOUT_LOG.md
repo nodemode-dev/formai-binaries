@@ -20,9 +20,10 @@ ui/kit/
 ├── text-editor.ts        the type tools' editor
 ├── form-dialog.ts        askForm, formHooks
 ├── tool-dialogs.ts       hostToolCommands: what toolHost.run opens
+├── style-dialog.ts       New Style for the Vector Brush
 ├── width-point-dialog.ts, ase.ts, pattern-thumb.ts, palette.ts, color-sampler.ts, text-decode.ts, keys.ts
 ├── width-profiles.ts     the width profiles the person added, kept through the host's storage
-├── panels/               color, color-picker, libraries, pattern-options, graph-data, graph-dialogs,
+├── panels/               color, color-picker, libraries, brushes, pattern-options, graph-data, graph-dialogs,
 │                         perspective-grid, preview-edit, layers, layer-menu, registered, properties,
 │                         stroke, kit (controls)
 ├── kit.css               the kit's look on --kit-* tokens, scoped :where(.cv-kit)
@@ -48,6 +49,19 @@ ui/kit/
 - panels/layers.ts · the layer clipping mask on a sublayer
 - panels/layers.ts · the layer clipping mask in the host's clip style
 - stage.ts · a selected brush stroke shows its line
+- panels/brushes.ts, panels/libraries.ts, style-dialog.ts, form-dialog.ts, tool-dialogs.ts · brushes of one's own in both apps
+
+## 0.6.0
+
+### panels/brushes.ts, panels/libraries.ts, style-dialog.ts, form-dialog.ts, tool-dialogs.ts · brushes of one's own in both apps
+
+- 2026-12-25 · The owner asked for a way to add brushes. FormPath had one, in its own Brushes panel (`ui/panels/stroke.ts`); FormMorpheus had none, though a tester's report the same week was about its one-entry Brush list. The panel moved here as `BrushesPanel`, with `newBrush` and `brushOptions` beside it, since the Paintbrush's option bar opens the same forms through `toolHost.run`.
+- New Brush asks for the type first and the rest after. The name moved to the second form, where the picture is. A type that needs artwork says so at once when nothing is selected, not after its settings were filled in.
+- The picture is a form field (`picture`), drawn on white with dark ink: most art brushes are black, and on a dark panel they could not be seen. The brush in it comes from `engine.brushFrom` and `brushWith`, the code that makes and edits the real one.
+- My Brushes is a user library with a fixed id, so the User Defined menu, the library panel and Delete Brush there need nothing new. Its brushes are told apart by name and kind, as `addLibraryBrushes` does. `toolHost.myBrushes` hands them to the Paintbrush, which must not import the kit.
+- Numbers are kept to a thousandth. An art brush made of one drawn line took 170 KB before; the browser's store holds a few MB.
+- `BrushLibraryMenu` is FormPath's menu for a host that has none. How a brush file is read and written is the host's (`BrushFiles`): a zip reader is not this library's business.
+- The kinds in the lists were lowercase words no table had a row for, so they stayed English in every language. They are capitalized words with rows now.
 
 ## 0.5.0
 

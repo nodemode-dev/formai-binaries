@@ -75,12 +75,19 @@ export function pathToStroke(n: PathNode, tol = 0.5): StrokeNode | null {
   return { ...base, kind: 'stroke', pts, size: Math.max(0.2, width), thin: 0, ...(sub.closed ? { closed: true } : {}), ap: { items: [fill(paint)], effects: [] } };
 }
 
-export function lineEnds(doc: Doc): Array<{ p: Pt; id: string }> {
-  const out: Array<{ p: Pt; id: string }> = [];
+/** The two ends of every open line: brush strokes, and the open parts of paths with a stroke. `len` is the line's length. */
+export function lineEnds(doc: Doc): Array<{ p: Pt; id: string; len: number }> {
+  const out: Array<{ p: Pt; id: string; len: number }> = [];
+  const add = (id: string, pts: Pt[]): void => {
+    const len = pts.reduce((sum, p, i) => (i ? sum + Math.hypot(p.x - pts[i - 1].x, p.y - pts[i - 1].y) : 0), 0);
+    out.push({ p: pts[0], id, len }, { p: pts[pts.length - 1], id, len });
+  };
   for (const node of allNodes(doc)) {
     const n = brushIn(node);
-    if (!n || n.closed || n.guide || node.hidden || n.pts.length < 6) continue;
-    out.push({ p: sample(n, 0), id: n.id }, { p: sample(n, count(n) - 1), id: n.id });
+    if (node.hidden) continue;
+    if (n) { if (!n.closed && !n.guide && n.pts.length >= 6) add(n.id, Array.from({ length: count(n) }, (_, i) => sample(n, i))); continue; }
+    if (!isPlainPath(node) || !node.ap.items.some((i) => i.kind === 'stroke' && i.visible && i.paint.type !== 'none')) continue;
+    node.d.forEach((sub, k) => { if (!sub.closed && sub.pts.length > 1) add(`${node.id}:${k}`, sub.pts); });
   }
   return out;
 }
@@ -96,7 +103,8 @@ export function gapLine(doc: Doc, a: Pt, b: Pt, reach: number): [Pt, Pt] | null 
   let best: [number, number] | null = null, bestD = Infinity;
   for (let i = 0; i < near.length; i++) for (let j = i + 1; j < near.length; j++) {
     const d = Math.hypot(near[i].p.x - near[j].p.x, near[i].p.y - near[j].p.y);
-    if (d < 0.5 || (near[i].id === near[j].id && d < reach * 0.5)) continue;
+    // a line's own two ends are an opening only where the line goes round
+    if (d < 0.5 || (near[i].id === near[j].id && near[i].len < 2 * d)) continue;
     if (d < bestD) { bestD = d; best = [i, j]; }
   }
   return best ? [near[best[0]].p, near[best[1]].p] : null;

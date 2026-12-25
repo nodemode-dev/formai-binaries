@@ -84,7 +84,7 @@ export async function defineGrid(engine: Engine): Promise<boolean> {
   const d = engine.doc;
   if (!d) return false;
   const base = gridOf(d), fields = fieldsFor(base);
-  const start = Object.fromEntries(fields.flatMap((f) => (f.kind === 'note' ? [] : [[f.key, f.value]]))) as Record<string, FieldValue>;
+  const start = Object.fromEntries(fields.flatMap((f) => (f.kind === 'note' || f.kind === 'picture' ? [] : [[f.key, f.value]]))) as Record<string, FieldValue>;
   const r = await previewEdit(engine, 'Define Perspective Grid', fields, (origin, v) => reprojectDoc(origin, gridFrom(origin, gridOf(origin), start, v)));
   if (r) engine.setPerspView({ show: true });
   return !!r;

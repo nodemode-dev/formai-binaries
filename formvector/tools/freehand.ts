@@ -5,7 +5,8 @@ import { eraseSegments, geometryOf, joinPaths, knifeCut, scissorsCut, smoothRegi
 import { fill, NONE, stroke } from '../engine/paint';
 import type { Doc, Engine, Paint, PathData, PathNode, Pt, VNode } from '../engine';
 import type { SubPath, WidthPoint } from '../engine/types';
-import { registerTool, type ToolContext, type ToolPointer } from './registry';
+import { registerTool, toolHost, type ToolContext, type ToolPointer } from './registry';
+import { vt } from '../i18n/text';
 import { CURSORS } from '../ui/cursors';
 import { replaceNode } from './select';
 import { layerColor, stroke2, tolDoc } from './util';
@@ -163,8 +164,8 @@ function pencilNode(ctx: ToolContext, closed: boolean): PathNode {
 
 function brushNode(ctx: ToolContext, closed: boolean): PathNode {
   const e = ctx.engine, node = e.makePath(lineShape(ctx, closed));
-  const kind = e.doc?.brushes.find((b) => b.id === e.currentBrush)?.brush.type, prof = kind === 'bristle' || kind === 'calligraphic' ? pressureProfile(F.pr) : null;
-  node.ap = { items: [fill(NONE), { ...stroke(linePaint(e), Math.max(0.25, e.strokeWidth)), brush: e.currentBrush, cap: 'round', join: 'round', ...(prof ? { profile: prof } : {}), ...(kind === 'bristle' ? { brushSeed: LINE.seed } : {}) }], effects: [] };
+  const def = e.doc?.brushes.find((b) => b.id === e.currentBrush), kind = def?.brush.type, prof = kind === 'bristle' || kind === 'calligraphic' ? pressureProfile(F.pr) : null;
+  node.ap = { items: [fill(NONE), { ...stroke(linePaint(e), Math.max(0.25, e.strokeWidth)), brush: def?.id ?? null, cap: 'round', join: 'round', ...(prof ? { profile: prof } : {}), ...(kind === 'bristle' ? { brushSeed: LINE.seed } : {}) }], effects: [] };
   return node;
 }
 
@@ -304,6 +305,19 @@ registerTool({
   cancel,
 });
 
+const MINE = 'mine:';
+/** The brushes of My Brushes the document does not have, by name and kind as the engine adds library brushes. */
+const myBrushesFor = (doc: Doc | null): ReturnType<typeof toolHost.myBrushes> => toolHost.myBrushes().filter((b) => !doc?.brushes.some((x) => x.name === b.name && x.brush.type === b.brush.type));
+function brushChoices(e: Engine): Array<{ id: string; label: string }> {
+  return [{ id: '', label: vt('Basic') }, ...(e.doc?.brushes ?? []).map((b) => ({ id: b.id, label: vt(b.name) })), ...myBrushesFor(e.doc).map((b) => ({ id: `${MINE}${b.brush.type}:${b.name}`, label: vt(b.name) }))];
+}
+/** The brush a choice stands for. One of My Brushes goes into the document first, as one picked in the Brush Libraries panel does. */
+function pickBrush(e: Engine, choice: string): string | null {
+  if (!choice.startsWith(MINE)) return choice || null;
+  const b = myBrushesFor(e.doc).find((x) => choice === `${MINE}${x.brush.type}:${x.name}`);
+  return b ? e.addLibraryBrushes([{ ...b, id: 'mine' }])[0] ?? null : null;
+}
+
 registerTool({
   id: 'paintbrush', label: 'Paintbrush Tool', group: 'brush', order: 44, shortcut: 'B',
   icon: () => 'vPaintbrush',
@@ -311,7 +325,9 @@ registerTool({
   cursor: () => CURSORS.brush,
   options: (e) => [
     { kind: 'title', text: 'Paintbrush' },
-    { kind: 'select', label: 'Brush', choices: [], live: () => [{ id: '', label: 'Basic' }, ...(e.doc?.brushes ?? []).map((b) => ({ id: b.id, label: b.name }))], get: () => e.currentBrush ?? '', set: (v) => { e.currentBrush = v || null; e.emit('options', null); } },
+    { kind: 'select', label: 'Brush', choices: [], live: () => brushChoices(e), get: () => (e.doc?.brushes.some((b) => b.id === e.currentBrush) ? e.currentBrush ?? '' : ''), set: (v) => { e.currentBrush = pickBrush(e, v); e.emit('options', null); } },
+    { kind: 'button', label: 'New Brush', icon: 'add', run: () => toolHost.run('brush-new') },
+    { kind: 'button', label: 'Brush Options', icon: 'settings', when: () => !!e.doc?.brushes.some((b) => b.id === e.currentBrush), run: () => toolHost.run('brush-options') },
     { kind: 'range', label: 'Fidelity', min: 0, max: 100, unit: '%', get: () => Math.round(e.options.pencilFidelity * 100), set: (v) => e.update({ pencilFidelity: v / 100 }) },
     snapOption(e),
   ],

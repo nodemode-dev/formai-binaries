@@ -12,15 +12,17 @@ import { askForm, type FieldValue } from './form-dialog';
 import { kit } from './host';
 import { GraphDataWindow } from './panels/graph-data';
 import { GraphDesignDialog, graphColumnDialog, graphMarkerDialog, graphSizeDialog, graphTypeDialog } from './panels/graph-dialogs';
+import { brushOptions, newBrush } from './panels/brushes';
 import { defineGrid } from './panels/perspective-grid';
 import { previewEdit } from './panels/preview-edit';
+import { newLineStyle } from './style-dialog';
 import { typing } from './text-editor';
 import { editWidthPoint } from './width-point-dialog';
 
 /**
  * What the library’s tools ask of the app through `toolHost.run`: FormPath’s exact-value dialogs (Rotate, Reflect,
- * Scale, Shear, Corners, a shape or graph of a typed size, a width point), the Graph Data window and Graph Type, and
- * the Perspective Grid’s Define Grid, Attach, Release, Match Plane and Edit Text, so no tool button or gesture does nothing.
+ * Scale, Shear, Corners, a shape or graph of a typed size, a width point), the Graph Data window and Graph Type, New
+ * Brush and Brush Options for the Paintbrush and New Style for the Vector Brush, and the Perspective Grid’s Define Grid, Attach, Release, Match Plane and Edit Text, so no tool button or gesture does nothing.
  */
 export function hostToolCommands(engine: Engine, more: Record<string, () => void> = {}): Record<string, () => void> {
   const sel = (): boolean => !!engine.current?.selection.size;
@@ -97,6 +99,9 @@ export function hostToolCommands(engine: Engine, more: Record<string, () => void
     'graph-column': () => void graphColumnDialog(engine),
     'graph-marker': () => void graphMarkerDialog(engine),
     'graph-design': () => { design ??= new GraphDesignDialog(engine); design.show(); },
+    'brush-new': () => void newBrush(engine),
+    'brush-options': () => void brushOptions(engine),
+    'brush-style-new': () => void newLineStyle(engine),
     ...more,
   };
   let design: GraphDesignDialog | null = null;

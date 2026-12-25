@@ -84,8 +84,7 @@ function redrawLinked(doc: Doc, id: string): Doc {
   return ids.length ? updateNodes(doc, ids, (n) => { const g = vstrokeOf(n); return g && isVStroke(n) ? restroke(n, g, doc) : ({ ...n } as VNode); }) : doc;
 }
 
-export function addStyle(doc: Doc, kind: string, name: string, from?: Partial<BrushStyle>): { doc: Doc; id: string } {
-  const id = newId('bs');
+export function addStyle(doc: Doc, kind: string, name: string, from?: Partial<BrushStyle>, id = newId('bs')): { doc: Doc; id: string } {
   let s: BrushStyle = { ...from, id, name, kind };
   let out = doc;
   if (styleKind(kind)?.tile) ({ doc: out, style: s } = syncTile(out, s));
