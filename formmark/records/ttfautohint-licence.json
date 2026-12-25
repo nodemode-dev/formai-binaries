@@ -4,7 +4,13 @@
   "release": "1.8.4",
   "licence": "FTL AND LGPL-2.1-or-later AND MIT-Modern-Variant",
   "licence_choice": "ttfautohint and FreeType are each offered under the FreeType License or the GNU GPL version 2; these builds are distributed under the FreeType License",
-  "documents": {},
+  "documents": {
+    "FTL.TXT": "5a5ee54c5001bbad1cdc1a57cc3dd4c42199b2da09d39c7ee41fab002d02967f",
+    "LGPL-2.1.txt": "246041b6ecf9bc32d718a62c57877c78b5eb397b6467e74ed7ae2626ab189c30",
+    "HARFBUZZ-COPYING.txt": "ba8f810f2455c2f08e2d56bb49b72f37fcf68f1f4fade38977cfd7372050ad64",
+    "LGPL-OFFER.txt": "f90036b3e1ddd778fb64aee8f064ec599bf1fd2e9dcd8370ea64dd9aa4663edc",
+    "THIRD-PARTY-NOTICES.txt": "8bffa4191e08855f3d4166504be2e10bdfdc22c79310af04725034b3c6be4379"
+  },
   "source": {
     "upstream": [
       {
@@ -34,9 +40,251 @@
     ],
     "asset": "ttfautohint-source-1.8.4.tar.gz"
   },
-  "targets": {},
+  "targets": {
+    "aarch64-apple-darwin": {
+      "archive": "ttfautohint-1.8.4-aarch64-apple-darwin.tar.gz",
+      "folder": "ttfautohint-1.8.4-aarch64-apple-darwin",
+      "programs": [
+        "ttfautohint"
+      ],
+      "minimum_os": "macOS 11",
+      "toolchain": "Apple clang version 17.0.0 (clang-1700.0.13.5)",
+      "verification": "build script: pinned sources verified; shared libraries checked against the system's; --version run on native builds",
+      "files": [
+        {
+          "path": "ttfautohint",
+          "sha256": "6510b0edd48a7b0351a870495856a0dac976e79b971241f87e3a9add81421706",
+          "bytes": 2088264
+        },
+        {
+          "path": "FTL.TXT",
+          "sha256": "5a5ee54c5001bbad1cdc1a57cc3dd4c42199b2da09d39c7ee41fab002d02967f",
+          "bytes": 6743
+        },
+        {
+          "path": "HARFBUZZ-COPYING.txt",
+          "sha256": "ba8f810f2455c2f08e2d56bb49b72f37fcf68f1f4fade38977cfd7372050ad64",
+          "bytes": 1971
+        },
+        {
+          "path": "LGPL-2.1.txt",
+          "sha256": "246041b6ecf9bc32d718a62c57877c78b5eb397b6467e74ed7ae2626ab189c30",
+          "bytes": 26517
+        },
+        {
+          "path": "LGPL-OFFER.txt",
+          "sha256": "f90036b3e1ddd778fb64aee8f064ec599bf1fd2e9dcd8370ea64dd9aa4663edc",
+          "bytes": 1313
+        },
+        {
+          "path": "README.md",
+          "sha256": "407b54caaba31367645243e3997fadb2921dbdc297abbe05117c7cb8c181fc66",
+          "bytes": 1164
+        },
+        {
+          "path": "THIRD-PARTY-NOTICES.txt",
+          "sha256": "86e0672e14de0d60597373dd64b59edf07baae03c86456b43bb159433a16f5de",
+          "bytes": 2003
+        }
+      ]
+    },
+    "x86_64-apple-darwin": {
+      "archive": "ttfautohint-1.8.4-x86_64-apple-darwin.tar.gz",
+      "folder": "ttfautohint-1.8.4-x86_64-apple-darwin",
+      "programs": [
+        "ttfautohint"
+      ],
+      "minimum_os": "macOS 10.15",
+      "toolchain": "Apple clang version 17.0.0 (clang-1700.0.13.5)",
+      "verification": "build script: pinned sources verified; shared libraries checked against the system's; --version run on native builds",
+      "files": [
+        {
+          "path": "ttfautohint",
+          "sha256": "097fb4fe6751d1f084b39af4e97716fa5cddd0cc4c03c72348f9fac8313dd5fe",
+          "bytes": 2186136
+        },
+        {
+          "path": "FTL.TXT",
+          "sha256": "5a5ee54c5001bbad1cdc1a57cc3dd4c42199b2da09d39c7ee41fab002d02967f",
+          "bytes": 6743
+        },
+        {
+          "path": "HARFBUZZ-COPYING.txt",
+          "sha256": "ba8f810f2455c2f08e2d56bb49b72f37fcf68f1f4fade38977cfd7372050ad64",
+          "bytes": 1971
+        },
+        {
+          "path": "LGPL-2.1.txt",
+          "sha256": "246041b6ecf9bc32d718a62c57877c78b5eb397b6467e74ed7ae2626ab189c30",
+          "bytes": 26517
+        },
+        {
+          "path": "LGPL-OFFER.txt",
+          "sha256": "f90036b3e1ddd778fb64aee8f064ec599bf1fd2e9dcd8370ea64dd9aa4663edc",
+          "bytes": 1313
+        },
+        {
+          "path": "README.md",
+          "sha256": "0f21f4d4371d7fb7d010aeceb64da84abcf015f39f6ea62b89f98874e7f82dfb",
+          "bytes": 1163
+        },
+        {
+          "path": "THIRD-PARTY-NOTICES.txt",
+          "sha256": "6bdbbb98928301938ab765a6ae95138538ba70b7d5d00e696178577e863b1570",
+          "bytes": 2002
+        }
+      ]
+    },
+    "x86_64-unknown-linux-gnu": {
+      "archive": "ttfautohint-1.8.4-x86_64-unknown-linux-gnu.tar.gz",
+      "folder": "ttfautohint-1.8.4-x86_64-unknown-linux-gnu",
+      "programs": [
+        "ttfautohint"
+      ],
+      "minimum_os": "glibc 2.35",
+      "toolchain": "g++ (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0",
+      "verification": "build script: pinned sources verified; shared libraries checked against the system's; --version run on native builds",
+      "files": [
+        {
+          "path": "ttfautohint",
+          "sha256": "25c99b1ebe8bf8eec04764034ad772a45dd942e16d188183db23f54e370d296d",
+          "bytes": 2784984
+        },
+        {
+          "path": "FTL.TXT",
+          "sha256": "5a5ee54c5001bbad1cdc1a57cc3dd4c42199b2da09d39c7ee41fab002d02967f",
+          "bytes": 6743
+        },
+        {
+          "path": "HARFBUZZ-COPYING.txt",
+          "sha256": "ba8f810f2455c2f08e2d56bb49b72f37fcf68f1f4fade38977cfd7372050ad64",
+          "bytes": 1971
+        },
+        {
+          "path": "LGPL-2.1.txt",
+          "sha256": "246041b6ecf9bc32d718a62c57877c78b5eb397b6467e74ed7ae2626ab189c30",
+          "bytes": 26517
+        },
+        {
+          "path": "LGPL-OFFER.txt",
+          "sha256": "f90036b3e1ddd778fb64aee8f064ec599bf1fd2e9dcd8370ea64dd9aa4663edc",
+          "bytes": 1313
+        },
+        {
+          "path": "README.md",
+          "sha256": "562cb8d56692d9fcbd5bd018f7011799407cfc7338f81c2045223fbe07faeae3",
+          "bytes": 1168
+        },
+        {
+          "path": "THIRD-PARTY-NOTICES.txt",
+          "sha256": "372f9cd072e306c87d111317d628a5007c2ea5f44dc5930bb4a2cd53db510b63",
+          "bytes": 2007
+        }
+      ]
+    },
+    "x86_64-pc-windows-msvc": {
+      "archive": "ttfautohint-1.8.4-x86_64-pc-windows-msvc.tar.gz",
+      "folder": "ttfautohint-1.8.4-x86_64-pc-windows-msvc",
+      "programs": [
+        "ttfautohint.exe"
+      ],
+      "minimum_os": "Windows 10",
+      "toolchain": "x86_64-w64-mingw32-g++ (GCC) 13-win32",
+      "verification": "build script: pinned sources verified; shared libraries checked against the system's; --version run on native builds",
+      "files": [
+        {
+          "path": "ttfautohint.exe",
+          "sha256": "116f3c838a7f76ac2e28ea0236252c74ec5906abbd34e3e1840432ea77e7f33d",
+          "bytes": 2548736
+        },
+        {
+          "path": "FTL.TXT",
+          "sha256": "5a5ee54c5001bbad1cdc1a57cc3dd4c42199b2da09d39c7ee41fab002d02967f",
+          "bytes": 6743
+        },
+        {
+          "path": "HARFBUZZ-COPYING.txt",
+          "sha256": "ba8f810f2455c2f08e2d56bb49b72f37fcf68f1f4fade38977cfd7372050ad64",
+          "bytes": 1971
+        },
+        {
+          "path": "LGPL-2.1.txt",
+          "sha256": "246041b6ecf9bc32d718a62c57877c78b5eb397b6467e74ed7ae2626ab189c30",
+          "bytes": 26517
+        },
+        {
+          "path": "LGPL-OFFER.txt",
+          "sha256": "f90036b3e1ddd778fb64aee8f064ec599bf1fd2e9dcd8370ea64dd9aa4663edc",
+          "bytes": 1313
+        },
+        {
+          "path": "README.md",
+          "sha256": "f038978cf75f36db16aea8f7f4c1560c93aeb4ceac4bcc26023c345e51ca7ffc",
+          "bytes": 1166
+        },
+        {
+          "path": "THIRD-PARTY-NOTICES.txt",
+          "sha256": "dc0d1041e0dad2e646615050cb75eeaef666ef97bebba2d425b4a43f14636179",
+          "bytes": 2005
+        }
+      ]
+    },
+    "aarch64-linux-android": {
+      "archive": "ttfautohint-1.8.4-aarch64-linux-android.tar.gz",
+      "folder": "ttfautohint-1.8.4-aarch64-linux-android",
+      "programs": [
+        "ttfautohint"
+      ],
+      "minimum_os": "Android 14 (API level 34), arm64-v8a",
+      "toolchain": "Android (13624864, +pgo, +bolt, +lto, +mlgo, based on r530567e) clang version 19.0.1 (https://android.googlesource.com/toolchain/llvm-project 97a699bf4812a18fb657c2779f5296a4ab2694d2)",
+      "verification": "build script: pinned sources verified; shared libraries checked against the system's; --version run on native builds",
+      "files": [
+        {
+          "path": "ttfautohint",
+          "sha256": "8e30630dc5f14318cc9922b89a541d8eb632e6a079320d9a4cc8d42738bca31a",
+          "bytes": 2621224
+        },
+        {
+          "path": "FTL.TXT",
+          "sha256": "5a5ee54c5001bbad1cdc1a57cc3dd4c42199b2da09d39c7ee41fab002d02967f",
+          "bytes": 6743
+        },
+        {
+          "path": "HARFBUZZ-COPYING.txt",
+          "sha256": "ba8f810f2455c2f08e2d56bb49b72f37fcf68f1f4fade38977cfd7372050ad64",
+          "bytes": 1971
+        },
+        {
+          "path": "LGPL-2.1.txt",
+          "sha256": "246041b6ecf9bc32d718a62c57877c78b5eb397b6467e74ed7ae2626ab189c30",
+          "bytes": 26517
+        },
+        {
+          "path": "LGPL-OFFER.txt",
+          "sha256": "f90036b3e1ddd778fb64aee8f064ec599bf1fd2e9dcd8370ea64dd9aa4663edc",
+          "bytes": 1313
+        },
+        {
+          "path": "README.md",
+          "sha256": "0402bc4a9e428a6466d4393ea118a518269f5468f8bf9c233e9963e0cd47bf3d",
+          "bytes": 1165
+        },
+        {
+          "path": "THIRD-PARTY-NOTICES.txt",
+          "sha256": "8bffa4191e08855f3d4166504be2e10bdfdc22c79310af04725034b3c6be4379",
+          "bytes": 2004
+        }
+      ]
+    }
+  },
   "licence_gates": {
-    "forbidden_names": ["Qt", "libQt", "ttfautohintGUI"],
-    "needs_review": ["HarfBuzz's Old MIT is recorded as the SPDX id MIT-Modern-Variant; confirm against spdx.org before the first publication"]
+    "forbidden_names": [
+      "Qt",
+      "libQt",
+      "ttfautohintGUI"
+    ],
+    "needs_review": [
+      "HarfBuzz's Old MIT is recorded as the SPDX id MIT-Modern-Variant; confirm against spdx.org before the first publication"
+    ]
   }
 }
