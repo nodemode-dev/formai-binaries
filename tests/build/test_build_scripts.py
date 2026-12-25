@@ -70,6 +70,9 @@ def sandbox(tmp_path, repo_root):
         fake_bin.mkdir()
         for name in QUIET_NAMES:
             (fake_bin / name).write_text(FAKE_QUIET)
+        pinned = dict(re.findall(r"^([A-Z]+)_COMMIT=([0-9a-f]{40})$", read(repo_root, script), re.M))
+        answers = "".join(f"[[ \"$*\" == *\"-C {folder} rev-parse\"* ]] && echo {pinned[key]}\n" for folder, key in [("nv-codec-headers", "NVCODEC"), ("AMF", "AMF")] if key in pinned)
+        (fake_bin / "git").write_text(FAKE_QUIET + answers + "exit 0\n")
         (fake_bin / "tar").write_text(FAKE_TAR)
         (fake_bin / "nproc").write_text(FAKE_NPROC)
         for fake in fake_bin.iterdir():
@@ -173,7 +176,6 @@ def test_every_git_clone_names_a_pinned_tag_or_commit(repo_root):
             assert "--branch" in line, line
 
 
-@pytest.mark.xfail(strict=True, reason="defect: cloned header commits are only written to a file, never compared with a pinned commit before the build")
 @pytest.mark.parametrize("script", SCRIPTS)
 def test_cloned_commits_are_compared_with_a_pinned_commit(repo_root, script):
     text = read(repo_root, script)
