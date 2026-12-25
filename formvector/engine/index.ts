@@ -210,7 +210,7 @@ export class Engine extends Emitter<EngineEvents> {
   }
   markSaved(p: Project, name: string, libraryName: string | null): void { p.name = name; p.libraryName = libraryName; p.history.markSaved(); this.emit('projects', null); this.emit('history', null); }
 
-  edit(name: string, fn: (doc: Doc, p: Project) => Doc | { doc: Doc; select?: string[] | null }, opts: { keepAnchors?: boolean; merge?: boolean } = {}): boolean {
+  edit(name: string, fn: (doc: Doc, p: Project) => Doc | { doc: Doc; select?: string[] | null }, opts: { keepAnchors?: boolean; merge?: boolean; mergeKey?: string } = {}): boolean {
     const p = this.current;
     if (!p) return false;
     if (this.dragBase) this.cancelDrag();
@@ -223,7 +223,8 @@ export class Engine extends Emitter<EngineEvents> {
       p.doc = next;
       if (sel) p.selection = new Set(sel);
       this.pruneSelection(p, opts.keepAnchors);
-      const pushed = p.history.push(name, next, [...p.selection], opts.merge || (this.gestureDepth > 0 && this.gestureEdits > 0));
+      const burst = this.gestureDepth > 0 && this.gestureEdits > 0;
+      const pushed = p.history.push(name, next, [...p.selection], opts.merge || burst, burst ? undefined : opts.mergeKey);
       if (pushed) this.gestureEdits++;
       this.refresh();
       if (pushed) this.committed(name, next, p.history.merged);
@@ -1108,7 +1109,7 @@ export class Engine extends Emitter<EngineEvents> {
     if (mode === 'path') { node.path = opts.path; node.pathStart = 0; node.xf = [1, 0, 0, 1, 0, 0]; }
     return this.addNodes('Type', [node], { layer: opts.layer })[0] ?? '';
   }
-  setTextSpans(id: string, spans: TextNode['spans'], name = 'Typing', merge = false): boolean { return this.edit(name, (d) => updateNodes(d, [id], (n) => (n.kind === 'text' ? { ...n, spans } : n)), { keepAnchors: true, merge }); }
+  setTextSpans(id: string, spans: TextNode['spans'], name = 'Typing', merge = false): boolean { return this.edit(name, (d) => updateNodes(d, [id], (n) => (n.kind === 'text' ? { ...n, spans } : n)), { keepAnchors: true, merge, mergeKey: id }); }
   setCharStyle(patch: Partial<CharStyle>, ids?: string[], range?: [number, number]): boolean {
     return this.applyToSelection('Character', (n) => (n.kind === 'text' ? { ...n, spans: range ? styleSpans(n.spans, range[0], range[1], patch) : n.spans.map((s) => ({ ...s, style: { ...s.style, ...patch } })) } : n), ids);
   }

@@ -25,9 +25,9 @@ function stroked(d: Doc, ids: string[]): boolean {
   return ids.some((id) => { const n = findNode(d, id); return !!n && (n.kind === 'stroke' || !!vstrokeOf(n) || n.ap.items.some((i) => i.kind === 'stroke' && i.visible && i.paint.type !== 'none')); });
 }
 
-/** An edit of a style, which the copy My Styles keeps of it follows. */
-function change(e: Engine, id: string, label: string, fn: (d: Doc) => Doc, merge = false): void {
-  e.edit(label, fn, { merge });
+/** An edit of a style, which the copy My Styles keeps of it follows. With a `mergeKey` it joins the step before it for the same thing. */
+function change(e: Engine, id: string, label: string, fn: (d: Doc) => Doc, mergeKey?: string): void {
+  e.edit(label, fn, { merge: mergeKey !== undefined, mergeKey });
   const s = myStyle(id) && styleById(e.doc, id);
   if (s) keepMyStyle(s);
 }
@@ -37,7 +37,7 @@ function paramSpecs(e: Engine): OptionSpec[] {
   for (const k of styleKinds()) for (const p of k.params as StyleParam[]) {
     const boil = BOIL_PARAMS.includes(p.id);
     const when = (): boolean => style(e.doc)?.kind === k.id && (!boil || lineBoilEnabled());
-    const write = (v: number | string): void => { const s = style(e.doc); if (s) change(e, s.id, 'Custom Style Options', (d) => setParam(d, s.id, p.id, v), true); };
+    const write = (v: number | string): void => { const s = style(e.doc); if (s) change(e, s.id, 'Custom Style Options', (d) => setParam(d, s.id, p.id, v), `${s.id}:${p.id}`); };
     if (p.type === 'color') out.push({ kind: 'color', label: p.label, when, get: () => { const s = style(e.doc); return rgbOf(s ? pcolor(s, p.id, String(p.def)) : String(p.def)); }, set: (c) => write(hexOf(c)) });
     else if (p.min === 0 && p.max === 1) out.push({ kind: 'toggle', label: p.label, when, get: () => { const s = style(e.doc); return (s ? pnum(s, p.id, Number(p.def)) : Number(p.def)) > 0; }, set: (v) => write(v ? 1 : 0) });
     else out.push({ kind: 'range', label: p.label, min: p.min ?? 0, max: p.max ?? 100, step: p.step, when, get: () => { const s = style(e.doc); return s ? pnum(s, p.id, Number(p.def)) : Number(p.def); }, set: (v) => write(v) });

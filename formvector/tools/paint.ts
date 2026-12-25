@@ -299,7 +299,7 @@ const meshHandleAt = (e: Engine, p: Pt, tol: number): number => { const s = mesh
 function setMeshPoint(e: Engine, patch: Partial<MeshPoint>, name: string): void {
   const s = meshSel(e);
   if (!s) return;
-  e.edit(name, (d) => { const m = findNode(d, s.m.id); return m?.kind === 'mesh' ? replaceNode(d, m.id, { ...m, points: m.points.map((q, i) => (i === s.idx ? { ...q, ...patch } : q)) }) : d; }, { merge: true });
+  e.edit(name, (d) => { const m = findNode(d, s.m.id); return m?.kind === 'mesh' ? replaceNode(d, m.id, { ...m, points: m.points.map((q, i) => (i === s.idx ? { ...q, ...patch } : q)) }) : d; }, { merge: true, mergeKey: `${s.m.id}:${s.idx}` });
 }
 registerTool({
   id: 'mesh', label: 'Mesh Tool', group: 'gradient', order: 72, shortcut: 'U',

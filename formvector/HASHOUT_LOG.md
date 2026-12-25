@@ -38,6 +38,7 @@ formvector/
 - engine/kinds.ts · Convert to Path may give a group; render and lowerings; the node-kind registry
 - engine/types.ts · the stroke node, point ids, clip below, the commit event; ext on nodes and on the document
 - engine/index.ts · the point map on every commit, and the hidden or locked check; the seams for animating hosts
+- engine/history.ts · edits that merge say what they belong to
 - engine/point-map.ts · kept neighbours only when they were neighbours; which old points each new point comes from
 - engine/guard.ts · what counts as a change to hidden or locked art
 - engine/canvas.ts · the canvas from a host seam
@@ -297,6 +298,15 @@ Tools edited hidden and locked art: Pencil and Pen drew into a locked or hidden 
 - logged: v0.2.0 · 2026-12-19
 
 FormMorpheus keeps one library document per drawing and frame, and its own undo. `replaceDocument` swaps the document in with no history step. `edit` and `commitDrag` are the only places that push history, so both call `kept`, which applies point ids and then `commitHook`; a hook that throws is reported as an error notice and the unhooked document is kept, so a host bug cannot lose an edit. Live drag frames (`dragTo`) are not hooked: the host sees the gesture once, at its commit. The `commit` event follows the push with `History.merged`, which `push` now records, so a host can fold a gesture's merged steps into one of its own. With no hook, ids off and no listener, both paths do what 0.1.0 did.
+
+## engine/history.ts
+
+### engine/history.ts · edits that merge say what they belong to
+- refers-to: engine/history.ts :: History.push, HistoryState.key; engine/index.ts :: Engine.edit (mergeKey), Engine.setTextSpans; tools/paint.ts :: setMeshPoint; extras/styles/panel.ts :: paramSpecs; extras/palette/panel.ts :: options
+- kind: fix
+- logged: v0.5.1 · 2026-12-25
+
+A step merged into the one before when both had the same name. Typing is always "Typing", so words typed in one text and then in another were one step, and one Undo took back both. An edit that merges can now name what it belongs to (`mergeKey`), and it merges only into a step with the same key: the text for typing, the point for a gradient mesh, the style and setting for the Style Palette, the entry for the Linked Palette. Without a key an edit merges by name as before, and so does everything inside one gesture, so a slider drag stays one step.
 
 ## engine/point-map.ts
 
