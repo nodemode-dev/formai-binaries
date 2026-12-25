@@ -1,13 +1,13 @@
 import { mapMeshSpec, meshFromMapper } from './envelope';
 import { apply, applyPt, cornerScale, isIdentity, matScale, mul, transformPath } from './geometry';
 import { liveShapePath, normalizeLive } from './ops/live-shapes';
-import { envelopeMapper } from './live';
+import { envelopeMapper, gridCell } from './live';
 import { dimHandles, dimOffsetFor } from './dimension';
 import { transformIntertwine } from './intertwine';
 import { mapShaper } from './shaper';
 import { xfGraph } from './graph';
 import { nodeKind } from './kinds';
-import type { Appearance, AppearanceItem, DimensionSpec, Gradient, LiveShape, Mat, Paint, VNode } from './types';
+import type { Appearance, AppearanceItem, DimensionSpec, Gradient, LiveShape, Mat, Paint, RepeatSpec, VNode } from './types';
 
 function xfDim(s: DimensionSpec, m: Mat): DimensionSpec {
   const h = dimHandles(s).find((x) => x.which === -1), next = { ...s, pts: s.pts.map((p) => applyPt(m, p)) };
@@ -43,6 +43,19 @@ export function xfAppearance(ap: Appearance, m: Mat, o: XfOpts): Appearance { re
 function xfLive(l: LiveShape, m: Mat): LiveShape {
   if (l.kind === 'line') { const a = apply(m, l.x1, l.y1), b = apply(m, l.x2, l.y2); return { kind: 'line', x1: a.x, y1: a.y, x2: b.x, y2: b.y }; }
   return { ...l, xf: mul(m, l.xf) };
+}
+
+type GridSpec = Extract<RepeatSpec, { kind: 'grid' }>;
+/** A grid under `m`: the gaps scale along its own columns and rows, and what is left of the matrix turns them. */
+function xfGrid(s: GridSpec, kids: VNode[], moved: VNode[], m: Mat): GridSpec {
+  const { xf: _old, ...rest } = s, L = mul([m[0], m[1], m[2], m[3], 0, 0], s.xf ?? [1, 0, 0, 1, 0, 0]);
+  const len = (x: number, y: number): number => { const l = Math.hypot(x, y); return Math.abs(l - 1) < 1e-9 ? 1 : l; };
+  const sx = len(L[0], L[1]), sy = len(L[2], L[3]);
+  if (Math.abs(L[0] * L[3] - L[1] * L[2]) < 1e-9 * Math.max(sx * sy, 1e-9)) return { ...s, hs: s.hs * sx, vs: s.vs * sy };
+  const xf: Mat = [L[0] / sx, L[1] / sx, L[2] / sy, L[3] / sy, 0, 0], turned = Math.abs(xf[0] - 1) + Math.abs(xf[1]) + Math.abs(xf[2]) + Math.abs(xf[3] - 1) > 1e-9;
+  const a = gridCell(kids, s.xf), b = gridCell(moved, turned ? xf : undefined);
+  const gap = (g: number, k: number, was: number, now: number): number => { const rest = k * was - now; return g * k + (Math.abs(rest) > 1e-6 * Math.max(1, now) ? rest : 0); };
+  return { ...rest, hs: gap(s.hs, sx, a.w, b.w), vs: gap(s.vs, sy, a.h, b.h), ...(turned ? { xf } : {}) };
 }
 
 export function transformNode<T extends VNode>(n: T, m: Mat, o: XfOpts = { strokes: true, patterns: true, gradients: true }): T {
@@ -81,7 +94,8 @@ export function transformNode<T extends VNode>(n: T, m: Mat, o: XfOpts = { strok
     }
     case 'repeat': {
       const s = n.spec;
-      const spec = s.kind === 'radial' ? (() => { const c = apply(m, s.cx, s.cy); return { ...s, cx: c.x, cy: c.y, radius: s.radius * matScale(m) }; })() : s.kind === 'mirror' ? (() => { const c = apply(m, s.cx, s.cy), a = (s.angle * Math.PI) / 180, vx = m[0] * -Math.sin(a) + m[2] * Math.cos(a), vy = m[1] * -Math.sin(a) + m[3] * Math.cos(a); return { ...s, cx: c.x, cy: c.y, angle: (Math.atan2(-vx, vy) * 180) / Math.PI }; })() : s;
+      if (s.kind === 'grid') { const children = n.children.map((c) => transformNode(c, m, o)); return { ...base, children, spec: xfGrid(s, n.children, children, m) } as T; }
+      const spec = s.kind === 'radial' ? (() => { const c = apply(m, s.cx, s.cy), turn = m[0] * m[3] - m[1] * m[2] < 0 && Math.abs(s.end - s.start) < 359.999 ? { start: -s.start, end: -s.end } : {}; return { ...s, ...turn, cx: c.x, cy: c.y, radius: s.radius * matScale(m) }; })() : s.kind === 'mirror' ? (() => { const c = apply(m, s.cx, s.cy), a = (s.angle * Math.PI) / 180, vx = m[0] * -Math.sin(a) + m[2] * Math.cos(a), vy = m[1] * -Math.sin(a) + m[3] * Math.cos(a); return { ...s, cx: c.x, cy: c.y, angle: (Math.atan2(-vx, vy) * 180) / Math.PI }; })() : s;
       return { ...base, children: n.children.map((c) => transformNode(c, m, o)), spec } as T;
     }
     default: { const k = nodeKind(n.kind); return (k ? k.transform(base, m) : base) as T; }

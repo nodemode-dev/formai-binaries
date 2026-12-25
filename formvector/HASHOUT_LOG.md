@@ -42,6 +42,7 @@ formvector/
 - engine/history.ts · edits that merge say what they belong to
 - engine/kernel.ts · Simplify fits the curve, not the anchors
 - engine/ops/objects.ts · Draw Inside; Clean Up removes only what nothing rests on
+- engine/transform.ts · a grid repeat moves as one picture
 - engine/point-map.ts · kept neighbours only when they were neighbours; which old points each new point comes from
 - engine/guard.ts · what counts as a change to hidden or locked art
 - engine/canvas.ts · the canvas from a host seam
@@ -375,6 +376,17 @@ The third drawing mode computed a clip group and threw it away, so what was draw
 - logged: v0.5.1 · 2026-12-25
 
 The operation behind Clean Up was a stub that gave the document back and reported success, and `cleanDoc` was called by nobody. As it was, it would have done harm: a clip shape has no paint, so every clipping mask would have lost it. It now leaves clip shapes, the parts of live objects (blends, repeats, graphs and the like), art painted by its group, guides, shapes with an effect or a text wrap, the empty frames of a text thread and hidden or locked art; a fill that is only switched off counts as paint. It works among the ids it is given, so an agent that names three objects gets those three looked at. With nothing to remove, `pathOp` returns false and the history gets no step; the app says so in its own words.
+
+## engine/transform.ts
+
+### engine/transform.ts · a grid repeat moves as one picture
+- refers-to: engine/transform.ts :: xfGrid, transformNode (repeat); engine/live.ts :: gridCell, repeatInstances; engine/types.ts :: RepeatSpec (grid, xf)
+- kind: fix
+- logged: v0.5.1 · 2026-12-25
+
+A grid repeat lays its copies out from the first one, to the right and down, and only the first one was transformed. So the gaps kept their size when the block was scaled, and after a rotation or a reflection the copies still ran right and down from a first copy that had gone elsewhere. The gaps now scale along the grid's own columns and rows, and what is left of the matrix (a turn, a mirror, a shear) stays in the spec as `xf`. The other way, moving the turned copies back into the old box, would have kept the place and not the rotation. A grid without `xf`, so every document made before, draws as it did, and a grid turned back to straight loses the field again. An older version ignores `xf` and draws the grid straight.
+
+The gaps are worked out from the pitch, since the cell of a picture, a symbol or type counts as 1 pt wide (`quickBounds` has no document to measure them with); that is an old choice that saved documents depend on. A radial repeat of less than a full circle now turns its arc over when it is mirrored. Radial and mirror repeats still have no exact form for a scale that is not uniform.
 
 ## engine/point-map.ts
 

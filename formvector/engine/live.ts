@@ -1,13 +1,13 @@
 import { geomBounds } from './bounds';
 import { childrenOf, cloneNode } from './doc';
 import { envelopeOptions, fidelityTol, localAffine, mapPathAdaptive, meshCurves, meshMapper, meshOutline, segsToSub } from './envelope';
-import { anchor, apply, bezSplit, dist, emptyRect, flattenSub, isEmptyRect, isLineSeg, pathBounds, pathLength, pointAtLength, rotateAbout, reflectAbout, segLength, segOf, segTAtLength, segments, translate, unionRect } from './geometry';
+import { anchor, apply, bezSplit, dist, emptyRect, flattenSub, invert, isEmptyRect, isLineSeg, pathBounds, pathLength, pointAtLength, rotateAbout, reflectAbout, segLength, segOf, segTAtLength, segments, translate, unionRect } from './geometry';
 import { expandAppearance } from './ops/expand';
 import { fill, mixColor, resolvePaint, stroke, toRgb } from './paint';
 import { instanceArt } from './symbolism';
 import { textEpoch, textOutlineRuns } from './text';
 import { transformNode } from './transform';
-import type { Anchor, Appearance, AppearanceItem, BlendNode, Color, Doc, EnvelopeNode, EnvelopeOptions, Gradient, Paint, PathData, Pt, Rect, RepeatNode, SubPath, VNode } from './types';
+import type { Anchor, Appearance, AppearanceItem, BlendNode, Color, Doc, EnvelopeNode, EnvelopeOptions, Gradient, Mat, Paint, PathData, Pt, Rect, RepeatNode, SubPath, VNode } from './types';
 
 const cache = new WeakMap<VNode, VNode[]>();
 const envCache = new WeakMap<VNode, { epoch: number; symbols: Doc['symbols']; out: VNode[] }>();
@@ -40,9 +40,14 @@ function quickBounds(n: VNode): Rect {
   return emptyRect();
 }
 
+/** The cell of a grid repeat: the box of its children in the frame of the grid. */
+export function gridCell(children: VNode[], xf?: Mat): Rect {
+  const back = xf ? invert(xf) : null;
+  return children.reduce((r, c) => unionRect(r, quickBounds(back ? transformNode(c, back) : c)), emptyRect());
+}
+
 export function repeatInstances(n: RepeatNode): VNode[] {
   const s = n.spec, src = n.children;
-  const b = src.reduce((r, c) => unionRect(r, quickBounds(c)), emptyRect());
   const out: VNode[] = [];
   const place = (m: Parameters<typeof transformNode>[1], k: number): void => { for (const c of src) out.push(k === 0 ? c : { ...transformNode(c, m), id: `${c.id}~${k}` }); };
   if (s.kind === 'radial') {
@@ -51,13 +56,14 @@ export function repeatInstances(n: RepeatNode): VNode[] {
     if (s.reverse) order.reverse();
     for (const i of order) place(rotateAbout(s.start + step * i, s.cx, s.cy), i);
   } else if (s.kind === 'grid') {
+    const b = gridCell(src, s.xf), back = s.xf ? invert(s.xf) : null;
     let k = 0;
     for (let r = 0; r < s.rows; r++) for (let c = 0; c < s.cols; c++) {
       let m = translate(c * (b.w + s.hs), r * (b.h + s.vs));
       const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
       if (s.flipCols && c % 2 === 1) m = mulM(m, reflectAbout('horizontal', cx, cy));
       if (s.flipRows && r % 2 === 1) m = mulM(m, reflectAbout('vertical', cx, cy));
-      place(m, k++);
+      place(s.xf && back ? mulM(s.xf, mulM(m, back)) : m, k++);
     }
   } else {
     place(translate(0, 0), 0);

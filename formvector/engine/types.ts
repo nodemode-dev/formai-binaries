@@ -224,7 +224,8 @@ export interface MeshNode extends NodeBase { kind: 'mesh'; rows: number; cols: n
 
 export type RepeatSpec =
   | { kind: 'radial'; instances: number; radius: number; cx: number; cy: number; start: number; end: number; reverse: boolean }
-  | { kind: 'grid'; rows: number; cols: number; hs: number; vs: number; flipRows: boolean; flipCols: boolean }
+  /** `xf` turns the columns and rows of a grid that was rotated, mirrored or sheared; without it they run right and down. */
+  | { kind: 'grid'; rows: number; cols: number; hs: number; vs: number; flipRows: boolean; flipCols: boolean; xf?: Mat }
   | { kind: 'mirror'; angle: number; cx: number; cy: number };
 export interface RepeatNode extends NodeBase { kind: 'repeat'; children: VNode[]; spec: RepeatSpec }
 
