@@ -20,6 +20,7 @@ extras/
 │   └── panel.ts        the Brush Strokes panel module
 ├── fill/
 │   ├── fill.ts         the closed area under a click, gaps bridged, pure apart from a canvas
+│   ├── shapes.ts       which fill belongs to which line; the engine's shape-parts seam filled in
 │   └── tool.ts         the Fill and Close Gap tools
 ├── erase/
 │   ├── erase.ts        a stroke cut along the eraser's trail, pure
@@ -32,6 +33,8 @@ extras/
 │   ├── line.ts         a brush or stamp style on a plain path's own line or fill, colored stamp parts, as a lowering
 │   ├── kinds.ts        custom style kinds: brush profiles, stamps (with Moho's Stroke Brush settings and Line boil), tiles
 │   ├── list.ts         the styles stored in doc.ext['formvector.styles']
+│   ├── mine.ts         My Styles: styles kept on this computer for every document
+│   ├── ready.ts        what the Vector Brush's Brush Style offers: the document's styles, My Styles, the built-in kinds
 │   ├── store.ts        add, edit, delete, apply to a line or a fill; linked redraw
 │   ├── thumb.ts        a style's thumbnail as SVG
 │   └── panel.ts        the Style Palette panel module
@@ -121,6 +124,30 @@ FormPath 0.74.0 calls `registerExtras(ICONS)` and builds its extra panel tabs fr
 
 FormMorpheus 0.91.0's stroke actions (vector-xform.ts `smoothStrokes`, `scaleWidth`; vector-shape-ops.ts `weldStrokes`, `splitStroke`, `mergeShapes`) on stroke nodes, gathered in one panel because they act on a selection, not by dragging. Thicker is a quarter wider and Thinner a fifth narrower, as in FormMorpheus. Weld joins the two nearest ends. Split takes the sample picked with Direct Selection, the library's way to pick a point. Merge turns the selected strokes into their outlines and unites them with the selected fills in one history step. Convert to Stroke is new (M2 asked for a conversion both ways): the first subpath flattened at half a point, resampled every half stroke width so straight runs keep their corners through the outline's smoothing, with the stroke width as size and the stroke color as the fill. Alt+Mod+K is free in FormPath (Alt+Mod+B is Make Blend).
 
+### fill/shapes.ts · a line and the fill inside it are one shape to a person
+- refers-to: fill/shapes.ts (new) :: edgeOf, shareOf, outlineOf, ownerOf, whole, pairs, around, asArea; ../engine/shape-parts.ts (new); fill/tool.ts :: addFills; vbrush/tool.ts :: finish; ../tools/select.ts :: down, up, pickLoop, dblclick; ../engine/index.ts :: pickedShapes, pickedShape, setFill, setStroke, syncPaintFromSelection; ../ui/kit/panels/properties.ts :: sync
+- kind: decision (a tester's report)
+- logged: v0.6.0 · 2026-12-25
+
+A tester filled a brush shape and could move only the line or only the fill; a marquee was the one way to take both. Three ways to join them were weighed:
+
+- **A group** changes the tree. FormMorpheus pairs objects of two drawings for its in-betweens by kind and place, and does not look inside groups, so every filled shape would have stopped moving between drawings.
+- **An id kept on both** goes wrong with every copy: both copies would carry the same one, or each of the many places that copy would have to give new ones.
+- **Told from where they lie**, which is what this does. The fill's outer edge is put on 96 points; a line that covers 80% of them is its outline. Lines are looked for in the same layer or group only, so an ink layer over a paint layer stays apart, as animators want it. A pair is found for a brush stroke's fill in any document; a path with a stroke needs the mark `formvector.area` on the fill, since a plain shape under an outline of the same size is ordinary artwork in FormPath.
+
+Where the line is a path and nothing is drawn under it there, the Fill tool puts the color on the path itself (`ownerOf`): one object, and the fill follows when its points are edited. A brush stroke's one fill is its ink, so it cannot take a second.
+
+A fill that several lines enclose is not picked with them on a click, since those lines may border the next area too. A double-click takes them (`around`, 3% of the edge each).
+
+### fill/tool.ts, strokes/ops.ts · openings on a large canvas, and the ends of every line
+- refers-to: fill/tool.ts :: gapOnScreen, fillClick; strokes/ops.ts :: lineEnds, gapLine
+- kind: fix (found while a tester's question was answered)
+- logged: v0.6.0 · 2026-12-25
+
+- The gap sizes are 3, 8 and 16 units. On a 4K drawing shown at 16% the largest is five pixels, so no setting closed an opening a person could see. Where the setting's own size finds no closed area, the same size on the screen is tried. It is not tried first, because a wide gap cuts the sharp corners of an area.
+- `lineEnds` read brush strokes only, so Close Gap said "No two line ends near that line" over a Pencil or Paintbrush line. Open paths with a stroke count now, each part of a path as a line of its own.
+- A line's own two ends were passed over when they were nearer than half the reach, which is the opening most worth closing. They are passed over now only where the line is not twice as long as the distance between them: a nearly straight line.
+
 ### fill/fill.ts, fill/tool.ts · the Fill and Close Gap tools
 - refers-to: fill/fill.ts :: fillAt, fillAllIn, wallNodes, wallMask; fill/tool.ts :: fillTool, closeGapTool, region, addFills; strokes/ops.ts :: gapLine, makeGap
 - kind: rationale
@@ -178,6 +205,28 @@ The tester asked for a Magnet that pushes the existing points and adds none, unl
 Group `warp`, order 61 (after Bloat, so the group's default slot stays Warp), shortcut Shift+K (Shift+G is FormPath's Column Graph tool, and `toolForShortcut` takes the first tool by order, so it would have taken that key from FormPath). With a selection it pulls only the selected objects, else every shown, unlocked path. One undo step per drag through beginDrag, dragTo from the press-time document, commitDrag. Radius in document points, 2 to 4000, kept in localStorage (`formvector.magnet`); the option bar field, [ and ] (a twentieth), and Alt-drag (one point per screen pixel at 100%) change it.
 
 ## styles and palette
+
+### styles/ready.ts · the built-in styles are offered before the document has them
+- refers-to: styles/ready.ts (new) :: lineStyleChoices, lineStyleId, lineStyleFor, lineStyleAdded; vbrush/tool.ts :: finish, options, overlay; ../engine/index.ts :: addNodes `first`; ../tools/freehand.ts :: the Paintbrush's Brush list, brushNode
+- kind: decision (a tester's report)
+- logged: v0.6.0 · 2026-12-25
+
+A tester compared Brush Style in the two apps: fifteen entries in a FormMorpheus drawing whose styles he had made, Plain alone in FormPath. The list held the document's styles only, so an empty one looked like a missing feature. It now goes on with the styles of My Styles and every built-in brush and stamp kind, the latter under a value of its own (`ready:<kind>`).
+
+- Choosing one changes nothing in the document. The first stroke adds the style and itself in one undo step (`addNodes` `first`), so an Undo leaves no unused style behind.
+- `ready:<kind>` stays the setting: in the next document, or the next Vector block, it stands for that document's style of the kind with the kind's own name, or a new one. A style someone made of the kind has another name, so the built-in one stays in the list beside it.
+- The style's id is made when the line begins and kept for the stroke, since stamps take their scatter from it; the line while it is drawn is the line after.
+- Selection stamp is left out. Without a stamp taken from the selection it only draws dots.
+- The names go through `vt` here, so the option bar does not put English back over a translated entry at each refresh. The Paintbrush's list does the same.
+
+### styles/mine.ts, styles/panel.ts · My Styles
+- refers-to: styles/mine.ts (new) :: myStyles, keepMyStyle, dropMyStyle, withMyStyle; styles/store.ts :: addStyle `id`; styles/panel.ts :: change, start, options; styles/thumb.ts :: styleLine; ../ui/kit/style-dialog.ts (new) :: newLineStyle
+- kind: decision (the owner's request: brushes of one's own)
+- logged: v0.6.0 · 2026-12-25
+
+A style lived in one document, so a brush someone made was gone in the next. My Styles keeps copies in localStorage (`formvector.myStyles`), read again whenever the stored text changes and cleaned as it is read. A style goes into a document under the id it has there, which is how the lists tell that a document has it already; `addStyle` takes an id for this. An edit in the Style Palette changes the kept copy as well, and an Undo does not take that back.
+
+New Style (`toolHost.run('brush-style-new')`) starts from the style in use, so changing a built-in brush a little is the short way to one of your own. Selection stamp is offered while something is selected.
 
 ### styles/panel.ts, styles/thumb.ts · the Style Palette panel
 - refers-to: styles/panel.ts :: stylesPanel, stroked, paramSpecs; styles/thumb.ts :: styleThumb, kindThumb; palette/panel.ts :: linkedPalettePanel, stampFromSelection; ../tools/registry.ts :: OptionSpec 'tiles'; ../ui/kit/options.ts :: OptionsBar.build; ../ui/kit/kit.css :: .cv-tiles

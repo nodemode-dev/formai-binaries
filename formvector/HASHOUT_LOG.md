@@ -25,14 +25,15 @@ formvector/
 
 ## Table of contents
 
-- the library as a whole · motion and fx stand alone; where it comes from
+- the library as a whole · a loop belongs to a key; motion and fx stand alone; where it comes from
 - tools/registry.ts · a press that goes on with work; every tool edits through the hidden or locked check; acts, kinds and panels
 - tools/live-stroke.ts · the line as it will be, while it is drawn
 - tools/snap-ends.ts · one Snap for every drawing tool, and the box that shows the place
 - tools/loop.ts · Freehand selection
 - tools/acts.ts · the Eraser cuts brush strokes; the stroke kind in the tools' acts; the kinds of FormPath's tools
 - tools/host.ts · the app seams
-- tools/select.ts · Direct Selection on a stroke's centre line; the Falloff a host turns on
+- tools/select.ts · a line is picked with its fill; Direct Selection on a stroke's centre line; the Falloff a host turns on
+- engine/starter-brushes.ts · the brushes a new document starts with, apart from the brush code
 - engine/effects.ts · the warp styles' names written out
 - engine/kinds.ts · Convert to Path may give a group; render and lowerings; the node-kind registry
 - engine/types.ts · the stroke node, point ids, clip below, the commit event; ext on nodes and on the document
@@ -48,6 +49,17 @@ formvector/
 - ui/kit · one UI layer for both apps (details in ui/kit/HASHOUT_LOG.md)
 
 ## the library as a whole
+
+### motion/keys.ts · a loop belongs to a key
+- refers-to: motion/keys.ts :: KeyLoop, loopStart, loopAt, looped, evalChannel
+- kind: feature (asked for by a FormMorpheus tester, with Moho as the reference)
+- logged: v0.6.0 · 2026-12-25
+
+The loop is on the key that ends the stretch, not on the channel: it moves, is copied and is deleted with that key, a later key ends it, and one channel can hold several. `back` is Moho's relative start, `from` its absolute one, and neither means the first key.
+
+- The key's own frame shows the key, and the first pass begins on the frame after it. So a stretch whose ends match has no doubled frame, and one whose ends differ jumps between two frames and never eases across the jump.
+- The value is worked out from the frame alone, so scrubbing to any frame costs the same as playing to it.
+- `span > 0` is asked that way round so a broken number in a file ends the loop instead of recursing for ever.
 
 ### motion, fx · modules that stand alone
 - refers-to: motion/**, fx/**
@@ -185,6 +197,24 @@ One entry per registered FormPath tool id (86, the shape, graph and symbolism fa
 The tester asked that Direct Selection grab the lines between points, as FormPath's does; on a brush stroke in 0.1.0 it would have grabbed the dense outline. `pathDataOf` and `withPath` now go through `editPath`/`withEditPath`, which are FormPath's own path and path-text cases plus the kind module's: for a stroke, the centre line as a polyline (one anchor per sample, pressure kept by index, or from the nearest sample when the count changes). A click on a stroke's body also tries a segment hit, since a stroke hit is a fill hit, so the line between two samples can be dragged. Paths and type on a path take exactly the old branches.
 
 The Falloff is FormMorpheus's `softMoveAnchors` (smoothstep of 1 - d/r from the nearest moved point). It is off and the tool has no option bar until a host calls `setDirectFalloff(true)`, so FormPath's Direct Selection bar and behaviour are the same.
+
+### tools/select.ts · a line is picked with its fill
+- refers-to: tools/select.ts :: down, up, dblclick, pickLoop, pickWhole; engine/shape-parts.ts (new) :: registerShapeParts, wholeShapes, shapePairs, shapesAround
+- kind: decision
+- logged: v0.6.0 · 2026-12-25
+
+The engine and the tools ask `shape-parts.ts` which objects go together, and `extras/fill/shapes.ts` answers; the reasons are in `extras/HASHOUT_LOG.md`. Without the extras every object stands alone. A click, a marquee and a Freehand loop that start a new selection take whole shapes; Shift adds or takes away both parts on a click, and leaves a marquee as it is, so a part can still be let go.
+
+The double-click looked at the turning point first and stopped there, also when it was where it always is, in the middle of the selection. A double-click in the middle of a group did nothing. It stops there only when the point has been moved.
+
+## engine/starter-brushes.ts
+
+### engine/starter-brushes.ts · the brushes a new document starts with, apart from the brush code
+- refers-to: engine/starter-brushes.ts (new) :: defaultBrushes; engine/brushes.ts
+- kind: decision
+- logged: v0.6.0 · 2026-12-25
+
+`engine.newDocument` gives a document these eight brushes; `newDoc` does not, so FormMorpheus, whose drawings are its own, had none. It takes them from here with ids of its own. They were in `brushes.ts`, which draws brushes and so loads `live.ts` and paper.js; FormMorpheus's movie code, which runs in workers and tests without a canvas, must not load that. The definitions are the same text, moved.
 
 ## engine/swatch-libraries.ts
 
