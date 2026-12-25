@@ -1,0 +1,58 @@
+{
+  "app": "formmark",
+  "title": "FormMark",
+  "repository": "nodemode-dev/formmark",
+  "package": "ai.nodemode.formmark",
+  "activity": "ai.nodemode.formmark.MainActivity",
+  "data": "files/FormMark",
+  "ready": "(document.querySelector('.ui-status-link') || {dataset: {}}).dataset.state === 'open' && !!document.querySelector('[data-demo]')",
+  "enter": {
+    "run": "(() => { if (!document.querySelector('.ui-project-name').offsetParent) document.querySelector('[data-demo=\"FormMark-Demo-Sans\"]').click(); })()",
+    "done": "!!document.querySelector('.ui-project-name').offsetParent"
+  },
+  "notice": "(document.querySelector('.ui-status-message') || {}).textContent || ''",
+  "claims": "saved|exported|wrote|written|copied",
+  "dismiss": [
+    "Escape"
+  ],
+  "exports": [
+    {
+      "name": "Save As",
+      "keys": [
+        "ctrl+shift+s"
+      ],
+      "file": "*.fmark"
+    },
+    {
+      "name": "Build Font",
+      "keys": [
+        "ctrl+b"
+      ],
+      "wait": "(() => { const open = document.querySelector('.ui-scrim:not([hidden])'); if (!open) return false; if (open.querySelector('[data-save$=\".otf\"]')) return true; const go = open.querySelector('.ui-dialog-foot .ui-btn-primary'); if (go && !go.disabled && !open.dataset.aee) { open.dataset.aee = '1'; go.click(); } return false; })()",
+      "click": "document.querySelector('.ui-scrim:not([hidden]) [data-save$=\".otf\"]')",
+      "file": "*.otf",
+      "seconds": 60
+    },
+    {
+      "name": "Export Icons",
+      "keys": [
+        "ctrl+shift+e"
+      ],
+      "wait": "(() => { const open = document.querySelector('.ui-scrim:not([hidden])'); if (!open) return false; if (open.querySelector('[data-save$=\".svg\"]')) return true; const go = open.querySelector('.ui-dialog-foot .ui-btn-primary'); if (go && !go.disabled && !open.dataset.aee) { open.dataset.aee = '1'; go.click(); } return false; })()",
+      "click": "document.querySelector('.ui-scrim:not([hidden]) [data-save$=\".svg\"]')",
+      "file": "*.svg"
+    }
+  ],
+  "open": {
+    "name": "aee-sample.fmark",
+    "mime": "application/octet-stream",
+    "base64": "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YXN0ZXJzL1JlZ3VsYXIudWZvL2dseXBocy9BXy5nbGlmUEsBAhQDFAAAAAgAuAKZXdd8zih0AAAAhAAAADgAAAAAAAAAAAAAAKSBVwMAAGFlZS1zYW1wbGUuZm1hcmsvbWFzdGVycy9SZWd1bGFyLnVmby9nbHlwaHMvX25vdGRlZi5nbGlmUEsBAhQDFAAAAAgAuAKZXcwqn3zYAAAAXAEAADoAAAAAAAAAAAAAAKSBIQQAAGFlZS1zYW1wbGUuZm1hcmsvbWFzdGVycy9SZWd1bGFyLnVmby9nbHlwaHMvY29udGVudHMucGxpc3RQSwECFAMUAAAACAC4ApldkkoP+IAAAACaAAAANgAAAAAAAAAAAAAApIFRBQAAYWVlLXNhbXBsZS5mbWFyay9tYXN0ZXJzL1JlZ3VsYXIudWZvL2dseXBocy9zcGFjZS5nbGlmUEsBAhQDFAAAAAgAuAKZXZ60icjEAAAAHwEAADgAAAAAAAAAAAAAAKSBJQYAAGFlZS1zYW1wbGUuZm1hcmsvbWFzdGVycy9SZWd1bGFyLnVmby9sYXllcmNvbnRlbnRzLnBsaXN0UEsBAhQDFAAAAAgAuAKZXQpe+WfeAAAATwEAAC4AAAAAAAAAAAAAAKSBPwcAAGFlZS1zYW1wbGUuZm1hcmsvbWFzdGVycy9SZWd1bGFyLnVmby9saWIucGxpc3RQSwECFAMUAAAACAC4Apld8dDxzOUAAAA+AQAAMwAAAAAAAAAAAAAApIFpCAAAYWVlLXNhbXBsZS5mbWFyay9tYXN0ZXJzL1JlZ3VsYXIudWZvL21ldGFpbmZvLnBsaXN0UEsFBgAAAAAJAAkAYwMAAJ8JAAAAAA==",
+    "opened": "(() => { const ask = [...document.querySelectorAll('.ui-scrim:not([hidden]) button')].find((b) => b.textContent === 'Open without Saving'); if (ask) ask.click(); return document.querySelector('.ui-project-name').textContent === 'aee-sample'; })()"
+  },
+  "change": {
+    "name": "a new glyph",
+    "click": "(() => { const box = document.querySelector('.ui-project-add input'); box.value = 'aee-' + Date.now().toString(36); box.dispatchEvent(new Event('input', {bubbles: true})); return document.querySelector('.ui-project-add button'); })()",
+    "count": "parseInt(document.querySelector('.ui-project-count').textContent, 10) || 0"
+  },
+  "buttons": "button, [role=button], [role=tab], select, input:not([type=checkbox]):not([type=radio]), label:has(> input[type=checkbox])"
+}

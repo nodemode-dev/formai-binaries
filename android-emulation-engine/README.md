@@ -60,7 +60,7 @@ Write `apps/<app>.json`, named as the app's entry in formcompiler's `apps/`. Sta
 | `ready` | JavaScript that is true once the window can be used |
 | `notice`, `claims` | JavaScript that answers the text of the notice line, and a pattern of the words that claim a save |
 | `exports` | one entry per export: the `keys` that start it, optionally `before`, `wait` and `click`, and `file`, the name pattern to look for |
-| `open` | a small sample file, its type, and JavaScript that is true once it is open |
+| `open` | a small sample file (`text`, or `base64` for a binary one), its type, and JavaScript that is true once it is open |
 | `enter` | optional: JavaScript that leaves a start page (`run`), and JavaScript that is true once it is gone (`done`) |
 | `change` | a change that reaches the window through its live link: its `name`, the button to `click`, and JavaScript that `count`s it in the window |
 | `buttons` | the selector for the controls `touch` measures |

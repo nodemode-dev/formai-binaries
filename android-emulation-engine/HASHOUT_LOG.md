@@ -87,6 +87,22 @@ zipalign and most tools look at `lib/` only. In a Chaquopy app numpy, cryptograp
 
 GitHub shows a run's logs, job summary and artifacts to signed-in people only, but its annotations to anyone who can open the run. The first run on GitHub (pull request #37) said only that there was a fault, and where was out of reach for the chat that has to fix it. On a runner each result is now one annotation, a warning for a fault and a notice otherwise. GitHub shows at most ten of each per step; there are nine checks.
 
+## apps/formmark.json
+
+### exports, open, change · a dialog with two steps, a question, and a button that needs a name
+- kind: decision
+- logged: v0.1.3 · 2026-12-24
+
+Build Font and Export Icons show a dialog, work, and then list the files. `wait` is asked every half second: it presses the dialog's main button once (the dialog is marked with `data-aee`) and is true when the list holds a file of the right kind; `click` then presses that file's Save.
+
+`enter` opens a demo, which is an unsaved copy, so FormMark asks about it before the sample opens. `opened` answers that question with Open without Saving, as a person who only looked would.
+
+`change` adds a glyph. Its button needs a name in the field beside it, a new one each time, so the expression writes the name and answers the button.
+
+The sample is a packed `.fmark` project with one drawn letter, 3 KB, kept as `base64`.
+
+Run in Chromium against FormMark 0.24.0's window with a stand-in for its Android shell, at 1280 by 752 and 412 by 840: every expression answers as the checks need. Not yet run on the emulated device: the machine this was written on has no KVM.
+
 ## aee/checks.py
 
 ### background, seen_after · the app's own button, not its key
