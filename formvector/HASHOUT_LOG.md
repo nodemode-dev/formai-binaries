@@ -40,6 +40,7 @@ formvector/
 - engine/index.ts · copy follows everything the art needs; the clipboard carries what extras keep in the document; the point map on every commit, and the hidden or locked check; the seams for animating hosts
 - engine/history.ts · edits that merge say what they belong to
 - engine/kernel.ts · Simplify fits the curve, not the anchors
+- engine/ops/objects.ts · Clean Up removes only what nothing rests on
 - engine/point-map.ts · kept neighbours only when they were neighbours; which old points each new point comes from
 - engine/guard.ts · what counts as a change to hidden or locked art
 - engine/canvas.ts · the canvas from a host seam
@@ -328,6 +329,15 @@ Simplify gave the anchors to paper's `simplify`, which reads their positions and
 - With no Angle Threshold, sharp corners are kept. A corner turns by more than 41 degrees, at the anchor and also seen from twice the tolerance away, so the steps of a traced edge and the jitter of a drawn line are not corners. Regular polygons turn by 45, 40 or 36 degrees and so on, none of them near 41, where rounding would keep some corners and lose others.
 - A run between corners is replaced only when it gets fewer anchors. A path that gets none fewer stays as it is, with its live shape, and the history gets no step.
 - A closed line without a corner has one tangent where it meets itself. paper's fit of a closed line drops its first and last curve, which is why a noisy circle lost its shape. Outline Stroke, Offset Path and Expand used that fit too: the outline of a circle with a 10 pt radius was half a point off, and that of a very small one vanished. They use `fitLoop` now. `threeUp` splits a curve where a fit leaves a closed line with fewer than three anchors, since Pathfinder and others drop such a line.
+
+## engine/ops/objects.ts
+
+### engine/ops/objects.ts · Clean Up removes only what nothing rests on
+- refers-to: engine/ops/objects.ts :: cleanDoc; engine/ops/paths.ts :: pathOperation (clean_up)
+- kind: fix
+- logged: v0.5.1 · 2026-12-25
+
+The operation behind Clean Up was a stub that gave the document back and reported success, and `cleanDoc` was called by nobody. As it was, it would have done harm: a clip shape has no paint, so every clipping mask would have lost it. It now leaves clip shapes, the parts of live objects (blends, repeats, graphs and the like), art painted by its group, guides, shapes with an effect or a text wrap, the empty frames of a text thread and hidden or locked art; a fill that is only switched off counts as paint. It works among the ids it is given, so an agent that names three objects gets those three looked at. With nothing to remove, `pathOp` returns false and the history gets no step; the app says so in its own words.
 
 ## engine/point-map.ts
 

@@ -7,7 +7,7 @@ import { emptyAppearance, fill, NONE, solid, BLACK } from '../paint';
 import { gradientStrokeArt, gradientStrokeNodes, strokeRegion } from '../stroke-gradient';
 import { brushGeometry } from '../effects';
 import type { Anchor, Doc, FillRule, GroupNode, Join, Paint, PathData, PathNode, Pt, ShapeMode, StrokeItem, SubPath, VNode } from '../types';
-import { ungroupNodes, type OpResult } from './objects';
+import { cleanDoc, ungroupNodes, type OpResult } from './objects';
 import { arrangement, geometryOf, isLive, liveExpanded, pathfinderNodes, shapeNode, splitContours, type PfOp, type TrapArgs } from '../pathfinder';
 
 export type PathfinderOp = 'unite' | 'minus_front' | 'intersect' | 'exclude' | 'divide' | 'trim' | 'merge' | 'crop' | 'outline' | 'minus_back';
@@ -495,7 +495,7 @@ export function pathOperation(doc: Doc, ids: string[], op: PathOp, a: PathOpArgs
       }
       return { doc: out, ids: made };
     }
-    case 'clean_up': return { doc, ids: tops };
+    case 'clean_up': return { doc: cleanDoc(doc, ids).doc, ids: [] };
   }
 }
 

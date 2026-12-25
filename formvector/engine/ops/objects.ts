@@ -1,5 +1,5 @@
 import { geomBounds, selectionBounds, visualBounds } from '../bounds';
-import { childrenOf, cloneNode, comparePaths, findNode, indexOf, inDocOrder, insertInto, newId, nodeAt, parentOf, pathOf, removeNodes, topObjects, updateAt, updateNodes, withChildren, type IndexPath } from '../doc';
+import { childrenOf, clipIndexOf, cloneNode, comparePaths, findNode, indexOf, inDocOrder, insertInto, newId, nodeAt, parentOf, pathOf, removeNodes, topObjects, updateAt, updateNodes, walk, withChildren, type IndexPath } from '../doc';
 import { flattenSub, mul, reversePath, signedArea, translate } from '../geometry';
 import { emptyAppearance, NONE } from '../paint';
 import { transformNode, type XfOpts } from '../transform';
@@ -250,20 +250,33 @@ export function setProps(doc: Doc, ids: string[], patch: Partial<Pick<VNode, 'na
   return updateNodes(doc, ids, (n) => ({ ...n, ...patch }) as VNode);
 }
 
-export function cleanDoc(doc: Doc): { doc: Doc; removed: number } {
-  let removed = 0;
-  const bad: string[] = [];
-  const visit = (nodes: VNode[]): void => {
-    for (const n of nodes) {
-      if (n.kind === 'path' && (n.d.every((sp) => sp.pts.length < 2) || (!n.ap.items.some((i) => i.visible && i.paint.type !== 'none') && !n.guide))) bad.push(n.id);
-      else if (n.kind === 'text' && !n.spans.some((s) => s.text.trim())) bad.push(n.id);
-      const ch = childrenOf(n);
-      if (ch && n.kind !== 'compound') visit(ch);
+const paints = (n: VNode): boolean => n.ap.items.some((i) => i.paint.type !== 'none');
+const plainGroup = (n: VNode): n is GroupNode => n.kind === 'group' && !n.trace && !n.livePaint && !n.dim && !n.intertwine && !n.shaper && !n.graph && !n.compoundShape;
+
+/** Removes stray points, paths without paint and empty type, in the whole document or among `ids` and what they hold.
+ *  Art that something else rests on stays: clip shapes, the parts of live objects, art painted by its group, guides,
+ *  shapes with effects or a text wrap, the frames of a text thread, and hidden or locked art. */
+export function cleanDoc(doc: Doc, ids?: Iterable<string>): { doc: Doc; removed: number } {
+  const only = ids ? new Set(ids) : null, threaded = new Set<string>(), bad: string[] = [];
+  walk(doc.layers, (n) => { if (n.kind === 'text' && n.next) threaded.add(n.id).add(n.next); });
+  const useless = (n: VNode, painted: boolean): boolean => {
+    if (n.kind === 'text') return !threaded.has(n.id) && !n.spans.some((s) => s.text.trim());
+    if (n.kind !== 'path' && n.kind !== 'compound') return false;
+    const d = n.kind === 'path' ? n.d : n.children.flatMap((c) => c.d);
+    if ((n.kind === 'path' && n.guide) || n.wrap || n.ap.effects.some((e) => e.visible)) return false;
+    return d.every((sp) => sp.pts.length < 2) || !(painted || paints(n));
+  };
+  const visit = (parent: VNode, within: boolean, painted: boolean): void => {
+    if (parent.hidden || parent.locked || !(parent.kind === 'layer' || plainGroup(parent))) return;
+    const clip = parent.clip && parent.children.length ? parent.children[clipIndexOf(parent)] : null;
+    for (const n of parent.children) {
+      const own = within || !only || only.has(n.id);
+      if (n === clip || n.hidden || n.locked) continue;
+      if (own && useless(n, painted)) bad.push(n.id); else visit(n, own, painted || paints(n));
     }
   };
-  for (const l of doc.layers) visit(l.children);
-  removed = bad.length;
-  return { doc: removed ? removeNodes(doc, bad) : doc, removed };
+  for (const l of doc.layers) visit(l, !only || only.has(l.id), paints(l));
+  return { doc: bad.length ? removeNodes(doc, bad) : doc, removed: bad.length };
 }
 
 export function sortedByDepth(doc: Doc, ids: string[]): string[] { const idx = indexOf(doc); return [...ids].sort((a, b) => comparePaths(idx.get(a) ?? [], idx.get(b) ?? [])); }
