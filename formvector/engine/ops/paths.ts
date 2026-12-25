@@ -2,7 +2,7 @@ import { geomBounds } from '../bounds';
 import { childrenOf, findNode, newId, parentOf, pathOf, removeNodes, topObjects, updateAt, updateNodes, type IndexPath } from '../doc';
 import { anchor, bezPoint, bezSplit, dist, fitCurve, flatIndex, flattenSub, hasIn, hasOut, isLineSeg, pathBounds, rectPath, rectsTouch, reversePath, segOf, segments, splitSegmentAt, unflatIndex } from '../geometry';
 import { computeFaces, faceContains, type LiveFace } from '../livepaint';
-import { boolean, cleanup, contains, area, intersections, offsetPath, pathSampler, polyKnife, simplifyPath, simplifyWith, smoothPath, splitAtOffsets, toPaper, fromPaper, type BoolOp } from '../kernel';
+import { boolean, cleanup, contains, area, intersections, offsetPath, pathSampler, polyKnife, simplifyWith, smoothPath, splitAtOffsets, toPaper, fromPaper, type BoolOp } from '../kernel';
 import { emptyAppearance, fill, NONE, solid, BLACK } from '../paint';
 import { gradientStrokeArt, gradientStrokeNodes, strokeRegion } from '../stroke-gradient';
 import { brushGeometry } from '../effects';
@@ -437,8 +437,14 @@ export function pathOperation(doc: Doc, ids: string[], op: PathOp, a: PathOpArgs
     }
     case 'simplify': {
       const tol = 0.05 + (1 - Math.max(0, Math.min(100, a.precision ?? 50)) / 100) * 6;
-      const plain = !a.straight && !(a.angle && a.angle > 0);
-      return { doc: eachPathNode(doc, tops, (n) => ({ ...n, d: plain ? simplifyPath(n.d, tol) : simplifyWith(n.d, tol, !!a.straight, a.angle ?? 0), live: undefined })), ids: tops };
+      let changed = false;
+      const out = eachPathNode(doc, tops, (n) => {
+        const d = simplifyWith(n.d, tol, !!a.straight, a.angle ?? 0);
+        if (d.every((sp, i) => sp === n.d[i])) return n;
+        changed = true;
+        return { ...n, d, live: undefined };
+      });
+      return { doc: changed ? out : doc, ids: tops };
     }
     case 'smooth': return { doc: eachPathNode(doc, tops, (n) => ({ ...n, d: smoothPath(n.d, 0.4), live: undefined })), ids: tops };
     case 'reverse': return { doc: eachPathNode(doc, tops, (n) => ({ ...n, d: reversePath(n.d) })), ids: tops };

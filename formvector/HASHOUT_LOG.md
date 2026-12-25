@@ -39,6 +39,7 @@ formvector/
 - engine/types.ts · the stroke node, point ids, clip below, the commit event; ext on nodes and on the document
 - engine/index.ts · copy follows everything the art needs; the clipboard carries what extras keep in the document; the point map on every commit, and the hidden or locked check; the seams for animating hosts
 - engine/history.ts · edits that merge say what they belong to
+- engine/kernel.ts · Simplify fits the curve, not the anchors
 - engine/point-map.ts · kept neighbours only when they were neighbours; which old points each new point comes from
 - engine/guard.ts · what counts as a change to hidden or locked art
 - engine/canvas.ts · the canvas from a host seam
@@ -314,6 +315,19 @@ FormMorpheus keeps one library document per drawing and frame, and its own undo.
 - logged: v0.5.1 · 2026-12-25
 
 A step merged into the one before when both had the same name. Typing is always "Typing", so words typed in one text and then in another were one step, and one Undo took back both. An edit that merges can now name what it belongs to (`mergeKey`), and it merges only into a step with the same key: the text for typing, the point for a gradient mesh, the style and setting for the Style Palette, the entry for the Linked Palette. Without a key an edit merges by name as before, and so does everything inside one gesture, so a slider drag stays one step.
+
+## engine/kernel.ts
+
+### engine/kernel.ts · Simplify fits the curve, not the anchors
+- refers-to: engine/kernel.ts :: simplifyWith, simplifyPath, trail, turnsAt, fitLoop, simplifyKeepingCorners; engine/ops/paths.ts :: pathOperation (simplify)
+- kind: fix
+- logged: v0.5.1 · 2026-12-25
+
+Simplify gave the anchors to paper's `simplify`, which reads their positions and not their handles. An arc of two anchors became a straight line, and a rectangle, four points with nothing between them, a blob a fifth larger on every side. The fit now goes through points along the drawn line (`trail`) with the library's own `fitCurve`, so the result is never further from the line than the precision allows; the slider means what it meant (the tolerance is the square of the distance, as paper has it).
+
+- With no Angle Threshold, sharp corners are kept. A corner turns by more than 41 degrees, at the anchor and also seen from twice the tolerance away, so the steps of a traced edge and the jitter of a drawn line are not corners. Regular polygons turn by 45, 40 or 36 degrees and so on, none of them near 41, where rounding would keep some corners and lose others.
+- A run between corners is replaced only when it gets fewer anchors. A path that gets none fewer stays as it is, with its live shape, and the history gets no step.
+- A closed line without a corner has one tangent where it meets itself. paper's fit of a closed line drops its first and last curve, which is why a noisy circle lost its shape. Outline Stroke, Offset Path and Expand used that fit too: the outline of a circle with a 10 pt radius was half a point off, and that of a very small one vanished. They use `fitLoop` now. `threeUp` splits a curve where a fit leaves a closed line with fewer than three anchors, since Pathfinder and others drop such a line.
 
 ## engine/point-map.ts
 
