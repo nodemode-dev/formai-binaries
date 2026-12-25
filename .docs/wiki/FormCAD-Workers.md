@@ -18,7 +18,7 @@ Triples: `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-unknown-linux-gn
 
 | Path | What lives there |
 | --- | --- |
-| `formcad/records/` | `occt-licence.json`, `mesher-licence.json`, `bim-licence.json`, `dwg-licence.json` (schema 2, empty skeletons until a release is recorded) and `formcad/records/SCHEMA.md` |
+| `formcad/records/` | `occt-licence.json`, `mesher-licence.json`, `bim-licence.json`, `dwg-licence.json` (schema 2; kernel, mesher and BIM are filled, DWG has no targets yet) and `formcad/records/SCHEMA.md` |
 | `formcad/energyplus/` | `energyplus-licence.json` (filled in) and its notices and README templates |
 | `formcad/tools/` | `fcbin.py` (shared code), `stage_notices.py`, `update_record.py`, `pack_release.py` (`pack`, `finalize`, `app-record`, `check`), `merge_records.py`, `preflight.py` |
 | `formcad/templates/` | Per-archive README and THIRD-PARTY-NOTICES texts |
