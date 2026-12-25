@@ -375,7 +375,7 @@ The third drawing mode computed a clip group and threw it away, so what was draw
 - kind: fix
 - logged: v0.5.1 · 2026-12-25
 
-The operation behind Clean Up was a stub that gave the document back and reported success, and `cleanDoc` was called by nobody. As it was, it would have done harm: a clip shape has no paint, so every clipping mask would have lost it. It now leaves clip shapes, the parts of live objects (blends, repeats, graphs and the like), art painted by its group, guides, shapes with an effect or a text wrap, the empty frames of a text thread and hidden or locked art; a fill that is only switched off counts as paint. It works among the ids it is given, so an agent that names three objects gets those three looked at. With nothing to remove, `pathOp` returns false and the history gets no step; the app says so in its own words.
+The operation behind Clean Up was a stub that gave the document back and reported success, and `cleanDoc` was called by nobody. As it was, it would have done harm: a clip shape has no paint, so every clipping mask would have lost it. It now leaves clip shapes, the parts of live objects (blends, repeats, graphs and the like), art painted by its group, guides, shapes with an effect or a text wrap, the empty frames of a text thread, objects that a variable or an export asset names (a bound text is empty while a data set with a blank value shows) and hidden or locked art; a fill that is only switched off counts as paint. It works among the ids it is given, so an agent that names three objects gets those three looked at. With nothing to remove, `pathOp` returns false and the history gets no step; the app says so in its own words.
 
 ## engine/transform.ts
 

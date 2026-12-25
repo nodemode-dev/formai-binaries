@@ -286,12 +286,15 @@ const plainGroup = (n: VNode): n is GroupNode => n.kind === 'group' && !n.trace 
 
 /** Removes stray points, paths without paint and empty type, in the whole document or among `ids` and what they hold.
  *  Art that something else rests on stays: clip shapes, the parts of live objects, art painted by its group, guides,
- *  shapes with effects or a text wrap, the frames of a text thread, and hidden or locked art. */
+ *  shapes with effects or a text wrap, the frames of a text thread, objects a variable or an export asset names, and
+ *  hidden or locked art. */
 export function cleanDoc(doc: Doc, ids?: Iterable<string>): { doc: Doc; removed: number } {
-  const only = ids ? new Set(ids) : null, threaded = new Set<string>(), bad: string[] = [];
-  walk(doc.layers, (n) => { if (n.kind === 'text' && n.next) threaded.add(n.id).add(n.next); });
+  const only = ids ? new Set(ids) : null, held = new Set<string>((doc.exportAssets ?? []).flatMap((a) => a.ids)), bad: string[] = [];
+  for (const v of doc.variables ?? []) if (v.node) held.add(v.node);
+  walk(doc.layers, (n) => { if (n.kind === 'text' && n.next) held.add(n.id).add(n.next); });
   const useless = (n: VNode, painted: boolean): boolean => {
-    if (n.kind === 'text') return !threaded.has(n.id) && !n.spans.some((s) => s.text.trim());
+    if (held.has(n.id)) return false;
+    if (n.kind === 'text') return !n.spans.some((s) => s.text.trim());
     if (n.kind !== 'path' && n.kind !== 'compound') return false;
     const d = n.kind === 'path' ? n.d : n.children.flatMap((c) => c.d);
     if ((n.kind === 'path' && n.guide) || n.wrap || n.ap.effects.some((e) => e.visible)) return false;
