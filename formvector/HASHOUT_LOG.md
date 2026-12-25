@@ -37,7 +37,7 @@ formvector/
 - engine/effects.ts · the warp styles' names written out
 - engine/kinds.ts · Convert to Path may give a group; render and lowerings; the node-kind registry
 - engine/types.ts · the stroke node, point ids, clip below, the commit event; ext on nodes and on the document
-- engine/index.ts · the point map on every commit, and the hidden or locked check; the seams for animating hosts
+- engine/index.ts · copy follows everything the art needs; the clipboard carries what extras keep in the document; the point map on every commit, and the hidden or locked check; the seams for animating hosts
 - engine/history.ts · edits that merge say what they belong to
 - engine/point-map.ts · kept neighbours only when they were neighbours; which old points each new point comes from
 - engine/guard.ts · what counts as a change to hidden or locked art
@@ -275,6 +275,13 @@ A style on a path's own line and a stamp of several colors (M1's request 8) draw
 Agent X asked for a place to keep the extras' data: the Vector Brush's centre line on its node and the custom styles on the document. Both are optional and typed only, so nothing in the engine reads them; nodes are spread when cloned and transformed and history keeps the whole document, so the field survives those. Keys are namespaced (`formvector.<extra>`). X's larger request, a registry for new node kinds, was declined for 0.1.0: export to SVG, PDF and AI lives in each app, outside the library, so a new kind could not be saved there, and adding cases in the engine would change FormPath's behaviour.
 
 ## engine/index.ts
+
+### engine/clipboard.ts · copy follows everything the art needs
+- refers-to: engine/clipboard.ts :: docUses, DocUses; engine/index.ts :: Engine.copy, Engine.paste, ClipboardData.designs; extras/styles/clipboard.ts :: used
+- kind: fix
+- logged: v0.5.1 · 2026-12-25
+
+`copy` looked at the copied nodes and their children only. A symbol came without the pictures and brushes inside it, an opacity mask without the picture in its art, type without its pattern, a 3D object without its map art symbol or the textures of single surfaces, a graph without its column designs. The new document drew them empty, and FormPath's engine would not save it, because it named pictures it did not hold. `docUses` works through a list that grows: the art of every mask, symbol, pattern, brush and design it meets joins the list once, so a symbol that holds itself ends too. Extras get the whole list, so a custom style used only inside a symbol travels, and so does a stamp style on a fill, which was never collected.
 
 ### engine/index.ts · the clipboard carries what extras keep in the document
 - refers-to: engine/index.ts :: Engine.copy, Engine.paste, ClipboardData.ext; engine/clipboard.ts :: registerClipboardExt, collectClipboardExt, mergeClipboardExt; extras/styles/clipboard.ts

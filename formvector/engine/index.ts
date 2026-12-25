@@ -10,7 +10,7 @@ import { apply, arcPath, ellipsePath, emptyRect, fitCurve, flarePath, insideFill
 import { hitTest, nodeTouchesRect, type Hit } from './hit';
 import { liveChildren } from './live';
 import { buildMesh } from './mesh';
-import { getMesh, MESH_MIME, registerMesh, setMeshSource, type Mesh } from './modelmesh';
+import { MESH_MIME, registerMesh, setMeshSource, type Mesh } from './modelmesh';
 import { align, arrange, duplicateNodes, fillRuleTargets, groupNodes, makeClip, makeCompound, moveRelative, moveToParent, releaseClip, releaseCompound, setFillRule, setProps, transformNodes, ungroupNodes, type AlignAction, type ArrangeOrder, type OpResult } from './ops/objects';
 import { expandAppearance, expandFx } from './ops/expand';
 import { duplicateLayers, flattenArtwork, hiddenArt, mergeLayers, releaseToLayers, reverseOrder } from './ops/layers';
@@ -55,11 +55,11 @@ import { lowerNode, migrateDoc } from './kinds';
 import { keepPointIds } from './point-ids';
 import { pointCorrespondence, type PointMap } from './point-map';
 import { lockedChange } from './guard';
-import { collectClipboardExt, mergeClipboardExt } from './clipboard';
+import { collectClipboardExt, docUses, mergeClipboardExt } from './clipboard';
 import { vf, vt } from '../i18n/text';
 import { withDefaults } from './color-management';
 import type { ColorSettings } from './types';
-import type { DataSet, GraphColumnDesign, GraphData, GraphSeriesType, GraphSpec, GraphType, Variable, VariableKind } from './types';
+import type { DataSet, GraphColumnDesign, GraphData, GraphDesign, GraphSeriesType, GraphSpec, GraphType, Variable, VariableKind } from './types';
 import { cornerScale, rectCorners } from './geometry';
 import type { DimensionSpec, EnvelopeNode, EnvelopeOptions, EnvelopeSpec } from './types';
 import type { PerspGrid, PerspPlane, PerspView } from './types';
@@ -99,7 +99,7 @@ export interface ToolOptions {
   puppetExpand?: number; puppetMesh?: boolean; dim?: Partial<DimensionSpec>; dimPick?: 'center' | 'three';
   graph?: Partial<GraphSpec>;
 }
-export interface ClipboardData { stamp: string; nodes: VNode[]; symbols: Doc['symbols']; swatches: Doc['swatches']; patterns: Doc['patterns']; brushes: Doc['brushes']; images: Doc['images']; assets: Map<string, Blob>; bounds: Rect; ext?: Record<string, unknown> }
+export interface ClipboardData { stamp: string; nodes: VNode[]; symbols: Doc['symbols']; swatches: Doc['swatches']; patterns: Doc['patterns']; brushes: Doc['brushes']; images: Doc['images']; designs?: GraphDesign[]; assets: Map<string, Blob>; bounds: Rect; ext?: Record<string, unknown> }
 
 export type RecordedOp =
   | { op: 'transform'; m: Mat; c: Pt; copy: boolean; name: string }
@@ -2522,17 +2522,17 @@ export class Engine extends Emitter<EngineEvents> {
     const t = topObjects(p.doc, p.selection);
     if (!t.length) return;
     const nodes = t.map((id) => findNode(p.doc, id) as VNode);
-    const syms = new Set<string>(), imgs = new Set<string>(), pats = new Set<string>(), brs = new Set<string>(), sws = new Set<string>();
-    const swatchOf = (q: Paint): void => { if ((q.type === 'color' || q.type === 'gradient') && q.swatch) sws.add(q.swatch); };
-    walk(nodes, (n) => { if (n.kind === 'symbol') syms.add(n.symbol); if (n.kind === 'image') imgs.add(n.src); if (n.kind === 'group' && n.trace) imgs.add(n.trace.src.src); for (const e of n.ap.effects) if (e.id === '3d.model' && typeof e.params.model === 'string') { const m = p.doc.images[e.params.model] ? getMesh(e.params.model) : null; imgs.add(e.params.model); for (const g of m?.groups ?? []) if (g.tex) imgs.add(g.tex); } else if (e.id.startsWith('3d.') && typeof e.params.texture === 'string') { const t = e.params.texture, s = p.doc.symbols.find((x) => x.id === t || x.name === t); if (p.doc.images[t]) imgs.add(t); else if (s) syms.add(s.id); } for (const i of n.ap.items) { if (i.paint.type === 'pattern') pats.add(i.paint.pattern); if (i.kind === 'stroke' && i.brush) brs.add(i.brush); swatchOf(i.paint); } if (n.kind === 'text') for (const s of n.spans) { swatchOf(s.style.fill); swatchOf(s.style.stroke); } });
+    const u = docUses(p.doc, nodes);
     const assets = new Map<string, Blob>();
-    for (const k of imgs) { const b = p.assets.get(k); if (b) assets.set(k, b); }
+    for (const k of u.images) { const b = p.assets.get(k); if (b) assets.set(k, b); }
     this.clipboard = {
-      stamp: newId('cb'), nodes, symbols: p.doc.symbols.filter((s) => syms.has(s.id)), swatches: p.doc.swatches.filter((s) => sws.has(s.id)),
-      patterns: p.doc.patterns.filter((x) => pats.has(x.id)), brushes: p.doc.brushes.filter((b) => brs.has(b.id)),
-      images: Object.fromEntries([...imgs].map((k) => [k, p.doc.images[k]]).filter(([, v]) => v)), assets, bounds: selectionBounds(p.doc, nodes),
+      stamp: newId('cb'), nodes, symbols: p.doc.symbols.filter((s) => u.symbols.has(s.id)), swatches: p.doc.swatches.filter((s) => u.swatches.has(s.id)),
+      patterns: p.doc.patterns.filter((x) => u.patterns.has(x.id)), brushes: p.doc.brushes.filter((b) => u.brushes.has(b.id)),
+      images: Object.fromEntries([...u.images].map((k) => [k, p.doc.images[k]]).filter(([, v]) => v)), assets, bounds: selectionBounds(p.doc, nodes),
     };
-    const ext = collectClipboardExt(p.doc, nodes);
+    const designs = p.doc.graphDesigns?.filter((x) => u.designs.has(x.id));
+    if (designs?.length) this.clipboard.designs = designs;
+    const ext = collectClipboardExt(p.doc, u.art);
     if (ext) this.clipboard.ext = ext;
     this.emit('options', null);
   }
@@ -2546,7 +2546,8 @@ export class Engine extends Emitter<EngineEvents> {
     }
     for (const [k, b] of c.assets) if (!p.assets.has(k)) p.assets.set(k, b);
     this.edit('Paste', (d) => {
-      const merged: Doc = mergeClipboardExt({ ...d, symbols: [...d.symbols, ...c.symbols.filter((s) => !d.symbols.some((x) => x.id === s.id))], swatches: [...d.swatches, ...c.swatches.filter((s) => !d.swatches.some((x) => x.id === s.id))], patterns: [...d.patterns, ...c.patterns.filter((s) => !d.patterns.some((x) => x.id === s.id))], brushes: [...d.brushes, ...c.brushes.filter((s) => !d.brushes.some((x) => x.id === s.id))], images: { ...c.images, ...d.images } }, c.ext);
+      const designs = c.designs?.filter((x) => !d.graphDesigns?.some((y) => y.id === x.id));
+      const merged: Doc = mergeClipboardExt({ ...d, ...(designs?.length ? { graphDesigns: [...(d.graphDesigns ?? []), ...designs] } : {}), symbols: [...d.symbols, ...c.symbols.filter((s) => !d.symbols.some((x) => x.id === s.id))], swatches: [...d.swatches, ...c.swatches.filter((s) => !d.swatches.some((x) => x.id === s.id))], patterns: [...d.patterns, ...c.patterns.filter((s) => !d.patterns.some((x) => x.id === s.id))], brushes: [...d.brushes, ...c.brushes.filter((s) => !d.brushes.some((x) => x.id === s.id))], images: { ...c.images, ...d.images } }, c.ext);
       const sel = topObjects(d, p.selection);
       if ((mode === 'front' || mode === 'back') && sel.length) {
         const ref = mode === 'front' ? sel[sel.length - 1] : sel[0];
