@@ -102,6 +102,7 @@ form3d/
 - crates/frg-weights/HASHOUT_LOG.md · 0.17.3: a stack survives a file that rounds the weights
 - crates/frg-analyze/src/fixes.rs · 0.17.3: what is placed in the world moves with the model
 - crates/frg-core/src/doc.rs · 0.17.3: one place for each mesh before it is moved into the world
+- crates/frg-anim/HASHOUT_LOG.md · 0.17.3: positions that already hold the offset
 - Cargo.toml · wgpu in the table; the pack's version in workspace metadata
 - Cargo.lock · wgpu's packages added, FormRig's pins kept; versions pinned to FormRig's
 - pack.py · widened for wgpu; what it refuses; a reproducible archive from a commit
