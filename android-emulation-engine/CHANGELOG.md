@@ -1,5 +1,11 @@
 # android-emulation-engine changes
 
+## v0.1.7 · 2026-12-25
+
+- Starting a device while one is already running on the port stops with a message. Before, the running device's disk was rewritten and the device shut down at the end.
+- A name given to `--only` that is not a check is refused, with the list of checks. Before, the run ended as if nothing was wrong.
+- With `--attach` and no `--device`, the screen of the device decides phone or tablet. Before, a phone was reported as faulty.
+
 ## v0.1.4 · 2026-12-24
 
 - `apps/formmorpheus.json`: FormMorpheus's APK is run and checked too, from FormMorpheus 1.2.0 on. Its exports are the movie file (`.fmo`), the current frame (`.png`) and the HTML page (`.html`). It names no `change`, so `background` is skipped for it.
