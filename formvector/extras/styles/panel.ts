@@ -2,6 +2,7 @@
 // them. A click on a style picks it, its settings show below, and Apply to Stroke or Apply to Fill links the selection
 // to it; a click on a kind under New Style makes a style of that kind and links the selection to it at once. Editing
 // a setting repaints every stroke and fill linked to the style.
+import { freeName } from '../../engine/doc';
 import { findNode, type Doc, type Engine, type ExtraPanel, type OptionSpec, type RGB } from '../core';
 import { strokeMode, vstrokeOf } from '../vbrush/node';
 import { vt } from '../../i18n/text';
@@ -67,7 +68,7 @@ function options(e: Engine): OptionSpec[] {
     S.style = id;
     e.emit('options', null);
   };
-  const make = (kind: string): void => { const n = stylesOf(doc()).length + 1; start((d) => addStyle(d, kind, `${vt(styleKind(kind)?.label ?? 'Style')} ${n}`)); };
+  const make = (kind: string): void => { const have = stylesOf(doc()), name = freeName((n) => `${vt(styleKind(kind)?.label ?? 'Style')} ${n}`, have.length + 1, have.map((s) => s.name)); start((d) => addStyle(d, kind, name)); };
   const mine = (): Array<{ id: string; label: string; svg: string }> => myStyles().filter((s) => !styleById(doc(), s.id)).map((s) => ({ id: s.id, label: s.name, svg: styleThumb(s) }));
   const useMine = (id: string): void => start((d) => ({ doc: withMyStyle(d, id), id }));  return [
     { kind: 'tiles', label: 'Document styles', items, get: () => (hasStyle() ? S.style : ''), set: (v) => { S.style = S.style === v ? '' : v; e.emit('options', null); }, empty: 'No styles yet: pick a kind under New Style.' },

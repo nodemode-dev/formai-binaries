@@ -1,4 +1,5 @@
 import type { BrushDef, Engine } from '../../../engine';
+import { freeName } from '../../../engine/doc';
 import { BRISTLE_SHAPES, type BrushKind } from '../../../engine/types';
 import { el, patchList, setClass, setDisabled } from '../dom';
 import { kit, localized, onLanguage, t, tf } from '../host';
@@ -70,7 +71,7 @@ export async function newBrush(engine: Engine): Promise<string> {
   if (!first) return '';
   const kind = String(first.kind) as Kind, base = engine.brushFrom(kind);
   if (!base) return '';
-  const cur: BrushDef = { id: '', name: '', brush: base, colorize: 'none' }, name = tf('Brush {n}', { n: engine.doc.brushes.length + 1 });
+  const cur: BrushDef = { id: '', name: '', brush: base, colorize: 'none' }, name = freeName((n) => tf('Brush {n}', { n }), engine.doc.brushes.length + 1, engine.doc.brushes.map((x) => x.name));
   const v = await ask(engine, kind, null, name, true, (x) => { const s = split(x); return engine.brushWith(cur, { colorize: s.colorize, brush: s.brush }); });
   if (!v) return '';
   const s = split(v), id = engine.newBrush(s.name || name, kind, s.brush, s.colorize ?? 'none'), made = engine.doc?.brushes.find((x) => x.id === id);
