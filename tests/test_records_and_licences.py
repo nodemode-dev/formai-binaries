@@ -16,7 +16,7 @@ TRIPLES = {
 RELEASE_FORM = {
     "ffmpeg": re.compile(r"\d+\.\d+\.\d+(-\d+)?"),
     "occt": re.compile(r"\d+\.\d+\.\d+(-\d+)?"),
-    "mesher": re.compile(r"\d+\.\d+\.\d+"),
+    "mesher": re.compile(r"\d+\.\d+\.\d+(-\d+)?"),
 }
 RECORD_FILES = {
     "ffmpeg": "ffmpeg-licence.json",
@@ -372,8 +372,10 @@ def test_formcad_versions_in_docs_match_the_records(repo_root, formcad):
     readme = read(repo_root, "formcad/README.md").decode("utf-8")
     sources = read(repo_root, "formcad/SOURCES.md").decode("utf-8")
     assert f"OpenCascade Technology {formcad['occt']['source']['upstream'][0]['version']}" in readme
-    assert f"Netgen {formcad['mesher']['release']}" in readme
-    assert f"Netgen {formcad['mesher']['release']}" in sources
+    netgen = formcad["mesher"]["source"]["upstream"][0]["version"]
+    assert formcad["mesher"]["release"].split("-")[0] == netgen
+    assert f"Netgen {netgen}" in readme
+    assert f"Netgen {netgen}" in sources
 
 
 @pytest.mark.xfail(
