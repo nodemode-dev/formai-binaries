@@ -99,6 +99,7 @@ form3d/
 - crates/frg-look/HASHOUT_LOG.md · 0.17.1: freckles gather on the face, not the scalp (S-formsculpt-020), and why the crate keeps 0.16.0
 - crates/frg-motion/HASHOUT_LOG.md · 0.17.2: no joint under a head says where the head points (FF-J1)
 - crates/frg-core/src/doc.rs · 0.17.2: a material keeps what the file said
+- crates/frg-weights/HASHOUT_LOG.md · 0.17.3: a stack survives a file that rounds the weights
 - Cargo.toml · wgpu in the table; the pack's version in workspace metadata
 - Cargo.lock · wgpu's packages added, FormRig's pins kept; versions pinned to FormRig's
 - pack.py · widened for wgpu; what it refuses; a reproducible archive from a commit
