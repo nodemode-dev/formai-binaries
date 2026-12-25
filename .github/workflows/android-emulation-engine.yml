@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       app:
-        description: "The app, as in android-emulation-engine/apps (formblocks)"
+        description: "The app, as in android-emulation-engine/apps (formblocks, formmark, formmorpheus)"
         type: string
         required: true
         default: formblocks

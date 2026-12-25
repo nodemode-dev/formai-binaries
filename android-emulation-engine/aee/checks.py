@@ -97,6 +97,23 @@ def package(run: Run):
     return ("fail" if faults else "pass"), said + ("" if not notes else ". Note: " + "; ".join(notes)), facts
 
 
+def webview_broken(run: Run) -> bool:
+    """After the app's page process ended: does Android's own HTML Viewer lose its page process too, on a page of one word?"""
+    device, page = run.device, "/sdcard/Download/aee-page.html"
+
+    def ended() -> bool:
+        return "Renderer process" in device.shell("logcat -d -s chromium:E")
+
+    if not ended():
+        return False
+    run.kill()
+    device.shell(f"logcat -c; echo page > {page}")
+    device.shell(f"am start -n com.android.htmlviewer/.HTMLViewerActivity -a android.intent.action.VIEW -d file://{page} -t text/html")
+    broken = bool(device.wait(ended, 30))
+    device.shell(f"am force-stop com.android.htmlviewer; rm -f {page}")
+    return broken
+
+
 @check("start", "Installs and starts")
 def start(run: Run):
     taken, said = run.device.install(run.apk)
@@ -115,9 +132,12 @@ def start(run: Run):
     if up:
         run.started = True
         return "pass", f"the window was ready {seconds} s after the first launch", {"seconds": seconds, "address": run.page.address}
+    alive = run.page.pid()
+    if webview_broken(run):
+        return "unknown", "this device's WebView shows no page in any app: Android's own HTML Viewer fails the same way, so the window cannot be checked here", {}
     if crash:
         return "fail", f"it stopped: {crash}", {}
-    if not run.page.pid():
+    if not alive:
         return "fail", "its process ended without a crash report", {}
     return "unknown", f"the window was not ready after {seconds} s and nothing crashed; start.png shows what was on the screen", {}
 
@@ -149,7 +169,7 @@ def open_file(run: Run):
     if not sample:
         return "skip", "the app's profile names no sample file", {}
     device = run.device
-    target = f"/sdcard/Download/{sample['name']}"
+    target = f"/storage/emulated/0/Download/{sample['name']}"
     with tempfile.TemporaryDirectory() as folder:
         local = Path(folder) / sample["name"]
         local.write_bytes(base64.b64decode(sample["base64"]) if "base64" in sample else sample["text"].encode())
@@ -164,7 +184,8 @@ def open_file(run: Run):
     number = device.wait(found, 10)
     if not number:
         return "unknown", "Android's media index did not list the sample file", {}
-    device.shell(f"am start -a android.intent.action.VIEW -d content://media/external/file/{number} -t {sample['mime']} --grant-read-uri-permission -n {run.profile['package']}/{run.profile['activity']}")
+    # Android lets the shell user pass on the right to read a file, never root
+    device.shell(("su shell " if device.rooted else "") + f"am start -a android.intent.action.VIEW -d content://media/external/file/{number} -t {sample['mime']} --grant-read-uri-permission -n {run.profile['package']}/{run.profile['activity']}")
     shown = run.page.until(sample["opened"], 30)
     device.picture(run.out / "open.png")
     if shown:
@@ -178,8 +199,10 @@ def ask_export(run: Run, export: dict) -> str:
         run.page.key(key)
     before = run.notice()
     if "before" not in export or run.page.run(export["before"]):
-        for key in export["keys"]:
+        for key in export.get("keys", []):
             run.page.key(key)
+        if "run" in export:
+            run.page.run(export["run"])
     if "wait" in export:
         run.page.until(export["wait"], 15)
     if "click" in export:

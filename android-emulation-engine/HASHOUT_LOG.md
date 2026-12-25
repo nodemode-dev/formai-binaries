@@ -40,6 +40,25 @@ The other folders here publish an archive under a tag because an app installs it
 
 ## aee/device.py
 
+### boot · on software emulation the image's WebView may show no page
+- refers-to: aee/checks.py :: webview_broken; engine.json :: packages.emulator, packages.image-34
+- kind: finding
+- logged: v0.1.4 · 2026-12-24
+
+On a cloud machine with 2 CPUs (Intel Xeon with AVX-512) and no KVM, emulator 37.3.10 booted the image and FormMorpheus's engine ran, but the page process of WebView 113.0.5672.136 ended about 20 to 170 seconds after each start, always at the same address, in Android's HTML Viewer with a plain page too. The cause is V8's check of its start-up snapshot. The snapshot in the APK is the shipped one and a real CPU computes its stored checksum, a7dd7559; the library's own checksum code (Adler-32 with SSSE3) gives f01e1565 on the emulated CPU, every time. Single SSSE3 instructions and a checksum written for the test came out right there, so which instruction goes wrong is not known, nor whether another host CPU has the same fault.
+
+No WebView switch helps: this version makes the check once per process on Android whatever `--no-verify-snapshot-checksum` says, and `--jitless` acts later. The image offers no second WebView. With KVM the code runs on the real CPU.
+
+An arm64 APK was slower still: nine minutes after its start the translated Python had not begun to serve. An x86_64 build of the same code served after about 5 minutes the first time and 36 seconds the second, so such a build is the way to try an app's engine here; `package` then reports a fault about the CPU, rightly.
+
+The emulator grows to about 4.3 GB. After the kernel killed one, the kept device never came up again: use `--fresh` then.
+
+### write_avd · 6 GB of storage is the emulator's own minimum
+- kind: finding
+- logged: v0.1.4 · 2026-12-24
+
+With 4.8 GB free the emulator ended with "Not enough space to create userdata partition", asking for 7372.80 MB. It asked for the same with a smaller `disk.dataPartition.size` and with `-partition-size 3072`, so neither is used. In software mode, on a machine of 8 GB shared with builds and browsers, the kernel killed the emulator during the first boot: give it the machine alone.
+
 ### boot, SOFTWARE_PACE, keep · no KVM means slow, not impossible
 - kind: decision
 - logged: v0.1.0 · 2026-12-24
@@ -103,7 +122,35 @@ The sample is a packed `.fmark` project with one drawn letter, 3 KB, kept as `ba
 
 Run in Chromium against FormMark 0.24.0's window with a stand-in for its Android shell, at 1280 by 752 and 412 by 840: every expression answers as the checks need. Not yet run on the emulated device: the machine this was written on has no KVM.
 
+## apps/formmorpheus.json
+
+### enter, notice, exports, open · an app that can export only with a movie open
+- refers-to: aee/checks.py :: ask_export
+- kind: decision
+- logged: v0.1.4 · 2026-12-24
+
+FormMorpheus starts in its Theater, so `enter` makes an empty movie through the app's own `fm:command` event. It also sets `formmorpheus.tour`, since the tour begins at the first movie after a fresh install. Two of the three exports have no shortcut, so each is started with JavaScript (`run`).
+
+Its notices can go away after 2.6 seconds, which can be shorter than one adb answer on software emulation, so a `MutationObserver` keeps the last one in `window.__aeeNotice`. Progress notices (with "...") are left out. "Not saved to a file" is what the app says after a cancel and must not count as a claim, so `claims` leaves it out.
+
+No `change`: the open movie lives in the window, and no button was found whose effect reaches the window only through a live link. `background` is skipped, not passed. The sample is a movie of two JSON files in a zip, 320 by 180 and one second long, with no tracks.
+
+Checked in desktop Chrome with a stand-in for the shell's bridge: `ready`, `enter`, `open`, and the three exports cancelled and saved. Not on a device.
+
 ## aee/checks.py
+
+### webview_broken · a WebView that shows nothing is not the app's fault
+- refers-to: aee/checks.py :: start
+- kind: decision
+- logged: v0.1.4 · 2026-12-24
+
+When the window does not come up and the log says a page process ended, `start` opens a page of one word in Android's HTML Viewer. If its page process ends as well, the answer is "could not tell". An app whose own page ends while the viewer lives is judged as before. Tried on a device where the WebView is broken; the other branch, a viewer that lives, has not been seen.
+
+### open_file · handed over as the shell user, by the full address
+- kind: fix
+- logged: v0.1.4 · 2026-12-24
+
+`adb root` makes `am` run as root, and Android refuses to pass on the right to read a file for root ("For security reasons, the system cannot issue a Uri permission grant"), so the app got a file it could not read and the check would have called that a fault. `su shell` runs it as the shell user, as it is on a phone. The media index also ignored `/sdcard/...` and took `/storage/emulated/0/...`. With both, the file arrived in FormMorpheus's inbox byte for byte.
 
 ### background, seen_after · the app's own button, not its key
 - refers-to: apps/formblocks.json :: change
