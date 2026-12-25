@@ -40,7 +40,7 @@ formvector/
 - engine/index.ts · copy follows everything the art needs; the clipboard carries what extras keep in the document; the point map on every commit, and the hidden or locked check; the seams for animating hosts
 - engine/history.ts · edits that merge say what they belong to
 - engine/kernel.ts · Simplify fits the curve, not the anchors
-- engine/ops/objects.ts · Clean Up removes only what nothing rests on
+- engine/ops/objects.ts · Draw Inside; Clean Up removes only what nothing rests on
 - engine/point-map.ts · kept neighbours only when they were neighbours; which old points each new point comes from
 - engine/guard.ts · what counts as a change to hidden or locked art
 - engine/canvas.ts · the canvas from a host seam
@@ -331,6 +331,19 @@ Simplify gave the anchors to paper's `simplify`, which reads their positions and
 - A closed line without a corner has one tangent where it meets itself. paper's fit of a closed line drops its first and last curve, which is why a noisy circle lost its shape. Outline Stroke, Offset Path and Expand used that fit too: the outline of a circle with a 10 pt radius was half a point off, and that of a very small one vanished. They use `fitLoop` now. `threeUp` splits a curve where a fit leaves a closed line with fewer than three anchors, since Pathfinder and others drop such a line.
 
 ## engine/ops/objects.ts
+
+### engine/ops/objects.ts · Draw Inside
+- refers-to: engine/ops/objects.ts :: drawInside, addInside, clipsInside; engine/index.ts :: Engine.addNodes, Engine.insideTarget, Engine.insideOf; engine/bounds.ts :: visualBounds
+- kind: fix
+- logged: v0.5.1 · 2026-12-25
+
+The third drawing mode computed a clip group and threw it away, so what was drawn landed beside the selected shape. New art now goes into a clip group in the shape's place, in the same undo step.
+
+- The shape must look as it did. Make Clipping Mask strips the paint of the top object, so here the shape is split: its fill lies at the bottom of the group, the shape itself clips on top and draws its stroke (every exporter draws a clip shape's stroke), and the group takes its opacity, blending, mask and effects. Compared in Chrome: no pixel of the shape changes. A shape with a distorting or 3D effect or a custom style is drawn as one piece, so it stays whole and the clip group lies over it, cut to the outline as the effect draws it now.
+- With `clipStyle` `'under'` the shape is the bottom object of the clip group, as Make Clipping Mask does it there, attributes and all.
+- `insideOf` remembers the group, so everything drawn until the mode changes goes into it, although each new object is selected and could be a target itself. A selected clip group, or its clip shape, is drawn into as it is.
+- A line, a guide, or a part of a live object (its weave, blend or graph refers to its children by id) has no inside; with one of them selected, or with nothing or several objects, the mode draws as Normal does.
+- `visualBounds` of a clip group with the shape on top left out the shape's stroke, so a layer made for opacity or an effect cut off its outer half.
 
 ### engine/ops/objects.ts · Clean Up removes only what nothing rests on
 - refers-to: engine/ops/objects.ts :: cleanDoc; engine/ops/paths.ts :: pathOperation (clean_up)

@@ -1,5 +1,6 @@
 import { geomBounds, selectionBounds, visualBounds } from '../bounds';
 import { childrenOf, clipIndexOf, cloneNode, comparePaths, findNode, indexOf, inDocOrder, insertInto, newId, nodeAt, parentOf, pathOf, removeNodes, topObjects, updateAt, updateNodes, walk, withChildren, type IndexPath } from '../doc';
+import { effectDef, effectPath } from '../effects';
 import { flattenSub, mul, reversePath, signedArea, translate } from '../geometry';
 import { emptyAppearance, NONE } from '../paint';
 import { transformNode, type XfOpts } from '../transform';
@@ -153,6 +154,40 @@ export function makeClip(doc: Doc, ids: string[], under = false): OpResult {
     return { ...n, clip: true, children: kids };
   });
   return { doc: out, ids: g.ids };
+}
+
+/** Whether Draw Inside can clip to a shape: a path or compound path with an area, among plain siblings. */
+export function clipsInside(doc: Doc, n: VNode): boolean {
+  const d = n.kind === 'path' && !n.guide ? n.d : n.kind === 'compound' ? n.children.flatMap((c) => c.d) : [], home = parentOf(doc, n.id);
+  return d.some((sp) => sp.pts.length > 2) && (home?.kind === 'layer' || (!!home && plainGroup(home)));
+}
+
+/** A clip group in the place of the shape `id`, with `nodes` clipped to it; the picture of the shape stays as it was.
+ *  By default its fill lies under them and the shape on top clips and draws its stroke, and the group takes its opacity,
+ *  blending, mask and effects. A shape with effects or styles that need it whole stays whole, under the clip group.
+ *  With `under` the shape is the bottom object of the clip group, as with Make Clipping Mask. */
+export function drawInside(doc: Doc, id: string, nodes: VNode[], under = false): OpResult {
+  const n = findNode(doc, id);
+  if (!n || (n.kind !== 'path' && n.kind !== 'compound') || !clipsInside(doc, n)) return { doc, ids: [] };
+  const base = { id: newId('g'), kind: 'group' as const, clip: true, opacity: 1, blend: 'normal' as const, ap: emptyAppearance() };
+  const put = (g: VNode): OpResult => ({ doc: updateNodes(doc, [id], () => g), ids: [base.id] });
+  if (under) return put({ ...base, clipUnder: true, children: [n, ...nodes] });
+  if (n.ext || n.ap.effects.some((e) => e.visible && (e.id.startsWith('3d.') || !effectDef(e.id)?.raster))) {
+    const d = effectPath(n.kind === 'path' ? n.d : n.children.flatMap((c) => c.d), n.ap.effects);
+    const edge: VNode = { id: newId('p'), kind: 'path', d, rule: n.rule, opacity: 1, blend: 'normal', ap: emptyAppearance() };
+    return put({ ...base, id: newId('g'), clip: false, children: [n, { ...base, children: [...nodes, edge] }] });
+  }
+  const { opacity, blend, mask, wrap, isolate, knockout, knockoutShape } = n;
+  const own = Object.fromEntries(Object.entries({ mask, wrap, isolate, knockout, knockoutShape }).filter(([, v]) => v !== undefined));
+  const shape: VNode = { ...n, opacity: 1, blend: 'normal', mask: undefined, wrap: undefined, isolate: undefined, knockout: undefined, knockoutShape: undefined, style: undefined };
+  const fills = n.ap.items.filter((i) => i.kind === 'fill'), strokes = n.ap.items.filter((i) => i.kind === 'stroke');
+  const back: VNode[] = fills.some((i) => i.paint.type !== 'none') ? [{ ...cloneNode(shape), name: undefined, ap: { items: fills, effects: [] } }] : [];
+  return put({ ...base, ...own, opacity, blend, ap: { items: [], effects: n.ap.effects }, children: [...back, ...nodes, { ...shape, ap: { items: strokes, effects: [] } }] });
+}
+
+/** Adds `nodes` to a clip group or clip layer, on top of what it clips. */
+export function addInside(doc: Doc, id: string, nodes: VNode[]): OpResult {
+  return { doc: updateNodes(doc, [id], (g) => { const ch = childrenOf(g) ?? [], at = (g.kind === 'group' || g.kind === 'layer') && !g.clipUnder ? ch.length - 1 : ch.length; return withChildren(g, [...ch.slice(0, at), ...nodes, ...ch.slice(at)]); }), ids: [id] };
 }
 
 export function releaseClip(doc: Doc, ids: string[]): OpResult {

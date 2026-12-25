@@ -1,6 +1,6 @@
 import { geomBounds, invalidateBounds, nodePath, selectionBounds, visualBounds } from './bounds';
 import { artGuides, bristleKind, defaultBrushes, TILE_KEYS } from './brushes';
-import { allNodes, ancestors, childrenOf, clip, cloneNode, findNode, inDocOrder, insertInto, isContainer, isLocked, isVisible, layerOf, makeLayer, newDoc, newId, nodeAt, nodeLabel, pathOf, removeNodes, topObjects, topSelectable, updateNodes, walk, type IndexPath } from './doc';
+import { allNodes, ancestors, childrenOf, clip, clipIndexOf, cloneNode, findNode, inDocOrder, insertInto, isContainer, isLocked, isVisible, layerOf, makeLayer, newDoc, newId, nodeAt, nodeLabel, parentOf, pathOf, removeNodes, topObjects, topSelectable, updateNodes, walk, type IndexPath } from './doc';
 import { EFFECT_IDS, effectDef, effectDefaults, has3d, onTraceReady, setTraceDraft, flipProfile, normalizeWidthPoints, widthProfileNamed } from './effects';
 import { invalidateLayers } from './render';
 import { Emitter } from './events';
@@ -11,7 +11,7 @@ import { hitTest, nodeTouchesRect, type Hit } from './hit';
 import { liveChildren } from './live';
 import { buildMesh } from './mesh';
 import { MESH_MIME, registerMesh, setMeshSource, type Mesh } from './modelmesh';
-import { align, arrange, duplicateNodes, fillRuleTargets, groupNodes, makeClip, makeCompound, moveRelative, moveToParent, releaseClip, releaseCompound, setFillRule, setProps, transformNodes, ungroupNodes, type AlignAction, type ArrangeOrder, type OpResult } from './ops/objects';
+import { addInside, align, arrange, clipsInside, drawInside, duplicateNodes, fillRuleTargets, groupNodes, makeClip, makeCompound, moveRelative, moveToParent, releaseClip, releaseCompound, setFillRule, setProps, transformNodes, ungroupNodes, type AlignAction, type ArrangeOrder, type OpResult } from './ops/objects';
 import { expandAppearance, expandFx } from './ops/expand';
 import { duplicateLayers, flattenArtwork, hiddenArt, mergeLayers, releaseToLayers, reverseOrder } from './ops/layers';
 import { allTargets, expandCornersOp, setCornersOp, type CornerTargets } from './ops/corner-ops';
@@ -34,7 +34,7 @@ import { symbolPartHit } from './hit';
 import type { ImageLink, ImageNode, RGB, ShapeMode, SymbolDef } from './types';
 import { DEFAULT_CHAR, DEFAULT_PARA, layoutText, plainText, styleSpans, touchSpans } from './text';
 import { transformNode } from './transform';
-import type { Appearance, Artboard, ExportAsset, ExportAssetItem, BlendMode, BrushDef, BrushKind, CharStyle, CharTouch,Color, Doc, EngineEvents, FillRule, GraphicStyle, Mat, Notice, Paint, ParaStyle, PathData, PathNode, PatternDef, Pt, Rect, StrokeItem, SubPath, TextNode, TextWrap, ToolId, TraceView, Units, VNode, GroupNode } from './types';
+import type { Appearance, Artboard, ExportAsset, ExportAssetItem, BlendMode, BrushDef, BrushKind, CharStyle, CharTouch,Color, Doc, EngineEvents, FillRule, GraphicStyle, LayerNode, Mat, Notice, Paint, ParaStyle, PathData, PathNode, PatternDef, Pt, Rect, StrokeItem, SubPath, TextNode, TextWrap, ToolId, TraceView, Units, VNode, GroupNode } from './types';
 import { Viewport } from './viewport';
 import { styleLibrary } from './style-libraries';
 import type { SwatchLibrary } from './swatch-libraries';
@@ -378,7 +378,7 @@ export class Engine extends Emitter<EngineEvents> {
       else if (!patch.separation && this.overprintBeforeSeparations !== null) { patch = { ...patch, overprintPreview: this.overprintBeforeSeparations }; this.overprintBeforeSeparations = null; }
     }
     this.view = { ...this.view, ...patch }; cornerScale.on = this.view.scaleCorners; this.emit('options', null); this.emit('render', null); this.emit('overlay', null); }
-  update(patch: Partial<ToolOptions>): void { this.options = { ...this.options, ...patch }; this.emit('options', null); }
+  update(patch: Partial<ToolOptions>): void { if (patch.shapeMode && patch.shapeMode !== this.options.shapeMode) this.insideOf = null; this.options = { ...this.options, ...patch }; this.emit('options', null); }
   setTool(id: ToolId): void { if (this.tool === id) return; this.tool = id; this.emit('tool', null); this.emit('overlay', null); }
   setOverlay(o: Partial<Engine['overlay']>): void { this.overlay = { ...this.overlay, ...o }; this.emit('overlay', null); }
   clearOverlay(): void { if (!this.overlay.lines.length && !this.overlay.label && !this.overlay.tags.length) return; this.overlay = { lines: [], label: null, at: null, tags: [] }; this.emit('overlay', null); }
@@ -548,22 +548,34 @@ export class Engine extends Emitter<EngineEvents> {
     if (this.options.shapeMode === 'behind' && !opts.layer) return { parent: lp, index: 0 };
     return { parent: lp, index: (childrenOf(l) ?? []).length };
   }
+  private insideOf: string | null = null;
+  /** What Draw Inside draws into: a clip group that is there (`made`), or a selected shape to make one of. */
+  private insideTarget(p: Project): { id: string; made: boolean } | null {
+    const sel = this.options.shapeMode === 'inside' ? this.selected() : [], n = sel[0];
+    if (!n) return null;
+    const home = parentOf(p.doc, n.id), clips = (g: VNode | null): g is GroupNode | LayerNode => (g?.kind === 'group' || g?.kind === 'layer') && !!g.clip && g.children.length > 1;
+    if (home?.id === this.insideOf && sel.every((s) => parentOf(p.doc, s.id)?.id === home?.id)) return { id: home.id, made: true };
+    if (sel.length > 1) return null;
+    if (clips(n)) return { id: n.id, made: true };
+    if (clips(home) && home.children[clipIndexOf(home)].id === n.id) return { id: home.id, made: true };
+    return clipsInside(p.doc, n) ? { id: n.id, made: false } : null;
+  }
 
   /** `first` changes the document ahead of the nodes in the same undo step (a style they are drawn with). */
   addNodes(name: string, nodes: VNode[], opts: { layer?: string; above?: string; select?: boolean; first?: (d: Doc) => Doc } = {}): string[] {
     const p = this.current;
     if (!p || !nodes.length) return [];
     if (!p.doc.layers.length) this.edit('New Layer', (d) => ({ ...d, layers: [makeLayer(vf('Layer {n}', { n: 1 }), 0)] }));
-    if (this.options.shapeMode === 'inside' && p.selection.size === 1 && !opts.layer) {
-      const target = this.selected()[0];
-      if (target && (target.kind === 'path' || target.kind === 'compound')) {
-        const ok = this.edit(name, (d) => { const r = makeClip(d, [target.id]); void r; return d; });
-        void ok;
-      }
-    }
+    const target = opts.layer || opts.above ? null : this.insideTarget(p), select = opts.select === false ? undefined : nodes.map((n) => n.id);
     const ok = this.edit(name, (was) => {
-      const d = opts.first ? opts.first(was) : was, at = this.insertionPoint(d, p, opts);
-      return { doc: insertInto(d, at.parent, at.index, nodes), select: opts.select === false ? undefined : nodes.map((n) => n.id) };
+      const d = opts.first ? opts.first(was) : was;
+      if (target) {
+        const r = target.made ? addInside(d, target.id, nodes) : drawInside(d, target.id, nodes, this.clipStyle === 'under');
+        this.insideOf = r.ids[0];
+        return { doc: r.doc, select };
+      }
+      const at = this.insertionPoint(d, p, opts);
+      return { doc: insertInto(d, at.parent, at.index, nodes), select };
     });
     if (ok && !opts.layer && !opts.above) this.rec({ op: 'add', name, nodes });
     return nodes.map((n) => n.id);
