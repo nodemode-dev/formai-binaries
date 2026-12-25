@@ -13,7 +13,7 @@ extras/
 ├── vbrush/
 │   ├── outline.ts      FormMorpheus's brush geometry: smoothing, outline, taper, finish, steadying
 │   ├── node.ts         the stroke node kind, its outline, centre line, migration from 0.1.0, Convert to Path
-│   ├── snap.ts         Snap reach for a new stroke's ends
+│   ├── snap.ts         the levels of the drawing tools' Snap; tools/snap-ends.ts finds the place
 │   └── tool.ts         the Vector Brush tool
 ├── strokes/
 │   ├── ops.ts          smooth, widen, weld, split, Convert to Stroke, gap lines, pure
@@ -23,6 +23,7 @@ extras/
 │   └── tool.ts         the Fill and Close Gap tools
 ├── erase/
 │   ├── erase.ts        a stroke cut along the eraser's trail, pure
+│   ├── live.ts         an eraser drag shown while it is made, for the Stroke Eraser and the Eraser
 │   └── tool.ts         the Stroke Eraser
 ├── magnet/
 │   ├── magnet.ts       weights, grab and pull, pure
@@ -62,6 +63,13 @@ The lead's review: a host whose save, SVG export and reopen know only 0.1.0's no
 - logged: v0.2.0 · 2026-12-19
 
 0.2.0 has a node-kind registry, so with the stroke kind on (see above) a Vector Brush stroke is a `stroke` node and the 0.1.0 path-with-ext form below is read to migrate. The kind module is registered when this file loads (the root entry imports the extras, so every app that imports `@formai/vector` has it). Its path is the same outline as before (`vstrokeOutline` with the linked style), cached per node object and style object, so a style edit, which makes a new style object, redraws. Transforms map the samples and scale the size by the square root of the determinant, as `transformGeom` did. Direct Selection gets the centre line, one corner anchor per sample with the sample's id; writing it back keeps each sample's pressure when the count is the same, else takes the nearest old sample's. `strokeFromLegacy` reads a 0.1.0 path with `fitXf`, so a stroke moved or turned in 0.1.0 opens where it was; one edited point by point in 0.1.0 stays the plain path it had become. Measured against 0.1.0 in Chrome on the same pen samples: the same samples, the same outline, Convert to Path the same 51 anchors (within 3e-13 after a turn, where 0.1.0 read the turn back from the outline), and a 0.1.0 document migrates to samples equal to 0.1.0's reading of them.
+
+### vbrush/tool.ts, vbrush/snap.ts · Snap reach is the shared Snap
+- refers-to: vbrush/tool.ts :: release, finish, vectorBrushTool; vbrush/snap.ts :: SNAP_LEVELS, SNAP_REACH
+- kind: decision
+- logged: v0.5.0 · 2026-12-24
+
+The Vector Brush had the only snap for line ends, applied after release and never shown. It now uses `tools/snap-ends.ts` with the Pencil, the Paintbrush and the erasers: one setting, a box where the line starts and ends, and Low as its first value. `snapEnd` and `snapEnds` had no other user and are gone; `snap.ts` keeps the levels and their reach. The entry below is how it was up to 0.4.0.
 
 ### vbrush/snap.ts · Snap reach
 - refers-to: vbrush/snap.ts :: snapEnd, snapEnds, SNAP_REACH; vbrush/tool.ts :: finish
@@ -119,6 +127,25 @@ FormMorpheus 0.91.0's stroke actions (vector-xform.ts `smoothStrokes`, `scaleWid
 - logged: v0.2.0 · 2026-12-19
 
 FormMorpheus's fill (ui/vector-fill.ts) line for line: the walls are drawn into a mask grown by the gap, the click is flooded, the area is grown to tuck under the lines, traced, simplified and rounded once. The walls are every visible stroke (its outline and its centre line, so a thin gap line is a wall) and every path or compound with a visible stroke; filled shapes are not walls, as fills were not in FormMorpheus. The region is the artboard under the click (8 pt margin) or the art's bounds, at up to 4 mask pixels per point and at most 2048 a side. The new fill goes to the bottom of the active layer, under the lines, as FormMorpheus put fills under strokes. A click on a filled shape recolors it, a click on a line recolors the stroke. Close Gap draws a guide stroke between the two nearest line ends near the drag (FormMorpheus's `gapLine`, reach 24 screen pixels). Both sit in the Shape Crafter group after the Fill Regions Bucket, so FormPath's rail still shows Shape Crafter there; Shift+Y and Shift+U were free in FormPath.
+
+### erase/live.ts · the picture is erased while the pointer drags
+- refers-to: erase/live.ts (new) :: LiveErase, eraseStart, trailRegion; erase/erase.ts :: strokeCut, denseLine, cutStroke, strokeTouched; erase/tool.ts :: strokeEraserTool, eraseAlong; ../tools/freehand.ts :: the Eraser and the Path Eraser; ../engine/bounds.ts :: boxOfPath
+- kind: rationale (a tester's wish, with Tahoma2D as the reference)
+- logged: v0.5.0 · 2026-12-24
+
+Both erasers drew a see-through trail and cut at release. They now cut the new stretch of the trail once per animation frame, inside a library drag, so a host still writes one step at release and Escape, a cancel or a change of tool puts the drawing back.
+
+- **Brush strokes:** `strokeCut` keeps which samples are gone, so the preview is the result.
+- **Shapes** get at most 7 ms of a frame, one shape at least; the rest waits, the one furthest behind first. A filled closed shape is cut stretch by stretch for the preview and at release once, by the whole trail, from the shape as it was at the press, so no extra points stay. A trail with more than 200 points near one shape is thinned by 0.4 percent of the eraser's size.
+- **Lines without a fill** are cut by a trail as wide as the eraser and the line together. Widening the cut a second time was the slow part.
+- **Whole Lines** looks at the drawn curve. A straight stroke crossed between its two samples used to stay.
+- **The Eraser tool** cuts brush strokes too, with the Alt rectangle as well. With nothing selected it no longer selects the pieces it leaves, or the next drag would erase only those.
+- **The snap box** shows only on what this eraser and its mode would cut, and nothing pulls during the drag. A box at the end of a drag is the one for the next press.
+- **The Path Eraser** takes the whole way between two pointer places, goes on into the pieces it has just made and leaves them selected.
+- `boxOfPath` keeps the box of each path's data. Every step of any library drag measured all paths again, more than half the time of a drag over 400 objects.
+- Cut Lines and Whole Lines still take brush strokes only, not a path's line; Cut Everything, Cut Fills and Cut Picked cut paths.
+
+Measured in the browser with 300 strokes, 40 fills and 60 pencil lines: a median of 17 ms a frame and 60 to 100 ms at release; at a quarter of the speed 33 ms, about 0.55 s at release.
 
 ### erase/erase.ts, erase/tool.ts · the Stroke Eraser
 - refers-to: erase/erase.ts :: cutStroke, strokeTouched, ERASE_MODES; erase/tool.ts :: strokeEraserTool, eraseAlong

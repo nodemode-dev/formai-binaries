@@ -10,7 +10,7 @@ formvector/
 ├── package.json          @formai/vector, version, paper 0.12.18, TypeScript 7.0.2 for the typecheck
 ├── tsconfig.json         strict, bundler resolution, the library and extras only
 ├── engine/               FormPath's document engine
-├── tools/                FormPath's tools, registry.ts, acts.ts, host.ts
+├── tools/                FormPath's tools, registry.ts, acts.ts, host.ts; live-stroke.ts, snap-ends.ts and loop.ts, which several tools share
 ├── ui/                   cursors.ts, icons-vector.ts, platform.ts
 ├── ui/kit/               the UI kit both apps use; its own HASHOUT_LOG.md
 ├── i18n/                 keys.json, locales/<lang>.json (29), own.json, hand/<lang>.json, composed.json, ignore.json, index.ts, text.ts
@@ -26,8 +26,11 @@ formvector/
 ## Table of contents
 
 - the library as a whole · motion and fx stand alone; where it comes from
-- tools/registry.ts · every tool edits through the hidden or locked check; acts, kinds and panels
-- tools/acts.ts · the stroke kind in the tools' acts; the kinds of FormPath's tools
+- tools/registry.ts · a press that goes on with work; every tool edits through the hidden or locked check; acts, kinds and panels
+- tools/live-stroke.ts · the line as it will be, while it is drawn
+- tools/snap-ends.ts · one Snap for every drawing tool, and the box that shows the place
+- tools/loop.ts · Freehand selection
+- tools/acts.ts · the Eraser cuts brush strokes; the stroke kind in the tools' acts; the kinds of FormPath's tools
 - tools/host.ts · the app seams
 - tools/select.ts · Direct Selection on a stroke's centre line; the Falloff a host turns on
 - engine/effects.ts · the warp styles' names written out
@@ -69,6 +72,13 @@ The base is FormPath's code at 0.73.0 (origin/main 253f505): `frontend/src/engin
 
 ## tools/registry.ts
 
+### tools/registry.ts · a press that goes on with work
+- refers-to: tools/registry.ts :: Tool.continues; tools/pen.ts, tools/type.ts, tools/dimension.ts, tools/shaper.ts, tools/paint.ts, tools/freehand.ts :: continues
+- kind: rationale
+- logged: v0.5.0 · 2026-12-24
+
+FormMorpheus makes a new drawing when a mark is begun on a frame that has none of its own, and it must do so before the tool sees the press. Only the tool knows whether a press begins a mark or goes on with one, so a tool may answer that: the Pen and Curvature for a path being drawn (the Pen also for the end, a segment or a point of a picked path), the Pencil for the end of a selected open path, the type tools for text or a path under the pointer, Dimension for every press but the last, the Shaper for a Shaper Group, the Symbol Sprayer while the document has no symbol. Without the method every press counts as a new mark. FormPath does not call it.
+
 ### tools/registry.ts · every tool edits through the hidden or locked check
 - refers-to: tools/registry.ts :: registerTool, scoped, scopedOptions, editsAsTool; engine/index.ts :: Engine.asTool; tools/symbolism.ts :: the repeat timer; tools/view.ts :: contentsOf; extras/strokes/panel.ts :: strokeActionsPanel
 - kind: rationale
@@ -83,7 +93,64 @@ The base is FormPath's code at 0.73.0 (origin/main 253f505): `frontend/src/engin
 
 A user could not tell which tool works on which kind of drawing; the library now says it, so an app can dim a tool, explain it, and offer a conversion. `ActKind` is FormPath's own `NodeKind` plus `shape` (a path with a live shape), `canvas` (makes new objects, so it is never dimmed) and `view` (acts on the view). `kindsOf` gives a live-shape path both `path` and `shape`. `Tool.acts` is optional so FormPath's tool modules keep their bytes: their kinds sit in `tools/acts.ts`, and a tool's own `acts` wins. The panel registry is for extras that are panels rather than tools (agent X's linked palettes); the app renders `options(engine)` with its option bar renderer.
 
+## tools/live-stroke.ts
+
+### tools/live-stroke.ts · the line as it will be, while it is drawn
+- refers-to: tools/live-stroke.ts :: liveFit, drawLive, drawLiveBlob, brushSpan, sizeRing, endLive; tools/freehand.ts :: startLine, growLine, lineShape, extended, pencilNode, brushNode, lineOverlay; engine/geometry.ts :: fitCurve; engine/types.ts :: StrokeItem.brushSeed; engine/brushes.ts
+- kind: rationale (a tester's wish, with Tahoma2D as the reference)
+- logged: v0.5.0 · 2026-12-24
+
+The Pencil and the Paintbrush showed a thin line until release. The overlay now draws the finished node itself, with the document's own `renderNode`, and release adds the node made by the same function, so nothing jumps.
+
+- `liveFit` fits a long line in runs of 96 points that share their tangent where they meet, so a new point costs the same however long the line is. That is why `fitCurve` takes the directions at its two ends.
+- A brush too slow for every frame is drawn as often as there is time for; its newest part is a plain line of the same width until then.
+- A bristle brush placed its hairs by the length of the line, so they shimmered while it grew. `brushSeed` keeps them; a stroke without it draws as before.
+- A line that goes on from a selected open path is shown in the picture itself (`beginDrag`, `dragTo` once a frame), because the path's fill and its place among the others must hold.
+- `lineShape` moves only the end point, and its handle, onto the snapped place. Fitting to the snapped point would bend the whole last curve.
+- Fixed on the way: a closed line lost its last handle, so a drawn circle came out dented beside its start.
+- A very short line inside the closing distance is still closed on release, but the preview shows it closed only once it has been away from its start.
+
+## tools/snap-ends.ts
+
+### tools/snap-ends.ts · one Snap for every drawing tool, and the box that shows the place
+- refers-to: tools/snap-ends.ts :: drawSnap, snapOption, snapReach, geoOf, geosOf, nearestEnd, snapAt, snapLineEnd, drawSnapMark; extras/vbrush/tool.ts :: release; tools/freehand.ts :: lineEnd, closesOnStart; extras/erase/live.ts :: eraseStart
+- kind: rationale (a tester's wish, with Tahoma2D as the reference)
+- logged: v0.5.0 · 2026-12-24
+
+One setting (`formvector.drawSnap`) for the Vector Brush, Pencil, Paintbrush, Eraser and Stroke Eraser: Off, or a reach of 6, 12 or 20 screen pixels. It starts at Low, because a box that never shows until a setting is found helps nobody; FormPath gets the same start. The old Snap reach is not carried over: its first value was Off, so a chosen Off cannot be told from an untouched one.
+
+- The nearest line end or path point within reach is taken first, else the nearest place on a line. A brush stroke counts by its centre curve as drawn, not by its outline. Hidden and locked art and guides do not count.
+- What an object offers is kept per node and per document in WeakMaps, so an edit reads only the changed object again and a hover costs little.
+- `release` in the Vector Brush works out the box and the finished line together, so the line ends where the box was. The pointer picks the place; the steadied tip, which runs behind it, only where the pointer has none. A snapped end keeps its exact coordinates, other points are rounded to 0.01.
+- A line is not pulled back onto its own start before it has been away from it.
+- The box is 7 px, a dark ring between two light ones on whole screen pixels, the same size at every zoom.
+- A key to turn snapping off for one stroke was left out: Shift already draws the Vector Brush's straight line.
+
+## tools/loop.ts
+
+### tools/loop.ts · Freehand selection
+- refers-to: tools/loop.ts :: pickOptions, Loop, loopTakes, drawLoop; tools/select.ts :: pickLoop, growLoop, selectAnchorsWhere, setDirectFalloff; engine/index.ts :: Engine.selectWhere, Engine.selectInRect
+- kind: rationale (a tester's wish, with Tahoma2D as the reference)
+- logged: v0.5.0 · 2026-12-24
+
+One setting (`formvector.select`) for Selection and Direct Selection. Rectangle comes first and keeps its rule: touching is enough and Shift toggles. A loop picks what lies wholly inside it; Include Intersection starts off, as in the tester's video, where the loop round a head crosses the neck and only the head is wanted.
+
+- A brush stroke is inside when its centre line is, as a path with a stroke is, so a thick line near the loop is not lost. With Include Intersection it is touched where its ink is.
+- A group, compound path or blend is inside when all its visible parts are; a clip group goes by its clip shape; text and pictures by their own turned frame; text on a path and meshes by their bounds.
+- Shift adds and Alt takes away, read at the press or at the release.
+- A loop drawn past its own start counts the full turn as well as the line closed from its end, so the overlap leaves no hole.
+- `selectInRect` is one line on `selectWhere`, so layers, locks and isolation are walked by the same code for both.
+- Direct Selection's loop runs through the Lasso's code. Shift with a second loop on the same path dropped the points picked before, against the Lasso's own hint; that is fixed. Its rectangle still does it.
+- `setDirectFalloff` now only switches Falloff on or off. The option bar of Direct Selection is always there, with Select by, and the Falloff row is hidden while off.
+
 ## tools/acts.ts
+
+### tools/acts.ts · the Eraser cuts brush strokes
+- refers-to: tools/acts.ts :: TOOL_ACTS.eraser; tools/freehand.ts :: leaves, erasable
+- kind: rationale
+- logged: v0.5.0 · 2026-12-24
+
+The Eraser stands first in its group and answered a drawing of brush strokes with a message that it works on paths, while the eraser that cuts them was behind a held press. It takes `stroke` nodes now, cut by the Stroke Eraser's code (see extras/HASHOUT_LOG.md). With a selection it still erases only what is selected.
 
 ### tools/acts.ts · the stroke kind in the tools' acts
 - refers-to: tools/acts.ts :: OBJECTS, TOOL_ACTS.direct, TOOL_ACTS.lasso

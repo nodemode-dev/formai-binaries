@@ -18,7 +18,7 @@ The paths below are relative to `formvector/`.
 | --- | --- |
 | `index.ts` | the public entry: everything the engine exports, the registry, the kinds, the app seams, cursors, icons and strings |
 | `engine/` | the document model, geometry, path operations, paint, rendering to a 2D canvas, hit testing, history; FormPath's `frontend/src/engine/`, plus an optional `ext` record on nodes and on the document, the node-kind registry (`kinds.ts`), stable point ids (`point-ids.ts`), `docSvg` (`svg.ts`) and the host seams |
-| `tools/` | every FormPath tool, registered on import; FormPath's `frontend/src/tools/` with only their imports changed |
+| `tools/` | every FormPath tool, registered on import, and what several of them share: `live-stroke.ts`, `snap-ends.ts` and `loop.ts` (see Drawing aids) |
 | `tools/registry.ts` | `registerTool`, `Tool`, `ToolContext`, `OptionSpec` (the option bar descriptors), the kinds each tool acts on, and the panel registry; FormPath's `extensions/registry.ts` plus the kinds |
 | `tools/acts.ts` | the kinds each of FormPath's tools acts on, by tool id |
 | `tools/host.ts` | the two seams an app fills: `typing` (its text editor) and `setFontSource` (its font list) |
@@ -45,6 +45,18 @@ canAct('scissors', engine.selected()); // false for a text object
 ```
 
 A tool may carry its own `acts`; FormPath's tools take theirs from `tools/acts.ts`.
+
+A tool may also carry `continues(ctx, p)`: true when a press at `p` goes on with work that is there (a path being drawn, text under the pointer) and starts no new mark. A host that makes something new for each mark, as FormMorpheus makes a drawing on an empty frame, asks it before it passes the press on:
+
+```ts
+if (!getTool(engine.tool)?.continues?.(ctx, p)) addDrawing();
+```
+
+## Drawing aids
+
+- **The line as it will be.** The Pencil, the Paintbrush and the Blob Brush draw the finished line on the overlay while the pointer moves (`tools/live-stroke.ts`), with a ring of its width at the pointer.
+- **Snap** (Off, Low, Medium, High; `tools/snap-ends.ts`): one setting for the Vector Brush, Pencil, Paintbrush, Eraser and Stroke Eraser, Low at first. A small box shows the line end, path point or nearest line within 6, 12 or 20 screen pixels, and the line starts or ends there.
+- **Freehand selection** (`tools/loop.ts`): **Select by** Rectangle or Freehand in the option bar of Selection and Direct Selection. A loop picks what lies wholly inside it; Include Intersection also picks what it touches. `engine.selectWhere(test, mode, deep)` picks by a test of the host's own.
 
 ## Node kinds
 
@@ -107,10 +119,10 @@ registerExtras(icons, { set: 'all', strokeKind: true }); // FormMorpheus
 registerExtras(icons);                                   // FormPath: 0.1.0's set and 0.1.0's nodes
 ```
 
-Without `strokeKind: true` (or `setStrokeKind(true)`), the Vector Brush draws what 0.1.0 drew, a `path` whose outline is the stroke and whose `ext['formvector.vbrush']` holds the centre line; Direct Selection edits that outline; a 0.1.0 document opens unchanged; and every stroke action (Magnet, Brush Strokes, Stroke Eraser, Fill, Snap reach) reads and writes that path. With it, the Vector Brush draws `stroke` nodes and a 0.1.0 brush path opens as one. `brushIn(n)` gives either form as a `StrokeNode` view and `brushOut(s, doc, like)` writes one back in the form of `like`, so code of the host's own handles both. `strokeMode.node` says which is on.
+Without `strokeKind: true` (or `setStrokeKind(true)`), the Vector Brush draws what 0.1.0 drew, a `path` whose outline is the stroke and whose `ext['formvector.vbrush']` holds the centre line; Direct Selection edits that outline; a 0.1.0 document opens unchanged; and every stroke action (Magnet, Brush Strokes, Stroke Eraser, Fill, Snap) reads and writes that path. With it, the Vector Brush draws `stroke` nodes and a 0.1.0 brush path opens as one. `brushIn(n)` gives either form as a `StrokeNode` view and `brushOut(s, doc, like)` writes one back in the form of `like`, so code of the host's own handles both. `strokeMode.node` says which is on.
 
-- **Vector Brush** (`vectorBrush`, Shift+F): a brush stroke that stays a stroke. Its width follows the pen (or the mouse's speed), the ends taper, Smooth or Rope steadies the line, and a line that ends where it began closes. Moves, scales and turns made by any tool change its centre line. With the stroke kind on, each stroke is a `stroke` node and Direct Selection edits the centre line's points and the segments between them, not the outline. Snap reach (Off, Low, Medium, High) joins a new stroke's ends to path points, other stroke ends or the nearest line. Convert to Path, or Draw as Paths, gives the same smooth outline FormMorpheus gives.
-- **Stroke Eraser** (`strokeEraser`, Shift+Z): cuts brush strokes and fills along the drag; Erase is Cut Everything, Cut Lines, Cut Fills, Cut Picked or Whole Lines.
+- **Vector Brush** (`vectorBrush`, Shift+F): a brush stroke that stays a stroke. Its width follows the pen (or the mouse's speed), the ends taper, Smooth or Rope steadies the line, and a line that ends where it began closes. Moves, scales and turns made by any tool change its centre line. With the stroke kind on, each stroke is a `stroke` node and Direct Selection edits the centre line's points and the segments between them, not the outline. Snap, shared with the Pencil, the Paintbrush and the erasers (see Drawing aids), starts and ends it on another line. Convert to Path, or Draw as Paths, gives the same smooth outline FormMorpheus gives.
+- **Stroke Eraser** (`strokeEraser`, Shift+Z): cuts brush strokes and fills while the pointer drags; Erase is Cut Everything, Cut Lines, Cut Fills, Cut Picked or Whole Lines. The Eraser erases the same way, with a library drag (`beginDrag`, `dragTo`, `commitDrag`), so a host writes one step at release.
 - **Magnet** (`magnet`, Shift+K): every point inside the circle follows the drag by (1-(d/r)^2)^3, most at the centre and none at the edge, with its handles. On a brush stroke it pulls the samples. No points are added, so a sparse path shows corners where it bends. [ and ], Alt-drag or the Radius field change the radius, which is kept between sessions.
 - **Fill Tool** (`areaFill`, Shift+Y): a click fills the closed area under it, bounded by brush strokes and stroked paths together, with breaks of No, Small, Medium or Large gaps closed; Shift-drag fills every closed area in a lasso. A click on a filled shape recolors it.
 - **Close Gap Tool** (`closeGap`, Shift+U): a drag across an opening joins the two nearest line ends with a gap line (a `guide` stroke), so the Fill tool can close the area.
