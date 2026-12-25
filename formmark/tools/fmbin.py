@@ -224,6 +224,8 @@ def pack(args):
 
 def app_record(args):
     record = load(args.record)
+    if not record["targets"]:
+        sys.exit("the record has no targets, so no app record was written")
     flat = {
         "schema": 1,
         "program": record["program"],
