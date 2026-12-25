@@ -24,7 +24,7 @@ The paths below are relative to `formcad/`.
 
 | Path | What it is |
 | --- | --- |
-| `records/` | `occt-licence.json`, `mesher-licence.json`, `bim-licence.json`, `dwg-licence.json` (schema 2, empty until a release is recorded) and `SCHEMA.md` |
+| `records/` | `occt-licence.json`, `mesher-licence.json`, `bim-licence.json`, `dwg-licence.json` (schema 2; kernel, mesher and BIM are filled, DWG has no targets yet) and `SCHEMA.md` |
 | `licences/` | `LGPL-2.1.txt`, `OCCT-EXCEPTION.txt`, `NETGEN-LICENSE.txt`, `GPL-3.0.txt`, `LGPL-3.0.txt`, copied unedited from the upstream files, and `KERNEL-LIBRARIES-LICENCES.txt`, `MESHER-LIBRARIES-LICENCES.txt` and `BIM-LIBRARIES-LICENCES.txt`, the licences of the libraries in the archives, joined |
 | `templates/` | the per-archive `THIRD-PARTY-NOTICES` and `README` texts; `libraries-kernel.json`, `libraries-mesher.json` and `libraries-bim.json`, every compiled file of the archives with licence and source (`stage_notices.py` reports a file that has no row); `web-bim.json`, the pinned wheels of the browser part |
 | `energyplus/` | the EnergyPlus set: its record `energyplus-licence.json` (filled in) and its `THIRD-PARTY-NOTICES` and `README` templates |

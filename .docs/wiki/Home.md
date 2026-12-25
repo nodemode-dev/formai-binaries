@@ -2,7 +2,7 @@
 
 formai-binaries holds the programs the Form apps depend on but do not carry in their installers or repositories, published as GitHub release archives that each app downloads and checks against a SHA-256 record it ships. It has three sets today: the LGPL **FFmpeg** builds the media apps use, **FormCAD's workers** (two LGPL programs, two GPL program sets run as separate processes, and EnergyPlus), and **FormMark's ttfautohint**. Git holds only text: build scripts, records, licence texts and the release tools. Every binary lives on the releases page, never in the history. The repository was called formcut-binaries before; the old address keeps working.
 
-**Current releases named in the records on main:** FFmpeg `7.1.5-2` (four desktop targets in `ffmpeg-licence.json`), ttfautohint `1.8.4` (record not yet filled), FormCAD kernel `8.0.1`, mesher `6.2.2608`, BIM `0.9.0`, DWG tools `0.14`, EnergyPlus `26.2.0` · **Stack:** Bash build scripts, Python 3 standard-library tools, GitHub Actions · **Platforms built:** macOS (Apple silicon and Intel), Linux x86_64, Windows x86_64, and Android arm64 for FFmpeg and ttfautohint
+**Current releases named in the records on main:** FFmpeg `7.1.5-3` (four desktop targets and Android in `ffmpeg-licence.json`), ttfautohint `1.8.4` (record not yet filled), FormCAD kernel `8.0.1-2`, mesher `6.2.2608`, BIM `0.9.0`, DWG tools `0.14`, EnergyPlus `26.2.0` · **Stack:** Bash build scripts, Python 3 standard-library tools, GitHub Actions · **Platforms built:** macOS (Apple silicon and Intel), Linux x86_64, Windows x86_64, and Android arm64 for FFmpeg and ttfautohint
 
 This is a pipeline repository with no user interface, so it has no user manual.
 

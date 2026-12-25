@@ -3,7 +3,7 @@
 The programs the Form apps depend on and do not carry in their installers,
 published as release archives for every app of the family to download and
 verify when it needs them. Today it holds three sets of programs, two
-libraries and one data pack:
+libraries, ten form3d data packs and one test tool:
 
 - **ffmpeg**, the LGPL builds the media apps use, one archive per platform.
   The rest of this page describes them.
@@ -26,6 +26,12 @@ libraries and one data pack:
   Human Rig (Apache-2.0) and the MPFB2 base mesh and targets (CC0), converted
   into F3BODY files at pack time from pinned upstream files. See
   [form3d-bodies](#form3d-bodies) below and its page, [`form3d-bodies/`](form3d-bodies/README.md).
+- **Nine more form3d data packs**, each with its own page:
+  [`form3d-anatomy/`](form3d-anatomy/README.md), [`form3d-basemeshes/`](form3d-basemeshes/README.md),
+  [`form3d-ellie/`](form3d-ellie/README.md), [`form3d-gnm/`](form3d-gnm/README.md),
+  [`form3d-groom/`](form3d-groom/README.md), [`form3d-looks/`](form3d-looks/README.md),
+  [`form3d-motion/`](form3d-motion/README.md), [`form3d-poses/`](form3d-poses/README.md) and
+  [`form3d-vision/`](form3d-vision/README.md).
 
 - **android-emulation-engine**, which runs a Form app's released Android APK on
   an emulated Android 14 device and reports what works, for formcompiler and for
@@ -47,8 +53,9 @@ This repository was called `formcut-binaries` before, because FormCut was the
 first app to use it. The old address, `https://github.com/nodemode-dev/formcut-binaries`,
 keeps working, and builds made before the rename download from it, so release
 tags, file names and archive layout have not changed and never will for a
-published release. The apps that use these builds today are FormCut, FormDAM,
-FormEncoder, FormLit, FormTools, FormVFX, FormVis and FormWav.
+published release. The apps that use these builds today are FormAvatar, FormCraft,
+FormCut, FormDAM, FormEncoder, FormLit, FormMorpheus, FormPromo, FormShot,
+FormTools, FormVFX, FormVis and FormWav.
 
 This repository holds text only. The binaries live on the
 [releases](https://github.com/nodemode-dev/formai-binaries/releases) page, never
@@ -183,7 +190,7 @@ workers (kernel, mesher, BIM and the DWG tools) are desktop only;
 
 `formvector/` holds `@formai/vector`, the vector library FormPath and
 FormMorpheus share: FormPath's document engine, its drawing and editing tools,
-their cursors, icons and option descriptors, and their strings in 25
+their cursors, icons and option descriptors, and their strings in 29
 languages, with a registry where every tool says which kinds of object it
 acts on. It is source, not a build, and it is published like the binaries:
 the tag `formvector-<version>` carries `formvector-<version>.tar`, uncompressed so its hash does not depend on a zlib (one top

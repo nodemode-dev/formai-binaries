@@ -10,7 +10,7 @@ How a Form app finds, downloads, checks and installs a release from here, on the
 4. It checks every file in the archive against the SHA-256 in its record. If one file differs, nothing is installed.
 5. It installs into its data folder (for FFmpeg, the folder `formcut-binaries/ffmpeg-<release>`, kept under the old name so installed builds are still found) and runs the program as a separate process.
 
-Apps that use these builds: FormCut, FormDAM, FormEncoder, FormLit, FormTools, FormVFX, FormVis and FormWav (FFmpeg); FormCAD (its workers and EnergyPlus); FormMark (ttfautohint).
+Apps that use these builds: FormAvatar, FormCraft, FormCut, FormDAM, FormEncoder, FormLit, FormMorpheus, FormPromo, FormShot, FormTools, FormVFX, FormVis and FormWav (FFmpeg); FormCAD (its workers and EnergyPlus); FormMark (ttfautohint).
 
 ## In an Android APK
 
