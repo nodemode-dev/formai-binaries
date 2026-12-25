@@ -14,13 +14,14 @@ import { envelopeFrame } from '../engine/live';
 import { instanceArt } from '../engine/symbolism';
 import { findPart } from '../engine/symbols';
 import { transformNode } from '../engine/transform';
-import { getTool, registerTool, toolHost, type ToolContext, type ToolPointer } from './registry';
+import { registerTool, toolHost, type ToolContext, type ToolPointer } from './registry';
 import { CORNER_TYPES, cornerAlong, cornerFrame, cornerRadiusFor, tangentFromAlong, type CornerFrame } from '../engine/corners';
 import { setCornersOp, type CornerTargets } from '../engine/ops/corner-ops';
 import { CURSORS, cursorFor } from '../ui/cursors';
 import { isMac } from '../ui/platform';
 import { anchorUi, axisLine, fmt, hud, layerColor, measureHud, marquee, outlineNode, sizeLines, stroke2, tolDoc, unitLabel } from './util';
 import { pivotIsSet, pivotOf, setPivot } from './pivot';
+import { drawLoop, freehand, Loop, loopTakes, loopTouch, pickOptions } from './loop';
 import { vf } from '../i18n/text';
 
 const xf = (e: Engine) => ({ strokes: e.view.scaleStrokes, patterns: e.view.transformPatterns, gradients: true });
@@ -47,7 +48,7 @@ export function handleAt(ctx: ToolContext, p: ToolPointer): number {
 }
 
 type Frame = NonNullable<ReturnType<Engine['selectionFrame']>>;
-interface Drag { mode: 'move' | 'scale' | 'rotate' | 'marquee' | null; start: Pt; cur: Pt; ids: string[]; box: Rect | null; frame: Frame | null; handle: number; moved: boolean; copyIds: string[] | null; info: string[]; pivot: Pt | null }
+interface Drag { mode: 'move' | 'scale' | 'rotate' | 'marquee' | 'loop' | null; start: Pt; cur: Pt; ids: string[]; box: Rect | null; frame: Frame | null; handle: number; moved: boolean; copyIds: string[] | null; info: string[]; pivot: Pt | null }
 export const newDrag = (): Drag => ({ mode: null, start: { x: 0, y: 0 }, cur: { x: 0, y: 0 }, ids: [], box: null, frame: null, handle: -1, moved: false, copyIds: null, info: [], pivot: null });
 const PV = { on: false };
 
@@ -265,10 +266,30 @@ function dragSlice(ctx: ToolContext, p: ToolPointer): void {
   e.setOverlay({ label: axisLine(k[0] === 'x' ? 'x' : 'y', unitLabel(e, v)), at: p.doc, lines: [] });
 }
 
+const FL = { pts: [] as Pt[], how: 'replace' as 'replace' | 'add' | 'subtract' };
+
+function growLoop(ctx: ToolContext, pts: Pt[], p: Pt): void {
+  const a = pts[pts.length - 1];
+  if (a && Math.hypot(p.x - a.x, p.y - a.y) * ctx.view().zoom < 1) return;
+  pts.push(p);
+  ctx.redraw();
+}
+
+function pickLoop(ctx: ToolContext, p: ToolPointer): void {
+  const e = ctx.engine, z = ctx.view().zoom, pts = FL.pts, how = p.alt ? 'subtract' : p.shift ? 'add' : FL.how;
+  S.mode = null; FL.pts = [];
+  if (pts.length > 2) {
+    const loop = new Loop(pts), touch = loopTouch();
+    if (loop.box.w * z > 2 || loop.box.h * z > 2) e.selectWhere((doc, n) => loopTakes(doc, n, loop, touch, 0.5 / z), how, false);
+  }
+  ctx.redraw();
+}
+
 registerTool({
   id: 'selection', label: 'Selection Tool', group: 'select', order: 10, shortcut: 'V',
   icon: () => 'vSelect',
-  hint: () => vf('Click or drag a marquee to select; {mod}-click again to select the object behind. Drag to move, Alt-drag to copy, Shift to constrain. Drag a handle to scale, just outside a corner to rotate, a corner widget to round corners. Drag the pivot point to set the center of rotation (Alt-scaling uses it too); double-click it to center it again. Double-click a group to isolate it.', { mod: isMac ? 'Cmd' : 'Ctrl' }),
+  options: (e) => [{ kind: 'title', text: 'Selection Tool' }, ...pickOptions(e, true)],
+  hint: () => freehand() ? 'Click an object, or draw a loop around objects to select them. Shift adds, Alt subtracts. Drag an object to move it, a handle to scale, just outside a corner to rotate. Double-click a group to isolate it.' : vf('Click or drag a marquee to select; {mod}-click again to select the object behind. Drag to move, Alt-drag to copy, Shift to constrain. Drag a handle to scale, just outside a corner to rotate, a corner widget to round corners. Drag the pivot point to set the center of rotation (Alt-scaling uses it too); double-click it to center it again. Double-click a group to isolate it.', { mod: isMac ? 'Cmd' : 'Ctrl' }),
   cursor: (ctx, p) => {
     if (L.id) return CURSORS.loadedText;
     if (!p) return CURSORS.select;
@@ -306,6 +327,12 @@ registerTool({
       beginTransform(ctx, S, p, 'move');
       return;
     }
+    if (freehand()) {
+      FL.how = p.alt ? 'subtract' : p.shift ? 'add' : 'replace';
+      if (FL.how === 'replace') e.deselect();
+      S.mode = 'loop'; FL.pts = [p.doc];
+      return;
+    }
     if (!p.shift) e.deselect();
     S.mode = 'marquee'; S.start = p.doc; S.cur = p.doc;
   },
@@ -316,6 +343,7 @@ registerTool({
     if (PV.on) { setPivot(ctx.engine, p.shift ? p.doc : ctx.snap(p.doc).p); ctx.redraw(); return; }
     if (L.drag) { L.cur = p.doc; ctx.redraw(); return; }
     if (S.mode === 'marquee') { S.cur = p.doc; ctx.redraw(); return; }
+    if (S.mode === 'loop') { growLoop(ctx, FL.pts, p.doc); return; }
     dragTransform(ctx, S, p);
   },
   up: (ctx, p) => {
@@ -325,6 +353,7 @@ registerTool({
     if (SG.edge) { SG.edge = null; e.clearOverlay(); if (SG.moved) e.commitDrag(); else e.cancelDrag(); return; }
     if (PV.on) { PV.on = false; e.clearOverlay(); ctx.redraw(); return; }
     if (L.drag) { placeLoaded(ctx, p); ctx.redraw(); return; }
+    if (S.mode === 'loop') { pickLoop(ctx, p); return; }
     if (S.mode === 'marquee') {
       const r = normRect(S.start.x, S.start.y, p.doc.x, p.doc.y), z = ctx.view().zoom;
       S.mode = null;
@@ -361,6 +390,7 @@ registerTool({
     }
     if (L.drag) marquee(ctx, g, L.start, L.cur);
     else if (S.mode === 'marquee') marquee(ctx, g, S.start, S.cur);
+    else if (S.mode === 'loop') drawLoop(ctx, g, FL.pts);
     else if (!S.mode && hover && !pr.selection.has(hover)) { const n = findNode(pr.doc, hover); if (n) outlineNode(ctx, g, pr.doc, n, layerColor(e, hover), 1.5); }
     if (S.mode && S.moved) (S.mode === 'rotate' ? hud : measureHud)(ctx, g, ctx.view().toScreen(S.cur), S.info);
     const pv = (!S.mode || S.mode === 'rotate') && e.view.boundingBox && pr.selection.size && !pr.anchors.size ? (S.mode === 'rotate' && S.pivot ? S.pivot : pivotOf(e)) : null;
@@ -441,9 +471,6 @@ function softMove(d: PathData, picked: Set<number>, dx: number, dy: number, radi
 export function setDirectFalloff(on: boolean, radius = FALLOFF.radius): void {
   FALLOFF.on = on;
   FALLOFF.radius = Math.max(0, Math.min(1500, radius));
-  const t = getTool('direct');
-  if (!t) return;
-  t.options = on ? (e) => [{ kind: 'title', text: 'Direct Selection Tool' }, { kind: 'range', label: 'Falloff', min: 0, max: 1500, step: 10, unit: 'pt', get: () => FALLOFF.radius, set: (v) => { FALLOFF.radius = v; e.emit('options', null); } }] : undefined;
 }
 
 function anchorAt(d: PathData, idx: number): Anchor | null { const u = unflatIndex(d, idx); return u ? d[u[0]].pts[u[1]] : null; }
@@ -682,6 +709,7 @@ function directDown(ctx: ToolContext, p: ToolPointer, groupMode: boolean): void 
     return;
   }
   if (!p.shift) e.deselect();
+  if (!groupMode && freehand()) { D.mode = 'lasso'; D.lasso = [p.doc]; return; }
   D.mode = 'marquee';
 }
 
@@ -700,7 +728,7 @@ function directMove(ctx: ToolContext, p: ToolPointer): void {
   const e = ctx.engine, pr = e.current, origin = e.dragOrigin;
   D.cur = p.doc;
   if (D.mode === 'marquee') { ctx.redraw(); return; }
-  if (D.mode === 'lasso') { D.lasso.push(p.doc); ctx.redraw(); return; }
+  if (D.mode === 'lasso') { growLoop(ctx, D.lasso, p.doc); return; }
   if (!pr || !origin) return;
   if (!D.moved && Math.hypot(p.doc.x - D.start.x, p.doc.y - D.start.y) * ctx.view().zoom < 2) return;
   D.moved = true;
@@ -773,7 +801,7 @@ function replaceNode(doc: Doc, id: string, rep: VNode): Doc {
   return layers ? { ...doc, layers: layers as Doc['layers'] } : doc;
 }
 
-function selectAnchorsWhere(e: Engine, inside: (p: Pt) => boolean, add: boolean): void {
+function selectAnchorsWhere(e: Engine, inside: (p: Pt) => boolean, add: boolean, merge = false): void {
   const pr = e.current;
   if (!pr) return;
   const found = new Map<string, Set<number>>();
@@ -788,7 +816,11 @@ function selectAnchorsWhere(e: Engine, inside: (p: Pt) => boolean, add: boolean)
   }
   if (!found.size) { if (!add) e.deselect(); return; }
   e.select([...found.keys()], add ? 'add' : 'replace');
-  for (const [id, s] of found) e.setAnchors(id, s);
+  for (const [id, s] of found) {
+    const had = add && merge ? pr.anchors.get(id) : null;
+    if (had) for (const k of had) if (k !== -2) s.add(k);
+    e.setAnchors(id, s);
+  }
 }
 
 function directUp(ctx: ToolContext, p: ToolPointer): void {
@@ -804,7 +836,7 @@ function directUp(ctx: ToolContext, p: ToolPointer): void {
   if (D.mode === 'lasso') {
     const poly = D.lasso;
     D.mode = null; D.lasso = [];
-    if (poly.length > 2) selectAnchorsWhere(e, (a) => pointInPolygon(a, poly) !== 0, p.shift);
+    if (poly.length > 2) { const loop = new Loop(poly); selectAnchorsWhere(e, (a) => loop.has(a), p.shift, true); }
     ctx.redraw();
     return;
   }
@@ -822,7 +854,8 @@ function directOverlay(ctx: ToolContext, g: CanvasRenderingContext2D): void {
     if (part) outlineNode(ctx, g, pr.doc, transformNode(part, inst.xf), ctx.paint().accent, 2);
   }
   if (D.mode === 'marquee') marquee(ctx, g, D.start, D.cur);
-  if (D.mode === 'lasso') { const v = ctx.view(); stroke2(g, D.lasso.map((q) => v.toScreen(q)), ctx.paint().accent, false); }
+  if (D.mode === 'lasso' && e.tool === 'direct') drawLoop(ctx, g, D.lasso);
+  else if (D.mode === 'lasso') { const v = ctx.view(); stroke2(g, D.lasso.map((q) => v.toScreen(q)), ctx.paint().accent, false); }
   if (!D.mode && hoverLeaf && !pr.selection.has(hoverLeaf)) {
     const n = findNode(pr.doc, hoverLeaf);
     if (n) {
@@ -848,6 +881,11 @@ function directHover(ctx: ToolContext, p: ToolPointer | null): void {
 registerTool({
   id: 'direct', label: 'Direct Selection Tool', group: 'direct', order: 12, shortcut: 'A',
   icon: () => 'vDirect',
+  options: (e) => [
+    { kind: 'title', text: 'Direct Selection Tool' },
+    ...pickOptions(e, false),
+    { kind: 'range', label: 'Falloff', min: 0, max: 1500, step: 10, unit: 'pt', get: () => FALLOFF.radius, set: (v) => { FALLOFF.radius = v; e.emit('options', null); }, when: () => FALLOFF.on },
+  ],
   hint: () => 'Click an anchor or segment to edit it, drag handles to reshape curves, Alt-drag a handle to break it. Drag a marquee to select anchors.',
   cursor: (_ctx, p) => (p && hoverAnchor ? CURSORS.directPoint : CURSORS.direct),
   down: (ctx, p) => { if (!bracketDown(ctx, p)) directDown(ctx, p, false); },

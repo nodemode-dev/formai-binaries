@@ -1,0 +1,28 @@
+{
+  "app": "formmorpheus",
+  "title": "FormMorpheus",
+  "repository": "nodemode-dev/formmorpheus",
+  "package": "ai.nodemode.formmorpheus",
+  "activity": "ai.nodemode.formmorpheus.MainActivity",
+  "data": "files/Formmorpheus",
+  "ready": "!!document.querySelector('.cv-app') && !!document.querySelector('.cv-home-plus[data-cmd=new]')",
+  "notice": "window.__aeeNotice || ''",
+  "claims": "^(?!.*not (be )?saved).*(saved|exported|downloaded|written)",
+  "dismiss": ["Escape"],
+  "enter": {
+    "run": "(async () => { localStorage.setItem('formmorpheus.tour', '1'); if (!window.__aeeNotice) { window.__aeeNotice = ''; new MutationObserver((list) => { for (const m of list) for (const n of m.addedNodes) { const said = n.querySelector?.('.cv-toast-text')?.textContent || ''; if (said && !/\\.\\.\\./.test(said)) window.__aeeNotice = said; } }).observe(document.getElementById('toast-root'), {childList: true}); } document.dispatchEvent(new CustomEvent('fm:command', {detail: 'new'})); await new Promise((r) => setTimeout(r, 1500)); document.querySelector('.fm-nmh-start[data-start=empty]').click(); })()",
+    "done": "(() => { const e = document.querySelector('.fm-timeline'); return !!e && e.getBoundingClientRect().height > 0 && !document.querySelector('.cv-scrim:not([hidden]) .cv-dialog'); })()"
+  },
+  "exports": [
+    {"name": "Share Movie File", "run": "document.dispatchEvent(new CustomEvent('fm:command', {detail: 'export-fmo'}))", "file": "*.fmo"},
+    {"name": "Current Frame as PNG", "run": "document.dispatchEvent(new CustomEvent('fm:export-quick', {detail: 'png-still'}))", "file": "*.png", "seconds": 60},
+    {"name": "HTML Page", "run": "document.dispatchEvent(new CustomEvent('fm:command', {detail: 'export-html'}))", "file": "*.html", "seconds": 90}
+  ],
+  "open": {
+    "name": "aee-sample.fmo",
+    "mime": "application/x-formmorpheus",
+    "base64": "UEsDBBQAAAAIAAAAIVyqA0P2RwAAAE0AAAANAAAAbWFuaWZlc3QuanNvbh3HQQqAMAwEwL/sORTrMb8JmNKCmpLUgoh/F5zbPJDewSjmx2Heq14B+isDnAlTPZqdYOSU0wpCyNQNvBBqi2F+g4vsoe8HUEsDBBQAAAAIAAAAIVwGJbEXdQAAAJMAAAAKAAAAbW92aWUuanNvbj2MwQqDMBAF/+X1moJaKGV/pRRZzcYEm0SykR7Efy+h0OMMzBxwuUSuoN4gWBDiyCKjctzeAoPEUUBgkevffYKtHnQbOgMvYfEtf3QGblNQPxjYvXANOf1o4nldSt5T+18Gd3e2bWrheVXQ82XAqlIVdJznF1BLAQIUAxQAAAAIAAAAIVyqA0P2RwAAAE0AAAANAAAAAAAAAAAAAACAAQAAAABtYW5pZmVzdC5qc29uUEsBAhQDFAAAAAgAAAAhXAYlsRd1AAAAkwAAAAoAAAAAAAAAAAAAAIABcgAAAG1vdmllLmpzb25QSwUGAAAAAAIAAgBzAAAADwEAAAAA",
+    "opened": "/^aee-sample/.test((document.querySelector('.cv-tb-doc') || {}).textContent || '')"
+  },
+  "buttons": "button, [role=button], [role=tab], select, input"
+}

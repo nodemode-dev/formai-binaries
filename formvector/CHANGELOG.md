@@ -1,5 +1,24 @@
 # formvector changes
 
+## v0.5.0 · 2026-12-24
+
+- Pencil, Paintbrush and Blob Brush show the line as it will be while it is drawn: its width, its color, its brush and its smoothing. Before, a thin line stood in for it until release. A ring of the line's width shows at the pointer.
+- A small box shows where a line will start or end on another line. One **Snap** setting (Off, Low, Medium, High) is shared by the Vector Brush, Pencil, Paintbrush, Eraser and Stroke Eraser and starts at Low. It replaces the Vector Brush's Snap reach, which started at Off and whose choice is not carried over. With Off, no box shows and nothing is pulled.
+- The Eraser and the Stroke Eraser erase while the pointer drags, with a ring of their size at the pointer. One drag is one undo step, and Escape puts the drawing back.
+- The Eraser cuts brush strokes too; before, it cut paths and shapes only. With nothing selected it leaves nothing selected, so the next drag erases everything it crosses again.
+- Every drag is quicker in a drawing with many paths.
+- The Path Eraser skips nothing on a quick move, and goes on into the pieces it has just made.
+- **Select by** Rectangle or Freehand on the Selection and Direct Selection tools. Freehand draws a loop: Shift adds and Alt takes away. **Include Intersection**, on the Selection tool, also picks what the loop only touches.
+- A selected Vector Brush stroke shows its centre line on the canvas, and its points when Direct Selection picks them.
+- Shift with a second Lasso loop on the same path keeps the points picked before.
+- A closed Pencil or Paintbrush line is no longer dented beside its start.
+- The Paintbrush's Brush list shows Basic when no brush is chosen; it was empty.
+- The right-click menu of the Layers panel and the canvas has **Delete**, last in the list. A host with a `delete` command of its own runs that.
+- With several objects selected, Properties says how many ("3 Objects"); it read "{0} Objects". The same for the name offered for a new width profile and the note after saving one.
+- Whole Lines on the Stroke Eraser finds a straight stroke crossed anywhere along its length, not only near its points.
+- For hosts: a tool may have `continues(ctx, p)`, which says that a press goes on with work that is there and starts no new mark; `engine.selectWhere(test, mode, deep)` picks by any test; `fitCurve` takes the directions at the two ends; `StrokeItem.brushSeed` keeps a bristle brush's hairs in place.
+- `snapEnd` and `snapEnds` are gone from `extras/vbrush/snap.ts`; `nearestEnd` in `tools/snap-ends.ts` takes their place.
+
 ## v0.4.0 · 2026-12-22
 
 - `motion/`: the easing curves, keyed values, playback clock and timeline scale FormMorpheus's timelines run on, as a module of their own with no drawing engine, no paper and no DOM behind it.

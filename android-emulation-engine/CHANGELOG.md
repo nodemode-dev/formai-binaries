@@ -1,5 +1,13 @@
 # android-emulation-engine changes
 
+## v0.1.4 · 2026-12-24
+
+- `apps/formmorpheus.json`: FormMorpheus's APK is run and checked too, from FormMorpheus 1.2.0 on. Its exports are the movie file (`.fmo`), the current frame (`.png`) and the HTML page (`.html`). It names no `change`, so `background` is skipped for it.
+- An export can be started with JavaScript (`run`) instead of `keys`, for a menu command that has no shortcut.
+- `open` hands its file over as the shell user, and indexes it by its full address. As root, Android gives the app no right to read the file, so the check could only fail.
+- When the app's page process ends, `start` tries Android's own HTML Viewer. If that fails too, the answer is "could not tell": the device's WebView is broken, not the app.
+- README.md: the disk the first boot asks for, as measured, and that the image's WebView showed no page on software emulation.
+
 ## v0.1.3 · 2026-12-24
 
 - `apps/formmark.json`: FormMark's APK is run and checked too, from FormMark 0.24.0 on. Its exports are Save As (`.fmark`), Build Font (`.otf`) and Export Icons (`.svg`).

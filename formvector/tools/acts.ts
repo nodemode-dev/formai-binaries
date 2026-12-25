@@ -29,7 +29,7 @@ export const TOOL_ACTS: Readonly<Record<string, readonly ActKind[]>> = {
   shaper: ['canvas', 'group'],
   paintbrush: ['canvas', 'path'],
   blob: ['canvas', 'path', 'compound'],
-  eraser: WARPABLE,
+  eraser: [...WARPABLE, 'stroke'],
   scissors: ['path'],
   knife: WARPABLE,
   rotate: OBJECTS,

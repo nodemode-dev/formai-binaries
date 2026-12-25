@@ -90,10 +90,10 @@ export class StrokePanel {
   private async saveProfile(): Promise<void> {
     const s = currentStroke(this.engine);
     if (!s.profile?.length) { this.engine.notice('Choose a profile or use the Width tool first: the stroke has no width points to save.'); return; }
-    const v = await askForm('Add to Profiles', [{ kind: 'text', key: 'name', label: 'Name', value: tf('Profile {0}', { 0: customProfileNames().length + 1 }) }], { ok: 'Add' });
+    const v = await askForm('Add to Profiles', [{ kind: 'text', key: 'name', label: 'Name', value: tf('Profile {n}', { n: customProfileNames().length + 1 }) }], { ok: 'Add' });
     if (!v) return;
     const key = saveWidthProfile(String(v.name), s.profile);
-    if (key) this.engine.notice(tf('Added {0} to the profiles.', { 0: key }));
+    if (key) this.engine.notice(tf('Added {name} to the profiles.', { name: key }));
     else this.engine.notice('Choose a name that is not one of the built-in profiles.', 'error');
   }
 

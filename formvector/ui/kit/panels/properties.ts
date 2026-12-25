@@ -92,7 +92,7 @@ function refGrid(onPick: () => void): HTMLElement {
   g.setAttribute('aria-label', t('Reference point'));
   for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) {
     const b = el<HTMLButtonElement>('<button type="button"></button>');
-    b.setAttribute('aria-label', tf('Reference point {0} {1}', { 0: t(['Top', 'Middle', 'Bottom'][j]), 1: t(['Left', 'Center', 'Right'][i]) }));
+    b.setAttribute('aria-label', tf('Reference point {row} {column}', { row: t(['Top', 'Middle', 'Bottom'][j]), column: t(['Left', 'Center', 'Right'][i]) }));
     b.dataset.x = String(i / 2); b.dataset.y = String(j / 2);
     b.addEventListener('click', () => { refPoint.x = i / 2; refPoint.y = j / 2; onPick(); });
     g.appendChild(b);
@@ -298,7 +298,7 @@ export class PropertiesPanel {
     for (const b of this.docButtons) setDisabled(b, !p);
     const tile = q(this.head, '.cv-props-tile');
     setHtml(tile, icon(!p ? 'newFile' : !has ? 'pArtboards' : sel.length > 1 ? 'layers' : n.kind === 'text' ? 'vType' : n.kind === 'group' ? 'folder' : n.kind === 'image' ? 'image' : n.kind === 'symbol' ? 'pSymbols' : 'vPen', 18), !p ? 'none' : !has ? 'doc' : sel.length > 1 ? 'many' : n.kind);
-    setOwnText(q(this.head, '.cv-props-name'), !p ? t('No Document') : !has ? t('Document') : sel.length > 1 ? tf('{0} Objects', { 0: sel.length }) : ownLabel(n) ? nodeLabel(n) : t(nodeLabel(n)), !!p && sel.length === 1 && ownLabel(n));
+    setOwnText(q(this.head, '.cv-props-name'), !p ? t('No Document') : !has ? t('Document') : sel.length > 1 ? tf('{n} Objects', { n: sel.length }) : ownLabel(n) ? nodeLabel(n) : t(nodeLabel(n)), !!p && sel.length === 1 && ownLabel(n));
     if (has) {
       this.xform.sync();
       setHidden(this.shapeHead, !this.shape.sync());

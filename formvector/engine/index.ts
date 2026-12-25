@@ -436,7 +436,8 @@ export class Engine extends Emitter<EngineEvents> {
     const all = p.doc.layers.flatMap((l) => this.layerObjects(l)).map((n) => n.id);
     this.select(all.filter((id) => !p.selection.has(id)));
   }
-  selectInRect(r: Rect, mode: SelectMode, deep: boolean): void {
+  selectInRect(r: Rect, mode: SelectMode, deep: boolean): void { this.selectWhere((doc, n) => nodeTouchesRect(doc, n, r), mode, deep); }
+  selectWhere(test: (doc: Doc, n: VNode) => boolean, mode: SelectMode, deep: boolean): void {
     const p = this.current; if (!p) return;
     const ids: string[] = [];
     const visit = (nodes: VNode[]): void => {
@@ -445,7 +446,7 @@ export class Engine extends Emitter<EngineEvents> {
         if (n.kind === 'layer') { if (!n.template) visit(n.children); continue; }
         if (deep && (n.kind === 'group' || n.kind === 'compound')) { visit(n.kind === 'compound' ? n.children : n.children); continue; }
         if (n.kind === 'envelope' && n.editContents) { visit(n.children); continue; }
-        if (nodeTouchesRect(p.doc, n, r)) ids.push(n.id);
+        if (test(p.doc, n)) ids.push(n.id);
       }
     };
     const base = p.isolation ? (childrenOf(findNode(p.doc, p.isolation) as VNode) ?? []) : p.doc.layers;

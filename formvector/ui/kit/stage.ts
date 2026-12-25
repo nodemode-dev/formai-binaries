@@ -5,6 +5,7 @@ import { cachedPath, invalidateLayers, renderDocument, renderNode, type RenderCo
 import { collectTargets, DEFAULT_SNAP_ANGLES, snapIntersect, snapLine, snapPath, snapPoint, snapRect, type SnapLine, type SnapTargets } from '../../engine/snap';
 import { layoutText, lineBaseline, pathBrackets } from '../../engine/text';
 import { framePort, threadChains } from '../../engine/flow';
+import { editPath, nodeKind } from '../../engine/kinds';
 import { envelopeFrame, envelopeGrid } from '../../engine/live';
 import { cssColor } from '../../engine/paint';
 import { activeProof, applyProof, setPreviewRender, type Lut } from '../../engine/color-management';
@@ -22,6 +23,13 @@ import { docAwareOverlay } from './overlay-space';
 
 const RULER = 18;
 const say = (english: string): string => escapeHtml(t(english));
+const ownLines = new WeakMap<VNode, PathData | null>();
+/** The line a Vector Brush stroke is edited by, kept while the stroke stays the same. */
+function ownLine(n: VNode): PathData | null {
+  let d = ownLines.get(n);
+  if (d === undefined) { d = nodeKind(n.kind) ? editPath(n) : null; ownLines.set(n, d); }
+  return d;
+}
 
 /** The document as the Stage shows it: zoom, the doc-to-Stage matrix and both directions of it. */
 export interface ScreenView { zoom: number; m: Mat; toScreen(x: number | Pt, y?: number): Pt; toDoc(x: number | Pt, y?: number): Pt }
@@ -902,6 +910,7 @@ export class Stage {
         else { const b = geomBounds(this.engine.doc as Doc, n); g.strokeRect(b.x, b.y, b.w, b.h); }
         break;
       }
+      default: { const d = ownLine(n); if (d) g.stroke(cachedPath(d)); }
     }
   }
 
@@ -912,6 +921,7 @@ export class Stage {
       else if (x.kind === 'compound') for (const c of x.children) paths.push({ id: c.id, d: c.d });
       else if (x.kind === 'group' || x.kind === 'blend') { for (const c of x.children) if (!c.hidden) collect(c); }
       else if (x.kind === 'text' && x.mode === 'path' && x.path) paths.push({ id: x.id, d: x.path });
+      else if (p.anchors.has(x.id)) { const d = ownLine(x); if (d) paths.push({ id: x.id, d }); }
     };
     collect(n);
     const v = this.sv;

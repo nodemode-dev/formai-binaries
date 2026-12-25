@@ -47,6 +47,13 @@ ui/kit/
 - kit.css · a registered panel's labels on one line
 - panels/layers.ts · the layer clipping mask on a sublayer
 - panels/layers.ts · the layer clipping mask in the host's clip style
+- stage.ts · a selected brush stroke shows its line
+
+## 0.5.0
+
+### stage.ts · a selected brush stroke shows its line
+
+- 2026-12-24 · A selected Vector Brush stroke (node kind `stroke`, which only FormMorpheus turns on) had no outline and no points on the canvas, whatever selected it, so a loop that picked one looked as if it had missed. `traceEdges` draws its centre line, and `drawAnchors` its points once points are picked with Direct Selection. `ownLine` keeps that line for as long as the node stays the same object. Paths look as before.
 
 ## 0.3.5
 

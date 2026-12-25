@@ -534,14 +534,15 @@ export function splitSegmentAt(sp: SubPath, segIndex: number, t: number): SubPat
   return { closed: sp.closed, pts };
 }
 
-export function fitCurve(points: Pt[], error: number): Anchor[] {
+/** `from` and `to` are the directions into the line at its two ends; without them the end points give them. */
+export function fitCurve(points: Pt[], error: number, from?: Pt, to?: Pt): Anchor[] {
   const pts = points.filter((p, i) => i === 0 || dist(p, points[i - 1]) > 1e-6);
   if (pts.length < 2) return pts.map((p) => anchor(p.x, p.y));
   if (pts.length === 2) return [anchor(pts[0].x, pts[0].y), anchor(pts[1].x, pts[1].y)];
   const beziers: Seg[] = [];
   const norm = (v: Pt): Pt => { const l = Math.hypot(v.x, v.y) || 1; return { x: v.x / l, y: v.y / l }; };
-  const tHat1 = norm({ x: pts[1].x - pts[0].x, y: pts[1].y - pts[0].y });
-  const tHat2 = norm({ x: pts[pts.length - 2].x - pts[pts.length - 1].x, y: pts[pts.length - 2].y - pts[pts.length - 1].y });
+  const tHat1 = from ?? norm({ x: pts[1].x - pts[0].x, y: pts[1].y - pts[0].y });
+  const tHat2 = to ?? norm({ x: pts[pts.length - 2].x - pts[pts.length - 1].x, y: pts[pts.length - 2].y - pts[pts.length - 1].y });
   fitCubic(pts, 0, pts.length - 1, tHat1, tHat2, error, beziers);
   const out: Anchor[] = [anchor(beziers[0][0].x, beziers[0][0].y)];
   for (const b of beziers) {

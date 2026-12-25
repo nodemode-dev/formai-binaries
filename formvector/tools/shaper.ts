@@ -59,6 +59,7 @@ registerTool({
     { kind: 'color', label: 'Face fill', when: () => !!faceSel(e), get: () => { const g = faceSel(e), s = e.shaperSelection, r = g && s ? shaperRegionAt(g, s.at) : null, f = r ? firstFill(r.node.ap) : null; return f && f.paint.type === 'color' ? toRgb(f.paint.color) : { r: 255, g: 255, b: 255 }; }, set: (c) => { const g = faceSel(e), s = e.shaperSelection; if (g && s) e.shaperFill(g.id, s.at, { type: 'color', color: { kind: 'rgb', r: c.r, g: c.g, b: c.b } }); } },
     { kind: 'button', label: 'Expand', when: () => shaperGroups(e).length > 0, run: () => { e.shaperSelection = null; e.expandShaper(); } },
   ],
+  continues: (ctx, p) => !!shaperAt(ctx.engine, p.doc),
   hover: (ctx, p) => {
     SH.hover = null;
     if (p && !SH.on) {

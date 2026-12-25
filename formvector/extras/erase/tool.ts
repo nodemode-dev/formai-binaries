@@ -1,22 +1,17 @@
-import { strokeToPath } from '../../engine/kernel';
-import { ellipsePath, pathBounds, polyToPath, rectsTouch } from '../../engine/geometry';
-import { eraseRegion } from '../../engine/ops/paths';
-import { geomBounds } from '../../engine/bounds';
-import { allNodes, isLocked, isVisible, updateNodes, type Doc, type Engine, type ExtraTool, type OptionSpec, type PathData, type Pt, type StrokeNode, type VNode } from '../core';
+import { drawSnapMark, snapOption } from '../../tools/snap-ends';
+import { allNodes, isLocked, isVisible, type Doc, type Engine, type ExtraTool, type OptionSpec, type Pt, type ToolContext, type VNode } from '../core';
 import { loadSettings, saveSettings } from '../settings';
-import { cutStroke, ERASE_MODES, strokeTouched, type EraseMode } from './erase';
-import { brushIn, brushOut } from '../vbrush/node';
+import { ERASE_MODES, type EraseMode } from './erase';
+import { sizeRing } from '../../tools/live-stroke';
+import { eraseStart, LiveErase } from './live';
+import { brushIn } from '../vbrush/node';
 
 const KEY = 'formvector.strokeEraser';
 export const eraserSettings = loadSettings(KEY, { size: 16, mode: 'all' as string });
 const save = (): void => saveSettings(KEY, eraserSettings);
 
-const T = { on: false, pts: [] as Pt[], last: { x: 0, y: 0 } as Pt, hover: null as Pt | null };
-
-function region(pts: Pt[], size: number): PathData {
-  if (pts.length === 1) return ellipsePath(pts[0].x - size / 2, pts[0].y - size / 2, size, size);
-  return strokeToPath(polyToPath(pts, false), size, 'round', 'round', 4);
-}
+const T = { on: false, live: null as LiveErase | null, last: { x: 0, y: 0 } as Pt, hover: null as Pt | null };
+const modeNow = (): EraseMode => ERASE_MODES.find(([id]) => id === eraserSettings.mode)?.[0] ?? 'all';
 
 function pool(doc: Doc, mode: EraseMode, picked: Set<string>): VNode[] {
   const nodes = allNodes(doc), inner = new Set(nodes.flatMap((n) => (n.kind === 'compound' ? n.children.map((c) => c.id) : [])));
@@ -29,27 +24,22 @@ function pool(doc: Doc, mode: EraseMode, picked: Set<string>): VNode[] {
   });
 }
 
+const startAt = (ctx: ToolContext, p: Pt): { p: Pt; on: boolean } => {
+  const mode = modeNow();
+  return eraseStart(ctx, p, mode, (doc) => pool(doc, mode, new Set(ctx.engine.selectedIds())));
+};
+
+function startLive(e: Engine, size: number, mode: EraseMode): LiveErase | null {
+  if (!e.doc) return null;
+  const all = pool(e.doc, mode, new Set(e.selectedIds()));
+  return new LiveErase(e, { name: 'Eraser', size, whole: mode === 'whole', lines: all.filter((n) => brushIn(n)), shapes: all.filter((n) => !brushIn(n)) });
+}
+
 export function eraseAlong(e: Engine, trail: Pt[], size: number, mode: EraseMode): boolean {
-  const doc = e.doc;
-  if (!doc || !trail.length) return false;
-  const picked = new Set(e.selectedIds()), radius = size / 2;
-  const targets = pool(doc, mode, picked);
-  const cut = new Map<string, VNode[]>();
-  for (const node of targets) {
-    const s = brushIn(node);
-    if (!s) continue;
-    if (mode === 'whole') { if (strokeTouched(s, trail, radius)) cut.set(s.id, []); continue; }
-    const r = cutStroke(s, trail, radius);
-    if (r) cut.set(s.id, r.map((x: StrokeNode) => brushOut(x, doc, node)));
-  }
-  const reg = region(trail, size), rb = pathBounds(reg);
-  const shapes = mode === 'whole' || mode === 'lines' ? [] : targets.filter((n) => !brushIn(n) && rectsTouch(geomBounds(doc, n), rb)).map((n) => n.id);
-  if (!cut.size && !shapes.length) return false;
-  return e.edit('Eraser', (d) => {
-    let out = cut.size ? updateNodes(d, cut.keys(), (n) => (cut.get(n.id)?.length ? (cut.get(n.id) as VNode[]) : null)) : d;
-    if (shapes.length) out = eraseRegion(out, shapes, reg).doc;
-    return out;
-  });
+  const live = trail.length ? startLive(e, size, mode) : null;
+  if (!live) return false;
+  trail.forEach((p) => live.add(p));
+  return live.commit();
 }
 
 function options(e: Engine): OptionSpec[] {
@@ -57,6 +47,7 @@ function options(e: Engine): OptionSpec[] {
     { kind: 'title', text: 'Eraser' },
     { kind: 'select', label: 'Erase', choices: ERASE_MODES.map(([id, label]) => ({ id, label })), get: () => eraserSettings.mode, set: (v) => { eraserSettings.mode = v; save(); e.emit('options', null); } },
     { kind: 'range', label: 'Size', min: 1, max: 500, unit: 'pt', get: () => eraserSettings.size, set: (v) => { eraserSettings.size = v; save(); e.emit('options', null); } },
+    snapOption(e),
   ];
 }
 
@@ -68,39 +59,30 @@ export const strokeEraserTool: ExtraTool = {
   cursor: () => 'none',
   options,
   hover: (ctx, p) => { T.hover = p?.doc ?? null; ctx.redraw(); },
-  down: (ctx, p) => { T.on = true; T.pts = [p.doc]; T.last = p.doc; ctx.redraw(); },
+  down: (ctx, p) => {
+    const mode = modeNow();
+    T.on = true; T.hover = p.doc; T.last = p.doc;
+    if (mode === 'picked' && !ctx.engine.hasSelection) ctx.engine.notice('Pick lines or fills first: Cut Picked erases only those.', 'info');
+    else { const at = startAt(ctx, p.doc).p; T.live = startLive(ctx.engine, eraserSettings.size, mode); T.live?.add(at); }
+    ctx.redraw();
+  },
   move: (ctx, p) => {
     T.hover = p.doc;
-    if (T.on && Math.hypot(p.doc.x - T.last.x, p.doc.y - T.last.y) * ctx.view().zoom >= 1.5) { T.pts.push(p.doc); T.last = p.doc; }
+    if (T.on && Math.hypot(p.doc.x - T.last.x, p.doc.y - T.last.y) * ctx.view().zoom >= 1.5) { T.live?.add(p.doc); T.last = p.doc; }
     ctx.redraw();
   },
-  up: (ctx) => {
-    if (!T.on) return;
-    T.on = false;
-    const mode = (ERASE_MODES.find(([id]) => id === eraserSettings.mode)?.[0] ?? 'all') as EraseMode;
-    if (mode === 'picked' && !ctx.engine.hasSelection) ctx.engine.notice('Pick lines or fills first: Cut Picked erases only those.', 'info');
-    else eraseAlong(ctx.engine, T.pts, eraserSettings.size, mode);
-    T.pts = [];
-    ctx.redraw();
-  },
-  cancel: (ctx) => { T.on = false; T.pts = []; ctx.redraw(); },
-  deactivate: () => { T.on = false; T.pts = []; T.hover = null; },
+  up: (ctx, p) => { T.on = false; if (p.doc.x !== T.last.x || p.doc.y !== T.last.y) T.live?.add(p.doc); T.live?.commit(); T.live = null; ctx.redraw(); },
+  cancel: (ctx) => { T.on = false; T.live?.cancel(); T.live = null; ctx.redraw(); },
+  deactivate: () => { T.on = false; T.live?.cancel(); T.live = null; T.hover = null; },
   keydown: (ctx, ev) => {
     if (ev.key !== '[' && ev.key !== ']') return false;
+    if (T.on) return true;
     eraserSettings.size = Math.max(1, Math.min(500, eraserSettings.size + (ev.key === ']' ? 2 : -2)));
     save(); ctx.engine.emit('options', null); ctx.redraw();
     return true;
   },
   overlay: (ctx, g) => {
-    const v = ctx.view();
-    g.save();
-    g.strokeStyle = ctx.paint().accent;
-    if (T.on && T.pts.length > 1) {
-      g.globalAlpha = 0.35; g.lineWidth = eraserSettings.size * v.zoom; g.lineCap = 'round'; g.lineJoin = 'round';
-      g.beginPath(); T.pts.forEach((q, i) => { const s = v.toScreen(q); if (i) g.lineTo(s.x, s.y); else g.moveTo(s.x, s.y); }); g.stroke();
-      g.globalAlpha = 1;
-    }
-    if (T.hover) { const s = v.toScreen(T.hover); g.lineWidth = 1; g.beginPath(); g.arc(s.x, s.y, Math.max(2, (eraserSettings.size / 2) * v.zoom), 0, Math.PI * 2); g.stroke(); }
-    g.restore();
+    sizeRing(ctx, g, T.hover, eraserSettings.size);
+    if (T.hover && !T.on) { const at = startAt(ctx, T.hover); if (at.on) drawSnapMark(ctx, g, at.p); }
   },
 };

@@ -200,7 +200,7 @@ export function bristleStrokes(b: Extract<BrushDef['brush'], { type: 'bristle' }
     if (sp.pts.length < 2) return;
     const tr = track(sp), len = tr.len;
     if (len < 0.5) return;
-    const r = rng(Math.round(len * 131) + si * 977 + count * 7 + shape.length * 31);
+    const r = rng((s.brushSeed ?? Math.round(len * 131)) + si * 977 + count * 7 + shape.length * 31);
     const step = Math.max(0.4, Math.min(W / 5, len / 12));
     for (let i = 0; i < count; i++) {
       let u: number, depth: number;

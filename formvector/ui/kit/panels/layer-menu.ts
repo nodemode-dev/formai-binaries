@@ -29,6 +29,7 @@ export function layerMenuItems(engine: Engine): KitMenuItem[] {
     copy: { id: 'copy', label: 'Copy', keys: 'Mod+C', enabled: sel, run: () => e.copy() },
     paste: { id: 'paste', label: 'Paste', keys: 'Mod+V', enabled: () => has() && !!e.clipboard, run: () => e.paste() },
     'paste-in-place': { id: 'paste-in-place', label: 'Paste in Place', keys: 'Shift+Mod+V', enabled: () => has() && !!e.clipboard, run: () => e.paste('in_place') },
+    delete: { id: 'delete', label: 'Delete', keys: 'Delete', enabled: sel, run: () => e.deleteSelection() },
     group: { id: 'group', label: 'Group', keys: 'Mod+G', enabled: sel, run: () => e.group() },
     ungroup: { id: 'ungroup', label: 'Ungroup', keys: 'Shift+Mod+G', enabled: () => kindSel('group'), run: () => e.ungroup() },
     'ungroup-all': { id: 'ungroup-all', label: 'Ungroup All', enabled: () => kindSel('group'), run: () => e.ungroupAll() },
@@ -84,6 +85,8 @@ export function layerMenuItems(engine: Engine): KitMenuItem[] {
     '-',
     ...list(['make-clip', 'release-clip', 'compound-make', 'create-outlines', 'outline-stroke', 'expand-appearance', '-', 'collect-layer', 'new-symbol']),
     ...sub('Collect for Export', ['collect-single', 'collect-multiple']),
+    '-',
+    ...list(['delete']),
   ];
 }
 
