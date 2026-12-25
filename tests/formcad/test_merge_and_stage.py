@@ -1,7 +1,10 @@
 import copy
 import hashlib
+import io
 import json
 import re
+import subprocess
+import tarfile
 
 import pytest
 
@@ -14,12 +17,12 @@ ARM_MAC = "aarch64-apple-darwin"
 INTEL_MAC = "x86_64-apple-darwin"
 
 STAGED_NAMES = {
-    "kernel": {"LGPL-2.1.txt", "OCCT-EXCEPTION.txt", "THIRD-PARTY-NOTICES.txt", "LGPL-OFFER.txt", "README.md"},
-    "mesher": {"LGPL-2.1.txt", "NETGEN-LICENSE.txt", "THIRD-PARTY-NOTICES.txt", "LGPL-OFFER.txt", "README.md"},
+    "kernel": {"LGPL-2.1.txt", "OCCT-EXCEPTION.txt", "KERNEL-LIBRARIES-LICENCES.txt", "SHARED-LIBRARIES.txt", "THIRD-PARTY-NOTICES.txt", "LGPL-OFFER.txt", "README.md"},
+    "mesher": {"LGPL-2.1.txt", "OCCT-EXCEPTION.txt", "NETGEN-LICENSE.txt", "MESHER-LIBRARIES-LICENCES.txt", "SHARED-LIBRARIES.txt", "THIRD-PARTY-NOTICES.txt", "LGPL-OFFER.txt", "README.md"},
 }
 COPIED = {
-    "kernel": {"LGPL-2.1.txt": "licences/LGPL-2.1.txt", "OCCT-EXCEPTION.txt": "licences/OCCT-EXCEPTION.txt", "LGPL-OFFER.txt": "LGPL-OFFER.txt"},
-    "mesher": {"LGPL-2.1.txt": "licences/LGPL-2.1.txt", "NETGEN-LICENSE.txt": "licences/NETGEN-LICENSE.txt", "LGPL-OFFER.txt": "LGPL-OFFER.txt"},
+    "kernel": {"LGPL-2.1.txt": "licences/LGPL-2.1.txt", "OCCT-EXCEPTION.txt": "licences/OCCT-EXCEPTION.txt", "KERNEL-LIBRARIES-LICENCES.txt": "licences/KERNEL-LIBRARIES-LICENCES.txt", "LGPL-OFFER.txt": "LGPL-OFFER.txt"},
+    "mesher": {"LGPL-2.1.txt": "licences/LGPL-2.1.txt", "OCCT-EXCEPTION.txt": "licences/OCCT-EXCEPTION.txt", "NETGEN-LICENSE.txt": "licences/NETGEN-LICENSE.txt", "MESHER-LIBRARIES-LICENCES.txt": "licences/MESHER-LIBRARIES-LICENCES.txt", "LGPL-OFFER.txt": "LGPL-OFFER.txt"},
 }
 FILLED = {
     "kernel": {"README.md": "templates/README-occt.md", "THIRD-PARTY-NOTICES.txt": "templates/THIRD-PARTY-NOTICES-kernel.txt"},
@@ -270,15 +273,19 @@ def test_stage_fills_templates_and_keeps_the_rest_byte_identical(run_tool, repo_
     for name, source in FILLED[kind].items():
         text = (repo_root / "formcad" / source).read_bytes().decode("utf-8")
         assert "{release}" in text
-        expected = text.replace("{release}", "9.1.0-3").replace("{triple}", WINDOWS).encode("utf-8")
-        assert hashlib.sha256((folder / name).read_bytes()).hexdigest() == hashlib.sha256(expected).hexdigest()
+        before, table, after = text.replace("{release}", "9.1.0-3").replace("{triple}", WINDOWS).partition("{libraries}")
+        written = (folder / name).read_bytes().decode("utf-8")
+        assert written.startswith(before) and written.endswith(after)
+        parts = json.loads((repo_root / "formcad" / "templates" / f"libraries-{kind}.json").read_text(encoding="utf-8"))["parts"]
+        middle = written[len(before):len(written) - len(after)]
+        assert all(p["name"] in middle and p["licence"] in middle and p["source"] in middle for p in parts) if table else middle == ""
 
 
 @pytest.mark.parametrize("kind", ["kernel", "mesher"])
 def test_stage_leaves_no_placeholder_unfilled(run_tool, tmp_path, kind):
     folder = tmp_path / "stage"
     assert stage(run_tool, folder, kind, release="7.7.7", triple=INTEL_MAC).returncode == 0
-    for path in folder.iterdir():
+    for path in (p for p in folder.iterdir() if p.name not in COPIED[kind]):
         text = path.read_text(encoding="utf-8")
         assert not re.search(r"\{[A-Za-z_]+\}", text), path.name
     readme = (folder / "README.md").read_text(encoding="utf-8")
@@ -290,9 +297,16 @@ def test_stage_leaves_no_placeholder_unfilled(run_tool, tmp_path, kind):
 def test_stage_reproduces_the_notice_hashes_of_the_shipped_record(run_tool, repo_root, tmp_path, kind):
     record = json.loads((repo_root / "formcad" / "records" / SHIPPED[kind]).read_text(encoding="utf-8"))
     assert record["targets"]
+    tag = f"{'occt' if kind == 'kernel' else kind}-{record['release']}"
+    packed = subprocess.run(["git", "archive", tag, "formcad"], cwd=repo_root, capture_output=True, timeout=60)
+    if packed.returncode:
+        pytest.skip(f"the checkout has no git tag {tag}")
+    with tarfile.open(fileobj=io.BytesIO(packed.stdout)) as bundle:
+        bundle.extractall(tmp_path / "at-the-tag", filter="data")
     for triple, target in record["targets"].items():
         folder = tmp_path / triple
-        assert stage(run_tool, folder, kind, release=record["release"], triple=triple).returncode == 0
+        folder.mkdir()
+        assert run_tool(tmp_path / "at-the-tag" / STAGE, "--kind", kind, "--stage", folder, "--release", record["release"], "--triple", triple).returncode == 0
         top = {f["path"]: f for f in target["files"] if "/" not in f["path"] and f["path"] not in target["programs"]}
         assert set(top) == {p.name for p in folder.iterdir()}
         for name, entry in top.items():

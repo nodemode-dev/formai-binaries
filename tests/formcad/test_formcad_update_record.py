@@ -11,8 +11,8 @@ PREFLIGHT = "formcad/tools/preflight.py"
 LINUX = "x86_64-unknown-linux-gnu"
 WINDOWS = "x86_64-pc-windows-msvc"
 MAC = "aarch64-apple-darwin"
-KERNEL_DOCS = ["LGPL-2.1.txt", "OCCT-EXCEPTION.txt", "THIRD-PARTY-NOTICES.txt"]
-MESHER_DOCS = ["LGPL-2.1.txt", "NETGEN-LICENSE.txt", "THIRD-PARTY-NOTICES.txt"]
+KERNEL_DOCS = ["LGPL-2.1.txt", "OCCT-EXCEPTION.txt", "KERNEL-LIBRARIES-LICENCES.txt", "THIRD-PARTY-NOTICES.txt"]
+MESHER_DOCS = ["LGPL-2.1.txt", "OCCT-EXCEPTION.txt", "NETGEN-LICENSE.txt", "MESHER-LIBRARIES-LICENCES.txt", "THIRD-PARTY-NOTICES.txt"]
 TOP_KEYS = {"schema", "program", "release", "licence", "documents", "source", "targets", "licence_gates"}
 TARGET_KEYS = {
     "protocol",
