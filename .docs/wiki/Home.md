@@ -10,10 +10,10 @@ This is a pipeline repository with no user interface, so it has no user manual.
 
 | Area | State |
 | --- | --- |
-| FFmpeg desktop builds (`ffmpeg-7.1.5-2`) | Stable, published, used by FormCut, FormDAM, FormEncoder, FormLit, FormTools, FormVFX, FormVis and FormWav |
-| FFmpeg Android build | **In testing.** The `build-android` workflow publishes `ffmpeg-7.1.5-3` with the Android target; the record in git still names `7.1.5-2` with four desktop targets, so the filled record has not come back through a pull request yet. The release itself could not be checked from here |
+| FFmpeg desktop builds (`ffmpeg-7.1.5-3`) | Stable, published. FormCraft, FormCut, FormDAM, FormEncoder, FormLit, FormPromo, FormTools, FormVFX, FormVis and FormWav pin `7.1.5-3` (FormAvatar too, for Android); FormMorpheus and FormShot pin `7.1.5-2`, whose desktop files are the same |
+| FFmpeg Android build | **In testing.** Published as `ffmpeg-7.1.5-3` by the `build-android` workflow; the record in git carries the Android target, with the same hashes the apps pin |
 | FormMark ttfautohint (`ttfautohint-1.8.4`) | **In testing.** The workflow builds five triples and publishes the release; the record in `formmark/records/` still has no targets |
-| FormCAD workers | Built by formcompiler's binaries workflow, released here; the records under `formcad/records/` are empty skeletons until a release is recorded. Desktop only |
+| FormCAD workers | Built by formcompiler's binaries workflow, released here; the kernel, mesher and BIM records under `formcad/records/` are filled and the DWG record has no targets yet. Desktop only |
 | EnergyPlus `26.2.0` | Record filled; unmodified official archives |
 | Android builds of FormCAD's workers | **Not built**, on purpose ([[FormCAD-Workers]]) |
 | Tests | The `tests` workflow runs the release tools' suite on every pull request and on main |

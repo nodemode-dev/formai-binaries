@@ -365,7 +365,7 @@ the run's artifacts.
 
 | Workflow | Input | Tag it publishes | What it carries |
 | --- | --- | --- | --- |
-| `build-android` | none (or a name) | `ffmpeg-7.1.5-3`, the next free name after the record's `7.1.5-2` | the five ffmpeg archives (the four desktop builds of `ffmpeg-7.1.5-2`, unchanged, and Android), the source, `SHA256SUMS`, `ffmpeg-licence.json` with the Android target; `RELEASE_NOTES.md` as its text |
+| `build-android` | none (or a name) | the next free name after the release the record names | the five ffmpeg archives (the four desktop builds of the recorded release, unchanged, and Android), the source, `SHA256SUMS`, `ffmpeg-licence.json` with the Android target; `RELEASE_NOTES.md` as its text |
 | `formmark-ttfautohint` | none | `ttfautohint-1.8.4` | the first ttfautohint release, five triples, its source asset, record and `SHA256SUMS`; `RELEASE_NOTES.md` as its text |
 
 After each, the filled record goes into this repository and into the apps
