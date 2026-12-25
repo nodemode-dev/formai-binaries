@@ -1,32 +1,33 @@
 import { allNodes, childrenOf, findNode, isLocked, isVisible } from '../engine/doc';
-import { ellipsePath, fitCurve, nearestOnPath, pathBounds, polyToPath, rectPath, rectsTouch, reversePath } from '../engine/geometry';
+import { ellipsePath, nearestOnPath, pathBounds, polyToPath, rectPath, rectsTouch, reversePath } from '../engine/geometry';
 import { strokeToPath, uniteAll } from '../engine/kernel';
-import { eraseRegion, eraseSegments, geometryOf, joinPaths, knifeCut, scissorsCut, smoothRegion } from '../engine/ops/paths';
+import { eraseSegments, geometryOf, joinPaths, knifeCut, scissorsCut, smoothRegion } from '../engine/ops/paths';
 import { fill, NONE, stroke } from '../engine/paint';
-import type { Doc, Engine, PathData, PathNode, Pt, VNode } from '../engine';
-import type { StrokeItem, SubPath, WidthPoint } from '../engine/types';
+import type { Doc, Engine, Paint, PathData, PathNode, Pt, VNode } from '../engine';
+import type { SubPath, WidthPoint } from '../engine/types';
 import { registerTool, type ToolContext, type ToolPointer } from './registry';
 import { CURSORS } from '../ui/cursors';
 import { replaceNode } from './select';
 import { layerColor, stroke2, tolDoc } from './util';
+import { eraseStart, LiveErase } from '../extras/erase/live';
+import { brushIn } from '../extras/vbrush/node';
+import { brushSpan, drawLive, drawLiveBlob, endLive, liveFit, sizeRing } from './live-stroke';
+import { drawSnapMark, nearestEnd, snapAt, snapOption, snapReach } from './snap-ends';
 
 interface F { on: boolean; pts: Pt[]; pr: number[]; last: Pt; ids: string[]; changed: boolean; alt: boolean; shift: boolean }
 const F: F = { on: false, pts: [], pr: [], last: { x: 0, y: 0 }, ids: [], changed: false, alt: false, shift: false };
 
-function leaves(doc: Doc, ids: string[] | null): string[] {
+function leaves(doc: Doc, ids: string[] | null, strokes = false): string[] {
   const out: string[] = [];
   const visit = (n: VNode): void => {
     if (n.hidden || n.locked) return;
+    if (strokes && n.kind === 'stroke') { out.push(n.id); return; }
     if (n.kind === 'path') { if (!n.guide) out.push(n.id); return; }
     if (n.kind === 'compound') { out.push(n.id); return; }
     if (n.kind === 'group' || n.kind === 'layer') childrenOf(n)?.forEach(visit);
   };
   if (ids) { for (const id of ids) { const n = findNode(doc, id); if (n && isVisible(doc, id) && !isLocked(doc, id)) visit(n); } } else doc.layers.forEach(visit);
   return out;
-}
-
-function strokeReach(n: VNode): number {
-  return Math.max(0, ...n.ap.items.filter((i): i is StrokeItem => i.kind === 'stroke' && i.paint.type !== 'none').map((i) => i.width)) / 2;
 }
 
 function straightLine(): Pt[] {
@@ -84,6 +85,107 @@ function openEnd(e: Engine, p: Pt, tol: number): { id: string; first: boolean } 
 
 let hoverAt: Pt | null = null;
 
+const linePaint = (e: Engine): Paint => (e.strokePaint.type === 'none' ? e.fillPaint : e.strokePaint);
+const nearStart = (ctx: ToolContext): number => Math.max(12 / ctx.view().zoom, snapReach(ctx));
+const fitError = (ctx: ToolContext): number => (0.6 + ctx.engine.options.pencilFidelity * 9) / ctx.view().zoom;
+
+// the line being drawn by the Pencil or the Paintbrush: the path it goes on from, the places its two ends snapped to,
+// and whether it has been away from its start
+interface Line { ext: { node: PathNode; first: boolean } | null; from: Pt; to: Pt | null; left: boolean; seed: number; frame: number }
+const LINE: Line = { ext: null, from: { x: 0, y: 0 }, to: null, left: false, seed: 0, frame: 0 };
+
+function startLine(ctx: ToolContext, p: ToolPointer, pencil: boolean): void {
+  const e = ctx.engine, at = snapAt(ctx, p.doc), near = 8 / ctx.view().zoom;
+  const doc = at.on ? at.p : pencil && (e.view.smartGuides || e.view.snapGrid) ? ctx.snap(p.doc).p : p.doc;
+  const hit = pencil ? openEnd(e, p.doc, near) ?? openEnd(e, doc, near) : null;
+  begin(p);
+  hoverAt = p.doc;
+  LINE.from = doc; LINE.to = null; LINE.left = false; LINE.seed = Math.round(doc.x * 131 + doc.y * 977);
+  LINE.ext = hit && { node: findNode(e.doc as Doc, hit.id) as PathNode, first: hit.first };
+  if (LINE.ext) { const own = LINE.ext.node.d[0].pts; LINE.from = own[LINE.ext.first ? 0 : own.length - 1]; e.beginDrag('Pencil'); }
+  ctx.redraw();
+}
+
+function growLine(ctx: ToolContext, p: ToolPointer): void {
+  hoverAt = p.doc; F.alt = p.alt;
+  const a = F.pts[0];
+  if (Math.hypot(p.doc.x - a.x, p.doc.y - a.y) > nearStart(ctx)) LINE.left = true;
+  collect(ctx, p);
+  if (LINE.ext) extendLive(ctx);
+  ctx.redraw();
+}
+
+function lineEnd(ctx: ToolContext, p: Pt | null): Pt | null {
+  const doc = ctx.engine.dragOrigin ?? ctx.engine.doc, a = LINE.from, reach = snapReach(ctx);
+  if (!p || !doc || !LINE.left) return null;
+  return !LINE.ext && reach > 0 && Math.hypot(p.x - a.x, p.y - a.y) <= reach ? a : nearestEnd(doc, p, reach);
+}
+
+/** The line's curve with its ends moved onto what they snapped to. Fitting to the snapped points would bend the whole last curve. */
+function lineShape(ctx: ToolContext, closed: boolean): PathData {
+  const own = !closed && LINE.to === LINE.from, join = closed ? 'closed' : own && 'open';
+  const pts = liveFit(F.pts, fitError(ctx), join, nearStart(ctx))[0].pts.slice(), n = pts.length - 1;
+  const move = (i: number, was: Pt, to: Pt): void => {
+    const a = pts[i], x = to.x - was.x, y = to.y - was.y;
+    if (x || y) pts[i] = { ...a, x: a.x + x, y: a.y + y, ix: a.ix + x, iy: a.iy + y, ox: a.ox + x, oy: a.oy + y };
+  };
+  move(0, F.pts[0], LINE.from);
+  if (LINE.to && !closed && n > 0) move(n, own ? F.pts[0] : F.pts[F.pts.length - 1], LINE.to);
+  return [{ closed, pts }];
+}
+
+function closesOnStart(ctx: ToolContext): boolean {
+  const a = F.pts[0], b = F.pts[F.pts.length - 1];
+  return F.pts.length > 4 && Math.hypot(a.x - b.x, a.y - b.y) < nearStart(ctx);
+}
+
+function extended(ctx: ToolContext, x: NonNullable<Line['ext']>): PathNode {
+  const base = x.first ? reversePath(x.node.d)[0].pts : x.node.d[0].pts, last = base[base.length - 1];
+  const fresh = lineShape(ctx, false)[0].pts;
+  return { ...x.node, d: [{ closed: false, pts: [...base.slice(0, -1), { ...last, ox: fresh[0]?.ox ?? last.ox, oy: fresh[0]?.oy ?? last.oy }, ...fresh.slice(1)] }], live: undefined };
+}
+
+// a line that goes on from a path is shown in the picture itself, once a frame, so its fill and its place among the others hold
+function extendLive(ctx: ToolContext): void {
+  if (LINE.frame) return;
+  LINE.frame = requestAnimationFrame(() => {
+    LINE.frame = 0;
+    const e = ctx.engine, doc = e.dragOrigin, x = LINE.ext;
+    if (F.on && x && doc && F.pts.length > 1) e.asTool(() => e.dragTo(replaceNode(doc, x.node.id, extended(ctx, x))));
+  });
+}
+
+function pencilNode(ctx: ToolContext, closed: boolean): PathNode {
+  const e = ctx.engine, node = e.makePath(lineShape(ctx, closed));
+  node.ap = { items: [fill(closed ? e.fillPaint : NONE), stroke(linePaint(e), e.strokeWidth)], effects: [] };
+  return node;
+}
+
+function brushNode(ctx: ToolContext, closed: boolean): PathNode {
+  const e = ctx.engine, node = e.makePath(lineShape(ctx, closed));
+  const kind = e.doc?.brushes.find((b) => b.id === e.currentBrush)?.brush.type, prof = kind === 'bristle' || kind === 'calligraphic' ? pressureProfile(F.pr) : null;
+  node.ap = { items: [fill(NONE), { ...stroke(linePaint(e), Math.max(0.25, e.strokeWidth)), brush: e.currentBrush, cap: 'round', join: 'round', ...(prof ? { profile: prof } : {}), ...(kind === 'bristle' ? { brushSeed: LINE.seed } : {}) }], effects: [] };
+  return node;
+}
+
+function lineOverlay(ctx: ToolContext, g: CanvasRenderingContext2D, width: number, closed: boolean, node: () => PathNode, brushed = false): void {
+  if (!F.on) {
+    sizeRing(ctx, g, hoverAt, width);
+    const at = hoverAt && snapAt(ctx, hoverAt);
+    if (at?.on) drawSnapMark(ctx, g, at.p);
+    return;
+  }
+  const e = ctx.engine, paint = linePaint(e);
+  if (F.pts.length > 1 && !LINE.ext) {
+    if (paint.type === 'none' || width <= 0) trail(ctx, g);
+    else drawLive(ctx, g, F.pts, node, paint, width, brushed);
+  }
+  if (!F.alt) drawSnapMark(ctx, g, closed ? LINE.from : lineEnd(ctx, hoverAt));
+}
+
+const hoverLine = (ctx: ToolContext, p: ToolPointer | null): void => { hoverAt = p?.doc ?? null; ctx.redraw(); };
+function cancelLine(ctx: ToolContext): void { LINE.ext = null; endLive(); cancel(ctx); }
+
 registerTool({
   id: 'pencil', label: 'Pencil Tool', group: 'pencil', order: 40, shortcut: 'N',
   icon: () => 'vPencil',
@@ -93,33 +195,28 @@ registerTool({
     { kind: 'title', text: 'Pencil' },
     { kind: 'range', label: 'Fidelity', min: 0, max: 100, unit: '%', get: () => Math.round(e.options.pencilFidelity * 100), set: (v) => e.update({ pencilFidelity: v / 100 }) },
     { kind: 'toggle', label: 'Keep selected', get: () => e.options.keepSelected, set: (v) => e.update({ keepSelected: v }) },
+    snapOption(e),
   ],
-  down: (ctx, p) => begin(ctx.engine.view.smartGuides || ctx.engine.view.snapGrid ? { ...p, doc: ctx.snap(p.doc).p } : p),
-  move: (ctx, p) => { if (F.on) collect(ctx, p); },
+  continues: (ctx, p) => !!openEnd(ctx.engine, p.doc, 8 / ctx.view().zoom),
+  hover: hoverLine,
+  down: (ctx, p) => startLine(ctx, p, true),
+  move: (ctx, p) => { if (F.on) growLine(ctx, p); },
   up: (ctx, p) => {
     if (!F.on) return;
     F.on = false;
-    const e = ctx.engine, z = ctx.view().zoom, pts = F.pts;
-    if (pts.length < 2) { ctx.redraw(); return; }
-    const err = (0.6 + e.options.pencilFidelity * 9) / z;
-    const close = p.alt || (pts.length > 4 && Math.hypot(pts[0].x - pts[pts.length - 1].x, pts[0].y - pts[pts.length - 1].y) * z < 12);
-    const ext = openEnd(e, pts[0], 8 / z);
-    if (ext) {
-      const doc = e.doc as Doc, n = findNode(doc, ext.id) as PathNode;
-      const base = ext.first ? reversePath(n.d)[0].pts : n.d[0].pts;
-      const fresh = fitCurve(pts, err), last = base[base.length - 1];
-      const merged = [...base.slice(0, -1), { ...last, ox: fresh[0]?.ox ?? last.ox, oy: fresh[0]?.oy ?? last.oy }, ...fresh.slice(1)];
-      e.edit('Pencil', (d) => ({ doc: replaceNode(d, ext.id, { ...n, d: [{ closed: false, pts: merged }], live: undefined }), select: [ext.id] }));
-    } else {
-      const d = e.pathFromPoints(pts, true, close, err);
-      const node = e.makePath(d);
-      node.ap = { items: [fill(close ? e.fillPaint : NONE), stroke(e.strokePaint.type === 'none' ? e.fillPaint : e.strokePaint, e.strokeWidth)], effects: [] };
-      e.addNodes('Pencil', [node], { select: e.options.keepSelected });
-    }
+    const e = ctx.engine, x = LINE.ext;
+    if (F.pts.length < 2) { cancelLine(ctx); return; }
+    const close = p.alt || closesOnStart(ctx), q = close && !x ? null : lineEnd(ctx, p.doc);
+    LINE.to = q;
+    if (x) {
+      const node = extended(ctx, x);
+      e.edit('Pencil', (d) => ({ doc: replaceNode(d, node.id, node), select: [node.id] }));
+    } else e.addNodes('Pencil', [pencilNode(ctx, close)], { select: e.options.keepSelected });
+    endLive();
     ctx.redraw();
   },
-  overlay: (ctx, g) => trail(ctx, g),
-  cancel,
+  overlay: (ctx, g) => { const closed = F.on && !LINE.ext && (F.alt || (LINE.left && closesOnStart(ctx))); lineOverlay(ctx, g, ctx.engine.strokeWidth, closed, () => pencilNode(ctx, closed)); },
+  cancel: cancelLine,
 });
 
 registerTool({
@@ -159,19 +256,31 @@ registerTool({
   hint: () => 'Drag across a selected path to erase the segments under the cursor.',
   cursor: () => CURSORS.pencil,
   hover: (ctx, p) => { hoverAt = p?.doc ?? null; ctx.redraw(); },
-  down: (ctx, p) => { begin(p); ctx.engine.beginDrag('Erase Path'); },
+  down: (ctx, p) => { begin(p); F.ids = ctx.engine.selectedIds(); ctx.engine.beginDrag('Erase Path'); },
   move: (ctx, p) => {
     if (!F.on) return;
-    hoverAt = p.doc;
+    const from = F.last;
+    hoverAt = p.doc; F.last = p.doc;
     const e = ctx.engine, pr = e.current;
-    if (!pr) return;
-    const r = 6 / ctx.view().zoom, region = ellipsePath(p.doc.x - r, p.doc.y - r, 2 * r, 2 * r);
+    if (!pr || !e.dragging) return;
+    // the whole way from the last place, so a quick move skips nothing
+    const r = 6 / ctx.view().zoom, still = from.x === p.doc.x && from.y === p.doc.y;
+    const region = blobOutline(still ? [p.doc] : [from, p.doc], 2 * r), reach = pathBounds(region);
     let doc = pr.doc;
-    for (const id of e.selectedIds()) { const n = findNode(doc, id); if (n?.kind === 'path') { const out = eraseSegments(doc, id, region); if (out.doc !== doc) { doc = out.doc; F.changed = true; } } }
+    for (const id of F.ids) {
+      const n = findNode(doc, id);
+      if (n?.kind !== 'path' || !rectsTouch(pathBounds(n.d), reach)) continue;
+      const out = eraseSegments(doc, id, region);
+      if (out.doc === doc) continue;
+      const had = new Set(allNodes(doc).map((x) => x.id));
+      doc = out.doc; F.changed = true;
+      F.ids = [...F.ids, ...allNodes(doc).filter((x) => !had.has(x.id)).map((x) => x.id)];
+    }
     if (doc !== pr.doc) e.dragTo(doc);
+    ctx.redraw();
   },
-  up: (ctx) => { F.on = false; if (F.changed) ctx.engine.commitDrag(); else ctx.engine.cancelDrag(); },
-  overlay: (ctx, g) => brushCircle(ctx, g, hoverAt, 12 / ctx.view().zoom),
+  up: (ctx) => { if (!F.on) return; F.on = false; const e = ctx.engine; if (F.changed) e.commitDrag(F.ids.filter((id) => !!e.doc && !!findNode(e.doc, id))); else e.cancelDrag(); },
+  overlay: (ctx, g) => sizeRing(ctx, g, hoverAt, 12 / ctx.view().zoom),
   cancel,
 });
 
@@ -204,24 +313,24 @@ registerTool({
     { kind: 'title', text: 'Paintbrush' },
     { kind: 'select', label: 'Brush', choices: [], live: () => [{ id: '', label: 'Basic' }, ...(e.doc?.brushes ?? []).map((b) => ({ id: b.id, label: b.name }))], get: () => e.currentBrush ?? '', set: (v) => { e.currentBrush = v || null; e.emit('options', null); } },
     { kind: 'range', label: 'Fidelity', min: 0, max: 100, unit: '%', get: () => Math.round(e.options.pencilFidelity * 100), set: (v) => e.update({ pencilFidelity: v / 100 }) },
+    snapOption(e),
   ],
-  down: (_ctx, p) => begin(p),
-  move: (ctx, p) => { if (F.on) collect(ctx, p); },
+  hover: hoverLine,
+  down: (ctx, p) => startLine(ctx, p, false),
+  move: (ctx, p) => { if (F.on) growLine(ctx, p); },
   up: (ctx, p) => {
     if (!F.on) return;
     F.on = false;
-    const e = ctx.engine, z = ctx.view().zoom;
-    if (F.pts.length < 2) { ctx.redraw(); return; }
-    const d = e.pathFromPoints(F.pts, true, p.alt, (0.6 + e.options.pencilFidelity * 9) / z);
-    const node = e.makePath(d);
-    const paint = e.strokePaint.type === 'none' ? e.fillPaint : e.strokePaint;
-    const def = e.doc?.brushes.find((b) => b.id === e.currentBrush), prof = def && (def.brush.type === 'bristle' || def.brush.type === 'calligraphic') ? pressureProfile(F.pr) : null;
-    node.ap = { items: [fill(NONE), { ...stroke(paint, Math.max(0.25, e.strokeWidth)), brush: e.currentBrush, cap: 'round', join: 'round', ...(prof ? { profile: prof } : {}) }], effects: [] };
-    e.addNodes('Paintbrush', [node], { select: e.options.keepSelected });
+    const e = ctx.engine;
+    if (F.pts.length < 2) { cancelLine(ctx); return; }
+    const q = p.alt ? null : lineEnd(ctx, p.doc);
+    LINE.to = q;
+    e.addNodes('Paintbrush', [brushNode(ctx, p.alt)], { select: e.options.keepSelected });
+    endLive();
     ctx.redraw();
   },
-  overlay: (ctx, g) => trail(ctx, g),
-  cancel,
+  overlay: (ctx, g) => { const e = ctx.engine; lineOverlay(ctx, g, brushSpan(e, e.currentBrush, Math.max(0.25, e.strokeWidth)), false, () => brushNode(ctx, F.alt), !!e.currentBrush); },
+  cancel: cancelLine,
 });
 
 function blobOutline(pts: Pt[], size: number): PathData {
@@ -261,7 +370,11 @@ registerTool({
     else e.addNodes('Blob Brush', [node]);
     ctx.redraw();
   },
-  overlay: (ctx, g) => { trail(ctx, g); brushCircle(ctx, g, hoverAt, ctx.engine.options.blobSize); },
+  overlay: (ctx, g) => {
+    const e = ctx.engine, paint = linePaint(e), size = e.options.blobSize;
+    if (F.on && paint.type !== 'none') drawLiveBlob(ctx, g, F.pts, size, paint); else trail(ctx, g);
+    sizeRing(ctx, g, hoverAt, size);
+  },
   cancel,
 });
 
@@ -271,36 +384,58 @@ function replaceNodeOrRemove(doc: Doc, id: string, n: VNode | null): Doc {
   return { ...doc, layers: strip(doc.layers) as Doc['layers'] };
 }
 
+let erasing: LiveErase | null = null;
+const erasable = (e: Engine, doc: Doc): VNode[] => leaves(doc, e.hasSelection ? e.targetIds() : null, true).map((id) => findNode(doc, id)).filter((n): n is VNode => !!n);
+
 registerTool({
   id: 'eraser', label: 'Eraser Tool', group: 'eraser', order: 46, shortcut: 'Shift+E',
   icon: () => 'vEraser',
-  hint: () => 'Drag over shapes to erase them; with a selection only the selected shapes are erased. [ and ] change the size.',
+  hint: () => 'Drag over lines and shapes to erase them; with a selection only the selected ones are erased. [ and ] change the size.',
   cursor: () => 'none',
-  options: (e) => [{ kind: 'title', text: 'Eraser' }, { kind: 'range', label: 'Size', min: 1, max: 500, unit: 'pt', get: () => e.options.eraserSize, set: (v) => e.update({ eraserSize: v }) }],
+  options: (e) => [{ kind: 'title', text: 'Eraser' }, { kind: 'range', label: 'Size', min: 1, max: 500, unit: 'pt', get: () => e.options.eraserSize, set: (v) => e.update({ eraserSize: v }) }, snapOption(e)],
   hover: (ctx, p) => { hoverAt = p?.doc ?? null; ctx.redraw(); },
-  keydown: (ctx, ev) => { if (ev.key !== '[' && ev.key !== ']') return false; const e = ctx.engine; e.update({ eraserSize: Math.max(1, e.options.eraserSize + (ev.key === ']' ? 2 : -2)) }); ctx.redraw(); return true; },
-  down: (_ctx, p) => begin(p),
-  move: (ctx, p) => { hoverAt = p.doc; F.alt = p.alt; if (F.on) collect(ctx, p); },
+  keydown: (ctx, ev) => { if (ev.key !== '[' && ev.key !== ']') return false; if (F.on) return true; const e = ctx.engine; e.update({ eraserSize: Math.max(1, e.options.eraserSize + (ev.key === ']' ? 2 : -2)) }); ctx.redraw(); return true; },
+  down: (ctx, p) => {
+    const e = ctx.engine, doc = e.doc;
+    if (!doc) return;
+    begin(p.alt ? p : { ...p, doc: eraseStart(ctx, p.doc, 'eraser', () => erasable(e, doc)).p });
+    F.alt = p.alt; F.last = p.doc; hoverAt = p.doc;
+    const all = erasable(e, doc);
+    // what is left is picked only when the erasing was for picked objects: else the next drag would erase nothing else
+    erasing = new LiveErase(e, { name: 'Eraser', size: e.options.eraserSize, lines: all.filter((n) => brushIn(n)), shapes: all.filter((n) => !brushIn(n)), select: e.hasSelection });
+    erasing.hold(p.alt);
+    erasing.add(F.pts[0]);
+    ctx.redraw();
+  },
+  move: (ctx, p) => {
+    hoverAt = p.doc;
+    if (!F.on) return;
+    const n = F.pts.length;
+    F.alt = p.alt;
+    collect(ctx, p);
+    if (F.pts.length > n) erasing?.add(p.doc);
+    erasing?.hold(p.alt);
+    ctx.redraw();
+  },
   up: (ctx, p) => {
     if (!F.on) return;
     F.on = false;
-    const e = ctx.engine, pr = e.current;
-    if (!pr) return;
-    const region = p.alt && F.pts.length > 0 ? eraserMarquee(F.pts[0], p.doc) : blobOutline(F.pts, e.options.eraserSize), rb = pathBounds(region);
-    const pool = leaves(pr.doc, e.hasSelection ? e.targetIds() : null);
-    const ids = pool.filter((id) => { const n = findNode(pr.doc, id); if (!n) return false; const r = strokeReach(n), b = e.boundsOf(n); return rectsTouch({ x: b.x - r, y: b.y - r, w: b.w + 2 * r, h: b.h + 2 * r }, rb); });
-    if (ids.length) e.run('Eraser', (d) => eraseRegion(d, ids, region), ids);
+    if (!p.alt && (p.doc.x !== F.last.x || p.doc.y !== F.last.y)) erasing?.add(p.doc);
+    erasing?.commit(p.alt ? eraserMarquee(F.pts[0], p.doc) : undefined);
+    erasing = null;
     ctx.redraw();
   },
+  deactivate: () => { erasing?.cancel(); erasing = null; },
   overlay: (ctx, g) => {
     if (F.on && F.alt && F.pts.length > 0) {
       const v = ctx.view(), a = v.toScreen(F.pts[0]), b = v.toScreen(F.last);
       g.save(); g.strokeStyle = ctx.paint().accent; g.lineWidth = 1; g.setLineDash([4, 3]); g.strokeRect(Math.min(a.x, b.x) + 0.5, Math.min(a.y, b.y) + 0.5, Math.abs(a.x - b.x), Math.abs(a.y - b.y)); g.restore();
       return;
     }
-    trail(ctx, g, ctx.paint().accent); brushCircle(ctx, g, hoverAt, ctx.engine.options.eraserSize);
+    sizeRing(ctx, g, hoverAt, ctx.engine.options.eraserSize);
+    if (hoverAt && !F.on) { const at = eraseStart(ctx, hoverAt, 'eraser', (doc) => erasable(ctx.engine, doc)); if (at.on) drawSnapMark(ctx, g, at.p); }
   },
-  cancel,
+  cancel: (ctx) => { erasing?.cancel(); erasing = null; cancel(ctx); },
 });
 
 function eraserMarquee(a: Pt, b: Pt): PathData {

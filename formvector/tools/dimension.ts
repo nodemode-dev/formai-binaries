@@ -100,6 +100,8 @@ registerTool({
   },
   cursor: (ctx, p) => (p && handleAt(ctx, p.doc) ? CURSORS.direct : CURSORS.cross),
   options,
+  // only the last press, which places the line, makes the mark
+  continues: () => D.phase !== 'offset' || D.circle,
   hover: (ctx, p) => { if (!p) return; D.cur = D.phase ? (D.phase === 'pts' ? snapped(ctx, p, undefined, D.pts[D.pts.length - 1]) : p.doc) : p.doc; if (D.phase) ctx.redraw(); },
   down: (ctx, p) => {
     const e = ctx.engine;

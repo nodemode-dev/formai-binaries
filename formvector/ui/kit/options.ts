@@ -104,7 +104,7 @@ export class OptionsBar {
           const list = spec.live?.();
           if (list) {
             while (box.options.length > list.length) box.remove(box.options.length - 1);
-            list.forEach((c, i) => { const o = box.options[i] ?? box.appendChild(document.createElement('option')); if (o.value !== c.id) o.value = c.id; if (o.textContent !== c.label) o.textContent = c.label; });
+            list.forEach((c, i) => { const o = box.options[i] ?? box.appendChild(document.createElement('option')); if (o.getAttribute('value') !== c.id) o.value = c.id; if (o.textContent !== c.label) o.textContent = c.label; });
           }
           const v = spec.get();
           if (box.value !== v) box.value = v;

@@ -24,6 +24,14 @@ export function nodePath(n: VNode): PathData | null {
   return null;
 }
 
+// path data is never changed in place, so its box outlives `invalidateBounds`, which every step of a drag calls
+const pathBoxes = new WeakMap<PathData, Rect>();
+function boxOfPath(d: PathData): Rect {
+  let r = pathBoxes.get(d);
+  if (!r) { r = pathBounds(d); pathBoxes.set(d, r); }
+  return r;
+}
+
 export function geomBounds(doc: Doc, n: VNode): Rect {
   if (epochOf.get(n) === epoch) { const c = geomCache.get(n); if (c) return c; }
   const r = computeGeom(doc, n);
@@ -34,8 +42,8 @@ export function geomBounds(doc: Doc, n: VNode): Rect {
 
 function computeGeom(doc: Doc, n: VNode): Rect {
   switch (n.kind) {
-    case 'path': return pathBounds(n.d);
-    case 'compound': return n.children.reduce((r, c) => unionRect(r, pathBounds(c.d)), emptyRect());
+    case 'path': return boxOfPath(n.d);
+    case 'compound': return n.children.reduce((r, c) => unionRect(r, boxOfPath(c.d)), emptyRect());
     case 'text': return textBounds(n);
     case 'image': return n.warp ? n.warp.pts.reduce<Rect>((r, p) => unionRect(r, { x: p.x, y: p.y, w: 0, h: 0 }), emptyRect()) : transformRect({ x: 0, y: 0, w: n.w, h: n.h }, n.xf);
     case 'symbol': {
@@ -54,7 +62,7 @@ function computeGeom(doc: Doc, n: VNode): Rect {
     default: {
       const k = nodeKind(n.kind);
       if (!k) return emptyRect();
-      return k.bounds ? k.bounds(n, doc) : pathBounds(k.asPath(n, doc).d);
+      return k.bounds ? k.bounds(n, doc) : boxOfPath(k.asPath(n, doc).d);
     }
   }
 }

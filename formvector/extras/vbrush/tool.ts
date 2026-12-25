@@ -1,19 +1,20 @@
 import { cssColor } from '../../engine/paint';
 import { CURSORS } from '../../ui/cursors';
-import { fill, findNode, newId, updateNodes, type Engine, type ExtraTool, type OptionSpec, type Paint, type PathNode, type ToolContext, type ToolPointer, type VNode } from '../core';
+import { fill, findNode, newId, updateNodes, type Engine, type ExtraTool, type OptionSpec, type Paint, type Pt, type ToolContext, type ToolPointer, type VNode } from '../core';
 import { loadSettings, saveSettings } from '../settings';
 import { stylesOf } from '../styles/store';
 import { styleKind } from '../styles/kinds';
 import { BRUSH_PRESETS, brushShape, centreRing, finishStroke, steadyStep, type SteadyMode } from './outline';
-import { snapEnds, SNAP_LEVELS, SNAP_REACH, type SnapLevel } from './snap';
+import { sizeRing } from '../../tools/live-stroke';
+import { drawSnapMark, snapAt, snapLineEnd, snapOption, snapReach } from '../../tools/snap-ends';
 import { isVStroke, makeVStroke, ringsToPath, strokeToAnchors, vstrokeOutline, vstrokeToPath, type VStroke } from './node';
 
 const KEY = 'formvector.vectorBrush';
-export const brushSettings = loadSettings(KEY, { preset: 'ink', size: 8, smooth: 45, steady: 'smooth', taper: 15, autoClose: true, autoFill: false, asPaths: false, style: '', snap: 'off' });
+export const brushSettings = loadSettings(KEY, { preset: 'ink', size: 8, smooth: 45, steady: 'smooth', taper: 15, autoClose: true, autoFill: false, asPaths: false, style: '' });
 const save = (): void => saveSettings(KEY, brushSettings);
 
-interface Draw { on: boolean; pts: number[]; sx: number; sy: number; straight: boolean; mouse: boolean; vp: number; vt: number }
-const D: Draw = { on: false, pts: [], sx: 0, sy: 0, straight: false, mouse: false, vp: 1, vt: 0 };
+interface Draw { on: boolean; pts: number[]; sx: number; sy: number; straight: boolean; mouse: boolean; vp: number; vt: number; left: boolean; pinned: boolean }
+const D: Draw = { on: false, pts: [], sx: 0, sy: 0, straight: false, mouse: false, vp: 1, vt: 0, left: false, pinned: false };
 let hoverAt: { x: number; y: number } | null = null;
 
 const zoomOf = (e: Engine): number => e.current?.viewport.zoom ?? 1;
@@ -40,16 +41,40 @@ function liveGeom(): VStroke {
   return { pts: D.pts, size: brushSettings.size, ...shape };
 }
 
+interface Release { pts: number[]; closed: boolean; mark: Pt | null }
+
+/** The stroke as letting go now would leave it, and where the snap box sits. The pointer picks the place; the steadied
+ *  tip, which runs behind it, picks one only where the pointer has none. `look` is for the box alone: it thins the
+ *  line only when its ends are near enough to close. */
+function release(ctx: ToolContext, look = false): Release {
+  const n = D.pts.length, size = brushSettings.size, px = 1 / zoomOf(ctx.engine), start = { x: D.pts[0], y: D.pts[1] }, tip = { x: D.pts[n - 3], y: D.pts[n - 2] };
+  const apart = (pts: number[]): boolean => {
+    let len = 0;
+    for (let i = 3; i < pts.length; i += 3) len += Math.hypot(pts[i] - pts[i - 3], pts[i + 1] - pts[i - 2]);
+    return Math.hypot(pts[pts.length - 3] - pts[0], pts[pts.length - 2] - pts[1]) >= Math.max(size * 1.5, len * 0.06);
+  };
+  const settle = (pts: number[]): { pts: number[]; closed: boolean } => (D.straight || (look && apart(pts)) ? { pts, closed: false } : finishStroke(pts, size, Math.max(0.35 * px, size * 0.04), brushSettings.autoClose));
+  const plain = settle(D.pts);
+  if (plain.closed || n < 6) return { ...plain, mark: plain.closed && snapReach(ctx) > 0 ? start : null };
+  const close = brushSettings.autoClose && !D.straight;
+  let end = snapLineEnd(ctx, start, hoverAt ?? tip, D.left, close);
+  if (!end.on) end = snapLineEnd(ctx, start, tip, D.left, close);
+  if (!end.on) return { ...plain, mark: null };
+  const near = Math.hypot(end.p.x - tip.x, end.p.y - tip.y) < 0.75 * px;
+  const done = settle([...(near || D.straight ? D.pts.slice(0, -3) : D.pts), end.p.x, end.p.y, D.pts[n - 1]]);
+  if (end.own && !done.closed) return { ...plain, mark: null };
+  return { ...done, mark: done.closed ? start : end.p };
+}
+
 function finish(ctx: ToolContext): void {
   const e = ctx.engine, px = 1 / zoomOf(e), size = brushSettings.size;
   D.on = false;
   if (D.pts.length < 3) { ctx.redraw(); return; }
-  const done = D.straight ? { pts: D.pts, closed: false } : finishStroke(D.pts, size, Math.max(0.35 * px, size * 0.04), brushSettings.autoClose);
-  const shape = D.straight ? { thin: 0 } : brushShape(brushSettings.preset, brushSettings.taper);
-  const bstyle = currentStyleId(e);
-  const reach = SNAP_REACH[(brushSettings.snap as SnapLevel)] ?? 0;
-  const ends = reach > 0 && !done.closed && e.doc ? snapEnds(e.doc, done.pts, reach * px) : done.pts;
-  const g: VStroke = { pts: ends.map((v) => Math.round(v * 100) / 100), size, ...shape, ...(done.closed ? { closed: true } : {}), ...(bstyle ? { bstyle } : {}) };
+  const done = release(ctx), shape = D.straight ? { thin: 0 } : brushShape(brushSettings.preset, brushSettings.taper);
+  const bstyle = currentStyleId(e), last = done.pts.length - 3;
+  // a snapped end keeps its exact place, so it lies on the other line
+  const kept = (i: number): boolean => (i < 2 && D.pinned) || (!!done.mark && !done.closed && (i === last || i === last + 1));
+  const g: VStroke = { pts: done.pts.map((v, i) => (kept(i) ? v : Math.round(v * 100) / 100)), size, ...shape, ...(done.closed ? { closed: true } : {}), ...(bstyle ? { bstyle } : {}) };
   if (done.closed) delete g.taper;
   const base = { id: newId('p'), opacity: 1, blend: 'normal' as const, ap: { items: [fill(linePaint(e))], effects: [] } };
   const nodes: VNode[] = [];
@@ -75,7 +100,7 @@ function options(e: Engine): OptionSpec[] {
     { kind: 'toggle', label: 'Auto Close', get: () => brushSettings.autoClose, set: (v) => set('autoClose', v) },
     { kind: 'toggle', label: 'Auto Fill', get: () => brushSettings.autoFill, set: (v) => set('autoFill', v) },
     { kind: 'toggle', label: 'Draw as Paths', get: () => brushSettings.asPaths, set: (v) => set('asPaths', v) },
-    { kind: 'select', label: 'Snap reach', choices: SNAP_LEVELS.map(([id, label]) => ({ id, label })), get: () => brushSettings.snap, set: (v) => set('snap', v) },
+    snapOption(e),
     { kind: 'button', label: 'Convert to Path', icon: 'xToPath', run: () => { convertSelected(e); } },
   ];
 }
@@ -89,14 +114,17 @@ export const vectorBrushTool: ExtraTool = {
   options,
   hover: (ctx, p) => { hoverAt = p?.doc ?? null; ctx.redraw(); },
   down: (ctx, p: ToolPointer) => {
-    D.on = true; D.straight = p.shift; D.sx = p.doc.x; D.sy = p.doc.y;
+    const at = snapAt(ctx, p.doc);
+    hoverAt = p.doc;
+    D.on = true; D.straight = p.shift; D.sx = at.p.x; D.sy = at.p.y; D.left = false; D.pinned = at.on;
     D.mouse = p.pressure === 0.5 || p.pressure === 0 || p.pressure === 1; D.vp = 1; D.vt = now();
-    D.pts = [p.doc.x, p.doc.y, D.mouse ? 1 : p.pressure];
+    D.pts = [at.p.x, at.p.y, D.mouse ? 1 : p.pressure];
     ctx.redraw();
   },
   move: (ctx, p) => {
     hoverAt = p.doc;
     if (!D.on) return;
+    if (!D.left) D.left = Math.hypot(p.doc.x - D.pts[0], p.doc.y - D.pts[1]) > 1.5 * snapReach(ctx);
     if (D.straight) { D.pts = [D.pts[0], D.pts[1], 1, p.doc.x, p.doc.y, 1]; ctx.redraw(); return; }
     const px = 1 / zoomOf(ctx.engine), prevX = D.sx, prevY = D.sy, sp = { x: D.sx, y: D.sy };
     steadyStep(sp, p.doc.x, p.doc.y, brushSettings.smooth / 100, brushSettings.steady as SteadyMode, px);
@@ -113,7 +141,7 @@ export const vectorBrushTool: ExtraTool = {
     D.pts.push(D.sx, D.sy, pr);
     ctx.redraw();
   },
-  up: (ctx) => { if (D.on) finish(ctx); },
+  up: (ctx, p) => { if (!D.on) return; hoverAt = p.doc; finish(ctx); },
   cancel: (ctx) => { D.on = false; D.pts = []; ctx.redraw(); },
   deactivate: () => { D.on = false; D.pts = []; hoverAt = null; },
   keydown: (ctx, ev) => {
@@ -134,9 +162,8 @@ export const vectorBrushTool: ExtraTool = {
       g.fill(path, 'nonzero');
       g.restore();
     }
-    if (hoverAt && !D.on) {
-      const s = v.toScreen(hoverAt);
-      g.save(); g.strokeStyle = ctx.paint().accent; g.lineWidth = 1; g.beginPath(); g.arc(s.x, s.y, Math.max(2, (brushSettings.size / 2) * v.zoom), 0, Math.PI * 2); g.stroke(); g.restore();
-    }
+    if (!D.on) sizeRing(ctx, g, hoverAt, brushSettings.size);
+    if (D.on && D.pts.length >= 3) drawSnapMark(ctx, g, D.pinned && !D.left ? { x: D.pts[0], y: D.pts[1] } : release(ctx, true).mark);
+    else if (hoverAt) { const at = snapAt(ctx, hoverAt); if (at.on) drawSnapMark(ctx, g, at.p); }
   },
 };

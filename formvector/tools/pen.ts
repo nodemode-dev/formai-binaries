@@ -110,6 +110,7 @@ registerTool({
   cursor: () => P.cursor,
   activate: () => { P.id = null; },
   deactivate: (ctx) => finish(ctx),
+  continues: (ctx, p) => { const e = ctx.engine, t = tolDoc(ctx, 5); return !!(draft(e) ?? endpointUnder(e, p.doc, t) ?? segmentUnder(e, p.doc, t)) || anchorUnder(e, p.doc, t)?.part === 'anchor'; },
   hover: (ctx, p) => {
     P.hover = p ? p.doc : null;
     const e = ctx.engine, t = tolDoc(ctx, 5);
@@ -328,6 +329,7 @@ registerTool({
   cursor: () => CURSORS.penPlain,
   activate: () => { C.id = null; C.pts = []; },
   deactivate: () => { C.id = null; C.pts = []; },
+  continues: (ctx) => { const doc = ctx.engine.doc; return !!(doc && C.id && pathNode(doc, C.id)); },
   hover: (ctx, p) => { C.hover = p ? p.doc : null; ctx.redraw(); },
   down: (ctx, p) => {
     const e = ctx.engine, pr = e.current;

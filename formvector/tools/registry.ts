@@ -47,6 +47,8 @@ export interface Tool {
   icon(engine: Engine): string;
   hint(engine: Engine): string;
   cursor?(ctx: ToolContext, p: ToolPointer | null): string;
+  /** Whether a press at `p` goes on with work that is there (a path being drawn, text under the pointer) and starts no new mark. */
+  continues?(ctx: ToolContext, p: ToolPointer): boolean;
   down?(ctx: ToolContext, p: ToolPointer): void;
   move?(ctx: ToolContext, p: ToolPointer): void;
   up?(ctx: ToolContext, p: ToolPointer): void;

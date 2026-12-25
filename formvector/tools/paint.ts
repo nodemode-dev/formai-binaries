@@ -703,6 +703,7 @@ registerTool({
     { kind: 'range', label: 'Density', min: 1, max: 10, get: () => e.options.symbolDensity, set: (v) => e.update({ symbolDensity: Math.round(v) }) },
     { kind: 'range', label: 'Diameter', min: 4, max: 800, unit: 'pt', get: () => e.options.liquifySize, set: (v) => e.update({ liquifySize: v }) },
   ],
+  continues: (ctx) => !ctx.engine.doc?.symbols.length,
   hover: (ctx, p) => { SP.hover = p?.doc ?? null; ctx.redraw(); },
   down: (ctx, p) => {
     const e = ctx.engine, doc = e.doc;

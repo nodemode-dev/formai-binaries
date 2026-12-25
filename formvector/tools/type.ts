@@ -49,6 +49,10 @@ function typeTool(id: string, label: string, iconName: string, order: number, sh
       const e = ctx.engine;
       e.fillPaint = e.fillPicked && e.fillPaint.type !== 'none' ? e.fillPaint : solid(BLACK); e.strokePaint = NONE; e.emit('colors', null);
     },
+    continues: (ctx, p) => {
+      const ed = typing.editor, e = ctx.engine, h = e.hit(p.doc, 4), n = h ? e.nodeById(h.id) : null;
+      return (!!ed?.active && ed.contains(p.doc, tolDoc(ctx, 4))) || n?.kind === 'text' || (n?.kind === 'path' && (kind !== 'point' || p.alt));
+    },
     down: (ctx, p) => {
       const ed = typing.editor;
       S.word = false;

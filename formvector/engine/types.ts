@@ -70,6 +70,8 @@ export interface StrokeItem {
   dash: number[]; dashOffset: number; dashCorners: boolean;
   startArrow: string; endArrow: string; arrowScale: [number, number]; arrowAlign: 'extend' | 'tip';
   profile: WidthPoint[] | null; brush: string | null;
+  /** Where the hairs of a bristle brush lie; without it the length of the line decides. */
+  brushSeed?: number;
   opacity: number; blend: BlendMode; visible: boolean; effects: Effect[]; overprint?: boolean;
 }
 export type AppearanceItem = FillItem | StrokeItem;
