@@ -1,0 +1,39 @@
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+default-members = ["crates/*"]
+
+[workspace.metadata.formremote]
+version = "0.1.0"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+license = "Apache-2.0"
+authors = ["nodemode-ai <mackin@nodemode.ai>"]
+repository = "https://github.com/nodemode-dev/formai-binaries"
+publish = false
+
+[workspace.dependencies]
+formremote-proto = { path = "crates/formremote-proto" }
+formremote-session = { path = "crates/formremote-session" }
+formremote-capture = { path = "crates/formremote-capture" }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+tokio = { version = "1.55.0", default-features = false, features = ["rt-multi-thread", "net", "io-util", "io-std", "sync", "time", "macros"] }
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.dev.package.formremote-capture]
+opt-level = 3
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+panic = "unwind"
