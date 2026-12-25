@@ -89,7 +89,7 @@ def test_every_record_is_json_with_its_required_fields(records, formcad):
 
 def test_every_record_covers_the_four_triples(records):
     for name, rec in records.items():
-        assert set(rec["targets"]) == TRIPLES, name
+        assert set(rec["targets"]) == (TRIPLES | {"aarch64-linux-android"} if name == "ffmpeg" else TRIPLES), name
 
 
 def test_formcad_targets_hold_the_documented_keys(formcad):
