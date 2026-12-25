@@ -224,7 +224,7 @@ def test_every_named_source_has_a_location(records):
 
 @pytest.mark.xfail(
     strict=True,
-    reason="defect: cadquery-ocp-novtk is named in the occt record source.upstream with no sha256 pin",
+    reason="not a defect: cadquery-ocp-novtk is a PyPI package page, not one file; requirements.lock, whose sha256 the record holds, fixes its version",
 )
 def test_every_named_source_has_a_hash_or_commit(records):
     for name, key, item in iter_sources(records):
