@@ -26,15 +26,18 @@ def build_elf(needed, sections=True):
     dynamic += struct.pack("<qQ", 5, 0)
     dynamic += struct.pack("<qQ", 0, 0)
     dynamic += struct.pack("<qQ", 1, 0)
-    str_off = 64 + 56
+    str_off = 64 + 2 * 56
+    dynamic = dynamic.replace(struct.pack("<qQ", 5, 0), struct.pack("<qQ", 5, str_off), 1)
     dyn_off = str_off + len(strtab)
     sh_off = dyn_off + len(dynamic)
     ident = b"\x7fELF" + bytes([2, 1, 1, 0]) + b"\0" * 8
     header = struct.pack(
         "<16sHHIQQQIHHHHHH",
-        ident, 3, 62, 1, 0, 64, sh_off if sections else 0, 0, 64, 56, 1, 64, 3 if sections else 0, 0,
+        ident, 3, 62, 1, 0, 64, sh_off if sections else 0, 0, 64, 56, 2, 64, 3 if sections else 0, 0,
     )
-    phdr = struct.pack("<IIQQQQQQ", 2, 6, dyn_off, dyn_off, dyn_off, len(dynamic), len(dynamic), 8)
+    total = dyn_off + len(dynamic)
+    phdr = struct.pack("<IIQQQQQQ", 1, 4, 0, 0, 0, total, total, 4096)
+    phdr += struct.pack("<IIQQQQQQ", 2, 6, dyn_off, dyn_off, dyn_off, len(dynamic), len(dynamic), 8)
     body = header + phdr + strtab + dynamic
     if sections:
         body += struct.pack("<IIQQQQIIQQ", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
@@ -213,7 +216,6 @@ def test_elf_needed_missing_file_gives_none(fcbin, tmp_path):
     assert fcbin.elf_needed(tmp_path / "absent") is None
 
 
-@pytest.mark.xfail(strict=True, reason="defect: elf_needed raises on a file cut short after the ELF magic instead of giving nothing")
 @pytest.mark.parametrize("data", [b"\x7fELF", b"\x7fELF\x02\x01\x01\x00"])
 def test_elf_needed_truncated_elf_gives_nothing(fcbin, tmp_path, data):
     target = tmp_path / "cut"
@@ -221,7 +223,6 @@ def test_elf_needed_truncated_elf_gives_nothing(fcbin, tmp_path, data):
     assert not fcbin.elf_needed(target)
 
 
-@pytest.mark.xfail(strict=True, reason="defect: elf_needed reads section headers only, so an ELF with PT_DYNAMIC but a stripped section table reports no libraries")
 def test_elf_needed_from_program_header_when_sections_stripped(fcbin, tmp_path):
     target = tmp_path / "stripped"
     target.write_bytes(build_elf(["libm.so.6"], sections=False))

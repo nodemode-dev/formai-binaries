@@ -264,10 +264,12 @@ def elf_needed(path):
             data = handle.read()
     except OSError:
         return None
-    if data[:4] != b"\x7fELF" or data[4] != 2 or data[5] != 1:
+    if data[:4] != b"\x7fELF" or len(data) < 64 or data[4] != 2 or data[5] != 1:
         return None
     shoff = struct.unpack_from("<Q", data, 0x28)[0]
     shentsize, shnum = struct.unpack_from("<HH", data, 0x3A)
+    if not shnum:
+        return needed_from_segments(data)
     sections = []
     for i in range(shnum):
         base = shoff + i * shentsize
@@ -288,6 +290,43 @@ def elf_needed(path):
                 start = strtab[1] + value
                 end = data.index(b"\0", start)
                 needed.append(data[start:end].decode("utf-8", "replace"))
+    return needed
+
+
+def needed_from_segments(data):
+    phoff = struct.unpack_from("<Q", data, 0x20)[0]
+    phentsize, phnum = struct.unpack_from("<HH", data, 0x36)
+    segments = []
+    for i in range(phnum):
+        base = phoff + i * phentsize
+        if base + 56 > len(data):
+            return None
+        kind, flags, offset, vaddr, paddr, filesz = struct.unpack_from("<IIQQQQ", data, base)
+        segments.append((kind, offset, vaddr, filesz))
+    entries = []
+    for kind, offset, vaddr, filesz in segments:
+        if kind != 2:
+            continue
+        for pos in range(offset, min(offset + filesz, len(data) - 15), 16):
+            tag, value = struct.unpack_from("<qQ", data, pos)
+            if tag == 0:
+                break
+            entries.append((tag, value))
+    names = [value for tag, value in entries if tag == 1]
+    if not names:
+        return []
+    table = next((value for tag, value in entries if tag == 5), None)
+    if table is None:
+        return None
+    start = next((offset + table - vaddr for kind, offset, vaddr, filesz in segments if kind == 1 and vaddr <= table < vaddr + filesz), None)
+    if start is None:
+        return None
+    needed = []
+    for value in names:
+        end = data.find(b"\0", start + value)
+        if end < 0:
+            return None
+        needed.append(data[start + value:end].decode("utf-8", "replace"))
     return needed
 
 
