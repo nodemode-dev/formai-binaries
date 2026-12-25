@@ -1,5 +1,10 @@
 # android-emulation-engine changes
 
+## v0.1.3 · 2026-12-24
+
+- `apps/formmark.json`: FormMark's APK is run and checked too, from FormMark 0.24.0 on. Its exports are Save As (`.fmark`), Build Font (`.otf`) and Export Icons (`.svg`).
+- The sample file for the `open` check can be binary: `base64` in the profile instead of `text`.
+
 ## v0.1.2 · 2026-12-24
 
 - An error inside a check is reported as "check broke" with its text, the other checks go on, the report is written, and the exit code is 2. In 0.1.0 and 0.1.1 such an error ended the run with exit code 1, which reads as a fault in the app: both runs on GitHub said so about FormBlocks 0.29.1 and neither had finished.
