@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use frg_core::{Document, Mesh};
-use glam::{Mat3, Mat4, Vec3};
+use glam::{Mat3, Mat4, Quat, Vec3};
 
 use crate::geom::{self, WELD};
 use crate::{check, Facing, Up};
@@ -168,9 +168,43 @@ fn transformed(doc: &Document, t: Mat4) -> Document {
             }
         }
     }
+    let (grow, turn, _) = t.to_scale_rotation_translation();
+    let moved = |p: [f32; 3]| t.transform_point3(Vec3::from(p)).to_array();
+    let turned = |q: [f32; 4]| {
+        let q = Quat::from_array(q);
+        let next = if q.length_squared() > 0.0 { (turn * q).normalize() } else { turn };
+        next.to_array()
+    };
+    let grown = |s: [f32; 3]| (grow * Vec3::from(s)).to_array();
     for root in doc.roots() {
-        let moved = t * doc.nodes[root].local_matrix();
-        out.nodes[root].set_matrix(moved);
+        let node = &mut out.nodes[root];
+        node.translation = moved(node.translation);
+        node.rotation = turned(node.rotation);
+        node.scale = grown(node.scale);
+    }
+    let on_root = |name: &str| {
+        let joint = doc.skeleton.as_ref().and_then(|s| s.joints.iter().find(|j| j.name == name));
+        joint.and_then(|j| doc.nodes.get(j.node)).is_some_and(|n| n.parent.is_none())
+    };
+    for clip in out.clips.iter_mut() {
+        for track in clip.tracks.iter_mut().filter(|k| on_root(&k.joint)) {
+            track.rotations.iter_mut().for_each(|q| *q = turned(*q));
+            track.translations.iter_mut().for_each(|p| *p = moved(*p));
+        }
+        for track in clip.scales.iter_mut().filter(|k| on_root(&k.joint)) {
+            track.scales.iter_mut().for_each(|s| *s = grown(*s));
+        }
+    }
+    for marker in out.rig.markers.iter_mut() {
+        marker.position = marker.position.map(moved);
+    }
+    if let Some(landmarks) = out.ext.get_mut("face").and_then(|f| f.get_mut("landmarks")).and_then(|l| l.as_object_mut()) {
+        for p in landmarks.values_mut().filter_map(|l| l.get_mut("p")).filter_map(|p| p.as_array_mut()) {
+            let at: Vec<f32> = p.iter().filter_map(|x| x.as_f64()).map(|x| x as f32).collect();
+            if let [x, y, z] = at[..] {
+                *p = moved([x, y, z]).into_iter().map(Into::into).collect();
+            }
+        }
     }
     if let Some(skeleton) = out.skeleton.as_mut() {
         let back = t.inverse();

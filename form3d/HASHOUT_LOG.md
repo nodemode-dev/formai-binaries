@@ -100,6 +100,7 @@ form3d/
 - crates/frg-motion/HASHOUT_LOG.md · 0.17.2: no joint under a head says where the head points (FF-J1)
 - crates/frg-core/src/doc.rs · 0.17.2: a material keeps what the file said
 - crates/frg-weights/HASHOUT_LOG.md · 0.17.3: a stack survives a file that rounds the weights
+- crates/frg-analyze/src/fixes.rs · 0.17.3: what is placed in the world moves with the model
 - Cargo.toml · wgpu in the table; the pack's version in workspace metadata
 - Cargo.lock · wgpu's packages added, FormRig's pins kept; versions pinned to FormRig's
 - pack.py · widened for wgpu; what it refuses; a reproducible archive from a commit
@@ -142,6 +143,19 @@ The eight named crates need three more FormRig crates: `frg-drive` and `frg-cont
 - logged: v0.1.0 · 2026-12-20
 
 Each FormRig crate has a `tests/` folder, and seven of them reach `frg-core/tests/support/humanoid.rs` through `#[path]`. They are FormRig's tests and keep running there (the FormRig addendum: units FormRig already has keep FormRig's own tests); the family rule is that no test is added to a repository unless the owner asks. `cargo check --workspace` does not need them, and no crate has dev-dependencies. If the owner wants them here, they copy over unchanged with the support folder and still resolve.
+
+## crates/frg-analyze/src/fixes.rs
+
+### what is placed in the world moves with the model
+- refers-to: crates/frg-analyze/src/fixes.rs :: transformed
+- kind: fix
+- logged: v0.17.3 · 2026-12-25
+
+Fix Scale, Facing, Up and Origin changed the scene roots and the meshes only. A clip's key replaces its joint's own rotation, position and scale, so on a skeleton whose first joint has no node above it (every skeleton `frg-rig` builds) playing a clip put the character back at the old size and direction: hips at 90 after a scale to metres. Every key of a track on such a joint now takes the same change as the node, turned, moved and scaled, so the clip is the old one seen after the fix, between the keys too. Tracks further down are relative to their parent and stay. Rig markers and face landmarks are positions in the world and move along; the landmarks are changed in place in `ext["face"]`, since this crate depends on `frg-core` alone.
+
+The roots' own transform is now put together from its parts by the same rule as the keys and no longer taken apart from a matrix. The result is the same for every ordinary node; a mirrored root (a negative scale) kept its place but got its mirror axis swapped for another with a turn to match, and a key without that turn would have stood wrong.
+
+Not moved, and lengths in the model's units too: the offsets and world pins of control rig controls (`ext["control"]`), a stored look-at point, and the radii of FormRig's springs and colliders. A fix belongs before those are set up; moving them needs a rule per kind.
 
 ## crates/frg-core/src/doc.rs
 
