@@ -162,5 +162,9 @@
 "Snap reach": "स्नैप की पहुँच",
 "Merge": "मर्ज",
 "Palette {0}": "पैलेट {0}",
-"Gradient {0}": "ग्रेडिएंट {0}"
+"Gradient {0}": "ग्रेडिएंट {0}",
+"Choose a fill color first.": "पहले फ़िल रंग चुनें।",
+"Keep in My Styles": "मेरी स्टाइल में रखें",
+"My Styles": "मेरी स्टाइल",
+"Not kept for other drawings: the storage is full.": "दूसरी ड्रॉइंग के लिए नहीं रखा गया: स्टोरेज भर गया है।"
 }

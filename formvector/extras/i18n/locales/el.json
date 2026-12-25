@@ -162,5 +162,9 @@
 "Snap reach": "Εμβέλεια έλξης",
 "Merge": "Συγχώνευση",
 "Palette {0}": "Παλέτα {0}",
-"Gradient {0}": "Διαβάθμιση {0}"
+"Gradient {0}": "Διαβάθμιση {0}",
+"Choose a fill color first.": "Διάλεξε πρώτα χρώμα γεμίσματος.",
+"Keep in My Styles": "Διατήρηση στα «Τα στυλ μου»",
+"My Styles": "Τα στυλ μου",
+"Not kept for other drawings: the storage is full.": "Δεν διατηρήθηκε για άλλα σχέδια: ο χώρος αποθήκευσης είναι πλήρης."
 }

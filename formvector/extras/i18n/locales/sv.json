@@ -162,5 +162,9 @@
 "Snap reach": "Fästräckvidd",
 "Merge": "Sammanfoga",
 "Palette {0}": "Palett {0}",
-"Gradient {0}": "Övertoning {0}"
+"Gradient {0}": "Övertoning {0}",
+"Choose a fill color first.": "Välj först en fyllningsfärg.",
+"Keep in My Styles": "Behåll i Mina stilar",
+"My Styles": "Mina stilar",
+"Not kept for other drawings: the storage is full.": "Behölls inte för andra teckningar: lagringsutrymmet är fullt."
 }

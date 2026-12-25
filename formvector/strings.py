@@ -26,7 +26,8 @@ own.json and the hand tables.
 
 extras/ keeps its own tables (extras/i18n/locales/<lang>.json, kept by hand);
 its keys are harvested the same way into extras/i18n/keys.json and its tables
-are checked. With --check nothing is written, and the run fails when a table
+are checked. A key a table lacks takes its row from i18n/own.json, added at the
+table's end. With --check nothing is written, and the run fails when a table
 here differs from what it would write, any key has no row in any of the 29
 languages, a row's {n} placeholders differ from its key's, or a plural row
 is missing. Standard library only.
@@ -54,6 +55,8 @@ CALL = re.compile(r"""\b(t|vt|vf|vn|tf|tn)\(\s*(?:[\w.]+,\s*)?(['"])((?:\\.|(?!\
 NAMED = re.compile(r"\{([A-Za-z_]\w*)\}")
 WORDS = re.compile(r"[A-Za-z]{2}")
 READOUTS = {"W: {0}", "H: {0}", "D: {0}", "X: {0}", "Y: {0}"}
+# swatch names that are also names of FormPath's themes, which its tables leave in English
+OTHER_NAMES = {"Cocoa", "Dusk"}
 CAT = re.compile(r"#(zero|one|two|few|many|other)$")
 
 
@@ -169,14 +172,19 @@ def main() -> int:
         want = ordered + plural_rows(lang, plurals)
         table: dict[str, str] = {}
         for key in want:
-            row = first.get(key) or fm.get(key) or own.get(key, {}).get(lang)
+            row = (None if key in OTHER_NAMES else first.get(key) or fm.get(key)) or own.get(key, {}).get(lang)
             if row:
                 table[key] = row
         fill_composed(table)
         holes += [f"{lang}: {key}" for key in want if key not in table]
         holes += [f"{lang}: placeholders differ: {key}" for key in want if key in table and slots(table[key]) != slots(base_of(key))]
         files[I18N / "locales" / f"{lang}.json"] = dump({key: table[key] for key in sorted(table, key=lambda s: (s.lower(), s))})
-        extras = read_json(EXTRAS / "i18n" / "locales" / f"{lang}.json", {})
+        extras_path = EXTRAS / "i18n" / "locales" / f"{lang}.json"
+        extras = read_json(extras_path, {})
+        given = {key: own[key][lang] for key in x_keys + plural_rows(lang, x_plurals) if not extras.get(key) and own.get(key, {}).get(lang)}
+        if given:
+            extras.update(given)
+            files[extras_path] = dump(extras)
         for key in x_keys + plural_rows(lang, x_plurals):
             if not extras.get(key):
                 holes.append(f"{lang}: extras: {key}")

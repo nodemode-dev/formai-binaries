@@ -298,15 +298,16 @@ export class PropertiesPanel {
     for (const b of this.docButtons) setDisabled(b, !p);
     const tile = q(this.head, '.cv-props-tile');
     setHtml(tile, icon(!p ? 'newFile' : !has ? 'pArtboards' : sel.length > 1 ? 'layers' : n.kind === 'text' ? 'vType' : n.kind === 'group' ? 'folder' : n.kind === 'image' ? 'image' : n.kind === 'symbol' ? 'pSymbols' : 'vPen', 18), !p ? 'none' : !has ? 'doc' : sel.length > 1 ? 'many' : n.kind);
-    setOwnText(q(this.head, '.cv-props-name'), !p ? t('No Document') : !has ? t('Document') : sel.length > 1 ? tf('{n} Objects', { n: sel.length }) : ownLabel(n) ? nodeLabel(n) : t(nodeLabel(n)), !!p && sel.length === 1 && ownLabel(n));
+    const shape = e.pickedShape();
+    setOwnText(q(this.head, '.cv-props-name'), !p ? t('No Document') : !has ? t('Document') : shape ? t('Shape') : sel.length > 1 ? tf('{n} Objects', { n: sel.length }) : ownLabel(n) ? nodeLabel(n) : t(nodeLabel(n)), !!p && sel.length === 1 && ownLabel(n));
     if (has) {
       this.xform.sync();
       setHidden(this.shapeHead, !this.shape.sync());
-      const f = n.kind === 'text' ? n.spans[0]?.style.fill : firstFill(n.ap)?.paint, s = n.kind === 'text' ? n.spans[0]?.style.stroke : firstStroke(n.ap)?.paint;
+      const f = shape ? shape.fill : n.kind === 'text' ? n.spans[0]?.style.fill : firstFill(n.ap)?.paint, s = shape ? shape.stroke : n.kind === 'text' ? n.spans[0]?.style.stroke : firstStroke(n.ap)?.paint;
       setStyleVar(this.fillChip, '--paint', paintCss(f ?? { type: 'none' }, e));
       setStyleVar(this.strokeChip, '--paint', paintCss(s ?? { type: 'none' }, e));
       const st = n.kind === 'text' ? null : firstStroke(n.ap);
-      this.weight.set(n.kind === 'text' ? n.spans[0]?.style.strokeWidth ?? 0 : st?.width ?? 0);
+      this.weight.set(shape ? Math.round(shape.width * 100) / 100 : n.kind === 'text' ? n.spans[0]?.style.strokeWidth ?? 0 : st?.width ?? 0);
       this.opacity.set(Math.round(n.opacity * 100));
       this.fillQuick(this.actionsFor());
     } else {

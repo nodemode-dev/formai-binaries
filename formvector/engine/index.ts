@@ -45,12 +45,13 @@ import { quadDistort } from './ops/distort';
 import { puppetApply, puppetMesh, PuppetSolver } from './puppet';
 import { dimensionNode, dimensionSpec } from './dimension';
 import { expandedIntertwine, inArea, intertwineFlip as flipIntertwine, intertwineLasso, intertwineNode, intertwineOverlapping } from './intertwine';
+import { shapePairs } from './shape-parts';
 import { expandedShaper, recognizeShape, samplePolyline, shaperFill, shaperNode, shaperRegionAt, shaperRegions, shaperScribble, type ShapeKind, type ShaperOp } from './shaper';
 import type { IntertwineSpec } from './types';
 import { cleanData, graphNode, graphSpec, GRAPH_TYPES, restyleText, seriesOfPart } from './graph';
 import { applyDataSetDoc, captureValues, kindFits, uniqueName, type ResolvedImage } from './variables';
 import { History } from './history';
-import { migrateDoc } from './kinds';
+import { lowerNode, migrateDoc } from './kinds';
 import { keepPointIds } from './point-ids';
 import { pointCorrespondence, type PointMap } from './point-map';
 import { lockedChange } from './guard';
@@ -547,7 +548,8 @@ export class Engine extends Emitter<EngineEvents> {
     return { parent: lp, index: (childrenOf(l) ?? []).length };
   }
 
-  addNodes(name: string, nodes: VNode[], opts: { layer?: string; above?: string; select?: boolean } = {}): string[] {
+  /** `first` changes the document ahead of the nodes in the same undo step (a style they are drawn with). */
+  addNodes(name: string, nodes: VNode[], opts: { layer?: string; above?: string; select?: boolean; first?: (d: Doc) => Doc } = {}): string[] {
     const p = this.current;
     if (!p || !nodes.length) return [];
     if (!p.doc.layers.length) this.edit('New Layer', (d) => ({ ...d, layers: [makeLayer(vf('Layer {n}', { n: 1 }), 0)] }));
@@ -558,8 +560,8 @@ export class Engine extends Emitter<EngineEvents> {
         void ok;
       }
     }
-    const ok = this.edit(name, (d) => {
-      const at = this.insertionPoint(d, p, opts);
+    const ok = this.edit(name, (was) => {
+      const d = opts.first ? opts.first(was) : was, at = this.insertionPoint(d, p, opts);
       return { doc: insertInto(d, at.parent, at.index, nodes), select: opts.select === false ? undefined : nodes.map((n) => n.id) };
     });
     if (ok && !opts.layer && !opts.above) this.rec({ op: 'add', name, nodes });
@@ -639,7 +641,9 @@ export class Engine extends Emitter<EngineEvents> {
     if (lps) { if (lps.faces.length) this.livePaintFill(lps.group, lps.faces, paint); return; }
     const sf = ids ? null : this.shaperFaceSelected();
     if (sf) { this.shaperFill(sf.group, sf.at, paint); return; }
-    if (!this.applyToSelection('Fill', (n) => (n.kind === 'group' && n.livePaint ? { ...n, livePaint: { ...n.livePaint, fills: liveFaces(n).map((f) => ({ at: interiorOf(f), paint })) } } : this.paintDeep(n, (ap) => withFirstFill(ap, paint))), ids)) this.emit('options', null);
+    // a line picked with the fill inside it keeps its own color
+    const lines = new Set(ids ? [] : this.pickedShapes().map((x) => x.line));
+    if (!this.applyToSelection('Fill', (n) => (lines.has(n.id) ? n : n.kind === 'group' && n.livePaint ? { ...n, livePaint: { ...n.livePaint, fills: liveFaces(n).map((f) => ({ at: interiorOf(f), paint })) } } : this.paintDeep(n, (ap) => withFirstFill(ap, paint))), ids)) this.emit('options', null);
     else if (!ids) this.rec({ op: 'fill', paint });
   }
   editLiveShape(patch: LivePatch, ids?: string[], name = 'Shape'): boolean {
@@ -669,7 +673,10 @@ export class Engine extends Emitter<EngineEvents> {
     this.emit('colors', null);
     const lps = ids ? null : this.livePaintSelected();
     if (lps) { if (lps.edges.length) this.livePaintEdges(lps, patch); return; }
-    if (!this.applyToSelection('Stroke', (n) => this.paintDeep(n, (ap) => withFirstStroke(ap, patch)), ids)) this.emit('options', null);
+    const shapes = ids ? [] : this.pickedShapes(), fills = new Set(shapes.map((x) => x.fill)), lines = new Set(shapes.map((x) => x.line));
+    // of a line picked with its fill the line alone changes; a brush stroke's color is its fill
+    const one = (n: VNode): VNode => (fills.has(n.id) ? n : lines.has(n.id) && n.kind === 'stroke' ? { ...n, ...(patch.width !== undefined ? { size: Math.max(0.2, patch.width) } : {}), ap: patch.paint ? withFirstFill(n.ap, patch.paint) : n.ap } : this.paintDeep(n, (ap) => withFirstStroke(ap, patch)));
+    if (!this.applyToSelection('Stroke', one, ids)) this.emit('options', null);
     else if (!ids) this.rec({ op: 'stroke', patch });
   }
   swapFillStroke(): void {
@@ -681,9 +688,19 @@ export class Engine extends Emitter<EngineEvents> {
   defaultFillStroke(): void { this.fillPicked = false; this.fillPaint = solid(WHITE); this.strokePaint = solid(BLACK); this.strokeWidth = 1; this.emit('colors', null); this.applyToSelection('Default Fill and Stroke', (n) => this.paintDeep(n, () => basicAppearance(solid(WHITE), solid(BLACK), 1))); }
   setActiveSlot(s: 'fill' | 'stroke'): void { this.activeSlot = s; this.emit('colors', null); }
   setActivePaint(paint: Paint): void { if (this.activeSlot === 'fill') this.setFill(paint); else this.setStroke({ paint }); }
+  /** The lines that are selected together with the fill inside them. */
+  private pickedShapes(): Array<{ line: string; fill: string }> { const p = this.current; return p && p.selection.size > 1 ? shapePairs(p.doc, [...p.selection]) : []; }
+  /** The colors and the line's width where the selection is one shape: a line and what fills it. */
+  pickedShape(): { fill: Paint; stroke: Paint; width: number } | null {
+    const all = this.pickedShapes(), doc = this.doc, area = doc && all.length ? findNode(doc, all[0].fill) : null, line = doc && all.length ? findNode(doc, all[0].line) : null;
+    if (!area || !line || all.some((x) => x.line !== line.id) || all.length + 1 !== this.current?.selection.size) return null;
+    const s = firstStroke(line.ap);
+    return { fill: firstFill(area.ap)?.paint ?? NONE, stroke: (line.kind === 'stroke' ? firstFill(line.ap) : s)?.paint ?? NONE, width: line.kind === 'stroke' ? line.size : s?.width ?? 0 };
+  }
   syncPaintFromSelection(): void {
-    const n = this.selected()[0];
+    const n = this.selected()[0], shape = this.pickedShape();
     if (!n || (n.kind === 'group' && (n.livePaint || n.trace))) return;
+    if (shape) { this.fillPaint = shape.fill; this.strokePaint = shape.stroke; this.strokeWidth = shape.width; this.emit('colors', null); return; }
     if (n.kind === 'text') { const st = n.spans[0]?.style; if (st) { this.fillPaint = st.fill; this.strokePaint = st.stroke; this.strokeWidth = st.strokeWidth; } }
     else { const f = firstFill(n.ap), s = firstStroke(n.ap); this.fillPaint = f ? f.paint : NONE; this.strokePaint = s ? s.paint : NONE; if (s) this.strokeWidth = s.width; }
     this.emit('colors', null);
@@ -2402,36 +2419,50 @@ export class Engine extends Emitter<EngineEvents> {
     return this.edit('Pattern Options', (d) => ({ ...d, patterns: d.patterns.map((x) => (x.id === def.id ? next : x)), swatches: o.name ? d.swatches.map((sw) => (sw.paint.type === 'pattern' && sw.paint.pattern === def.id ? { ...sw, name: o.name as string } : sw)) : d.swatches }));
   }
 
-  newBrush(name: string, kind: BrushKind['type'], o: Record<string, number | string | boolean> = {}, colorize: BrushDef['colorize'] = 'none', ids?: string[]): string {
-    const p = this.current; if (!p) return '';
+  /** The brush New Brush would make with these options, its artwork taken from the selection; null, with a notice, where the kind needs artwork and none is selected. */
+  brushFrom(kind: BrushKind['type'], o: Record<string, number | string | boolean> = {}, ids?: string[]): BrushKind | null {
+    const p = this.current; if (!p) return null;
     const num = (k: string, d: number): number => (typeof o[k] === 'number' && Number.isFinite(o[k]) ? o[k] as number : d);
     let brush: BrushKind;
     if (kind === 'calligraphic') brush = { type: 'calligraphic', angle: num('angle', 0), roundness: Math.max(1, Math.min(100, num('roundness', 100))), size: Math.max(0.1, num('size', 3)) };
     else if (kind === 'bristle') brush = bristleKind(o);
     else {
       const nodes = this.targetIds(ids).map((id) => findNode(p.doc, id)).filter((n): n is VNode => !!n);
-      const flat = (n: VNode): VNode[] => (n.hidden ? [] : n.kind === 'group' || n.kind === 'layer' ? n.children.flatMap(flat) : expandAppearance(p.doc, n).flatMap((x) => (x.kind === 'group' ? x.children.flatMap(flat) : [x])));
+      const bare = (n: VNode): VNode[] => (n.hidden ? [] : n.kind === 'group' ? n.children.flatMap(bare) : expandAppearance(p.doc, n).flatMap((x) => (x.kind === 'group' ? x.children.flatMap(bare) : [x])));
+      // a brush stroke counts as the shape it draws
+      const flat = (n: VNode): VNode[] => (n.hidden || ('guide' in n && n.guide) ? [] : n.kind === 'group' || n.kind === 'layer' ? n.children.flatMap(flat) : bare(lowerNode(n, p.doc)));
       const parts = nodes.flatMap(flat).filter((n) => n.kind === 'path' || n.kind === 'compound');
-      if (!parts.length) { this.notice('Select the artwork for the brush first: filled or stroked paths.'); return ''; }
+      if (!parts.length) { this.notice('Select the artwork for the brush first: filled or stroked paths.'); return null; }
       const b = selectionBounds(p.doc, parts);
       const art: VNode = { id: newId('b'), kind: 'group', clip: false, opacity: 1, blend: 'normal', ap: emptyAppearance(), children: parts.map((n) => transformNode(cloneNode(n), translate(-b.x, -b.y))) };
       brush = kind === 'scatter' ? { type: 'scatter', art, size: num('size', 100), spacing: num('spacing', 100), scatter: num('scatter', 0), rotation: num('rotation', 0), relative: o.relative === true }
         : kind === 'art' ? { type: 'art', art, stretch: o.stretch !== false, flip: o.flip === true, width: num('width', 100), ...artGuides(o) }
         : { type: 'pattern', art, spacing: num('spacing', 0), fit: (['stretch', 'space', 'approximate'].includes(String(o.fit)) ? o.fit : 'stretch') as 'stretch', flip: o.flip === true, flipAlong: o.flipAlong === true, ...this.patternTiles(o) };
     }
+    return brush;
+  }
+  newBrush(name: string, kind: BrushKind['type'], o: Record<string, number | string | boolean> = {}, colorize: BrushDef['colorize'] = 'none', ids?: string[]): string {
+    const brush = this.brushFrom(kind, o, ids);
+    if (!brush) return '';
     const id = newId('br');
     this.edit('New Brush', (d) => ({ ...d, brushes: [...d.brushes, { id, name: name || vf('Brush {n}', { n: d.brushes.length + 1 }), brush, colorize }] }));
     this.currentBrush = id;
     this.emit('options', null);
     return id;
   }
-  editBrush(id: string, patch: { name?: string; colorize?: BrushDef['colorize']; brush?: Partial<Record<string, number | string | boolean>> }): boolean {
+  /** `cur` with the options `patch` on it, as the Brush Options form gives them. */
+  brushWith(cur: BrushDef, patch: { name?: string; colorize?: BrushDef['colorize']; brush?: Partial<Record<string, number | string | boolean>> }): BrushDef {
     const raw = { ...(patch.brush ?? {}) } as Record<string, number | string | boolean>, extra: Record<string, unknown> = {};
+    if (cur.brush.type === 'pattern') { Object.assign(extra, this.patternTiles(raw, cur.brush)); for (const k of TILE_KEYS) delete raw[k]; }
+    if (cur.brush.type === 'art' && ('guide1' in raw || 'guide2' in raw || 'scaleMode' in raw)) { Object.assign(extra, artGuides({ ...raw, guide1: raw.guide1 ?? (cur.brush.guides?.[0] ?? 0) * 100, guide2: raw.guide2 ?? (cur.brush.guides?.[1] ?? 1) * 100 })); delete raw.guide1; delete raw.guide2; delete raw.scaleMode; }
+    if (cur.brush.type === 'bristle') { Object.assign(extra, bristleKind({ ...cur.brush, ...raw })); }
+    return { ...cur, ...(patch.name ? { name: patch.name } : {}), ...(patch.colorize ? { colorize: patch.colorize } : {}), brush: { ...cur.brush, ...raw, ...extra } as BrushKind };
+  }
+  editBrush(id: string, patch: Parameters<Engine['brushWith']>[1]): boolean {
     const cur = this.doc?.brushes.find((b) => b.id === id);
-    if (cur?.brush.type === 'pattern') { Object.assign(extra, this.patternTiles(raw, cur.brush)); for (const k of TILE_KEYS) delete raw[k]; }
-    if (cur?.brush.type === 'art' && ('guide1' in raw || 'guide2' in raw || 'scaleMode' in raw)) { Object.assign(extra, artGuides({ ...raw, guide1: raw.guide1 ?? (cur.brush.guides?.[0] ?? 0) * 100, guide2: raw.guide2 ?? (cur.brush.guides?.[1] ?? 1) * 100 })); delete raw.guide1; delete raw.guide2; delete raw.scaleMode; }
-    if (cur?.brush.type === 'bristle') { Object.assign(extra, bristleKind({ ...cur.brush, ...raw })); }
-    return this.edit('Brush Options', (d) => ({ ...d, brushes: d.brushes.map((b) => (b.id !== id ? b : { ...b, ...(patch.name ? { name: patch.name } : {}), ...(patch.colorize ? { colorize: patch.colorize } : {}), brush: { ...b.brush, ...raw, ...extra } as BrushKind })) }));
+    if (!cur) return false;
+    const next = this.brushWith(cur, patch);
+    return this.edit('Brush Options', (d) => ({ ...d, brushes: d.brushes.map((b) => (b.id === id ? next : b)) }));
   }
   patternTiles(o: Record<string, unknown>, cur?: Extract<BrushKind, { type: 'pattern' }>): Partial<Record<(typeof TILE_KEYS)[number], VNode | null>> {
     const out: Partial<Record<(typeof TILE_KEYS)[number], VNode | null>> = {};

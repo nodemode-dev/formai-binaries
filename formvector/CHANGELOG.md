@@ -1,5 +1,24 @@
 # formvector changes
 
+## v0.6.0 · 2026-12-25
+
+- **Brushes of your own.** The Paintbrush's option bar has **New Brush** and **Brush Options**. Both show a picture of the brush that follows every setting. A scatter, art or pattern brush is made from the selected artwork, and a Vector Brush stroke counts as artwork now.
+- **My Brushes** keeps a brush for every document: the Paintbrush's Brush list has it from then on. Keep in My Brushes, in both forms, puts a brush there and takes it out.
+- The Vector Brush's option bar has **New Style**: a kind, its settings beside a picture of the line, and a name. It starts from the style in use. Selection stamp makes a brush of the selected artwork.
+- **My Styles** keeps a brush style for every document. The Brush Style list has them, and the Style Palette shows them and has Keep in My Styles.
+- **A line and the fill inside it are picked and moved together.** The Selection tool picked them one at a time, so moving a filled brush shape left half of it behind. Direct Selection and Group Selection still pick one part. A color then goes to the right part, and Properties shows both as one Shape. A double-click on a fill that several lines enclose picks it with those lines.
+- The Fill tool gives a Pencil, Paintbrush or Pen line that runs all round the area the fill as its own, so the two are one object.
+- **Close Gap** finds the ends of Pencil, Paintbrush and Pen lines. It found those of the Vector Brush alone, and not the two ends of one line close to each other.
+- **Fill gaps** closes openings that look small on the screen when the view is zoomed out. On a 4K canvas even Large gaps closed next to nothing. An area that is closed already fills as before.
+- The Fill tool says so when no fill color is chosen; it did nothing.
+- The Vector Brush's **Brush Style** list has the built-in styles from the start: Tapered, Rough, Calligraphic, Dashed, Zigzag, Wavy, Dots along, Stars, Hearts, Leaves, Diamonds, Flowers, Drops and Mixed shapes. It held only Plain until a style was made in the Style Palette, so two apps, or two documents, could show very different lists. The first stroke adds its style to the document, in the same undo step.
+- The Vector Brush shows the chosen style while the line is drawn, and **Draw as Paths** keeps it; both used the plain line.
+- The Paintbrush's Brush list shows Basic, not an empty box, in a document that does not have the brush chosen in another.
+- A double-click in the middle of a selected group opens the group; it went to the turning point there.
+- For hosts, in the kit: `BrushesPanel`, FormPath's Brushes panel; `BrushLibraryMenu`, the Brush Libraries menu, given how to read and write a brush file; Delete Brush in the Brush Libraries panel for libraries of the person's own; and a `picture` field for `askForm`. `hostToolCommands` runs `brush-new`, `brush-options` and `brush-style-new`. A host with a `toolHost.run` of its own has to give those three commands.
+- For hosts, in `motion/keys`: a key may carry `loop`, and `evalChannel` then plays the stretch before it again until the next key: `repeat`, `add` (every pass starts where the last one ended) or `pingpong`, from the first key, from `back` frames before the key or from the fixed frame `from`. `loopAt` and `loopStart` read a loop for keys that hold something else than a number. A key without `loop` is read as before.
+- For hosts: `addNodes` takes `first`, a change to the document made ahead of the nodes in the same undo step. `defaultBrushes` is in `engine/starter-brushes.ts`, which loads no path engine, so an app that makes its documents itself can start them with the same brushes; `engine/brushes.ts` still exports it. `brushFrom` and `brushWith` give a brush without adding it.
+
 ## v0.5.0 · 2026-12-24
 
 - Pencil, Paintbrush and Blob Brush show the line as it will be while it is drawn: its width, its color, its brush and its smoothing. Before, a thin line stood in for it until release. A ring of the line's width shows at the pointer.

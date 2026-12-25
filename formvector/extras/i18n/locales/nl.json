@@ -162,5 +162,9 @@
 "Snap reach": "Uitlijnbereik",
 "Merge": "Samenvoegen",
 "Palette {0}": "Palet {0}",
-"Gradient {0}": "Verloop {0}"
+"Gradient {0}": "Verloop {0}",
+"Choose a fill color first.": "Kies eerst een vulkleur.",
+"Keep in My Styles": "Bewaren in Mijn stijlen",
+"My Styles": "Mijn stijlen",
+"Not kept for other drawings: the storage is full.": "Niet bewaard voor andere tekeningen: de opslag is vol."
 }

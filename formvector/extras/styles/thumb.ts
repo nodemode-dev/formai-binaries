@@ -7,11 +7,12 @@ import { pcolor, pnum, styleKind, type BrushStyle } from './kinds';
 
 const W = 56, H = 28;
 
-const WAVE: StrokeGeom = (() => {
+function wave(w: number, h: number, steps: number): StrokeGeom {
   const pts: number[] = [];
-  for (let i = 0; i <= 24; i++) { const x = 6 + (i / 24) * (W - 12); pts.push(x, H / 2 + Math.sin((i / 24) * Math.PI * 2) * 6, 0.55 + 0.45 * Math.sin((i / 24) * Math.PI)); }
+  for (let i = 0; i <= steps; i++) { const x = 6 + (i / steps) * (w - 12); pts.push(x, h / 2 + Math.sin((i / steps) * Math.PI * 2) * 6, 0.55 + 0.45 * Math.sin((i / steps) * Math.PI)); }
   return { pts, size: 6 };
-})();
+}
+const WAVE = wave(W, H, 24), LONG_W = 324, LONG_H = 72, LONG = wave(LONG_W, LONG_H, 96);
 
 const kept = new WeakMap<BrushStyle, string>();
 
@@ -26,10 +27,11 @@ function tileSvg(s: BrushStyle): string {
   return `<defs><pattern id="${id}" width="${t.w}" height="${t.h}" patternUnits="userSpaceOnUse" patternTransform="scale(${k}) rotate(${t.angle})"><rect width="${t.w}" height="${t.h}" fill="${bg}"/>${prims}</pattern></defs><rect x="2" y="2" width="${W - 4}" height="${H - 4}" rx="3" fill="url(#${id})"/>`;
 }
 
-function lineSvg(s: BrushStyle): string {
+/** A line with the style. In a thumbnail large stamps are brought down to fit; `line` shows them at their size. */
+function lineSvg(s: BrushStyle, line?: StrokeGeom): string {
   const k = styleKind(s.kind);
   if (!k) return '';
-  const g = { ...WAVE, size: WAVE.size * (k.group === 'stamp' ? Math.min(1.6, 100 / Math.max(40, pnum(s, 'scale', 100))) : 1) };
+  const g = line ?? { ...WAVE, size: WAVE.size * (k.group === 'stamp' ? Math.min(1.6, 100 / Math.max(40, pnum(s, 'scale', 100))) : 1) };
   const looks = k.parts?.(g, s);
   if (looks?.length) return looks.map((p) => `<path d="${toSvgD(p.d, 2)}" fill="${p.color ? esc(p.color) : 'currentColor'}"${p.alpha !== undefined ? ` fill-opacity="${p.alpha}"` : ''}/>`).join('');
   const d = k.stamps ? k.stamps(g, s) : k.outline ? ringsToPath(k.outline(g, s)) : ringsToPath(strokeRings(g));
@@ -45,6 +47,9 @@ export function styleThumb(s: BrushStyle): string {
   kept.set(s, out);
   return out;
 }
+
+/** A longer line with a brush or stamp style at its true size, for a form that sets the style up. */
+export const styleLine = (s: BrushStyle): string => `<svg viewBox="0 0 ${LONG_W} ${LONG_H}" width="${LONG_W}" height="${LONG_H}" aria-hidden="true">${lineSvg(s, LONG)}</svg>`;
 
 const defaults = new Map<string, BrushStyle>();
 

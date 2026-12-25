@@ -162,5 +162,9 @@
 "Snap reach": "Einrastbereich",
 "Merge": "Vereinen",
 "Palette {0}": "Palette {0}",
-"Gradient {0}": "Verlauf {0}"
+"Gradient {0}": "Verlauf {0}",
+"Choose a fill color first.": "Wählen Sie zuerst eine Flächenfarbe.",
+"Keep in My Styles": "In „Meine Stile“ behalten",
+"My Styles": "Meine Stile",
+"Not kept for other drawings: the storage is full.": "Nicht für andere Zeichnungen behalten: Der Speicher ist voll."
 }

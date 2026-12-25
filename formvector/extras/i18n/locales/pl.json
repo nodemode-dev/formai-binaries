@@ -162,5 +162,9 @@
 "Snap reach": "Zasięg przyciągania",
 "Merge": "Scal",
 "Palette {0}": "Paleta {0}",
-"Gradient {0}": "Gradient {0}"
+"Gradient {0}": "Gradient {0}",
+"Choose a fill color first.": "Najpierw wybierz kolor wypełnienia.",
+"Keep in My Styles": "Zachowaj w „Moje style”",
+"My Styles": "Moje style",
+"Not kept for other drawings: the storage is full.": "Nie zachowano dla innych rysunków: pamięć jest pełna."
 }

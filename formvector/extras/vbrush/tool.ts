@@ -1,17 +1,22 @@
+import { toPath2D } from '../../engine/geometry';
 import { cssColor } from '../../engine/paint';
+import { vt } from '../../i18n/text';
 import { CURSORS } from '../../ui/cursors';
-import { fill, findNode, newId, updateNodes, type Engine, type ExtraTool, type OptionSpec, type Paint, type Pt, type ToolContext, type ToolPointer, type VNode } from '../core';
+import { fill, findNode, newId, updateNodes, type Doc, type Engine, type ExtraTool, type OptionSpec, type Paint, type Pt, type ToolContext, type ToolPointer, type VNode } from '../core';
+import { asArea } from '../fill/shapes';
 import { loadSettings, saveSettings } from '../settings';
-import { stylesOf } from '../styles/store';
-import { styleKind } from '../styles/kinds';
+import { stylesOf, withStyles } from '../styles/list';
+import { lineStyleAdded, lineStyleChoices, lineStyleFor, lineStyleId } from '../styles/ready';
 import { BRUSH_PRESETS, brushShape, centreRing, finishStroke, steadyStep, type SteadyMode } from './outline';
 import { sizeRing } from '../../tools/live-stroke';
+import { toolHost } from '../../tools/registry';
 import { drawSnapMark, snapAt, snapLineEnd, snapOption, snapReach } from '../../tools/snap-ends';
-import { isVStroke, makeVStroke, ringsToPath, strokeToAnchors, vstrokeOutline, vstrokeToPath, type VStroke } from './node';
+import { isVStroke, makeVStroke, ringsToPath, vstrokeOutline, vstrokeToPath, type VStroke } from './node';
 
 const KEY = 'formvector.vectorBrush';
 export const brushSettings = loadSettings(KEY, { preset: 'ink', size: 8, smooth: 45, steady: 'smooth', taper: 15, autoClose: true, autoFill: false, asPaths: false, style: '' });
 const save = (): void => saveSettings(KEY, brushSettings);
+export { save as saveBrushSettings };
 
 interface Draw { on: boolean; pts: number[]; sx: number; sy: number; straight: boolean; mouse: boolean; vp: number; vt: number; left: boolean; pinned: boolean }
 const D: Draw = { on: false, pts: [], sx: 0, sy: 0, straight: false, mouse: false, vp: 1, vt: 0, left: false, pinned: false };
@@ -20,11 +25,6 @@ let hoverAt: { x: number; y: number } | null = null;
 const zoomOf = (e: Engine): number => e.current?.viewport.zoom ?? 1;
 const linePaint = (e: Engine): Paint => (e.strokePaint.type === 'none' ? e.fillPaint : e.strokePaint);
 const now = (): number => (typeof performance !== 'undefined' ? performance.now() : Date.now());
-
-export function currentStyleId(e: Engine): string | undefined {
-  const id = brushSettings.style;
-  return id && stylesOf(e.doc).some((s) => s.id === id && !styleKind(s.kind)?.tile) ? id : undefined;
-}
 
 export function convertSelected(e: Engine): number {
   const doc = e.doc;
@@ -71,32 +71,36 @@ function finish(ctx: ToolContext): void {
   D.on = false;
   if (D.pts.length < 3) { ctx.redraw(); return; }
   const done = release(ctx), shape = D.straight ? { thin: 0 } : brushShape(brushSettings.preset, brushSettings.taper);
-  const bstyle = currentStyleId(e), last = done.pts.length - 3;
+  const made = lineStyleFor(e.doc, brushSettings.style), bstyle = made?.style.id, last = done.pts.length - 3;
   // a snapped end keeps its exact place, so it lies on the other line
   const kept = (i: number): boolean => (i < 2 && D.pinned) || (!!done.mark && !done.closed && (i === last || i === last + 1));
   const g: VStroke = { pts: done.pts.map((v, i) => (kept(i) ? v : Math.round(v * 100) / 100)), size, ...shape, ...(done.closed ? { closed: true } : {}), ...(bstyle ? { bstyle } : {}) };
   if (done.closed) delete g.taper;
   const base = { id: newId('p'), opacity: 1, blend: 'normal' as const, ap: { items: [fill(linePaint(e))], effects: [] } };
   const nodes: VNode[] = [];
-  if (done.closed && brushSettings.autoFill && e.fillPaint.type !== 'none') nodes.push(e.makePath(ringsToPath([centreRing(g)]), { ap: { items: [fill(e.fillPaint)], effects: [] } }));
-  const d = brushSettings.asPaths ? strokeToAnchors(g, 1.5 * px) : null;
-  nodes.push(d ? { ...base, kind: 'path', d, rule: 'nonzero' } : makeVStroke(g, base, e.doc));
-  e.addNodes(done.closed ? 'Draw Shape' : 'Draw Stroke', nodes, { select: e.options.keepSelected });
+  if (done.closed && brushSettings.autoFill && e.fillPaint.type !== 'none') nodes.push(asArea(e.makePath(ringsToPath([centreRing(g)]), { ap: { items: [fill(e.fillPaint)], effects: [] } })));
+  const styled = (doc: Doc): Doc => (made?.add ? withStyles(doc, [...stylesOf(doc), made.style]) : doc);
+  const doc = e.doc && styled(e.doc), line = makeVStroke(g, base, doc), path = brushSettings.asPaths ? vstrokeToPath(line, 1.5 * px, false, doc) : null;
+  nodes.push(path ?? line);
+  // a path keeps the style's shape and needs no style in the document
+  e.addNodes(done.closed ? 'Draw Shape' : 'Draw Stroke', nodes, { select: e.options.keepSelected, ...(path ? {} : { first: styled }) });
+  if (made?.add && !path) { lineStyleAdded(); e.emit('options', null); }
   D.pts = [];
   ctx.redraw();
 }
 
 function options(e: Engine): OptionSpec[] {
   const set = <K extends keyof typeof brushSettings>(k: K, v: (typeof brushSettings)[K]): void => { brushSettings[k] = v; save(); e.emit('options', null); };
-  const styleChoices = (): ReadonlyArray<{ id: string; label: string }> => [{ id: '', label: 'Plain' }, ...stylesOf(e.doc).filter((s) => !styleKind(s.kind)?.tile).map((s) => ({ id: s.id, label: s.name }))];
+  const styleChoices = (): ReadonlyArray<{ id: string; label: string }> => [{ id: '', label: vt('Plain') }, ...lineStyleChoices(e.doc)];
   return [
     { kind: 'title', text: 'Vector Brush' },
     { kind: 'select', label: 'Preset', choices: BRUSH_PRESETS.map((p) => ({ id: p.id, label: p.label })), get: () => brushSettings.preset, set: (v) => set('preset', v) },
     { kind: 'range', label: 'Size', min: 1, max: 120, unit: 'pt', get: () => brushSettings.size, set: (v) => set('size', v) },
+    { kind: 'select', label: 'Brush Style', choices: styleChoices(), live: styleChoices, get: () => lineStyleId(e.doc, brushSettings.style) ?? '', set: (v) => set('style', v) },
+    { kind: 'button', label: 'New Style', icon: 'xStyle', run: () => toolHost.run('brush-style-new') },
     { kind: 'select', label: 'Steadying', choices: [{ id: 'smooth', label: 'Smooth' }, { id: 'rope', label: 'Rope' }, { id: 'off', label: 'Off' }], get: () => brushSettings.steady, set: (v) => set('steady', v) },
     { kind: 'range', label: 'Smoothing', min: 0, max: 100, unit: '%', get: () => brushSettings.smooth, set: (v) => set('smooth', v), when: () => brushSettings.steady !== 'off' },
     { kind: 'range', label: 'Taper', min: 0, max: 50, unit: '%', get: () => brushSettings.taper, set: (v) => set('taper', v) },
-    { kind: 'select', label: 'Brush Style', choices: styleChoices(), live: styleChoices, get: () => currentStyleId(e) ?? '', set: (v) => set('style', v) },
     { kind: 'toggle', label: 'Auto Close', get: () => brushSettings.autoClose, set: (v) => set('autoClose', v) },
     { kind: 'toggle', label: 'Auto Fill', get: () => brushSettings.autoFill, set: (v) => set('autoFill', v) },
     { kind: 'toggle', label: 'Draw as Paths', get: () => brushSettings.asPaths, set: (v) => set('asPaths', v) },
@@ -153,13 +157,11 @@ export const vectorBrushTool: ExtraTool = {
   overlay: (ctx, g) => {
     const v = ctx.view(), s0 = v.toScreen({ x: 0, y: 0 });
     if (D.on && D.pts.length >= 3) {
-      const paint = linePaint(ctx.engine);
+      const paint = linePaint(ctx.engine), style = lineStyleFor(ctx.engine.doc, brushSettings.style)?.style;
       g.save();
       g.setTransform(v.zoom * v.dpr, 0, 0, v.zoom * v.dpr, s0.x * v.dpr, s0.y * v.dpr);
       g.fillStyle = paint.type === 'color' ? cssColor(paint.color) : ctx.paint().accent;
-      const path = new Path2D();
-      for (const sp of vstrokeOutline(liveGeom(), undefined)) { sp.pts.forEach((a, i) => (i ? path.lineTo(a.x, a.y) : path.moveTo(a.x, a.y))); path.closePath(); }
-      g.fill(path, 'nonzero');
+      g.fill(toPath2D(vstrokeOutline(liveGeom(), style)), 'nonzero');
       g.restore();
     }
     if (!D.on) sizeRing(ctx, g, hoverAt, brushSettings.size);

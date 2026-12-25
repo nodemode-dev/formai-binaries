@@ -1,4 +1,4 @@
-import type { Engine, NodeKind, Pt, Rect, RGB, ToolId, VNode } from '../engine';
+import type { BrushDef, Engine, NodeKind, Pt, Rect, RGB, ToolId, VNode } from '../engine';
 import type { SnapLine } from '../engine/snap';
 import { TOOL_ACTS } from './acts';
 
@@ -140,4 +140,5 @@ export function dashed(ctx: ToolContext, g: CanvasRenderingContext2D, trace: () 
   g.restore();
 }
 
-export const toolHost = { run: (id: string): void => { void id; } };
+/** What the tools ask of the interface around them: a command by id, and the brushes the person keeps for every document. */
+export const toolHost: { run(id: string): void; myBrushes(): ReadonlyArray<Omit<BrushDef, 'id'>> } = { run: () => undefined, myBrushes: () => [] };

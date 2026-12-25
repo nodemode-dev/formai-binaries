@@ -9,7 +9,9 @@ export type Field =
   | { kind: 'check'; key: string; label: string; value: boolean }
   | { kind: 'text'; key: string; label: string; value: string; placeholder?: string }
   | { kind: 'color'; key: string; label: string; value: string }
-  | { kind: 'note'; text: string };
+  | { kind: 'note'; text: string }
+  /** A picture of the result, drawn into `box` when the form opens and after every change. */
+  | { kind: 'picture'; draw: (box: HTMLElement, v: Record<string, FieldValue>) => void };
 
 export interface FormOpts {
   ok?: string;
@@ -24,7 +26,7 @@ export const formHooks: { supply: { values: Record<string, FieldValue>; modal: b
 
 function withValues(fields: Field[], values: Record<string, FieldValue>): Field[] {
   return fields.map((f) => {
-    if (f.kind === 'note' || !(f.key in values)) return f;
+    if (f.kind === 'note' || f.kind === 'picture' || !(f.key in values)) return f;
     const v = values[f.key];
     if (f.kind === 'number') return typeof v === 'number' && Number.isFinite(v) ? { ...f, value: v } : f;
     if (f.kind === 'check') return { ...f, value: !!v };
@@ -32,12 +34,13 @@ function withValues(fields: Field[], values: Record<string, FieldValue>): Field[
     return { ...f, value: String(v) };
   });
 }
-const defaults = (fields: Field[]): Record<string, FieldValue> => Object.fromEntries(fields.flatMap((f) => (f.kind === 'note' ? [] : [[f.key, f.value]])));
+const defaults = (fields: Field[]): Record<string, FieldValue> => Object.fromEntries(fields.flatMap((f) => (f.kind === 'note' || f.kind === 'picture' ? [] : [[f.key, f.value]])));
 
 export class FormDialog extends Dialog {
   private resolve: ((v: Record<string, FieldValue> | null) => void) | null = null;
   private asked = '';
   private readers: Array<() => [string, FieldValue]> = [];
+  private pictures: Array<(v: Record<string, FieldValue>) => void> = [];
   private disposers: Array<() => void> = [];
   private opts: FormOpts = {};
   private readonly okBtn: HTMLButtonElement;
@@ -61,7 +64,10 @@ export class FormDialog extends Dialog {
 
   private values(): Record<string, FieldValue> { return Object.fromEntries(this.readers.map((r) => r())); }
 
-  private update(): void { if (this.opts.preview && this.previewBox.checked) this.opts.preview(this.values()); else if (this.opts.preview) this.opts.unpreview?.(); }
+  private update(): void {
+    if (this.pictures.length) { const v = this.values(); for (const draw of this.pictures) draw(v); }
+    if (this.opts.preview && this.previewBox.checked) this.opts.preview(this.values()); else if (this.opts.preview) this.opts.unpreview?.();
+  }
 
   private finish(v: Record<string, FieldValue>): void {
     if (this.settled) return;
@@ -83,11 +89,13 @@ export class FormDialog extends Dialog {
     this.opts = opts;
     this.settled = false;
     this.readers = [];
+    this.pictures = [];
     for (const d of this.disposers.splice(0)) d();
     this.body.textContent = '';
     (this.scrim.querySelector('.cv-dialog') as HTMLElement).style.setProperty('--cv-dialog-w', `${opts.width ?? 380}px`);
     for (const f of fields) {
       if (f.kind === 'note') { const p = el('<p class="cv-note"></p>'); setText(p, t(f.text)); this.body.appendChild(p); continue; }
+      if (f.kind === 'picture') { const box = el('<div class="cv-form-picture" aria-hidden="true"></div>'), draw = f.draw; this.body.appendChild(box); this.pictures.push((v) => draw(box, v)); continue; }
       if (f.kind === 'number') {
         const box = el(`<span class="cv-num"><input type="number" step="${f.step ?? 'any'}"${f.min !== undefined ? ` min="${f.min}"` : ''}${f.max !== undefined ? ` max="${f.max}"` : ''}><span class="cv-unit"></span></span>`);
         const input = q<HTMLInputElement>(box, 'input');
