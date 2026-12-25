@@ -349,7 +349,7 @@ A step merged into the one before when both had the same name. Typing is always 
 - kind: fix
 - logged: v0.5.1 · 2026-12-25
 
-Simplify gave the anchors to paper's `simplify`, which reads their positions and not their handles. An arc of two anchors became a straight line, and a rectangle, four points with nothing between them, a blob a fifth larger on every side. The fit now goes through points along the drawn line (`trail`) with the library's own `fitCurve`, so the result is never further from the line than the precision allows; the slider means what it meant (the tolerance is the square of the distance, as paper has it).
+Simplify gave the anchors to paper's `simplify`, which reads their positions and not their handles. An arc of two anchors became a straight line, and a rectangle, four points with nothing between them, a blob a fifth larger on every side. The fit now goes through points along the drawn line (`trail`) with the library's own `fitCurve`, so at those points the result is no further from the line than the precision allows (between them, a jittery line went up to 2.2 times as far in 5 of 3,200 random runs); the slider means what it meant (the tolerance is the square of the distance, as paper has it).
 
 - With no Angle Threshold, sharp corners are kept. A corner turns by more than 41 degrees, at the anchor and also seen from twice the tolerance away, so the steps of a traced edge and the jitter of a drawn line are not corners. Regular polygons turn by 45, 40 or 36 degrees and so on, none of them near 41, where rounding would keep some corners and lose others.
 - A run between corners is replaced only when it gets fewer anchors. A path that gets none fewer stays as it is, with its live shape, and the history gets no step.
@@ -368,6 +368,7 @@ The third drawing mode computed a clip group and threw it away, so what was draw
 - With `clipStyle` `'under'` the shape is the bottom object of the clip group, as Make Clipping Mask does it there, attributes and all.
 - `insideOf` remembers the group, so everything drawn until the mode changes goes into it, although each new object is selected and could be a target itself. A selected clip group, or its clip shape, is drawn into as it is.
 - A line, a guide, or a part of a live object (its weave, blend or graph refers to its children by id) has no inside; with one of them selected, or with nothing or several objects, the mode draws as Normal does.
+- Area or path type made from the selected shape takes the shape's place, so the text editor deselects the shape first; drawn into it, the type would be left as the clip shape when the shape goes.
 - `visualBounds` of a clip group with the shape on top left out the shape's stroke, so a layer made for opacity or an effect cut off its outer half.
 
 ### engine/ops/objects.ts · Clean Up removes only what nothing rests on
