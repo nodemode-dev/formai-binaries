@@ -1,0 +1,17 @@
+[
+  {"a": "Save the file.", "b": " Save  the file. ", "lang": "en", "is": 1.0},
+  {"a": "Hello , world", "b": "Hello, world", "lang": "en", "is": 0.99},
+  {"a": "SAVE the file.", "b": "Save the file.", "lang": "en", "is": 0.99},
+  {"a": "Page 12 of 30", "b": "Page 7 of 300", "lang": "en", "is": 0.98},
+  {"a": "PAGE 12", "b": "Page 7", "lang": "en", "is": 0.97},
+  {"a": "Press the red button now", "b": "Press the button now", "lang": "en", "is": 0.8},
+  {"a": "Press the button", "b": "press the red button", "lang": "en", "is": 0.5},
+  {"a": "Open {1}", "b": "Open {2}", "lang": "en", "is": 0.5},
+  {"a": "a b c", "b": "d e f", "lang": "en", "is": 0.0},
+  {"a": "one two three four five six seven", "b": "one two three four five six eight", "lang": "en", "is": 0.8571},
+  {"a": "Die Schaltfläche GROẞ drücken", "b": "Die Schaltfläche groß drücken", "lang": "de", "is": 0.99},
+  {"a": "Die Datei wurde gespeichert.", "b": "Die Datei wurde gelöscht.", "lang": "de", "is": 0.8},
+  {"a": "ファイルを保存しました。", "b": "ファイルを保存します。", "lang": "ja", "is": 0.8333},
+  {"a": "٣ ملفات", "b": "٥ ملفات", "lang": "ar", "is": 0.98},
+  {"a": "اضغط على زرّ الحفظ.", "b": "اضغط على زر الحفظ.", "lang": "ar", "is": 0.8}
+]

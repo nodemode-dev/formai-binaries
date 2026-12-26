@@ -1,0 +1,46 @@
+[
+  {
+    "name": "neighbours, merging and order",
+    "add": [
+      {"source": "Save", "target": "Speichern", "src": "en", "tgt": "de", "meta": {"who": "Ana", "when": "2026-01-01T00:00:00Z", "document": "a.md", "before": "File", "after": "Open"}},
+      {"source": "Save ", "target": "Speichern", "src": "en", "tgt": "de", "meta": {"who": "Ben", "when": "2026-02-01T00:00:00Z"}},
+      {"source": "Save", "target": "Sichern", "src": "en", "tgt": "de", "meta": {"who": "Cem", "when": "2026-03-01T00:00:00Z"}},
+      {"source": "save", "target": "speichern", "src": "en", "tgt": "de", "meta": {"when": "2026-01-01T00:00:00Z"}},
+      {"source": "Save", "target": "Enregistrer", "src": "en", "tgt": "fr", "meta": {"when": "2026-01-01T00:00:00Z"}}
+    ],
+    "entries": 4,
+    "lookups": [
+      {"text": "Save", "src": "en", "tgt": "de", "is": [["Sichern", 1.0], ["Speichern", 1.0], ["speichern", 0.99]]},
+      {"text": "Save", "src": "en-GB", "tgt": "de-AT", "before": "File", "after": " Open", "is": [["Speichern", 1.01], ["Sichern", 1.0], ["speichern", 0.99]]},
+      {"text": "Save", "src": "en", "tgt": "de", "before": "File", "after": "Quit", "is": [["Sichern", 1.0], ["Speichern", 1.0], ["speichern", 0.99]]},
+      {"text": "Save", "src": "en", "tgt": "de", "limit": 1, "is": [["Sichern", 1.0]]},
+      {"text": "Save", "src": "en", "tgt": "ja", "is": []}
+    ],
+    "meta": {"target": "Speichern", "is": {"who": "Ben", "when": "2026-02-01T00:00:00Z", "document": "a.md", "creator": "Ana", "created": "2026-01-01T00:00:00Z", "uses": 2}}
+  },
+  {
+    "name": "a context belongs to one target",
+    "add": [
+      {"source": "Open", "target": "Offen", "src": "en", "tgt": "de", "meta": {"when": "2026-01-01T00:00:00Z", "before": "Door", "after": ""}},
+      {"source": "Open", "target": "Öffnen", "src": "en", "tgt": "de", "meta": {"when": "2026-01-02T00:00:00Z", "before": "Door", "after": ""}}
+    ],
+    "entries": 2,
+    "lookups": [
+      {"text": "Open", "src": "en", "tgt": "de", "before": "Door", "after": "", "is": [["Öffnen", 1.01], ["Offen", 1.0]]}
+    ]
+  },
+  {
+    "name": "near matches and the floor",
+    "add": [
+      {"source": "Die Datei wurde gelöscht.", "target": "The file was deleted.", "src": "de", "tgt": "en", "meta": {"when": "2026-01-01T00:00:00Z"}},
+      {"source": "ファイルを保存します。", "target": "The file is saved.", "src": "ja", "tgt": "en", "meta": {"when": "2026-01-01T00:00:00Z"}},
+      {"source": "", "target": "x", "src": "ja", "tgt": "en", "meta": {}}
+    ],
+    "entries": 2,
+    "lookups": [
+      {"text": "Die Datei wurde gespeichert.", "src": "de", "tgt": "en", "is": [["The file was deleted.", 0.8]]},
+      {"text": "Die Datei wurde gespeichert.", "src": "de", "tgt": "en", "floor": 0.81, "is": []},
+      {"text": "ファイルを保存しました。", "src": "ja", "tgt": "en", "is": [["The file is saved.", 0.8333]]}
+    ]
+  }
+]

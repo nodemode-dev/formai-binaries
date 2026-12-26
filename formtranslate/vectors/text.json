@@ -1,0 +1,43 @@
+{
+  "normalise": [
+    {"text": "  a\t\n b\u00a0\u3000c ", "is": "a b c"},
+    {"text": "Scho\u0308n", "is": "Schön"},
+    {"text": "a\u200bb", "is": "a\u200bb"},
+    {"text": "\u2003", "is": ""}
+  ],
+  "tokens": [
+    {"text": "Press {1}Save{2}, don't wait.", "lang": "en", "is": ["Press", "{1}", "Save", "{2}", ",", "don", "'", "t", "wait", "."]},
+    {"text": "{0} {01} {x}", "lang": "en", "is": ["{", "0", "}", "{", "01", "}", "{", "x", "}"]},
+    {"text": "snake_case A4", "lang": "en", "is": ["snake", "_", "case", "A4"]},
+    {"text": "Schalt\u00adfläche", "lang": "de", "is": ["Schaltfläche"]},
+    {"text": "زرّ الحفظ ٣", "lang": "ar", "is": ["زرّ", "الحفظ", "٣"]},
+    {"text": "PDFを 保存{1}。", "lang": "ja-JP", "is": ["P", "D", "F", "を", "保", "存", "{1}", "。"]},
+    {"text": "PDFを保存", "lang": "en", "is": ["PDFを保存"]}
+  ],
+  "lower": [
+    {"token": "GROẞ", "is": "groß"},
+    {"token": "ΟΔΟΣ", "is": "οδοσ"},
+    {"token": "οδος", "is": "οδοσ"},
+    {"token": "İZMİR", "is": "izmir"}
+  ],
+  "mask": [
+    {"token": "A4b12", "is": "A0b0"},
+    {"token": "٣٤", "is": "0"},
+    {"token": "{12}", "is": "{12}"}
+  ],
+  "context": [
+    {"before": "", "after": "", "is": null},
+    {"before": "", "after": " abc ", "is": "0000000000000000 ba7816bf8f01cfea"},
+    {"before": "abc", "after": "", "is": "ba7816bf8f01cfea 0000000000000000"}
+  ],
+  "fits": [
+    {"one": "en", "other": "en-GB", "is": true},
+    {"one": "en_us", "other": "EN-US", "is": true},
+    {"one": "en-GB", "other": "en-US", "is": false},
+    {"one": "e", "other": "en", "is": false}
+  ],
+  "tag": [
+    {"tag": "ZH_hant_tw", "is": "zh-Hant-TW"},
+    {"tag": "EN-us", "is": "en-US"}
+  ]
+}
