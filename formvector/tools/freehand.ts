@@ -1,5 +1,6 @@
 import { allNodes, childrenOf, findNode, isLocked, isVisible } from '../engine/doc';
-import { ellipsePath, nearestOnPath, pathBounds, polyToPath, rectPath, rectsTouch, reversePath } from '../engine/geometry';
+import { applyPt, ellipsePath, nearestOnPath, pathBounds, polyToPath, rectPath, rectsTouch, reversePath, transformPath } from '../engine/geometry';
+import type { Pen } from '../engine/pen';
 import { strokeToPath, uniteAll } from '../engine/kernel';
 import { eraseSegments, geometryOf, joinPaths, knifeCut, scissorsCut, smoothRegion } from '../engine/ops/paths';
 import { fill, NONE, stroke } from '../engine/paint';
@@ -267,7 +268,7 @@ registerTool({
     if (!pr || !e.dragging) return;
     // the whole way from the last place, so a quick move skips nothing
     const r = 6 / ctx.view().zoom, still = from.x === p.doc.x && from.y === p.doc.y;
-    const region = blobOutline(still ? [p.doc] : [from, p.doc], 2 * r), reach = pathBounds(region);
+    const region = blobOutline(still ? [p.doc] : [from, p.doc], 2 * r, e.pen), reach = pathBounds(region);
     let doc = pr.doc;
     for (const id of F.ids) {
       const n = findNode(doc, id);
@@ -350,7 +351,9 @@ registerTool({
   cancel: cancelLine,
 });
 
-function blobOutline(pts: Pt[], size: number): PathData {
+/** `pen`: as wide all round as it looks where the document is shown stretched (engine/pen.ts). */
+function blobOutline(pts: Pt[], size: number, pen: Pen | null): PathData {
+  if (pen) return transformPath(blobOutline(pts.map((p) => applyPt(pen.s, p)), size, null), pen.l);
   if (pts.length === 1) return ellipsePath(pts[0].x - size / 2, pts[0].y - size / 2, size, size);
   return strokeToPath(polyToPath(pts, false), size, 'round', 'round', 4);
 }
@@ -370,7 +373,7 @@ registerTool({
     F.on = false;
     const e = ctx.engine, pr = e.current;
     if (!pr) return;
-    const size = e.options.blobSize / Math.max(1e-6, 1), region = blobOutline(F.pts, size);
+    const size = e.options.blobSize / Math.max(1e-6, 1), region = blobOutline(F.pts, size, e.pen);
     if (!region.length) return;
     const paint = e.strokePaint.type === 'none' ? e.fillPaint : e.strokePaint, key = JSON.stringify(paint), rb = pathBounds(region);
     const merge = allNodes(pr.doc).filter((n): n is PathNode | VNode => (n.kind === 'path' || n.kind === 'compound') && isVisible(pr.doc, n.id) && !isLocked(pr.doc, n.id) && n.ap.items.length === 1 && n.ap.items[0].kind === 'fill' && JSON.stringify(n.ap.items[0].paint) === key && rectsTouch(pathBounds(geometryOf(n)?.d ?? []), rb));
@@ -449,7 +452,7 @@ registerTool({
       g.save(); g.strokeStyle = ctx.paint().accent; g.lineWidth = 1; g.setLineDash([4, 3]); g.strokeRect(Math.min(a.x, b.x) + 0.5, Math.min(a.y, b.y) + 0.5, Math.abs(a.x - b.x), Math.abs(a.y - b.y)); g.restore();
       return;
     }
-    sizeRing(ctx, g, hoverAt, ctx.engine.options.eraserSize);
+    sizeRing(ctx, g, hoverAt, ctx.engine.options.eraserSize, true);
     if (hoverAt && !F.on) { const at = eraseStart(ctx, hoverAt, 'eraser', (doc) => erasable(ctx.engine, doc)); if (at.on) drawSnapMark(ctx, g, at.p); }
   },
   cancel: (ctx) => { erasing?.cancel(); erasing = null; cancel(ctx); },

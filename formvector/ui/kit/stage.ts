@@ -446,7 +446,7 @@ export class Stage {
   }
 
   renderContext(p: Project, scale: number): RenderContext {
-    return { doc: p.doc, scale, outline: this.engine.view.outline, assets: (k) => this.asset(p, k), pixelRatio: this.dpr, outlineColor: paint().rulerText, overprint: this.engine.view.overprintPreview, separation: this.engine.view.separation };
+    return { doc: p.doc, scale, outline: this.engine.view.outline, assets: (k) => this.asset(p, k), pixelRatio: this.dpr, outlineColor: paint().rulerText, overprint: this.engine.view.overprintPreview, separation: this.engine.view.separation, pen: this.engine.pen };
   }
 
   private renderScene(): void {

@@ -82,7 +82,7 @@ export const strokeEraserTool: ExtraTool = {
     return true;
   },
   overlay: (ctx, g) => {
-    sizeRing(ctx, g, T.hover, eraserSettings.size);
+    sizeRing(ctx, g, T.hover, eraserSettings.size, true);
     if (T.hover && !T.on) { const at = startAt(ctx, T.hover); if (at.on) drawSnapMark(ctx, g, at.p); }
   },
 };

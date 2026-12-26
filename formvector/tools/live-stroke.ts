@@ -4,6 +4,7 @@ import { brushOutline } from '../engine/brushes';
 import { findNode } from '../engine/doc';
 import { anchor, fitCurve, inflate, pathBounds, polyToPath } from '../engine/geometry';
 import { BLACK, solid, stroke } from '../engine/paint';
+import { penPath } from '../engine/pen';
 import { cachedPath, canvas2d, paintStyle, renderNode, type RenderContext } from '../engine/render';
 import type { Doc, Engine, Paint, PathData, PathNode, Pt } from '../engine';
 import type { Anchor, StrokeItem } from '../engine/types';
@@ -75,7 +76,7 @@ export function liveFit(drawn: Pt[], err: number, join: false | 'closed' | 'open
 
 function liveContext(ctx: ToolContext): RenderContext {
   const e = ctx.engine, v = ctx.view(), p = e.current;
-  return { doc: e.doc as Doc, scale: v.zoom, pixelRatio: v.dpr, outline: e.view.outline, outlineColor: layerColor(e), assets: (k) => p?.bitmaps.get(k) ?? null, overprint: e.view.overprintPreview, separation: e.view.separation };
+  return { doc: e.doc as Doc, scale: v.zoom, pixelRatio: v.dpr, outline: e.view.outline, outlineColor: layerColor(e), assets: (k) => p?.bitmaps.get(k) ?? null, overprint: e.view.overprintPreview, separation: e.view.separation, pen: e.pen };
 }
 
 function layerAlpha(e: Engine): number {
@@ -91,8 +92,12 @@ function asArt(ctx: ToolContext, g: CanvasRenderingContext2D, draw: () => void):
 function plainLine(ctx: ToolContext, g: CanvasRenderingContext2D, d: PathData, width: number, paint: Paint): void {
   const style = paintStyle(g, liveContext(ctx), paint, inflate(pathBounds(d), width / 2));
   if (!style) return;
+  const pen = ctx.engine.pen;
+  g.save();
   g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = width; g.strokeStyle = style;
-  g.stroke(cachedPath(d));
+  if (pen) g.transform(pen.l[0], pen.l[1], pen.l[2], pen.l[3], 0, 0);
+  g.stroke(cachedPath(pen ? penPath(d, pen) : d));
+  g.restore();
 }
 
 const SLOW = 8, STOP = 80;
@@ -155,10 +160,12 @@ export function brushSpan(e: Engine, id: string | null, width: number): number {
   return span;
 }
 
-export function sizeRing(ctx: ToolContext, g: CanvasRenderingContext2D, at: Pt | null, size: number): void {
+/** The ring at the pointer: round for a line, which is even in every view; with `area`, the shape a circle of the
+ *  document has in a stretched view, for a tool that works on what is inside it. */
+export function sizeRing(ctx: ToolContext, g: CanvasRenderingContext2D, at: Pt | null, size: number, area = false): void {
   if (!at) return;
   const v = ctx.view(), s = v.toScreen(at), r = Math.max(2, (size / 2) * v.zoom), ring = new Path2D(), k = r / v.zoom;
-  if (!ctx.engine.shown) ring.arc(s.x, s.y, r, 0, Math.PI * 2);
+  if (!area || !ctx.engine.shown) ring.arc(s.x, s.y, r, 0, Math.PI * 2);
   else for (let i = 0; i <= 64; i++) { const a = (i * Math.PI) / 32, q = v.toScreen({ x: at.x + Math.cos(a) * k, y: at.y + Math.sin(a) * k }); if (i) ring.lineTo(q.x, q.y); else ring.moveTo(q.x, q.y); }
   g.save();
   for (const [color, w] of [['rgba(0, 0, 0, 0.55)', 3], ['#ffffff', 1]] as const) { g.strokeStyle = color; g.lineWidth = w; g.stroke(ring); }

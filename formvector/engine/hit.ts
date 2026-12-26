@@ -1,8 +1,8 @@
-import { geomBounds, nodePath, visualBounds } from './bounds';
+import { geomBounds, lineReach, nodePath, visualBounds } from './bounds';
 import { fxBase, fxNode, hasGeomFx } from './groupfx';
 import { childrenOf, clipIndexOf } from './doc';
 import { context2d } from './canvas';
-import { apply, flatIndex, hasIn, hasOut, inflate, invert, nearestOnPath, pointInPolygon, rectContains, rectsTouch, segments, segBounds, flattenSub } from './geometry';
+import { apply, applyPt, flatIndex, hasIn, hasOut, inflate, invert, nearestOnPath, pointInPolygon, rectContains, rectsTouch, segments, segBounds, flattenSub } from './geometry';
 import { cornered } from './corners';
 import { editPath, nodeKind } from './kinds';
 import { liveChildren } from './live';
@@ -10,7 +10,8 @@ import { liveFaceNodes } from './livepaint';
 import { intertwineHit } from './intertwine';
 import { shaperRegionAt } from './shaper';
 import { isLive, liveArt } from './pathfinder';
-import { cachedPath, clipGeometry } from './render';
+import { penInside, penPath, type Pen } from './pen';
+import { cachedPath, clipGeometry, penNode } from './render';
 import { glyphCenter, layoutText, lineRect } from './text';
 import { instanceArt } from './symbolism';
 import type { Doc, GroupNode, LayerNode, PathData, Pt, Rect, SymbolNode, VNode } from './types';
@@ -22,15 +23,23 @@ function ctx(): CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D {
 }
 
 export interface Hit { id: string; chain: string[]; part: 'fill' | 'stroke' | 'edge' | 'text' | 'image' }
-export interface HitOpts { tol: number; outline: boolean; skipLocked?: boolean; exclude?: Set<string> }
+/** `pen`: the pen the lines are drawn with where the document is shown stretched or slanted (RenderContext.pen). */
+export interface HitOpts { tol: number; outline: boolean; skipLocked?: boolean; exclude?: Set<string>; pen?: Pen | null }
+
+/** A path and a point as the pen has them, for whether the point is on the path's line. */
+function lineAt(d: PathData, p: Pt, o: HitOpts): { path: Path2D; x: number; y: number } {
+  if (!o.pen || o.outline) return { path: cachedPath(d), x: p.x, y: p.y };
+  const q = applyPt(o.pen.s, p);
+  return { path: cachedPath(penPath(d, o.pen)), x: q.x, y: q.y };
+}
 
 function shapeHit(n: VNode, d: PathData, rule: CanvasFillRule, p: Pt, o: HitOpts): 'fill' | 'stroke' | 'edge' | null {
-  const c = ctx(), path = cachedPath(d);
+  const c = ctx(), path = cachedPath(d), line = lineAt(d, p, o);
   const stroke = n.ap.items.find((i) => i.kind === 'stroke' && i.visible && i.paint.type !== 'none');
   const w = stroke && stroke.kind === 'stroke' ? stroke.width : 0;
   c.lineWidth = Math.max(w, o.tol * 2);
   c.lineJoin = 'round';
-  if (c.isPointInStroke(path, p.x, p.y)) return w > 0 ? 'stroke' : 'edge';
+  if (c.isPointInStroke(line.path, line.x, line.y)) return w > 0 ? 'stroke' : 'edge';
   if (o.outline) return null;
   const hasFill = n.ap.items.some((i) => i.kind === 'fill' && i.visible && i.paint.type !== 'none');
   if (hasFill && c.isPointInPath(path, p.x, p.y, rule)) return 'fill';
@@ -63,6 +72,7 @@ function leafHit(doc: Doc, n: VNode, p: Pt, o: HitOpts): Hit['part'] | null {
       const k = nodeKind(n.kind);
       if (!k) return null;
       if (k.hit) return k.hit(n, p, o.tol, doc);
+      if (o.pen && !o.outline) { const e = penNode(n, o.pen), ep = nodeKind(e.kind)?.asPath(e, doc); if (ep) return shapeHit(ep, ep.d, ep.rule, applyPt(o.pen.s, p), { ...o, pen: null }); }
       const lp = k.asPath(n, doc);
       return shapeHit(lp, lp.d, lp.rule, p, o);
     }
@@ -79,16 +89,16 @@ function strokeReach(n: VNode): number {
 
 /** The line of a clip shape is drawn over the art it clips, so it is picked before that art, across its whole width. */
 function clipLineHit(shape: VNode, d: PathData, inside: boolean, p: Pt, o: HitOpts): Hit['part'] | null {
-  const c = ctx(), path = cachedPath(d), closed = d.every((sp) => sp.closed);
+  const c = ctx(), { path, x, y } = lineAt(d, p, o), closed = d.every((sp) => sp.closed);
   c.lineJoin = 'round';
   if (!o.outline) for (const s of drawnStrokes(shape)) {
     const side = closed && s.align !== 'center';
     if (side && inside !== (s.align === 'inside')) continue;
     c.lineWidth = side ? s.width * 2 : s.width;
-    if (c.isPointInStroke(path, p.x, p.y)) return 'stroke';
+    if (c.isPointInStroke(path, x, y)) return 'stroke';
   }
   c.lineWidth = o.tol * 2;
-  return c.isPointInStroke(path, p.x, p.y) ? 'edge' : null;
+  return c.isPointInStroke(path, x, y) ? 'edge' : null;
 }
 
 /** A layer clipped to the layer below shows only over what that layer paints. */
@@ -105,7 +115,7 @@ function deepHit(doc: Doc, nodes: VNode[], p: Pt, o: HitOpts, chain: string[]): 
     if (n.kind === 'layer' && n.template) continue;
     if (n.kind === 'envelope' && n.editContents) { const h = deepHit(doc, n.children, p, o, [...chain, n.id]); if (h) return h; continue; }
     const b = n.ap.effects.length && hasGeomFx(n) ? visualBounds(doc, n) : geomBounds(doc, n);
-    if (Number.isFinite(b.x) && !rectContains(inflate(b, o.tol + Math.max(40, strokeReach(n))), p) && n.kind !== 'layer') continue;
+    if (Number.isFinite(b.x) && !rectContains(inflate(b, o.tol + Math.max(40, strokeReach(n), o.pen ? lineReach(doc, n) * 2 : 0) * (o.pen?.reach ?? 1)), p) && n.kind !== 'layer') continue;
     if (n.kind === 'layer' && n.clipBelow && !o.outline && !onLayerBelow(doc, nodes, i, p, o)) continue;
     if (n.kind === 'blend' || n.kind === 'envelope' || n.kind === 'repeat') {
       const h = deepHit(doc, liveChildren(doc, n), p, o, [...chain, n.id]);
@@ -173,7 +183,7 @@ export function symbolPartHit(doc: Doc, n: SymbolNode, p: Pt, o: HitOpts): strin
   const art = instanceArt(doc, n);
   if (!art) return null;
   const q = apply(invert(n.xf), p.x, p.y);
-  return deepHit(doc, [art], q, { ...o, tol: o.tol / Math.max(1e-6, Math.hypot(n.xf[0], n.xf[1])) }, [])?.id ?? null;
+  return deepHit(doc, [art], q, { ...o, pen: o.pen ? penInside(o.pen, n.xf) : null, tol: o.tol /Math.max(1e-6, Math.hypot(n.xf[0], n.xf[1])) }, [])?.id ?? null;
 }
 
 function pathTouchesRect(d: PathData, r: Rect, filled: boolean, rule: CanvasFillRule): boolean {
