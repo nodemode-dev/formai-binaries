@@ -198,6 +198,7 @@ impl Viewer<'_> {
                     self.window.shape(shape);
                 }
                 self.skip = self.frame.take().is_some() || self.skip;
+                self.pass(Message::ReleaseAll).await?;
                 if self.rights.has(Right::View) {
                     self.link.send(&Message::FrameSeen(self.done)).await.map_err(lost)?;
                     self.link.send(&Message::Refresh).await.map_err(lost)?;
@@ -252,12 +253,13 @@ impl Viewer<'_> {
                     }
                 }
             }
-            Message::Displays(displays) => {
+            Message::Displays(mut displays) => {
+                displays.iter_mut().for_each(|display| display.name = clean_label(&display.name));
                 self.window.say(json!({ "type": "displays", "displays": displays }));
                 self.displays = Some(Message::Displays(displays));
             }
             Message::FrameStart(start) => {
-                if start.seq <= self.done || start.seq > self.window.seen().max(self.done) + FRAMES_AHEAD {
+                if start.seq <= self.done || start.seq > self.window.seen().max(self.done).saturating_add(FRAMES_AHEAD) {
                     return Err(false_picture());
                 }
                 self.window.say(json!({
