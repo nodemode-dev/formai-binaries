@@ -8,7 +8,7 @@ use futures_util::{SinkExt, StreamExt};
 use serde::Deserialize;
 use serde_json::Value;
 use tokio::net::{TcpListener, TcpStream};
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 use tokio::time::timeout;
 use tokio_tungstenite::tungstenite::handshake::server::{ErrorResponse, Request, Response};
@@ -104,6 +104,7 @@ impl Window {
     pub async fn heard(&mut self) -> Heard {
         loop {
             tokio::select! {
+                biased;
                 Some(window) = self.fresh.recv() => {
                     if let Some(old) = self.now.replace(window) {
                         old.task.abort();
@@ -202,8 +203,16 @@ async fn answer(
             let Ok(Some(stream)) = timeout(Duration::from_secs(5), greet(socket, &path, &origins)).await else { return };
             let (out, queue) = mpsc::unbounded_channel();
             let queued = Arc::new(AtomicUsize::new(0));
-            let task = tokio::spawn(serve(stream, queue, queued.clone(), id, line));
-            let _ = arrive.send(Pane { id, out, queued, task }).await;
+            let (known, wait) = oneshot::channel();
+            let count = queued.clone();
+            let task = tokio::spawn(async move {
+                if wait.await.is_ok() {
+                    serve(stream, queue, count, id, line).await;
+                }
+            });
+            if arrive.send(Pane { id, out, queued, task }).await.is_ok() {
+                let _ = known.send(());
+            }
         });
     }
 }
