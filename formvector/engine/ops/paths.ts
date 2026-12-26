@@ -699,29 +699,48 @@ export function eraseSegments(doc: Doc, id: string, region: PathData): OpResult 
 }
 
 export function smoothRegion(d: PathData, region: PathData, strength: number): PathData {
-  return d.map((sp) => {
-    const pts = sp.pts.map((p) => ({ ...p }));
-    const idx = pts.map((p, i) => (contains(region, 'nonzero', p) ? i : -1)).filter((i) => i >= 0);
-    if (!idx.length) return sp;
-    const first = idx[0], last = idx[idx.length - 1];
-    if (last - first + 1 !== idx.length) return sp;
-    const lo = Math.max(0, first - 1), hi = Math.min(pts.length - 1, last + 1);
-    if (hi - lo < 2) return sp;
-    const samples: Pt[] = [];
-    for (let i = lo; i < hi; i++) {
-      const s = segOf(pts[i], pts[i + 1]), n = 10;
-      for (let k = 0; k < n; k++) samples.push(bezPoint(s, k / n));
+  let changed = false;
+  const out = d.map((sp) => {
+    const inside = sp.pts.map((p) => contains(region, 'nonzero', p));
+    if (!inside.includes(true)) return sp;
+    const turn = sp.closed ? Math.max(0, inside.indexOf(false)) : 0;
+    let pts = [...sp.pts.slice(turn), ...sp.pts.slice(0, turn)];
+    if (sp.closed) pts.push(pts[0]);
+    const flags = pts.map((_, i) => inside[(i + turn) % inside.length]);
+    let touched = false;
+    for (let last = pts.length - 1; last >= 0; last--) {
+      if (!flags[last]) continue;
+      let first = last;
+      while (first > 0 && flags[first - 1]) first--;
+      const lo = Math.max(0, first - 1), hi = Math.min(pts.length - 1, last + 1);
+      const fit = hi - lo < 2 ? null : smoothRun(pts.slice(lo, hi + 1), strength);
+      if (fit) { pts = [...pts.slice(0, lo), ...fit, ...pts.slice(hi + 1)]; touched = true; }
+      last = first;
     }
-    samples.push({ x: pts[hi].x, y: pts[hi].y });
-    let cur = samples;
-    for (let it = 0; it < 6; it++) cur = cur.map((q, i) => (i === 0 || i === cur.length - 1 ? q : { x: cur[i - 1].x * 0.25 + q.x * 0.5 + cur[i + 1].x * 0.25, y: cur[i - 1].y * 0.25 + q.y * 0.5 + cur[i + 1].y * 0.25 }));
-    const fit = fitCurve(cur, Math.max(0.05, strength));
-    if (fit.length < 2) return sp;
-    const a0 = pts[lo], a1 = pts[hi], f0 = fit[0], f1 = fit[fit.length - 1];
-    fit[0] = { ...f0, ix: a0.ix, iy: a0.iy, smooth: a0.smooth };
-    fit[fit.length - 1] = { ...f1, ox: a1.ox, oy: a1.oy, smooth: a1.smooth };
-    return { closed: sp.closed, pts: [...pts.slice(0, lo), ...fit, ...pts.slice(hi + 1)] };
+    if (!touched) return sp;
+    changed = true;
+    if (sp.closed) { const end = pts.pop() as Anchor; pts[0] = { ...pts[0], ix: end.ix, iy: end.iy }; }
+    return { ...sp, pts };
   });
+  return changed ? out : d;
+}
+
+function smoothRun(pts: Anchor[], strength: number): Anchor[] | null {
+  const samples: Pt[] = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const s = segOf(pts[i], pts[i + 1]), n = 10;
+    for (let k = 0; k < n; k++) samples.push(bezPoint(s, k / n));
+  }
+  const a0 = pts[0], a1 = pts[pts.length - 1];
+  samples.push({ x: a1.x, y: a1.y });
+  let cur = samples;
+  for (let it = 0; it < 6; it++) cur = cur.map((q, i) => (i === 0 || i === cur.length - 1 ? q : { x: cur[i - 1].x * 0.25 + q.x * 0.5 + cur[i + 1].x * 0.25, y: cur[i - 1].y * 0.25 + q.y * 0.5 + cur[i + 1].y * 0.25 }));
+  const along = (a: Anchor, x: number, y: number): Pt | undefined => { const l = Math.hypot(a.x - x, a.y - y); return a.smooth && l > 1e-6 ? { x: (a.x - x) / l, y: (a.y - y) / l } : undefined; };
+  const fit = fitCurve(cur, Math.max(0.05, strength), along(a0, a0.ix, a0.iy), along(a1, a1.ox, a1.oy));
+  if (fit.length < 2) return null;
+  fit[0] = { ...fit[0], ix: a0.ix, iy: a0.iy, smooth: a0.smooth };
+  fit[fit.length - 1] = { ...fit[fit.length - 1], ox: a1.ox, oy: a1.oy, smooth: a1.smooth };
+  return fit;
 }
 
 export function anchorSegmentsTouch(a: Anchor, b: Anchor): boolean { return isLineSeg(segOf(a, b)) && !hasIn(a) && !hasOut(b); }

@@ -16,6 +16,7 @@ formvector/
 ├── i18n/                 keys.json, locales/<lang>.json (29), own.json, hand/<lang>.json, composed.json, ignore.json, index.ts, text.ts
 ├── extras/               features ported from FormMorpheus (agent X's folder)
 ├── motion/               easing, keyed values, the playback clock, the timeline's scale; stands alone
+├── io/                   reading and writing SVG, FormPath's own
 ├── fx/                   the effect registry, the effects, their pixel filters; stands alone
 ├── pack.py               the archive, the record, SHA256SUMS, release notes
 ├── strings.py            the strings' rows from a FormPath and a FormMorpheus checkout and the hand tables; --check fails on any gap
@@ -26,6 +27,8 @@ formvector/
 ## Table of contents
 
 - the library as a whole · a loop belongs to a key; motion and fx stand alone; where it comes from
+- engine/intertwine.ts · a new Interlace weaves; the Smooth tool's missed corners; a lock deselects
+- io/svg.ts · FormPath's SVG in and out
 - tools/registry.ts · a press that goes on with work; every tool edits through the hidden or locked check; acts, kinds and panels
 - tools/live-stroke.ts · the line as it will be, while it is drawn
 - tools/snap-ends.ts · one Snap for every drawing tool, and the box that shows the place
@@ -84,6 +87,30 @@ FormMorpheus 0.92.0 carried copies of FormPath's rail, bars, panels and dialogs 
 - logged: v0.1.0 · 2026-12-19
 
 The base is FormPath's code at 0.73.0 (origin/main 253f505): `frontend/src/engine/` whole, `frontend/src/tools/`, `extensions/registry.ts` (now `tools/registry.ts`), `ui/cursors.ts` and `ui/icons-vector.ts`. The owner's decision is one vector library for FormPath and FormMorpheus, kept here so every Form app takes it the way it takes its binaries. It was extracted, not redesigned: FormPath must behave the same after it switches. The tools changed only in their imports: `../extensions/registry` is `./registry`, `../ui/dom` is `../ui/platform` (the `isMac` line, the only thing the select tool took from it), and `../ui/text-editor` and `../io/fonts` are `./host`. The text editor is a DOM class bound to FormPath's stage, and `io/fonts.ts` loads HarfBuzz and calls the engine service, so both stay in the app. The engine still makes a canvas with `document.createElement` where `OffscreenCanvas` is missing, as in FormPath; that fallback was kept so behaviour stays the same. `CUT.md` in the sprint folder has the dependency graph.
+
+## engine/intertwine.ts
+
+### engine/intertwine.ts :: weaveZones · a new Interlace weaves
+- refers-to: engine/index.ts :: makeIntertwine; engine/ops/paths.ts :: smoothRegion; engine/index.ts :: setObjectProps
+- kind: rationale
+- logged: unreleased · 2026-12-25
+
+FormPath's seventh audit: Make Interlace changed nothing one could see until an overlap was clicked. The zones now start as a weave: the crossings are found once, each member lists its own in order (along its line when it is only a line, along the longer side of its area when it is filled), and from a first crossing with the upper object on top every next one along a member turns. Two objects that overlap once keep their order, since one crossing has nothing to alternate with. Overlaps of three or more are left as stacked. Past 60 members or 400 crossings the zones start empty, as before.
+
+The Smooth tool skipped some corners for good. An anchor at the start of a path was the first point of its run, so a closed shape's first and last corners were never smoothed, and a brush that covered two separate stretches at once did nothing. Runs are now taken one by one and round the end of a closed path, and a fitted stretch joins a smooth neighbor in its direction, which left small kinks before. A drag that smooths nothing no longer makes a history step.
+
+Locking an object in the Layers panel deselects it and what is in it, as locking a layer and Object > Lock did already.
+
+## io/svg.ts
+
+### io/svg.ts, svg-refs.ts, svg-text.ts, svg-filter.ts, native.ts · FormPath's SVG in and out
+- refers-to: io/svg.ts :: readSvg, importSvg, exportSvg, SvgOptions; engine/index.ts :: Engine.attach, Engine.detach
+- kind: rationale
+- logged: unreleased · 2026-12-25
+
+`openVectorEditor` takes an SVG and gives one back, so FormPath's reader and writer came here from `frontend/src/io/` at v0.78.0. They had three ties to the app: text outlines from its font files, its project manifest, and its lowering, which is `lowerDoc`. The first two are now options (`outlineText`, `manifest`); a manifest inside an SVG is still read (`native.ts`). FormPath keeps its own copies until it takes these, with `outlineText: (n) => outlineText(n, swapped)` and `manifest: (p) => serialize(p).manifest`. `readSvg` is the import without a promise, since nothing in it waits. New: a picture the file only links to is named in `leftOut`, where it was dropped in silence, and `sized` writes 210mm for a document in millimeters.
+
+An `Engine` takes the traced-picture and 3D-model callbacks in its constructor, which left the app's own engine deaf once an embedded one had been made. `attach` gives them back, and `detach` lets go of the last one.
 
 ## tools/registry.ts
 

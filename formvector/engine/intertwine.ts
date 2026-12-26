@@ -1,6 +1,6 @@
 import { geomBounds } from './bounds';
 import { childrenOf, clipIndexOf, cloneNode, newId } from './doc';
-import { flattenSub, isEmptyRect, pathBounds, pointInPolygon, polyToPath, rectsTouch, rectToPath, transformPath } from './geometry';
+import { flattenSub, isEmptyRect, nearestOnPath, pathBounds, pointInPolygon, polyToPath, rectsTouch, rectToPath, transformPath } from './geometry';
 import { area, boolean, interiorPoint, regionParts, resolveSelf, strokeToPath, uniteAll } from './kernel';
 import { emptyAppearance } from './paint';
 import { textOutline } from './text';
@@ -59,6 +59,12 @@ export function overlapAt(doc: Doc, g: GroupNode, p: Pt): { region: PathData; in
   const kids = g.children, areas = kids.map((k) => memberArea(doc, k));
   const inside = kids.map((_, i) => i).filter((i) => !kids[i].hidden && areas[i].length > 0 && inArea(areas[i], p));
   if (inside.length < 2) return null;
+  const region = facesOf(kids, areas, inside).find((d) => inArea(d, p));
+  return region ? { region, inside } : null;
+}
+
+/** The parts of the drawing that exactly the members `inside` cover. */
+function facesOf(kids: VNode[], areas: PathData[], inside: number[]): PathData[] {
   let m = faceCache.get(kids);
   if (!m) { m = new Map(); faceCache.set(kids, m); }
   const key = inside.join(',');
@@ -73,8 +79,44 @@ export function overlapAt(doc: Doc, g: GroupNode, p: Pt): { region: PathData; in
     parts = r.length ? regionParts(r) : [];
     m.set(key, parts);
   }
-  const region = parts.find((d) => inArea(d, p));
-  return region ? { region, inside } : null;
+  return parts;
+}
+
+interface Crossing { a: number; b: number; at: Pt; region: PathData; top: number }
+
+/** Where a crossing lies along a member: on its line when it is one, else along the longer side of its area. */
+function placeOn(n: VNode, area0: PathData, p: Pt): number {
+  if (n.kind === 'path' && !n.ap.items.some((i) => i.kind === 'fill' && i.visible && i.paint.type !== 'none')) {
+    const q = nearestOnPath(n.d, p);
+    if (q) return q.sub * 1e6 + q.seg + q.t;
+  }
+  const b = pathBounds(area0);
+  return b.w >= b.h ? p.x : p.y;
+}
+
+/** The weave a new Interlace starts with: along each member the crossings go over and under by turns. */
+export function weaveZones(doc: Doc, nodes: VNode[]): IntertwineSpec {
+  const areas = nodes.map((n) => memberArea(doc, n)), found: Crossing[] = [];
+  if (nodes.length > 60) return { zones: [] };
+  for (let a = 0; a < nodes.length; a++) for (let b = a + 1; b < nodes.length; b++) {
+    if (found.length > 400) return { zones: [] };
+    if (!areas[a].length || !areas[b].length || !rectsTouch(pathBounds(areas[a]), pathBounds(areas[b]))) continue;
+    for (const region of facesOf(nodes, areas, [a, b])) { const at = area(region) > 0.01 ? interiorPoint(region) : null; if (at) found.push({ a, b, at, region, top: -1 }); }
+  }
+  const next = new Map<Crossing, Array<{ to: Crossing; on: number }>>(found.map((c) => [c, []]));
+  nodes.forEach((n, i) => {
+    const row = found.filter((c) => c.a === i || c.b === i).map((c) => ({ c, s: placeOn(n, areas[i], c.at) })).sort((x, y) => x.s - y.s);
+    for (let k = 1; k < row.length; k++) { next.get(row[k - 1].c)?.push({ to: row[k].c, on: i }); next.get(row[k].c)?.push({ to: row[k - 1].c, on: i }); }
+  });
+  for (const start of found) {
+    if (start.top >= 0) continue;
+    start.top = start.b;
+    for (const queue = [start]; queue.length;) {
+      const c = queue.shift() as Crossing;
+      for (const { to, on } of next.get(c) ?? []) if (to.top < 0) { to.top = c.top === on ? to.a + to.b - on : on; queue.push(to); }
+    }
+  }
+  return { zones: found.filter((c) => c.top === c.a).map((c) => ({ d: c.region, top: nodes[c.a].id })) };
 }
 
 export function intertwineTopAt(g: GroupNode, inside: number[], p: Pt): number {

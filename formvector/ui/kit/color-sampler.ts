@@ -1,6 +1,6 @@
 import type { RGB } from '../../engine';
 import { el, setHidden, setStyleVar, setText } from './dom';
-import { newCanvas } from './host';
+import { newCanvas, sampleRoot, whenDone } from './host';
 
 const hex2 = (n: number): string => Math.round(n).toString(16).padStart(2, '0');
 const toHex = (c: RGB): string => `#${hex2(c.r)}${hex2(c.g)}${hex2(c.b)}`;
@@ -48,7 +48,7 @@ function own(e: Element): (RGB & { a: number }) | null {
 }
 
 const layers = new Set<HTMLCanvasElement>();
-export function sampleLayer(c: HTMLCanvasElement): void { layers.add(c); }
+export function sampleLayer(c: HTMLCanvasElement): void { layers.add(c); whenDone(() => layers.delete(c)); }
 
 export function sampleAt(x: number, y: number): RGB | null {
   let r = 0, g = 0, b = 0, a = 0;
@@ -99,7 +99,8 @@ export class SampleChip {
       this.node = el('<div class="cv-sample-chip" hidden aria-hidden="true"><span class="cv-sample-sw"></span><span class="cv-sample-hex"></span></div>');
       this.sw = this.node.firstElementChild as HTMLElement;
       this.label = this.node.lastElementChild as HTMLElement;
-      document.body.appendChild(this.node);
+      sampleRoot().appendChild(this.node);
+      whenDone(() => { this.node?.remove(); this.node = null; });
     }
     const c = sampleAt(this.at.x, this.at.y);
     if (!c) { setHidden(this.node, true); return; }

@@ -85,9 +85,10 @@ export interface KitHost {
 
 let current: KitHost | null = null;
 
-/** Gives the kit its host. Call once, before building any kit part; a second call replaces the first. */
-export function installKit(host: KitHost): void {
+/** Gives the kit its host. Call once, before building any kit part; a second call replaces the first, null takes it away. */
+export function installKit(host: KitHost | null): void {
   current = host;
+  if (!host) return;
   if (host.fonts) setFontSource(host.fonts);
   if (host.canvas) setCanvasFactory(host.canvas);
   if (host.tokens && typeof document !== 'undefined') {
@@ -95,6 +96,8 @@ export function installKit(host: KitHost): void {
     for (const [k, v] of Object.entries(host.tokens)) if (k.startsWith('--kit-') && s.getPropertyValue(k) !== v) s.setProperty(k, v);
   }
 }
+
+export const installedKit = (): KitHost | null => current;
 
 export function kit(): KitHost {
   if (!current) throw new Error('formvector kit: installKit(host) was not called');
@@ -147,9 +150,37 @@ export function writeStore(name: string, value: string): boolean {
 /** A count in the form the language needs (`Intl.PluralRules`), from the library’s table: `tn(n, '{n} Layer', '{n} Layers')`. */
 export const tn = (n: number, one: string, other: string, vars: Record<string, string | number> = {}): string => vn(n, one, other, vars);
 
+let scope: Set<() => void> | null = null;
+
+/** Collects everything the kit hangs on the window, the document and its own shared lists from now on; the function it
+ *  returns takes all of it off again. Without a scope (an app that builds the kit once) nothing is collected. */
+export function kitScope(): () => void {
+  const mine = new Set<() => void>(), before = scope;
+  scope = mine;
+  return () => {
+    if (scope === mine) scope = before;
+    for (const off of mine) off();
+    mine.clear();
+  };
+}
+
+export function whenDone(off: () => void): void { scope?.add(off); }
+
+export function listen<K extends keyof WindowEventMap>(target: Window | Document, type: K, fn: (e: WindowEventMap[K]) => void, capture = false): void {
+  const run = fn as EventListener;
+  target.addEventListener(type, run, capture);
+  whenDone(() => target.removeEventListener(type, run, capture));
+}
+
+export function observeSize(target: Element, fn: () => void): void {
+  const o = new ResizeObserver(fn);
+  o.observe(target);
+  whenDone(() => o.disconnect());
+}
+
 export function onLanguage(fn: () => void): void {
   const h = kit();
-  if (h.onLanguage) h.onLanguage(fn); else onVectorText(() => fn());
+  if (h.onLanguage) h.onLanguage(fn); else whenDone(onVectorText(() => fn()));
 }
 
 export function enhanceSelect(select: HTMLSelectElement, opts: { search?: string; terms?: (value: string) => string } = {}): () => void {
@@ -166,6 +197,8 @@ export function newCanvas(w = 1, h = 1): HTMLCanvasElement {
 }
 
 export const overlayRoot = (): HTMLElement => kit().overlayRoot();
+/** Where the eyedropper’s color chip goes: the page, or the kit’s overlays while a scope collects. */
+export const sampleRoot = (): HTMLElement => (scope ? overlayRoot() : document.body);
 
 const SAID = ['title', 'aria-label', 'placeholder'] as const;
 

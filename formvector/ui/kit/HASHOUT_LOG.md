@@ -26,6 +26,7 @@ ui/kit/
 ├── panels/               color, color-picker, libraries, brushes, pattern-options, graph-data, graph-dialogs,
 │                         perspective-grid, preview-edit, layers, layer-menu, registered, properties,
 │                         stroke, kit (controls)
+├── embed.ts              openVectorEditor; embed-shell.ts its dialogs and menu, embed-icons.ts, embed.css
 ├── kit.css               the kit's look on --kit-* tokens, scoped :where(.cv-kit)
 ```
 
@@ -33,6 +34,7 @@ ui/kit/
 
 - pattern-thumb.ts · a pattern swatch in its own layout
 - the kit as a whole · why one layer, where each file comes from
+- embed.ts, embed-shell.ts, embed-icons.ts, embed.css · a whole editor in one call
 - host.ts · the one host interface
 - stage.ts · two Stages in one
 - rail.ts, rail-dock.ts · markup, data-kit, columns and floating
@@ -57,6 +59,18 @@ ui/kit/
 ### pattern-thumb.ts · a pattern swatch in its own layout
 
 - 2026-12-26 · Swatch thumbnails tiled the art as a plain grid whatever the pattern was, so a brick or hex pattern, or one with spacing, looked like another pattern until it was on the canvas. `tileThumb` now takes the layout and draws through `patternLattice` and `latticeCopies`, as the canvas does. The key has the layout, since Pattern Options changes it and keeps the art.
+### embed.ts, embed-shell.ts, embed-icons.ts, embed.css · a whole editor in one call
+
+- 2026-12-25 · FormVis and FormDesign want vector editing without building a host of their own, so `openVectorEditor` is the kit's third host, inside the library: its own dialogs, menu, icons and status line, all in one element. `embed.css` styles the controls FormPath's stylesheets style (`.cv-btn`, `.cv-num`, `.cv-lrow` and so on), under `:where(.fv-embed)` where kit.css has a finer rule for the same control.
+- The overlay element is a manual popover. Flyouts and menus are placed in window pixels with `position: fixed`, and a host dialog with a transform or a backdrop filter would make itself their frame; the top layer has the window as its frame, and staying inside the root keeps key and pointer events inside too. Without `showPopover` it is a plain fixed layer.
+- Keys are taken on the window in the capture phase, so a host's document handlers never see them; a key in a field, a kit dialog or an open flyout goes its usual way and is stopped at the root. The Stage blurs what has the focus on a press, so keys also come with the body as their target: they are the editor's while the last press was in it.
+- One at a time: the kit's host, `typing`, `toolHost` and the traced-picture seam are single. `destroy` puts back what was there. `kitScope` in host.ts collects every listener, observer and list entry the kit adds outside its own elements; without a scope, as in FormPath and FormMorpheus, nothing is collected and nothing changes.
+- The result comes from `io/svg.ts`, not `docSvg`: `docSvg` leaves raster effects, opacity masks and meshes to the host, and an SVG with a shadow would lose it on the way through. Pictures in `doc` are renamed to their own data address, which `openVectorEditor` reads back.
+- The option bar's labels are English in the tools' specs; FormPath and FormMorpheus translate the text of the page themselves. `OptionsBar`'s `translate` does it in the kit for a host that does not, and stays off for the two that do, or their tables would see translated text as the English.
+- After `destroy` with no kit host before it, the spent host stays in place for 200 ms: frames the bars had asked for still draw once, and would throw without one.
+- `askForm` keeps one window per kit host, not one for the page: the window of a destroyed editor would have opened in an element that is gone.
+- Layers: Alt with a click on a layer's row selects its art, beside the target circle and the square; a plain click still picks the layer alone.
+- The icons were drawn for this set; the apps' own chrome icons are not the library's to give.
 
 ## 0.6.0
 

@@ -24,6 +24,8 @@ The paths below are relative to `formvector/`.
 | `tools/host.ts` | the two seams an app fills: `typing` (its text editor) and `setFontSource` (its font list) |
 | `ui/` | `cursors.ts`, `icons-vector.ts` (the tool icons as currentColor SVG), `platform.ts` |
 | `ui/kit/` | the DOM UI both apps build their vector UI from: the tool rail, the option bar, the Stage, the text editor, the panels, the dialogs and the Layers panel, with `kit.css` (see UI kit) |
+| `ui/kit/embed.ts` | `openVectorEditor`, the whole editor in one call, with `embed.css` (see A whole editor in one call) |
+| `io/` | reading and writing SVG, FormPath's own: `readSvg`, `importSvg`, `exportSvg` |
 | `i18n/` | `keys.json` and `locales/<lang>.json`: the strings of `engine/`, `tools/` and `ui/` in FormPath's 25 languages and in Greek (`el`), Serbian Latin (`sr-Latn`), Arabic (`ar`) and Hindi (`hi`), English being the key; `own.json` and `hand/<lang>.json` hold the rows translated here, `composed.json` the tool names the registry composes, `ignore.json` the literals that are not interface text; `text.ts` is the run-time formatter |
 | `extras/` | features ported from FormMorpheus, registered like the other tools |
 | `motion/` | the timeline's maths, on its own: easing, keyed values, the playback clock and the timeline's scale (see Motion and effects) |
@@ -199,6 +201,33 @@ installKit({
 ```
 
 No file of the kit imports anything outside the library. `kit.css` is in the archive: load it before the app's own stylesheets and put `cv-kit` on the element that holds the kit's UI. Its rules are scoped with `:where(.cv-kit)`, so they add no specificity, and read `--kit-*` tokens with the design tokens both apps share as the fallback; z-index comes only from the app's scale (`--kit-z-raised`, `--kit-z-menu`, `--kit-z-window` and the rest). The rail's own buttons carry `data-kit`, not `data-cmd`, so an app that runs every `data-cmd` click as a command does not run them twice.
+
+## A whole editor in one call
+
+`openVectorEditor(host, options)` builds a complete editing surface in an element of the app: the tool rail, the option bar, the canvas with rulers, the panels (Properties, Color, Swatches, Stroke, Gradient, Brushes and the registered ones), Layers, undo and redo, Cancel and Done. An app that is not a vector editor itself mounts it in a dialog or a workspace.
+
+```ts
+import { openVectorEditor, type VectorEditor } from '@formai/vector';
+import '@formai/vector/ui/kit/embed.css';          // brings kit.css with it
+
+let editor: VectorEditor | null = openVectorEditor(host, {
+  svg: picture.svg,                                 // or doc: picture.doc, which wins; neither gives an empty artboard
+  width: 400, height: 300, unit: 'px',              // px, pt, mm, cm, in or pc
+  language: 'de',
+  onDone: ({ svg, doc }) => { replacePicture(svg, doc); close(); },
+  onCancel: () => close(),
+});
+function close(): void { editor?.destroy(); editor = null; dialog.close(); }
+```
+
+- **Size.** The editor fills `host`: give it a width and a height (at least about 720 by 480). `width` and `height` are the empty artboard's size, and an SVG's that names neither a size nor a view box; otherwise the SVG's own size is kept, and comes back with the same view box.
+- **Done and Cancel** only call back. The app calls `destroy()` in both cases. Undo inside the editor is the editor's own; the app makes one undo step from `onDone`.
+- **What comes back.** `svg` is the active artboard as an SVG with its pictures inside, live text, gradients, patterns, masks, clips, blurs and shadows; effects SVG has no way to say are drawn as pictures. `doc` is the document itself with its pictures inside as data addresses, plain JSON: keep it and pass it back as `doc` to go on with live shapes, layers and effects exactly as they were.
+- **Reading an SVG** (`readSvg(text)`, also exported, with `importSvg` and `exportSvg`; they are FormPath's, in `io/`). Paths, basic shapes, groups, `use` and symbols, text with styled spans and text on a path, linear and radial gradients, patterns, clip paths, masks, markers, class and inline styles, blend modes, embedded pictures, and blur, shadow and glow filters. An SVG FormPath wrote with its editing data opens as the document it was. Left out, and named in `editor.leftOut` and the status line: other filters, pictures the file only links to, text on the right side of a path. Left out without a word: scripts, animation, `foreignObject`, and CSS selectors other than a single class. Text that is not an SVG throws, so call it inside a `try`.
+- **Look.** Every color, radius and space comes from `--kit-*`, else from the design tokens the Form apps share (`--surface-1`, `--accent-color` and the rest), read where `host` sits; a page with neither gets a dark set. Flyouts, menus and dialogs lie in the browser's top layer, so a host dialog with a transform or its own stacking does not clip them.
+- **Keys** pressed in the editor, or anywhere with nothing focused after a press in it, stay in it: the app's handlers on the document and below do not see them. A handler the app put on the window in the capture phase before the editor opened runs first; let it return early while `document.querySelector('.fv-embed')` finds an element. Escape never leaves the editor, so an app's dialog does not close by it.
+- **Nothing stays** after `destroy()`: listeners, observers, canvases, pictures and the kit's host are put back as they were. One editor can be open at a time; a second call throws.
+- More options: `icon(name, size)` for the app's own icons, `fonts` (a `FontSource`) for its font list, `notify` for its toasts, `storagePrefix` for what is kept in localStorage. `editor.engine` is the live `Engine`; the interface is built at once, or after the language's table has loaded.
 
 ## How an app uses it
 

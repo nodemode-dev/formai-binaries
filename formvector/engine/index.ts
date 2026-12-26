@@ -45,7 +45,7 @@ import { envelopeFrame, envelopeMapper, envelopeOutline } from './live';
 import { quadDistort } from './ops/distort';
 import { puppetApply, puppetMesh, PuppetSolver } from './puppet';
 import { dimensionNode, dimensionSpec } from './dimension';
-import { expandedIntertwine, inArea, intertwineFlip as flipIntertwine, intertwineLasso, intertwineNode, intertwineOverlapping } from './intertwine';
+import { expandedIntertwine, inArea, intertwineFlip as flipIntertwine, intertwineLasso, intertwineNode, intertwineOverlapping, weaveZones } from './intertwine';
 import { shapePairs } from './shape-parts';
 import { expandedShaper, recognizeShape, samplePolyline, shaperFill, shaperNode, shaperRegionAt, shaperRegions, shaperScribble, type ShapeKind, type ShaperOp } from './shaper';
 import type { IntertwineSpec } from './types';
@@ -147,8 +147,22 @@ export class Engine extends Emitter<EngineEvents> {
   private dragName = '';
   private bakes: ReadonlyMap<string, VNode> | null = null;
 
+  private static live: Engine | null = null;
+  /** The engine that traced pictures and 3D models report to: the newest one, until `attach` names another. */
+  static get attached(): Engine | null { return Engine.live; }
+  static detach(): void {
+    Engine.live = null;
+    onTraceReady(() => undefined);
+    setMeshSource(() => undefined, () => undefined);
+  }
+
   constructor() {
     super();
+    this.attach();
+  }
+
+  attach(): void {
+    Engine.live = this;
     onTraceReady(() => { invalidateLayers(); this.emit('render', null); });
     setMeshSource((key) => { for (const p of this.projects) { const b = p.assets.get(key); if (b) return b; } return undefined; }, () => { invalidateLayers(); this.emit('render', null); });
   }
@@ -712,6 +726,14 @@ export class Engine extends Emitter<EngineEvents> {
     const p = this.current; if (!p) return;
     const t = ids && ids.length ? ids : this.targetIds();
     if (!t.length) return;
+    if (patch.locked && ids?.length) {
+      const keep = [...p.selection];
+      this.edit('Object Options', (d) => {
+        const out = setProps(d, t, patch), shut = new Set(t);
+        return { doc: out, select: keep.filter((id) => !shut.has(id) && !ancestors(out, id).some((a) => shut.has(a.id))) };
+      });
+      return;
+    }
     if (this.edit(patch.opacity !== undefined ? 'Opacity' : patch.blend ? 'Blending Mode' : patch.name !== undefined ? 'Rename' : patch.knockout !== undefined || patch.knockoutShape !== undefined ? 'Knockout' : 'Object Options', (d) => setProps(d, t, patch)) && !(ids && ids.length) && patch.name === undefined) this.rec({ op: 'props', patch });
   }
 
@@ -1661,6 +1683,7 @@ export class Engine extends Emitter<EngineEvents> {
     if (nodes.length < 2 || !intertwineOverlapping(p.doc, nodes)) { this.notice('Select two or more overlapping objects to intertwine.'); return null; }
     const order = inDocOrder(p.doc, nodes.map((n) => n.id)), last = order[order.length - 1];
     const g = intertwineNode(order.map((id) => findNode(p.doc, id) as VNode));
+    try { g.intertwine = weaveZones(p.doc, g.children); } catch (err) { this.notice(message(err), 'error'); }
     this.edit('Make Interlace', (d) => ({ doc: updateNodes(removeNodes(d, order.filter((id) => id !== last)), [last], () => g), select: [g.id] }));
     return g.id;
   }

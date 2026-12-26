@@ -1,7 +1,7 @@
 import { ancestors, childrenOf, findNode, isContainer, LAYER_COLORS, nodeLabel, ownLabel, updateNode } from '../../../engine/doc';
 import type { Engine, LayerNode, VNode } from '../../../engine';
 import { el, patchList, q, setAttr, setClass, setHtml, setStyleVar, setText, setTitle } from '../dom';
-import { icon, localized, onLanguage, t, tf, tn } from '../host';
+import { icon, localized, observeSize, onLanguage, t, tf, tn } from '../host';
 import { askForm } from '../form-dialog';
 import { LayerMenu } from './layer-menu';
 
@@ -58,7 +58,7 @@ export class LayersPanel {
     this.bind();
     onLanguage(() => this.sync());
     this.list.addEventListener('scroll', () => { if (!this.scrollFrame) this.scrollFrame = requestAnimationFrame(() => { this.scrollFrame = 0; this.paint(); }); }, { passive: true });
-    new ResizeObserver(() => this.paint()).observe(this.list);
+    observeSize(this.list, () => this.paint());
     for (const k of ['doc', 'selection', 'active', 'projects'] as const) engine.on(k, () => this.queue());
     this.sync();
   }
@@ -174,6 +174,7 @@ export class LayersPanel {
       if (t.closest('.cv-lrow-target') && n.kind === 'layer' && !(ev.shiftKey || ev.metaKey || ev.ctrlKey)) { e.targetLayer(n.id); return; }
       if (t.closest('.cv-lrow-target') || t.closest('.cv-lrow-sel')) { this.selectNode(n, ev.shiftKey || ev.metaKey || ev.ctrlKey); return; }
       if (n.kind === 'layer') {
+        if (ev.altKey) { this.selectNode(n, ev.shiftKey); return; }
         if (ev.shiftKey && this.anchor) {
           const rows = this.flatRows, a = rows.findIndex((r) => r.node.id === this.anchor), b = rows.findIndex((r) => r.node.id === n.id);
           if (a >= 0 && b >= 0) { e.selectLayers(rows.slice(Math.min(a, b), Math.max(a, b) + 1).filter((r) => r.node.kind === 'layer').map((r) => r.node.id)); return; }

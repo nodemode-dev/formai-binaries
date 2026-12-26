@@ -3,7 +3,7 @@ import type { Engine, Paint } from '../../engine';
 import type { Tool } from '../../tools/registry';
 import { besideRail, el, escapeHtml, isRtl, q, setAttr, setClass, setHidden, setHtml, setStyleVar, setText, setTitle } from './dom';
 import { Dialog } from './dialog';
-import { icon, onLanguage, overlayRoot, readStore, t, tf, writeStore } from './host';
+import { icon, listen, observeSize, onLanguage, overlayRoot, readStore, t, tf, writeStore } from './host';
 import { fitOf } from './coherence';
 import { keyLabel } from './keys';
 import { patternThumb } from './pattern-thumb';
@@ -86,9 +86,9 @@ export class Rail {
     more.addEventListener('click', () => this.openMore(more));
     box.appendChild(more);
     this.applyHidden();
-    new ResizeObserver(() => this.reflow()).observe(box);
-    document.addEventListener('pointerdown', (e) => { if (!this.flyout.hidden && !this.flyout.contains(e.target as Node)) this.closeFlyout(); }, true);
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.isComposing && e.keyCode !== 229 && !this.flyout.hidden) { e.preventDefault(); this.closeFlyout(); } }, true);
+    observeSize(box, () => this.reflow());
+    listen(document, 'pointerdown', (e) => { if (!this.flyout.hidden && !this.flyout.contains(e.target as Node)) this.closeFlyout(); }, true);
+    listen(document, 'keydown', (e) => { if (e.key === 'Escape' && !e.isComposing && e.keyCode !== 229 && !this.flyout.hidden) { e.preventDefault(); this.closeFlyout(); } }, true);
 
     const colors = q(root, '.cv-colors');
     colors.classList.add('cv-fs');
