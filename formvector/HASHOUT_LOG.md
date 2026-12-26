@@ -28,7 +28,7 @@ formvector/
 
 - the library as a whole · a loop belongs to a key; motion and fx stand alone; where it comes from
 - engine/intertwine.ts · a new Interlace weaves; the Smooth tool's missed corners; a lock deselects
-- io/svg.ts · FormPath's SVG in and out
+- io/svg.ts · FormPath's SVG in and out; a gradient that mirrors or repeats on import
 - tools/registry.ts · a press that goes on with work; every tool edits through the hidden or locked check; acts, kinds and panels
 - tools/live-stroke.ts · the line as it will be, while it is drawn
 - tools/snap-ends.ts · one Snap for every drawing tool, and the box that shows the place
@@ -111,6 +111,13 @@ Locking an object in the Layers panel deselects it and what is in it, as locking
 `openVectorEditor` takes an SVG and gives one back, so FormPath's reader and writer came here from `frontend/src/io/` at v0.78.0. They had three ties to the app: text outlines from its font files, its project manifest, and its lowering, which is `lowerDoc`. The first two are now options (`outlineText`, `manifest`); a manifest inside an SVG is still read (`native.ts`). FormPath keeps its own copies until it takes these, with `outlineText: (n) => outlineText(n, swapped)` and `manifest: (p) => serialize(p).manifest`. `readSvg` is the import without a promise, since nothing in it waits. New: a picture the file only links to is named in `leftOut`, where it was dropped in silence, and `sized` writes 210mm for a document in millimeters.
 
 An `Engine` takes the traced-picture and 3D-model callbacks in its constructor, which left the app's own engine deaf once an embedded one had been made. `attach` gives them back, and `detach` lets go of the last one.
+
+### io/svg.ts · a gradient that mirrors or repeats on import
+- refers-to: io/svg.ts :: spreadOver, readSvg gradPaint
+- kind: rationale
+- logged: unreleased · 2026-12-26
+
+A gradient here holds its end colors, as SVG's `pad` does, so `spreadMethod` reflect and repeat came in as flat ends. `spreadOver` writes the turns out as ordinary stops, as far as the object's box reaches and at most 256 turns, so nothing else has to know about them and they stay editable. A shape stretched afterwards does not get more turns, and a wide stroke past the box holds the last color.
 
 ## tools/registry.ts
 

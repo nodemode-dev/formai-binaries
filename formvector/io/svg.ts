@@ -460,6 +460,24 @@ export function dataUrlToBlob(u: string): Blob | null {
   } catch { return null; }
 }
 
+/** A gradient that mirrors or repeats, with its turns written out as stops as far as the box `b` reaches. */
+function spreadOver(g: Gradient, spread: string | null, b: Rect): Gradient {
+  const q = g.geom, radial = g.kind === 'radial';
+  if (!q || (spread !== 'reflect' && spread !== 'repeat')) return g;
+  const dx = q.x2 - q.x1, dy = q.y2 - q.y1, r2 = dx * dx + dy * dy;
+  if (r2 < 1e-9 || isEmptyRect(b)) return g;
+  const at = [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h]].map(([x, y]) => (radial ? Math.hypot(x - q.x1, y - q.y1) / Math.sqrt(r2) : ((x - q.x1) * dx + (y - q.y1) * dy) / r2));
+  const lo = radial ? 0 : Math.floor(Math.min(...at) + 1e-6), n = Math.min(256, Math.ceil(Math.max(...at) - 1e-6) - lo);
+  if (n < 1 || (n === 1 && lo === 0)) return g;
+  const s = [...g.stops].sort((a, c) => a.offset - c.offset), first = s[0], last = s[s.length - 1];
+  const turn = [...(first.offset > 0 ? [{ ...first, offset: 0 }] : []), ...s, ...(last.offset < 1 ? [{ ...last, offset: 1 }] : [])];
+  const stops = Array.from({ length: n }, (_, i) => {
+    const back = spread === 'reflect' && Math.abs(lo + i) % 2 === 1;
+    return (back ? [...turn].reverse() : turn).map((p) => ({ ...p, offset: (i + (back ? 1 - p.offset : p.offset)) / n }));
+  }).flat().filter((p, i, all) => !i || p.offset !== all[i - 1].offset || p.color !== all[i - 1].color || p.opacity !== all[i - 1].opacity);
+  return { ...g, stops, geom: { x1: q.x1 + dx * lo, y1: q.y1 + dy * lo, x2: q.x1 + dx * (lo + n), y2: q.y1 + dy * (lo + n) } };
+}
+
 export async function importSvg(text: string, name = 'Untitled'): Promise<SvgImport> { return readSvg(text, name); }
 
 /** Reads an SVG as a document. Throws on text that is not an SVG; `leftOut` says in English what could not be kept. */
@@ -534,11 +552,11 @@ export function readSvg(text: string, name = 'Untitled'): SvgImport {
       const c = P(attr('cx'), attr('cy'), 0.5, 0.5), rr = attr('r'), rv = rr === null ? 0.5 : rr.endsWith('%') ? parseFloat(rr) / 100 : parseFloat(rr);
       const edge = user ? (() => { const q = apply(gt, parseFloat(attr('cx') ?? '0') + rv, parseFloat(attr('cy') ?? '0')); return apply(m, q.x, q.y); })() : ub ? P(String(fr(attr('cx'), 0.5) + rv), String(fr(attr('cy'), 0.5)), 0, 0) : { x: c.x + rv * b.w, y: c.y };
       const g = radialGradient(stops);
-      return { type: 'gradient', gradient: { ...g, geom: { x1: c.x, y1: c.y, x2: edge.x, y2: edge.y } } };
+      return { type: 'gradient', gradient: spreadOver({ ...g, geom: { x1: c.x, y1: c.y, x2: edge.x, y2: edge.y } }, attr('spreadMethod'), b) };
     }
     const a = P(attr('x1'), attr('y1'), 0, 0), z = P(attr('x2'), attr('y2'), 1, 0);
     const g = linearGradient(stops);
-    return { type: 'gradient', gradient: { ...g, geom: { x1: a.x, y1: a.y, x2: z.x, y2: z.y } } };
+    return { type: 'gradient', gradient: spreadOver({ ...g, geom: { x1: a.x, y1: a.y, x2: z.x, y2: z.y } }, attr('spreadMethod'), b) };
   };
   const paintOf = (v0: string | undefined, m: Mat, bbox: () => Rect, ubox?: () => Rect | null): Paint | null => {
     let v = v0;
