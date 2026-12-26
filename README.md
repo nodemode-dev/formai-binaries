@@ -27,6 +27,10 @@ libraries and one data pack:
   engine and models, a translation memory, terms and exchange files, as Python
   source under Apache-2.0, and a worker program per platform for apps that are
   not Python. FormPDF and form.md use it. See its page, [`formtranslate/`](formtranslate/README.md).
+- **formlink**, how the Form apps on one computer see each other and send work
+  to each other: the contract, a JSON schema, and small Python, TypeScript and
+  Go packages, under Apache-2.0. See [formlink](#formlink) below and its page,
+  [`formlink/`](formlink/README.md).
 - **form3d**, the 3D Rust engine the 3D apps share: FormRig's document,
   skinning, weights, controls, face and morph crates, and the family's wgpu
   viewport `form3d-view`, as Rust source under Apache-2.0. See [form3d](#form3d) below and its page, [`form3d/`](form3d/README.md).
@@ -240,6 +244,30 @@ record; `--check` compares a fresh pack with the committed record. The
 `formsync` workflow runs that check on every pull request that touches it, and
 on the tag it publishes the release, refusing a release that exists. How to cut
 a version is in [`formsync/README.md`](formsync/README.md#cutting-a-new-version).
+## formlink
+
+`formlink/` holds the way the Form apps on one computer hand work to each
+other: a drawing goes from one app to another and comes back into its place.
+A running app leaves a record in one private folder, a parcel is a folder of
+files with their SHA-256 in the receiver's inbox, and the receiver asks the
+person before it opens one. [`formlink/SPEC.md`](formlink/SPEC.md) is the
+contract. It is source, published like formvector: the tag
+`formlink-<version>` carries `formlink-<version>.tar`, uncompressed, the record
+`formlink-<version>.json` and `SHA256SUMS`, and the record is also committed as
+`formlink/records/formlink-<version>.json`.
+
+An app carries a copy of the record as `backend/formlink.json` and the script
+[`formlink/install/formlink.py`](formlink/install/formlink.py), which checks
+the archive's SHA-256 and unpacks the Python package to
+`backend/vendor/formlink/` and the TypeScript client to
+`frontend/vendor/formlink/`; if the hash differs, nothing is installed.
+`FORMLINK_ARCHIVE=/path/to/formlink-<version>.tar` makes it use a local archive
+instead, still checked against the record.
+
+`python3 formlink/pack.py` packs the committed tree reproducibly and writes the
+record; `--check` compares a fresh pack with the committed record. The
+`formlink` workflow does so on every pull request that touches it, and on the
+tag it publishes the release, refusing a release that exists.
 
 ## form3d
 
