@@ -6,7 +6,7 @@ Living context log for `formremote/crates/formremote-files/`. Code comments stay
 
 ```text
 formremote-files/
-├── src/lib.rs           Step, Event, the resume words in an accepted answer
+├── src/lib.rs           Step, Event, small helpers
 ├── src/name.rs          clean_name, can_run, size_text
 ├── src/send.rs          Sender: one file offered, resumed, sent, confirmed
 ├── src/receive.rs       Receiver: the question, the unfinished file, the check, the final name
@@ -21,11 +21,11 @@ formremote-files/
 ## src/lib.rs
 
 ### where a resume travels
-- refers-to: src/lib.rs :: have_text, read_have
+- refers-to: src/receive.rs :: Receiver::accept; src/send.rs :: Sender::resume
 - kind: decision
 - logged: v0.1.0 · 2026-12-26
 
-`FileAnswer` has no field for what the receiver already holds. An accepted answer says it in `reason`, which otherwise is used only by a refusal: `have <bytes> <sha256 of those bytes>`. The sender goes on from there only when its own first bytes have that hash, else it starts at 0, and the receiver takes a first chunk at either place. A sender that ignores the words still works. Two real fields in the message (`from`, `held`) would be better; only `have_text` and `read_have` would change.
+An accepted answer says what the receiver already holds: `from` is the number of bytes and `held` their SHA-256. The sender goes on from there only when its own first bytes have that hash, else it starts at 0, and the receiver takes a first chunk at either place. A sender that ignores the fields still works.
 
 ## src/name.rs
 

@@ -60,21 +60,3 @@ fn reason_text(text: &str) -> String {
     let words: Vec<String> = text.split_whitespace().take(60).map(clean_label).filter(|w| !w.is_empty()).collect();
     words.join(" ").chars().take(200).collect()
 }
-
-fn is_hash(text: &str) -> bool {
-    text.len() == 64 && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
-}
-
-/// `FileAnswer` has no field for a resume, so an accepted answer carries what
-/// the receiver holds in `reason`: `have <bytes> <sha256 of those bytes>`.
-fn have_text(bytes: u64, sha256: &str) -> String {
-    format!("have {bytes} {sha256}")
-}
-
-fn read_have(reason: &str) -> Option<(u64, &str)> {
-    let mut parts = reason.split(' ');
-    match (parts.next(), parts.next(), parts.next(), parts.next()) {
-        (Some("have"), Some(bytes), Some(hash), None) if is_hash(hash) => Some((bytes.parse().ok()?, hash)),
-        _ => None,
-    }
-}

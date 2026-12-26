@@ -9,7 +9,7 @@ use formremote_proto::{
 use sha2::{Digest, Sha256};
 
 use crate::name::split;
-use crate::{can_run, clean_name, have_text, hex, reason_text, size_text, Event, Step};
+use crate::{can_run, clean_name, hex, reason_text, size_text, Event, Step};
 
 /// What the person is asked before anything is written.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -108,11 +108,13 @@ impl Receiver {
         }
         let folder = folder.canonicalize()?;
         let incoming = Incoming::open(question, folder)?;
-        let reason = (incoming.at > 0).then(|| have_text(incoming.at, &hex(incoming.hash.clone())));
+        let from = incoming.at;
+        let held = (from > 0).then(|| hex(incoming.hash.clone()));
         let progress = incoming.progress();
         self.waiting.pop_front();
         self.current = Some(incoming);
-        Ok(Step { send: vec![Message::FileAnswer(FileAnswer { id, accepted: true, reason })], events: vec![progress] })
+        let answer = FileAnswer { id, accepted: true, reason: None, from, held };
+        Ok(Step { send: vec![Message::FileAnswer(answer)], events: vec![progress] })
     }
 
     pub fn refuse(&mut self, id: u32) -> Result<Step> {
@@ -323,7 +325,7 @@ fn open_part(part: &Path) -> io::Result<File> {
 }
 
 fn refusal(id: u32, reason: &str) -> Message {
-    Message::FileAnswer(FileAnswer { id, accepted: false, reason: Some(reason.into()) })
+    Message::FileAnswer(FileAnswer { id, accepted: false, reason: Some(reason.into()), from: 0, held: None })
 }
 
 fn saving(error: &io::Error) -> String {

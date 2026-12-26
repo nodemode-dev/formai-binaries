@@ -301,6 +301,10 @@ pub fn decode(kind: u8, body: &[u8]) -> Result<Message> {
     Ok(message)
 }
 
+fn is_hash(text: &str) -> bool {
+    text.len() == 64 && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
 fn check(message: &Message) -> Result<()> {
     let side = |value: u32| value >= 1 && value <= limits::SIDE;
     match message {
@@ -343,10 +347,16 @@ fn check(message: &Message) -> Result<()> {
                 && chunk.offset.checked_add(chunk.data.len() as u64).is_some_and(|end| end <= limits::FILE_SIZE),
             "a file chunk has no possible place",
         ),
-        Message::FileDone(done) => need(
-            done.sha256.len() == 64 && done.sha256.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)),
-            "a file hash is not a SHA-256 in lower-case hex",
+        Message::FileAnswer(answer) => need(
+            answer.from <= limits::FILE_SIZE
+                && (answer.from > 0) == answer.held.is_some()
+                && (answer.accepted || answer.from == 0)
+                && answer.held.as_deref().is_none_or(is_hash),
+            "an answer about a file does not agree with itself",
         ),
+        Message::FileDone(done) => {
+            need(is_hash(&done.sha256), "a file hash is not a SHA-256 in lower-case hex")
+        }
         _ => Ok(()),
     }
 }

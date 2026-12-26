@@ -7,7 +7,7 @@ use formremote_proto::{
 };
 use sha2::{Digest, Sha256};
 
-use crate::{clean_name, hex, read_have, reason_text, size_text, Event, Step};
+use crate::{clean_name, hex, reason_text, size_text, Event, Step};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum State {
@@ -75,8 +75,8 @@ impl Sender {
             return Step::event(Event::Stopped { id: self.offer.id, reason });
         }
         self.state = State::Sending;
-        if let Some((bytes, held)) = answer.reason.as_deref().and_then(read_have) {
-            if let Err(error) = self.resume(bytes, held) {
+        if let Some(held) = &answer.held {
+            if let Err(error) = self.resume(answer.from, held) {
                 return self.stop(format!("The file could not be read: {error}"));
             }
         }

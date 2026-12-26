@@ -123,8 +123,17 @@ pub struct FileOffer {
 pub struct FileAnswer {
     pub id: u32,
     pub accepted: bool,
+    /// Why not, in words, when it was not accepted.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
+    /// Bytes the receiver holds of the same offer after a broken connection.
+    #[serde(default)]
+    pub from: u64,
+    /// The SHA-256 of those bytes in lower-case hex, there when `from` is not
+    /// zero. The sender goes on from there only when its own bytes agree, and
+    /// starts at zero otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held: Option<String>,
 }
 
 /// The next bytes of an accepted file, in order. Travels as raw bytes.
