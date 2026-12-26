@@ -170,7 +170,7 @@ function withGradient(doc: Doc, t: GTarget, gr: Gradient): Doc {
 registerTool({
   id: 'gradient', label: 'Gradient Tool', group: 'gradient', order: 71, shortcut: 'G',
   icon: () => 'vGradient',
-  hint: (e) => (freeformTarget(e) ? 'Freeform: click inside the object to add a color point, drag a point to move it, drag the square on its ring to change its spread, Delete removes the selected point.' : 'Drag across the selected objects to set the direction and length of their gradient fill; click to apply the default gradient. Drag the ends of the gradient bar to move them, the colour stops and midpoints under it to adjust them; click under the bar to add a stop, drag a stop away to remove it.'),
+  hint: (e) => (freeformTarget(e) ? 'Freeform: click inside the object to add a color point, drag a point to move it, drag the square on its ring to change its spread, Delete removes the selected point.' : e.activeSlot === 'stroke' ? 'Drag across the selected objects to put a gradient on their strokes and set its direction and length; click to apply the default gradient. Make Fill active to work on their fills.' : 'Drag across the selected objects to set the direction and length of their gradient fill; click to apply the default gradient. Drag the ends of the gradient bar to move them, the colour stops and midpoints under it to adjust them; click under the bar to add a stop, drag a stop away to remove it.'),
   cursor: () => CURSORS.cross,
   down: (ctx, p) => {
     const e = ctx.engine, pr = e.current;
