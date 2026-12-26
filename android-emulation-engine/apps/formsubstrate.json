@@ -1,0 +1,44 @@
+{
+  "app": "formsubstrate",
+  "title": "Substrate",
+  "repository": "nodemode-dev/formsubstrate",
+  "package": "ai.nodemode.formsubstrate",
+  "activity": "ai.nodemode.formsubstrate.MainActivity",
+  "data": "files/FormSubstrate",
+  "ready": "typeof window.__formsubstrateOpen === 'function' && !!document.querySelector('.cv-status') && document.querySelectorAll('.cv-menu-btn').length > 5",
+  "enter": {
+    "run": "(async () => { if (document.querySelector('.cv-tab-name')) return; const ask = async (path, method, body) => (await fetch('/api' + path, {method, headers: {'Content-Type': 'application/json', 'X-FormSubstrate-Window': window.__FORMSUBSTRATE_WINDOW_KEY}, body: body && JSON.stringify(body)})).json(); const home = (await ask('/workspace/browse', 'GET')).path; await ask('/workspace/open', 'POST', {path: home}); await ask('/workspace/file', 'PUT', {path: 'aee-start.py', text: 'start = 1\\n'}); window.__formsubstrateOpen([home + '/aee-start.py']); })()",
+    "done": "(() => { const start = [...document.querySelectorAll('.cv-dialog button')].find((b) => b.textContent.trim() === 'Start' && b.getClientRects().length); if (start) { start.click(); return false; } return !!document.querySelector('.cv-tab-name') && !!document.querySelector('.cm-content') && ![...document.querySelectorAll('.cv-dialog')].some((d) => d.getClientRects().length); })()"
+  },
+  "notice": "([...document.querySelectorAll('#toast-root .cv-toast:not(.is-leaving)')].at(-1) || {}).textContent || ''",
+  "claims": "^\\s*(Saved|Harness exported):",
+  "dismiss": [
+    "Escape"
+  ],
+  "exports": [
+    {
+      "name": "Save a Copy",
+      "run": "(() => { const at = [...document.querySelectorAll('.cv-menu-btn')].find((b) => b.textContent.trim() === 'File'); at.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, cancelable: true, button: 0})); const row = [...document.querySelectorAll('.cv-menu:not([hidden]) .cv-menu-item')].find((b) => b.querySelector('.cv-menu-label').textContent.startsWith('Save a Copy')); if (row) row.click(); })()",
+      "file": "aee-*.py"
+    },
+    {
+      "name": "Export harness",
+      "run": "(() => { const at = [...document.querySelectorAll('.cv-menu-btn')].find((b) => b.textContent.trim() === 'Help'); at.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, cancelable: true, button: 0})); const row = [...document.querySelectorAll('.cv-menu:not([hidden]) .cv-menu-item')].find((b) => b.querySelector('.cv-menu-label').textContent.startsWith('System')); if (row) row.click(); })()",
+      "wait": "[...document.querySelectorAll('.cv-dialog button')].some((b) => b.textContent.trim() === 'Export harness' && b.getClientRects().length && !b.disabled)",
+      "click": "[...document.querySelectorAll('.cv-dialog button')].find((b) => b.textContent.trim() === 'Export harness' && b.getClientRects().length)",
+      "file": "formsubstrate-harness*.json"
+    }
+  ],
+  "open": {
+    "name": "aee-sample.py",
+    "mime": "text/x-python",
+    "text": "# aee sample\nsample = 1\n",
+    "opened": "[...document.querySelectorAll('.cv-tab-name')].some((e) => /^aee-sample/.test(e.textContent)) && /aee sample/.test((document.querySelector('.cm-content') || {}).textContent || '')"
+  },
+  "change": {
+    "name": "a channel message posted to the engine",
+    "click": "({click: async () => { const ask = (path, body) => fetch('/api/cogentics/channels' + path, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-FormSubstrate-Window': window.__FORMSUBSTRATE_WINDOW_KEY}, body: JSON.stringify(body)}); if (!document.querySelector('.cx-msg')) { await ask('', {name: 'aee'}); document.querySelector('.cv-wb-rtab[data-panel=cogentics]').click(); } await ask('/aee/messages', {body: 'aee ' + Date.now().toString(36)}); }})",
+    "count": "document.querySelectorAll('.cx-msg').length"
+  },
+  "buttons": "button, [role=button], [role=tab], select, input:not([type=checkbox]):not([type=radio])"
+}
