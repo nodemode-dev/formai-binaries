@@ -1,0 +1,12 @@
+formsync third-party notices
+
+formsync is Apache-2.0 (see LICENSE). It takes its loudness pass and its fine
+pass from FormCut's multicam sync (nodemode-dev/formcut) and FormWav's take
+sync (nodemode-dev/formwav), both Apache-2.0 and the same owner's. The archive
+holds no third-party code.
+
+The library imports one third-party package, which the app installs itself and
+which is not inside this archive:
+
+NumPy, https://numpy.org, 1.26 or later. BSD-3-Clause, Copyright (c)
+2005-2026, NumPy Developers. The app that installs it carries its licence.
