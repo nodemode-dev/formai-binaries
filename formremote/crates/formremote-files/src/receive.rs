@@ -48,6 +48,9 @@ struct Incoming {
 pub struct Receiver {
     waiting: VecDeque<Question>,
     current: Option<Incoming>,
+    /// The highest number that was offered. A number never comes back, so an
+    /// answer cannot reach another file than the one the person was shown.
+    last: u32,
 }
 
 impl Receiver {
@@ -66,10 +69,10 @@ impl Receiver {
 
     pub fn offered(&mut self, offer: &FileOffer) -> Step {
         let refuse = |reason: &str| Step { send: vec![refusal(offer.id, reason)], events: Vec::new() };
-        let known = |id| self.waiting.iter().any(|q| q.id == id) || self.current.as_ref().is_some_and(|c| c.question.id == id);
-        if known(offer.id) {
+        if offer.id <= self.last {
             return refuse("This file was offered already.");
         }
+        self.last = offer.id;
         if offer.size > limits::FILE_SIZE {
             return refuse("The file is larger than the limit.");
         }

@@ -52,6 +52,13 @@ It lies in the folder the person chose, so the last step is a rename on one disk
 
 A rename replaces on Linux and macOS. A hard link fails when the name is taken, also by a link that leads nowhere, and `create_new` does the same on a disk without hard links, where the bytes are copied. Neither has a moment between looking and writing. The file never gets the right to run, and nothing here opens it.
 
+### a number never comes back
+- refers-to: src/receive.rs :: Receiver::offered
+- kind: rationale
+- logged: v0.1.0 · 2026-12-26
+
+A sender could offer `notes.txt`, cancel it and offer `evil.sh` under the same number at once. An app that goes by the number still shows the first name, and the yes takes the second file. Numbers therefore only rise.
+
 ### one question at a time
 - refers-to: src/receive.rs :: Receiver::question
 - kind: decision
