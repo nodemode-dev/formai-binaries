@@ -1,0 +1,16 @@
+{
+  "app": "formanything",
+  "title": "FormAnything",
+  "repository": "nodemode-dev/formanything",
+  "package": "ai.nodemode.formanything",
+  "activity": "ai.nodemode.formanything.MainActivity",
+  "data": "files/FormAnything",
+  "ready": "!!document.body && document.body.classList.contains('app-ready') && !!document.querySelector('.fa-pane[data-active] .home-start-act button')",
+  "notice": "(document.querySelector('.fa-top-note') || {}).textContent || ''",
+  "claims": "^saved ",
+  "dismiss": [
+    "Escape"
+  ],
+  "exports": [],
+  "buttons": "button, [role=button], [role=tab], select, input:not([type=checkbox]):not([type=radio])"
+}
