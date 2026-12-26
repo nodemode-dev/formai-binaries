@@ -192,7 +192,7 @@ class Writer {
   }
 
   mesh(n: MeshNode): string {
-    const cells = meshQuads(n, Math.max(4, Math.min(16, Math.round(64 / Math.max(n.rows, n.cols))))).map((c) => `<path d="M${c.pts.map((v) => `${num(v.x, this.p)} ${num(v.y, this.p)}`).join('L')}Z" fill="${cssColor(c.color)}"${c.opacity < 1 ? ` fill-opacity="${num(c.opacity, 3)}"` : ''}/>`).join('');
+    const cells = meshQuads(n, Math.max(4, Math.min(16, Math.round(64 / Math.max(n.rows, n.cols))))).map((c) => `<path d="M${c.pts.map((v) => `${num(v.x, this.p)} ${num(v.y, this.p)}`).join('L')}Z" fill="${cssColor(c.color)}"${c.opacity < 1 ? ` fill-opacity="${num(c.opacity, 3)}"` : ` stroke="${cssColor(c.color)}" stroke-width="0.25"`}/>`).join('');
     if (strayPatches(n).length) return `<g shape-rendering="crispEdges">${cells}</g>`;
     const id = this.id('cp');
     this.defs.push(`<clipPath id="${id}"><path d="${toSvgD(meshRim(n), this.p)}"/></clipPath>`);

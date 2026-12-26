@@ -6,7 +6,7 @@ import { liveChildren } from '../engine/live';
 import { liveFaceNodes } from '../engine/livepaint';
 import { fxNode } from '../engine/groupfx';
 import { derivedArt } from '../engine/shaper';
-import { meshQuads } from '../engine/mesh';
+import { meshQuads, meshRim, strayPatches } from '../engine/mesh';
 import { isMeshMime } from '../engine/modelmesh';
 import { latticeCopies, patternLattice } from '../engine/pattern';
 import { instanceArt } from '../engine/symbolism';
@@ -15,7 +15,7 @@ import { clipGeometry, docArtBounds, gradientGeom, knockoutShape, knocksOut, ren
 import { gradientStrokeArt, strokeRegion, type GradientStrokeArt, type StrokePiece } from '../engine/stroke-gradient';
 import { glyphBox, glyphMat, glyphOutline, glyphShape, layoutText, weightOf, DEFAULT_CHAR } from '../engine/text';
 import { lowerDoc } from '../engine/kinds';
-import { BLEND_MODES, UNIT_PT, type AppearanceItem, type Doc, type Effect, type Gradient, type GroupNode, type LayerNode, type Mat, type Paint, type PathData, type PathNode, type PatternDef, type Project, type Rect, type StrokeItem, type TextNode, type VNode } from '../engine';
+import { BLEND_MODES, UNIT_PT, type AppearanceItem, type Doc, type Effect, type Gradient, type GroupNode, type LayerNode, type Mat, type MeshNode, type Paint, type PathData, type PathNode, type PatternDef, type Project, type Rect, type StrokeItem, type TextNode, type VNode } from '../engine';
 import { docFromManifest } from './native';
 import { cssFilterEffects, filterChain, filterEffects, filterPrimitives, type FilterScale } from './svg-filter';
 import { clipOf, fitViewBox, markers, maskOf, patternPaint, refId, userBox, type MarkerOut, type RefCtx } from './svg-refs';
@@ -366,9 +366,17 @@ class Writer {
         if (!sid) { sid = this.id('sym'); this.symbolArts.set(art, sid); this.defs.push(`<symbol id="${sid}" data-name="${esc(s.name)}" overflow="visible">${this.node(art)}</symbol>`); }
         return this.wrap(n, `<use href="#${sid}" transform="${mat(n.xf, this.o.precision)}"/>`);
       }
-      case 'mesh': return this.wrap(n, meshQuads(n, 4).map((q) => `<path d="M${q.pts.map((v) => `${num(v.x)} ${num(v.y)}`).join('L')}Z" fill="${cssColor(q.color)}"${q.opacity < 1 ? ` fill-opacity="${num(q.opacity)}"` : ''} stroke="${cssColor(q.color)}" stroke-width="0.25"/>`).join(''));
+      case 'mesh': return this.wrap(n, this.mesh(n));
     }
     return '';
+  }
+
+  private mesh(n: MeshNode): string {
+    const cells = meshQuads(n, Math.max(4, Math.min(16, Math.round(64 / Math.max(n.rows, n.cols))))).map((q) => `<path d="M${q.pts.map((v) => `${num(v.x)} ${num(v.y)}`).join('L')}Z" fill="${cssColor(q.color)}"${q.opacity < 1 ? ` fill-opacity="${num(q.opacity)}"` : ` stroke="${cssColor(q.color)}" stroke-width="0.25"`}/>`).join('');
+    if (strayPatches(n).length) return `<g shape-rendering="crispEdges">${cells}</g>`;
+    const id = this.id('clip');
+    this.defs.push(`<clipPath id="${id}"><path d="${this.d(meshRim(n))}"/></clipPath>`);
+    return `<g shape-rendering="crispEdges" clip-path="url(#${id})">${cells}</g>`;
   }
 }
 
