@@ -8,6 +8,7 @@ import { detachFrames, reflow, threadChains } from './flow';
 import { harmonyColors, isNeutral } from './harmony';
 import { apply, arcPath, ellipsePath, emptyRect, fitCurve, flarePath, insideFill, invert, isEmptyRect, linePath, mul, nearestOnPath, normRect, parseSvgD, pathBounds, piePath, polygonPath, rectPath, rectsTouch, reflectAbout, rotateAbout, scaleAbout, shearAbout, spiralPath, starPath, translate, unionRect } from './geometry';
 import { hitTest, nodeTouchesRect, type Hit } from './hit';
+import { penFor, type Pen } from './pen';
 import { liveChildren } from './live';
 import { buildMesh } from './mesh';
 import { getMesh, MESH_MIME, registerMesh, setMeshSource, type Mesh } from './modelmesh';
@@ -140,6 +141,15 @@ export class Engine extends Emitter<EngineEvents> {
   /** How a host shows the document when it stretches or slants it (a block with unequal scales): from the document to
    *  what is seen, with the host's turn left out and area 1, and back. Null when shapes are seen as they are. */
   shown: { to: Mat; from: Mat } | null = null;
+  /** The pen lines are drawn with in that view, as wide all round as they look in an even one; null in an even one. */
+  get pen(): Pen | null {
+    const s = this.shown;
+    if (!s) return null;
+    if (this.penOf !== s) { this.penOf = s; this.penNow = penFor(s.to); }
+    return this.penNow;
+  }
+  private penOf: object | null = null;
+  private penNow: Pen | null = null;
   setShown(m: Mat | null): void {
     const w = m ? Math.hypot(m[0], m[1]) : 0, det = m ? m[0] * m[3] - m[1] * m[2] : 0, z = Math.sqrt(Math.abs(det));
     const to: Mat = m && w > 1e-9 && z > 1e-9 ? [w / z, 0, (m[0] * m[2] + m[1] * m[3]) / (w * z), det / (w * z), 0, 0] : [1, 0, 0, 1, 0, 0];
@@ -470,7 +480,7 @@ export class Engine extends Emitter<EngineEvents> {
     visit(base);
     this.select(ids, mode);
   }
-  hit(pt: Pt, tolPx = 4, exclude?: Set<string>): Hit | null { const p = this.current; if (!p) return null; return hitTest(p.doc, pt, { tol: tolPx / p.viewport.zoom, outline: this.view.outline, exclude }); }
+  hit(pt: Pt, tolPx = 4, exclude?: Set<string>): Hit | null { const p = this.current; if (!p) return null; return hitTest(p.doc, pt, { tol: tolPx / p.viewport.zoom, outline: this.view.outline, exclude, pen: this.pen }); }
   selectBehind(pt: Pt, skip: Set<string>): string | null {
     const p = this.current; if (!p) return null;
     for (const id of p.selection) skip.add(this.selectableFor(id));

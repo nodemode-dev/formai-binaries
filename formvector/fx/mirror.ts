@@ -30,7 +30,7 @@ const effect: Effect = {
   params: [{ id: 'pos', label: 'Line position', min: 0, max: 1, step: 0.005, unit: '%', display: 100, def: 0.4 }],
   options: [{ id: 'mode', label: 'Reflect', choices: MODES, def: 'left to right' }],
   active: () => true,
-  pad: () => 0,
+  pad: (_p, _o, c) => Math.ceil(Math.max(c.mw, c.mh) * c.scale),
   cpu(src, dst, w, h, p, o, c, box) {
     const mode = modeOf(o);
     const ax = c.ox + c.mw * c.scale * p.pos, ay = c.oy + c.mh * c.scale * p.pos;

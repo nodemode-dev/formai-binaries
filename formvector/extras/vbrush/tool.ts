@@ -11,7 +11,9 @@ import { BRUSH_PRESETS, brushShape, centreRing, finishStroke, steadyStep, type S
 import { sizeRing } from '../../tools/live-stroke';
 import { toolHost } from '../../tools/registry';
 import { drawSnapMark, snapAt, snapLineEnd, snapOption, snapReach } from '../../tools/snap-ends';
-import { isVStroke, makeVStroke, ringsToPath, vstrokeOutline, vstrokeToPath, type VStroke } from './node';
+import { isVStroke, makeVStroke, ringsToPath, transformGeom, vstrokeOutline, vstrokeToPath, type VStroke } from './node';
+import { penNode } from '../../engine/render';
+import { transformNode } from '../../engine/transform';
 
 const KEY = 'formvector.vectorBrush';
 export const brushSettings = loadSettings(KEY, { preset: 'ink', size: 8, smooth: 45, steady: 'smooth', taper: 15, autoClose: true, autoFill: false, asPaths: false, style: '' });
@@ -26,11 +28,17 @@ const zoomOf = (e: Engine): number => e.current?.viewport.zoom ?? 1;
 const linePaint = (e: Engine): Paint => (e.strokePaint.type === 'none' ? e.fillPaint : e.strokePaint);
 const now = (): number => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
+/** A stroke as a path of the shape it has on the canvas, also where the canvas shows the document stretched. */
+function asSeen(e: Engine, n: VNode, tol: number, fresh: boolean, doc: Doc | null): VNode | null {
+  const pen = e.pen, p = vstrokeToPath(pen ? penNode(n, pen) : n, tol, fresh, doc);
+  return p && pen ? transformNode(p, pen.l, { strokes: false, gradients: true, patterns: true }) : p;
+}
+
 export function convertSelected(e: Engine): number {
   const doc = e.doc;
   if (!doc) return 0;
   const tol = 1.5 / zoomOf(e), made = new Map<string, VNode>();
-  for (const id of e.selectedIds()) { const n = findNode(doc, id); if (isVStroke(n)) { const p = vstrokeToPath(n, tol, true, doc); if (p) made.set(id, p); } }
+  for (const id of e.selectedIds()) { const n = findNode(doc, id); if (isVStroke(n)) { const p = asSeen(e, n, tol, true, doc); if (p) made.set(id, p); } }
   if (!made.size) { e.notice('Select Vector Brush strokes to convert to paths.', 'info'); return 0; }
   e.edit('Convert to Path', (d) => ({ doc: updateNodes(d, made.keys(), (n) => made.get(n.id) ?? n), select: [...made.values()].map((p) => p.id) }));
   return made.size;
@@ -80,7 +88,7 @@ function finish(ctx: ToolContext): void {
   const nodes: VNode[] = [];
   if (done.closed && brushSettings.autoFill && e.fillPaint.type !== 'none') nodes.push(asArea(e.makePath(ringsToPath([centreRing(g)]), { ap: { items: [fill(e.fillPaint)], effects: [] } })));
   const styled = (doc: Doc): Doc => (made?.add ? withStyles(doc, [...stylesOf(doc), made.style]) : doc);
-  const doc = e.doc && styled(e.doc), line = makeVStroke(g, base, doc), path = brushSettings.asPaths ? vstrokeToPath(line, 1.5 * px, false, doc) : null;
+  const doc = e.doc && styled(e.doc), line = makeVStroke(g, base, doc), path = brushSettings.asPaths ? asSeen(e, line, 1.5 * px, false, doc) : null;
   nodes.push(path ?? line);
   // a path keeps the style's shape and needs no style in the document
   e.addNodes(done.closed ? 'Draw Shape' : 'Draw Stroke', nodes, { select: e.options.keepSelected, ...(path ? {} : { first: styled }) });
@@ -160,8 +168,10 @@ export const vectorBrushTool: ExtraTool = {
       const paint = linePaint(ctx.engine), style = lineStyleFor(ctx.engine.doc, brushSettings.style)?.style;
       g.save();
       g.setTransform(v.zoom * v.dpr, 0, 0, v.zoom * v.dpr, s0.x * v.dpr, s0.y * v.dpr);
+      const pen = ctx.engine.pen, line = liveGeom();
+      if (pen) g.transform(pen.l[0], pen.l[1], pen.l[2], pen.l[3], 0, 0);
       g.fillStyle = paint.type === 'color' ? cssColor(paint.color) : ctx.paint().accent;
-      g.fill(toPath2D(vstrokeOutline(liveGeom(), style)), 'nonzero');
+      g.fill(toPath2D(vstrokeOutline(pen ? transformGeom(line, pen.s) : line, style)), 'nonzero');
       g.restore();
     }
     if (!D.on) sizeRing(ctx, g, hoverAt, brushSettings.size);
