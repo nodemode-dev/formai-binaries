@@ -78,9 +78,9 @@ async fn wait(options: &Share, talk: &mut Talk) -> std::result::Result<Box<Paire
                     Ok(paired) => return Ok(Box::new(paired)),
                     Err(error) => error,
                 };
-                let (left, locked) = {
+                let (left, locked, spent) = {
                     let guard = guard.lock().expect("the guard is never poisoned");
-                    (guard.left(), guard.locked())
+                    (guard.left(), guard.locked(), guard.taken())
                 };
                 if matches!(error, PairError::WrongCode | PairError::Refused(_) | PairError::Version(_)) {
                     talk.say(json!({
@@ -93,6 +93,9 @@ async fn wait(options: &Share, talk: &mut Talk) -> std::result::Result<Box<Paire
                 }
                 if locked {
                     return Err(End::fault("locked", "Too many wrong codes were given, so the sharing has ended. Share again for a new code."));
+                }
+                if spent && tries.is_empty() {
+                    return Err(End::fault("lost", "The connection broke right after the code was given, so the code is spent. Share again for a new one."));
                 }
             }
             said = talk.hear() => match said {

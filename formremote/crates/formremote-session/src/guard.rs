@@ -89,6 +89,11 @@ impl Guard {
         !std::mem::replace(&mut self.taken, true)
     }
 
+    /// Whether somebody gave the right code.
+    pub fn taken(&self) -> bool {
+        self.taken
+    }
+
     pub fn locked(&self) -> bool {
         !self.taken && self.total >= TOTAL
     }
