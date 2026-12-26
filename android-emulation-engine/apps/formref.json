@@ -1,0 +1,58 @@
+{
+  "app": "formref",
+  "title": "FormRef",
+  "repository": "nodemode-dev/formref",
+  "package": "ai.nodemode.formref",
+  "activity": "ai.nodemode.formref.MainActivity",
+  "data": "files/FormRef",
+  "ready": "!!document.body && document.body.classList.contains('app-ready') && !!document.querySelector('.home-card[data-template=storyboard], .home-card[data-board], .board-item')",
+  "enter": {
+    "run": "(async () => { const home = document.querySelector('.home'); if (!home || !home.getClientRects().length) return; const mine = document.querySelector('.home-card[data-board]'); if (mine) { mine.click(); return; } document.querySelector('.home-card[data-template=storyboard]').click(); for (let i = 0; i < 40 && !document.getElementById('input-dialog').open; i++) await new Promise((r) => setTimeout(r, 100)); document.getElementById('dialog-submit').click(); })()",
+    "done": "!document.querySelector('.home').getClientRects().length && document.querySelectorAll('.board-item').length > 0"
+  },
+  "notice": "(() => { const e = document.getElementById('toast'); return e && !e.hidden ? document.getElementById('toast-text').textContent : ''; })()",
+  "claims": "^saved ",
+  "dismiss": [
+    "Escape"
+  ],
+  "exports": [
+    {
+      "name": "Save Board",
+      "keys": [
+        "ctrl+s"
+      ],
+      "file": "*.formref"
+    },
+    {
+      "name": "Export PNG",
+      "keys": [
+        "ctrl+e"
+      ],
+      "wait": "document.getElementById('export-dialog').open",
+      "click": "document.querySelector('#export-dialog [data-export=png]')",
+      "file": "*.png",
+      "seconds": 60
+    },
+    {
+      "name": "Export Markdown",
+      "keys": [
+        "ctrl+e"
+      ],
+      "wait": "document.getElementById('export-dialog').open",
+      "click": "document.querySelector('#export-dialog [data-export=markdown]')",
+      "file": "*.md"
+    }
+  ],
+  "open": {
+    "name": "aee-sample.formref",
+    "mime": "application/x-formref",
+    "base64": "UEsDBBQAAAAIAAAAIVxD8gqGjgEAAL4DAAANAAAAbWFuaWZlc3QuanNvbm1TUW7CMAz95xRR9rtNtOtA9AS7wzQhN3EgIsRVYmAwcfcpKayB8dXkvdjPfnZ/JkJIQ2ELLNvhFNDI5wTvMURLXraiyveOIGjZip+JEOkKarMKtPMJk0+VqrpK50ghpCLvUbElH2UrPr8usM1vNTTGvJtOv83fG7NQixnOa9W8maauTTOdXZNYxm0Oz1dxEc4UxIi8zOn8zrnnkVHkKOSK1ALqOciC08CQGjgXWGqhf5hpjXa1TrZUs+nrtCSs1ph8MeAiFsTQnq9KzY0dDPLEWOKO1Ab1gyTUg7J8TLo3qj0E9I97DsTAw6huK2X8znPtjgI88RqDgL4vy2DLDtOTD/AataA9hpLfBZfYEjpYzWvZirq+Ffv+J3/8h5yGti7AOX+vyxFwb8uFE0JGZLZ+Ff+2Lg8MjlFBrvrGO7kKVi+jPSWmbkbdgUjJuxzFYTcGOejQlUuaZD30S/TQuXFCmbsszugaIL5E2PbuOtv7vyYhFg89BS6buPPq3il5ItoWViWjsvaw+EO5k/MvUEsBAhQDFAAAAAgAAAAhXEPyCoaOAQAAvgMAAA0AAAAAAAAAAAAAAIABAAAAAG1hbmlmZXN0Lmpzb25QSwUGAAAAAAEAAQA7AAAAuQEAAAAA",
+    "opened": "document.getElementById('board-title').textContent.trim() === 'aee-sample' && [...document.querySelectorAll('.board-item')].some((e) => /by another app/.test(e.textContent))"
+  },
+  "change": {
+    "name": "an outside agent's request, refused by the engine,",
+    "click": "({click() { const w = window; if (!w.__aeeAsked) { w.__aeeAsked = {count: 0, serial: 0}; setInterval(() => { const ask = document.querySelector('.ft-consent[open]'); if (ask) { w.__aeeAsked.count++; ask.dispatchEvent(new Event('cancel', {cancelable: true})); } }, 400); } fetch('/api/boards', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-FormRef-Client': 'aee', 'X-FormRef-Agent': 'Emulation check ' + (++w.__aeeAsked.serial)}, body: JSON.stringify({title: 'aee'})}); }})",
+    "count": "(window.__aeeAsked || {count: 0}).count"
+  },
+  "buttons": "button:not(.board-tab *), [role=button], [role=tab]:not(.board-tab, .board-tab *), select, input:not([type=checkbox]):not([type=radio])"
+}

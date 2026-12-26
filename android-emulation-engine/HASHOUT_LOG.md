@@ -137,6 +137,25 @@ No `change`: the open movie lives in the window, and no button was found whose e
 
 Checked in desktop Chrome with a stand-in for the shell's bridge: `ready`, `enter`, `open`, and the three exports cancelled and saved. Not on a device.
 
+## apps/formsubstrate.json, formchem.json, formcraft.json, formpromo.json, formref.json, formencoder.json
+
+### six apps whose Android engine did not start
+- refers-to: aee/checks.py :: start, exports, background
+- kind: decision
+- logged: v0.1.5 · 2026-12-25
+
+Users reported that the APKs of FormSubstrate, FormChem, FormCraft, FormPromo and FormRef stopped at the engine's start, and FormEncoder had the same cause as FormPromo. None had a profile, so formcompiler skipped its check for them. `start` alone would have caught every one of these.
+
+FormEncoder's application id is `dev.formai.formencoder` while its activity is `ai.nodemode.formencoder.MainActivity`; the profile holds both as they are.
+
+`change` in FormSubstrate, FormCraft and FormRef is a request from the page to the app's own engine (a channel message, a small picture for the library, an outside agent's request that the window refuses), and `count` reads what the live link brings back to the window. FormChem and FormPromo name no `change`: no button was found whose result comes back only over the live link, so `background` is skipped for them.
+
+FormEncoder's third export encodes the sample file, so it needs the `open` check to have run first. FormChem's menu row scrolls sideways and its cut-off last menu reads as an overlap, so `buttons` leaves the menu row out; FormRef's board tabs are left out for the same reason.
+
+`touch` is expected to report faults that are real, on the tablet: FormSubstrate has three controls under 36 px and Collections overlaps Hide Side Panel, FormChem's drawing title field is 28 px high, 13 of FormCraft's 79 controls are under 36 px, 27 of FormPromo's 66 are 32 px, and 13 of FormRef's are 28 to 34 px.
+
+Checked in desktop Chrome on each app's built window and its Android engine, with a stand-in for the shell's bridge. Not on a device.
+
 ## aee/checks.py
 
 ### webview_broken · a WebView that shows nothing is not the app's fault

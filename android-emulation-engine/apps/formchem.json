@@ -1,0 +1,44 @@
+{
+  "app": "formchem",
+  "title": "FormChem",
+  "repository": "nodemode-dev/formchem",
+  "package": "ai.nodemode.formchem",
+  "activity": "ai.nodemode.formchem.MainActivity",
+  "data": "files/FormChem",
+  "ready": "document.body.classList.contains('app-ready') && !!document.querySelector('.fc-card[data-demo]')",
+  "enter": {
+    "run": "(() => { if (!window.__aeeWatch) { window.__aeeNotice = ''; window.__aeeWatch = new MutationObserver((list) => { for (const m of list) for (const n of m.addedNodes) if (n.textContent) window.__aeeNotice = n.textContent; }); window.__aeeWatch.observe(document.getElementById('toast-root'), {childList: true}); } if (document.body.classList.contains('fc-home-open')) document.querySelector('.fc-card[data-demo]').click(); })()",
+    "done": "!document.body.classList.contains('fc-home-open') && !!(document.querySelector('.fc-pagetab') || {}).offsetParent && !document.querySelector('[data-cmd=export-png]').disabled"
+  },
+  "notice": "window.__aeeNotice || ''",
+  "claims": "^(exported|saved)\\b",
+  "dismiss": [
+    "Escape"
+  ],
+  "exports": [
+    {
+      "name": "Save As",
+      "keys": [
+        "ctrl+shift+s"
+      ],
+      "wait": "!!document.querySelector('[aria-modal=true] .fc-btn-primary:not([disabled])')",
+      "click": "[...document.querySelectorAll('[aria-modal=true] .fc-btn-primary:not([disabled])')].pop()",
+      "file": "*.fchem"
+    },
+    {
+      "name": "Export as PNG",
+      "run": "document.querySelector('[data-cmd=export-png]').click()",
+      "wait": "!!document.querySelector('[aria-modal=true] .fc-btn-primary:not([disabled])')",
+      "click": "[...document.querySelectorAll('[aria-modal=true] .fc-btn-primary:not([disabled])')].pop()",
+      "file": "*.png",
+      "seconds": 60
+    }
+  ],
+  "open": {
+    "name": "aee-sample.smi",
+    "mime": "chemical/x-daylight-smiles",
+    "text": "CC(=O)Oc1ccccc1C(=O)O aee-sample\n",
+    "opened": "[...document.querySelectorAll('.fc-doc-title')].some((e) => /^aee-sample/.test(e.value || e.textContent))"
+  },
+  "buttons": ":is(button, [role=button], [role=tab], select, input):not(.fc-menubar *)"
+}
