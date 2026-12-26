@@ -11,6 +11,7 @@ use tokio::sync::mpsc;
 
 const WAITING: usize = 1024;
 const ARRIVES: Duration = Duration::from_millis(300);
+const TEXT_AT_ONCE: usize = 16;
 
 /// Whether control can be offered here, without asking the person anything.
 pub fn ready() -> Result<()> {
@@ -100,7 +101,11 @@ impl Hands {
                         }
                         injector.key(key, down)
                     }
-                    Act::Text(text) => injector.text(&text),
+                    Act::Text(text) => {
+                        let all: Vec<char> = text.replace("\r\n", "\n").chars().collect();
+                        let mut parts = all.chunks(TEXT_AT_ONCE).take_while(|_| !stop.load(Ordering::SeqCst));
+                        parts.try_for_each(|part| injector.text(&String::from_iter(part)))
+                    }
                     Act::Release => {
                         injector.release_all();
                         Ok(())
