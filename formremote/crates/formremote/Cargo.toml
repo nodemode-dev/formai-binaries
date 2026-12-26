@@ -1,0 +1,27 @@
+[package]
+name = "formremote"
+description = "Help on another computer of the same private network, with its person there and in charge"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+formremote-capture.workspace = true
+formremote-files = { path = "../formremote-files" }
+formremote-input = { path = "../formremote-input" }
+formremote-proto.workspace = true
+formremote-session.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+futures-util = { version = "0.3.34", default-features = false, features = ["sink", "std"] }
+gethostname = "1.1.0"
+getrandom = "0.3.4"
+tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["handshake"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+x11rb = { version = "0.14.0", features = ["xinput"] }
