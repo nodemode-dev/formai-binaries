@@ -32,9 +32,12 @@ formvector/
 - tools/loop.ts · Freehand selection
 - tools/acts.ts · the Eraser cuts brush strokes; the stroke kind in the tools' acts; the kinds of FormPath's tools
 - tools/host.ts · the app seams
+- tools/paint.ts · the Gradient tool on a stroke, a group and a linked swatch
 - tools/select.ts · a line is picked with its fill; Direct Selection on a stroke's centre line; the Falloff a host turns on
 - engine/starter-brushes.ts · the brushes a new document starts with, apart from the brush code
+- engine/ops/swatch-links.ts · every use of a swatch, and what is left when it goes
 - engine/effects.ts · the warp styles' names written out
+- engine/filters.ts · an effect looks the same at every zoom
 - engine/kinds.ts · Convert to Path may give a group; render and lowerings; the node-kind registry
 - engine/types.ts · the stroke node, point ids, clip below, the commit event; ext on nodes and on the document
 - engine/index.ts · the point map on every commit, and the hidden or locked check; the seams for animating hosts
@@ -42,7 +45,7 @@ formvector/
 - engine/guard.ts · what counts as a change to hidden or locked art
 - engine/canvas.ts · the canvas from a host seam
 - engine/point-ids.ts · ids that survive edits
-- engine/render.ts · clipping masks the Rive way; layers clipped to the one below, guides
+- engine/render.ts · a gradient mesh drawn pixel by pixel; radial aspect, dithered strokes and patterns that follow their swatches; clipping masks the Rive way; layers clipped to the one below, guides
 - engine/svg.ts · text in docSvg; docSvg
 - i18n · lists in the language's own form; swatch kinds, default names and the kit's own lowercase words; the canvas readouts; strings at run time, templates and plural forms; every language complete, checked; names the registry composes; Greek, Serbian (Latin), Arabic and Hindi; language aliases, the Falloff row; rows copied from FormPath
 - pack.py · a reproducible archive from a commit
@@ -187,6 +190,18 @@ One entry per registered FormPath tool id (86, the shape, graph and symbolism fa
 
 `typing` is the same singleton FormPath's `ui/text-editor.ts` exported; the app's editor must set `typing.editor` on this object, so the app imports it from here and re-exports it. `TypingEditor` lists only what the type tools call. The font functions start empty and the app installs its own with `setFontSource` at boot; until then the Font and Style lists are empty.
 
+## tools/paint.ts
+
+### tools/paint.ts · the Gradient tool on a stroke, a group and a linked swatch
+- refers-to: tools/paint.ts :: freeformTarget, gradientObjects, slotGradient, gradientTargets, withGradient; ui/kit/panels/color.ts :: GradientPanel.set
+- kind: fix (formpath's seventh audit, gradients on fill and stroke)
+- logged: unreleased · 2026-12-26
+
+With the stroke active, a fill that held a freeform gradient still took the press, so a drag added a point to the fill. The freeform points now answer only when the fill is active. A drag over a selected group did nothing, because only the group itself was looked at; it now paints the objects in it, leaving out hidden and locked ones, type and the clip shape.
+
+- Along and Across follow the path, so a dragged line means nothing to them: no bar is shown, and a drag turns the gradient to Within, where it has a direction. A stroke of width 0 gets the width in use, or the gradient would not show.
+- A linked gradient swatch gives its own stops when drawn, so stops edited on an object that kept the link changed nothing. Moving the gradient keeps the link; changing its stops, kind or method makes it the object's own.
+
 ## tools/select.ts
 
 ### tools/select.ts · Direct Selection on a stroke's centre line; the Falloff a host turns on
@@ -216,6 +231,15 @@ The double-click looked at the turning point first and stopped there, also when 
 
 `engine.newDocument` gives a document these eight brushes; `newDoc` does not, so FormMorpheus, whose drawings are its own, had none. It takes them from here with ids of its own. They were in `brushes.ts`, which draws brushes and so loads `live.ts` and paper.js; FormMorpheus's movie code, which runs in workers and tests without a canvas, must not load that. The definitions are the same text, moved.
 
+## engine/ops/swatch-links.ts
+
+### engine/ops/swatch-links.ts · every use of a swatch, and what is left when it goes
+- refers-to: engine/ops/swatch-links.ts :: mapPaints, unlinked; engine/index.ts :: editSwatch, deleteSwatches, ungroupSwatches
+- kind: fix (formpath's seventh audit, swatches)
+- logged: unreleased · 2026-12-26
+
+Editing a global swatch wrote the new color into the objects' appearance only, not into type, masks, symbols, pattern tiles or the Fill and Stroke in use, which showed the old color in their fields. Deleting one left its uses with the full color and a tint nothing read, so a 50% tint jumped to 100%. `mapPaints` visits every paint and keeps what did not change as it was, so caches hold; `unlinked` writes the color as it looks into each use before the swatch goes.
+
 ## engine/swatch-libraries.ts
 
 ### engine/swatch-libraries.ts · Form Patterns
@@ -233,6 +257,15 @@ FormMorpheus 0.90.0 had four generated fills of its own, Checker, Stripes, Dots 
 - logged: v0.3.4 · 2026-12-20
 
 The Warp effects' names were made from their ids at run time (`title('arc_lower')`), so no string harvest saw them and FormPath's Effect menu and Keyboard Shortcuts list showed Arc Lower, Bulge, Fisheye and the rest in English in every language. `WARP_LABELS` holds them as words; an id missing from it still falls back to the title-cased id. Their rows are FormPath's for its 25 languages and the hand tables' for Arabic, Greek, Hindi and Serbian.
+
+## engine/filters.ts
+
+### engine/filters.ts · an effect looks the same at every zoom
+- refers-to: engine/filters.ts :: nib, sobel, shade, runFilter, gallery.plastic_wrap
+- kind: fix (formpath's seventh audit, Effect Gallery)
+- logged: unreleased · 2026-12-26
+
+Every size in an effect is in points, but edges and reliefs were measured one pixel apart. At four times the size a one-point edge is spread over four pixels, so Fresco, Neon Glow, Plastic Wrap, Watercolor, Accented Edges, Glowing Edges and the textures faded as one zoomed in, and an export at high resolution did not look like the gallery's preview. `nib` is one point in pixels, and `sobel` and `shade` measure across it. It is a module variable because a filter runs from start to end in one call, and passing it to some twenty call sites would say nothing more. At the 100% view nothing changes.
 
 ## engine/kinds.ts
 
@@ -342,6 +375,28 @@ The engine made its own canvases with `OffscreenCanvas` or, without it, `documen
 Keys on points need ids that survive edits, but dozens of path ops build anchors anew. Rather than touch each, the ids are carried after the fact: for each changed node, same point count means ids by index (moves, the Magnet, Direct Selection), a different count means ids by equal position (an added or deleted point leaves the others where they were), then new points get fresh ids and duplicates in a node are renamed. `transformAnchor` copies `id` because it builds a fresh anchor. Compound children are handled as the paths they are.
 
 ## engine/render.ts
+
+### engine/mesh.ts, engine/mesh-raster.ts, engine/render.ts · a gradient mesh drawn pixel by pixel
+- refers-to: engine/mesh.ts :: patchField, steepness, sides, handleThrough, addMeshLine, meshRim, strayPatches, meshCovers; engine/mesh-raster.ts :: rasterMesh; engine/render.ts :: drawMesh; engine/bounds.ts, engine/hit.ts, engine/svg.ts :: mesh
+- kind: fix (formpath's seventh audit, gradient mesh)
+- logged: unreleased · 2026-12-26
+
+A mesh was drawn as flat squares of about 6 px, each grown by 0.6 px to hide the seams. The squares showed, zooming in only made them larger past the cap of 24 a side, and where a point was see-through the overlaps drew a grid. `rasterMesh` writes every pixel once from triangles whose corners take the patch's color, so nothing overlaps and any opacity is right.
+
+- The edge is cut by the mesh's own outline as a path, so it is as smooth as any other shape's. Colors are spread two pixels past the edge first, or the cut would leave the paper showing through. A patch dragged past the outline (`strayPatches`) is added to what is kept.
+- The picture is kept per mesh and per transform, so a pan by whole pixels or a repaint costs one `drawImage`. `invalidateLayers` drops it, as a new color setting must.
+- Colors used a cardinal spline over equal steps, clamped, which left creases where lines are not evenly spaced. `patchField` takes the slope at each point from the distances to its neighbors (the weighted harmonic mean of Fritsch and Butland), so colors never pass the ones they join and there is no crease across a line. The PDF export reads `patchColor` and `patchEval`, so it follows.
+- A handle was the chord to a third of the way along the edge, so a mesh made from a circle came out as a polygon and each added line changed the shape. `handleThrough` is the cubic through the points at 0, 1/3, 2/3 and 1, which is exact for a cubic. Lines are spaced by length along the outline, and a sharp corner takes the nearest line, so a pentagon keeps its corners.
+- Add Mesh Line looked at 17 places a side and ignored a click more than 6 pt from all of them, so on a large mesh most clicks did nothing. It now closes in on the point clicked.
+
+### engine/render.ts · radial aspect, dithered strokes and patterns that follow their swatches
+- refers-to: engine/render.ts :: squashedPattern, paintStyle (pad), patternStyle, patternTiles; engine/svg.ts :: paint
+- kind: fix
+- logged: unreleased · 2026-12-26
+
+The Gradient panel's Aspect changed the SVG export and nothing on the canvas: a canvas gradient takes no transform. `squashedPattern` draws it through one into a picture no larger than 1024 px, enough for a gradient, and uses that as a pattern. A dithered gradient is a pattern of the object's bounds, so a stroke, which reaches past them, showed the pattern starting over; `pad` widens it by the stroke's reach.
+
+A pattern's tile was kept until its definition changed, so a global swatch edited, a picture loaded late or a separation shown left the old tile. The key now has the swatches, the layer epoch and the plate. `docSvg` left meshes out, ignored aspect, midpoints and the perceptual method, and wrote every pattern as a plain grid at the wrong origin.
 
 ### engine/hit.ts · picking follows the order a clip is drawn in
 - refers-to: engine/hit.ts :: deepHit, clipLineHit, strokeReach, onLayerBelow; engine/render.ts :: drawClipped, drawClippedUnder, renderNodes

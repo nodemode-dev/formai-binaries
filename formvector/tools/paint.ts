@@ -1,4 +1,5 @@
-import { findNode, newId } from '../engine/doc';
+import { geomBounds } from '../engine/bounds';
+import { clipIndexOf, findNode, newId } from '../engine/doc';
 import { cachedPath } from '../engine/render';
 import { context2d } from '../engine/canvas';
 import { vf } from '../i18n/text';
@@ -7,7 +8,7 @@ import { computeFaces, faceAt, faceContains, liveFaces, type LiveFace } from '..
 import { insideFill, nearestOnPath, pathLength } from '../engine/geometry';
 import { area } from '../engine/kernel';
 import { envelopeOutline } from '../engine/live';
-import { cssColor, defaultGradient, firstFill, firstStroke, freeformColorAt, gradientAt, rgb, solid, stop as gradientStop, toRgb, withFirstFill, withFirstStroke } from '../engine/paint';
+import { cssColor, defaultGradient, firstFill, firstStroke, freeformColorAt, gradientAt, resolvePaint, rgb, solid, stop as gradientStop, toRgb, withFirstFill, withFirstStroke } from '../engine/paint';
 import { gradientGeom } from '../engine/render';
 import { constrainAngle } from '../engine/snap';
 import type { Doc, Engine, FreeformPoint, Gradient, GradientGeom, GradientStop, GroupNode, MeshNode, MeshPoint, Paint, PathData, Pt, VNode } from '../engine';
@@ -55,7 +56,7 @@ export const FF = { sel: -1, drag: null as null | { id: string; kind: 'point' | 
 
 function freeformTarget(e: Engine, doc?: Doc): { n: VNode; g: Gradient } | null {
   const d = doc ?? e.doc;
-  if (!d) return null;
+  if (!d || e.activeSlot === 'stroke') return null;
   for (const id of e.targetIds()) {
     const n = findNode(d, id), f = n ? firstFill(n.ap) : null;
     if (n && f?.paint.type === 'gradient' && f.paint.gradient.kind === 'freeform') return { n, g: f.paint.gradient };
@@ -115,17 +116,28 @@ interface GTarget { n: VNode; gr: Gradient; stroke: boolean; geom: GradientGeom 
 const GH = { part: null as GPart | null, id: '', idx: -1, moved: false, off: false, t: null as GTarget | null, stop: null as GradientStop | null };
 const SLIDER = 16;
 
-function gradientTargets(e: Engine, doc?: Doc): GTarget[] {
-  const d = doc ?? e.doc, out: GTarget[] = [];
-  if (!d) return out;
-  for (const id of e.targetIds()) {
-    const n = findNode(d, id);
-    if (!n || n.kind === 'text' || n.kind === 'group' || n.kind === 'layer') continue;
-    const stroke = e.activeSlot === 'stroke', pt = stroke ? firstStroke(n.ap)?.paint : firstFill(n.ap)?.paint;
-    if (!pt || pt.type !== 'gradient' || pt.gradient.kind === 'freeform') continue;
-    out.push({ n, gr: pt.gradient, stroke, geom: gradientGeom(pt.gradient, e.boundsOf(n)) });
-  }
-  return out;
+function gradientObjects(e: Engine, d: Doc): VNode[] {
+  const walk = (n: VNode, inside: boolean): VNode[] => {
+    if (n.kind === 'text' || n.kind === 'layer' || (inside && (n.hidden || n.locked))) return [];
+    if (n.kind !== 'group') return [n];
+    const cut = n.clip && n.children.length > 1 ? clipIndexOf(n) : -1;
+    return n.livePaint ? [] : n.children.flatMap((c, i) => (i === cut ? [] : walk(c, true)));
+  };
+  return e.targetIds().flatMap((id) => { const n = findNode(d, id); return n ? walk(n, false) : []; });
+}
+const slotGradient = (e: Engine, d: Doc, n: VNode): Gradient | null => {
+  const raw = e.activeSlot === 'stroke' ? firstStroke(n.ap)?.paint : firstFill(n.ap)?.paint, pt = raw ? resolvePaint(d, raw) : null;
+  return pt?.type === 'gradient' && pt.gradient.kind !== 'freeform' ? pt.gradient : null;
+};
+
+function gradientTargets(e: Engine): GTarget[] {
+  const d = e.doc, stroke = e.activeSlot === 'stroke';
+  if (!d) return [];
+  return gradientObjects(e, d).flatMap((n) => {
+    const gr = slotGradient(e, d, n);
+    if (!gr || (stroke && (gr.strokeMode === 'along' || gr.strokeMode === 'across'))) return [];
+    return [{ n, gr, stroke, geom: gradientGeom(gr, geomBounds(d, n)) }];
+  });
 }
 
 function barScreen(ctx: ToolContext, t: GTarget): { s: Pt; q: Pt; nx: number; ny: number; at: (u: number, off?: number) => Pt } {
@@ -148,15 +160,17 @@ function gradientHandleAt(ctx: ToolContext, p: ToolPointer): { t: GTarget; part:
   return null;
 }
 
+/** The gradient of a linked swatch stays linked while only its place changes; other stops make it the object's own. */
 function withGradient(doc: Doc, t: GTarget, gr: Gradient): Doc {
-  const paint: Paint = { type: 'gradient', gradient: gr };
+  const was = (t.stroke ? firstStroke(t.n.ap) : firstFill(t.n.ap))?.paint;
+  const paint: Paint = { type: 'gradient', gradient: gr, ...(gr.stops === t.gr.stops && was?.type === 'gradient' && was.swatch ? { swatch: was.swatch } : {}) };
   return replaceNode(doc, t.n.id, { ...t.n, ap: t.stroke ? withFirstStroke(t.n.ap, { paint }) : withFirstFill(t.n.ap, paint) });
 }
 
 registerTool({
   id: 'gradient', label: 'Gradient Tool', group: 'gradient', order: 71, shortcut: 'G',
   icon: () => 'vGradient',
-  hint: (e) => (freeformTarget(e) ? 'Freeform: click inside the object to add a color point, drag a point to move it, drag the square on its ring to change its spread, Delete removes the selected point.' : 'Drag across the selected objects to set the direction and length of their gradient fill; click to apply the default gradient. Drag the ends of the gradient bar to move them, the colour stops and midpoints under it to adjust them; click under the bar to add a stop, drag a stop away to remove it.'),
+  hint: (e) => (freeformTarget(e) ? 'Freeform: click inside the object to add a color point, drag a point to move it, drag the square on its ring to change its spread, Delete removes the selected point.' : e.activeSlot === 'stroke' ? 'Drag across the selected objects to put a gradient on their strokes and set its direction and length; click to apply the default gradient. Make Fill active to work on their fills.' : 'Drag across the selected objects to set the direction and length of their gradient fill; click to apply the default gradient. Drag the ends of the gradient bar to move them, the colour stops and midpoints under it to adjust them; click under the bar to add a stop, drag a stop away to remove it.'),
   cursor: () => CURSORS.cross,
   down: (ctx, p) => {
     const e = ctx.engine, pr = e.current;
@@ -231,12 +245,13 @@ registerTool({
     GR.moved = true;
     const geom = { x1: GR.start.x, y1: GR.start.y, x2: GR.cur.x, y2: GR.cur.y };
     let doc = base;
-    for (const id of e.targetIds()) {
-      const n = findNode(doc, id);
-      if (!n || n.kind === 'text' || n.kind === 'group' || n.kind === 'layer') continue;
-      const onStroke = e.activeSlot === 'stroke', f = onStroke ? firstStroke(n.ap) : firstFill(n.ap), live = onStroke ? e.strokePaint : e.fillPaint;
-      const g: Gradient = f && f.paint.type === 'gradient' ? { ...f.paint.gradient, geom } : { ...(live.type === 'gradient' ? live.gradient : defaultGradient()), geom };
-      doc = replaceNode(doc, id, { ...n, ap: onStroke ? withFirstStroke(n.ap, { paint: { type: 'gradient', gradient: g } }) : withFirstFill(n.ap, { type: 'gradient', gradient: g }) });
+    const stroke = e.activeSlot === 'stroke', live = stroke ? e.strokePaint : e.fillPaint;
+    for (const n of gradientObjects(e, base)) {
+      const own = slotGradient(e, base, n), gr = own ?? (live.type === 'gradient' && live.gradient.kind !== 'freeform' ? live.gradient : defaultGradient());
+      // a dragged line gives a direction, which only a gradient within the stroke has
+      const placed: Gradient = { ...gr, geom, ...(stroke && gr.strokeMode ? { strokeMode: 'within' as const } : {}) };
+      const thin = stroke && !((firstStroke(n.ap)?.width ?? 0) > 0) ? { ...n, ap: withFirstStroke(n.ap, { width: e.strokeWidth || 1 }) } : n;
+      doc = withGradient(doc, { n: thin, gr, stroke, geom }, placed);
     }
     e.dragTo(doc);
   },
@@ -252,8 +267,9 @@ registerTool({
     if (!pr) return;
     const n = findNode(pr.doc, e.targetIds()[0] ?? '');
     if (e.activeSlot === 'stroke') {
-      const s = n && n.kind !== 'text' ? firstStroke(n.ap) : null;
-      if (s && s.paint.type !== 'gradient') e.setStroke({ paint: { type: 'gradient', gradient: e.strokePaint.type === 'gradient' ? e.strokePaint.gradient : defaultGradient() } });
+      const live = e.strokePaint, all = gradientObjects(e, pr.doc);
+      if (!all.length || all.every((x) => slotGradient(e, pr.doc, x))) return;
+      e.setStroke({ paint: { type: 'gradient', gradient: live.type === 'gradient' && live.gradient.kind !== 'freeform' ? live.gradient : defaultGradient() }, ...(all.some((x) => !((firstStroke(x.ap)?.width ?? 0) > 0)) ? { width: e.strokeWidth || 1 } : {}) });
       return;
     }
     const f = n ? firstFill(n.ap) : null;
@@ -269,7 +285,7 @@ registerTool({
     for (const t of gradientTargets(e)) {
       const b = barScreen(ctx, t), s = b.s, q = b.q, gr = t.gr;
       g.save();
-      if (gr.kind === 'radial') { g.setLineDash([4, 3]); g.strokeStyle = 'rgba(0,0,0,0.6)'; g.lineWidth = 1; g.beginPath(); g.arc(s.x, s.y, Math.hypot(q.x - s.x, q.y - s.y), 0, Math.PI * 2); g.stroke(); g.setLineDash([]); }
+      if (gr.kind === 'radial') { g.setLineDash([4, 3]); g.strokeStyle = 'rgba(0,0,0,0.6)'; g.lineWidth = 1; g.beginPath(); for (let i = 0; i <= 96; i++) { const a = (i / 96) * Math.PI * 2, r = Math.hypot(t.geom.x2 - t.geom.x1, t.geom.y2 - t.geom.y1), c = ctx.view().toScreen({ x: t.geom.x1 + Math.cos(a) * r, y: t.geom.y1 + Math.sin(a) * r * (gr.aspect > 0 ? gr.aspect : 1) }); if (i) g.lineTo(c.x, c.y); else g.moveTo(c.x, c.y); } g.stroke(); g.setLineDash([]); }
       g.strokeStyle = '#000'; g.lineWidth = 3; g.beginPath(); g.moveTo(s.x, s.y); g.lineTo(q.x, q.y); g.stroke();
       g.strokeStyle = '#fff'; g.lineWidth = 1; g.stroke();
       const a0 = b.at(0, SLIDER), a1 = b.at(1, SLIDER);

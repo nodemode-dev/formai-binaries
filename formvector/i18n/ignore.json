@@ -5,6 +5,7 @@
 "font-style=\"oblique {0}deg\"",
 "formvector kit: installKit(host) was not called",
 "formvector needs a canvas: call setCanvasFactory at boot",
+"gradientTransform=\"matrix(1 0 0 {0} 0 {1})\"",
 "HEX {0}",
 "Intl.ListFormat",
 "Intl.PluralRules",

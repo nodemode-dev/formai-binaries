@@ -522,6 +522,7 @@
 "Drag across a selected path to erase the segments under the cursor.": "在所選路徑上拖曳,擦除游標下方的線段。",
 "Drag across a symbol set to push its instances. Shift-click brings instances forward, Shift-Alt-click sends them back.": "在符號集上拖曳可推動其實體。按住 Shift 並按一下將實體往前移,按住 Shift+Alt 並按一下將其往後移。",
 "Drag across closed shapes to slice them; with a selection only the selected shapes are cut.": "在封閉形狀上拖曳以切開它們;有選取範圍時只切割所選形狀。",
+"Drag across the selected objects to put a gradient on their strokes and set its direction and length; click to apply the default gradient. Make Fill active to work on their fills.": "在所選物件上拖曳，為其筆畫加上漸層並設定方向和長度；按一下可套用預設漸層。要處理填色，請將「填色」設為使用中。",
 "Drag across the selected objects to set the direction and length of their gradient fill; click to apply the default gradient. Drag the ends of the gradient bar to move them, the colour stops and midpoints under it to adjust them; click under the bar to add a stop, drag a stop away to remove it.": "在所選物件上拖曳,設定其漸層填色的方向和長度;按一下可套用預設漸層。拖曳漸層列的兩端可移動端點,拖曳其下方的色標和中點可進行調整;在漸層列下方按一下可新增色標,將色標拖離可將其刪除。",
 "Drag along a selected path to smooth it.": "沿所選路徑拖曳以將其平滑化。",
 "Drag along a stroke to add a width point, drag a point to move it, drag a handle to change the width. Alt on a handle changes one side; Alt-drag a point copies it; Shift-click selects more; Delete removes; double-click edits.": "沿筆畫拖曳以增加寬度點，拖曳點以移動，拖曳控制點以變更寬度。在控制點上按 Alt 只變更一側；按 Alt 拖曳點可複製；按 Shift 按一下可加選；Delete 刪除；按兩下編輯。",

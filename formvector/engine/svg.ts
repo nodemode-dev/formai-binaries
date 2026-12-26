@@ -5,10 +5,12 @@ import { emptyRect, inflate, mul, toSvgD, transformPath, unionRect } from './geo
 import { glyphBox, glyphMat, glyphOutline, glyphShape, layoutText, weightOf, type Glyph } from './text';
 import { lowerDoc } from './kinds';
 import { liveChildren } from './live';
-import { cssColor, resolvePaint } from './paint';
+import { meshQuads, meshRim, strayPatches } from './mesh';
+import { cssColor, gradientAt, perceptualStops, resolvePaint } from './paint';
+import { latticeCopies, patternLattice } from './pattern';
 import { gradientGeom } from './render';
 import { instanceArt } from './symbolism';
-import { BLEND_MODES, type AppearanceItem, type CharStyle, type Doc, type Mat, type Paint, type PathData, type Rect, type StrokeItem, type TextNode, type VNode } from './types';
+import { BLEND_MODES, type AppearanceItem, type CharStyle, type Doc, type Mat, type MeshNode, type Paint, type PathData, type Rect, type StrokeItem, type TextNode, type VNode } from './types';
 
 export interface DocSvgOptions { width: number; height: number; viewBox?: Rect; precision?: number; guides?: boolean; background?: string | null }
 
@@ -29,15 +31,20 @@ class Writer {
     if (pt.type === 'pattern') {
       const def = this.doc.patterns.find((x) => x.id === pt.pattern);
       if (!def) return null;
-      const id = this.id('pt'), t = def.tile;
-      this.defs.push(`<pattern id="${id}" patternUnits="userSpaceOnUse" x="${num(t.x, this.p)}" y="${num(t.y, this.p)}" width="${num(t.w, this.p)}" height="${num(t.h, this.p)}" patternTransform="${mat(pt.xf, this.p)}">${this.node(def.art)}</pattern>`);
+      const id = this.id('pt'), t = def.tile, l = patternLattice(def), art = this.node(def.art), plain = l.cells.length === 1 && !def.hs && !def.vs;
+      const tiles = plain ? art : latticeCopies(def, 1).map((c) => `<g transform="translate(${num(c.x, this.p)} ${num(c.y, this.p)})">${art}</g>`).join('');
+      this.defs.push(`<pattern id="${id}" patternUnits="userSpaceOnUse" x="${num(t.x, this.p)}" y="${num(t.y, this.p)}" width="${num(l.w, this.p)}" height="${num(l.h, this.p)}" viewBox="${num(t.x, this.p)} ${num(t.y, this.p)} ${num(l.w, this.p)} ${num(l.h, this.p)}" patternTransform="${mat(pt.xf, this.p)}">${tiles}</pattern>`);
       return { value: `url(#${id})`, alpha: 1 };
     }
     const gr = pt.gradient, g = gradientGeom(gr, b), id = this.id('gr');
-    const stops = gr.stops.map((s) => `<stop offset="${num(s.offset, 4)}" stop-color="${cssColor(s.color)}"${s.opacity < 1 ? ` stop-opacity="${num(s.opacity, 3)}"` : ''}/>`).join('');
+    const sorted = [...gr.stops].sort((x, y) => x.offset - y.offset), marks = (perceptualStops(gr) ?? sorted.flatMap((s, i) => {
+      const next = sorted[i + 1], here = { t: s.offset, color: s.color, opacity: s.opacity };
+      return next && Math.abs(s.mid - 0.5) > 0.01 ? [here, ...[1, 2, 3, 4, 5].map((k) => { const at = s.offset + ((next.offset - s.offset) * k) / 6, c = gradientAt(gr, at); return { t: at, color: c.color, opacity: c.opacity }; })] : [here];
+    }));
+    const stops = marks.map((s) => `<stop offset="${num(s.t, 4)}" stop-color="${cssColor(s.color)}"${s.opacity < 1 ? ` stop-opacity="${num(s.opacity, 3)}"` : ''}/>`).join('');
     if (gr.kind === 'radial') {
-      const r = Math.hypot(g.x2 - g.x1, g.y2 - g.y1);
-      this.defs.push(`<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${num(g.x1, this.p)}" cy="${num(g.y1, this.p)}" r="${num(r, this.p)}"${g.fx !== undefined ? ` fx="${num(g.fx, this.p)}" fy="${num(g.fy ?? g.y1, this.p)}"` : ''}>${stops}</radialGradient>`);
+      const r = Math.hypot(g.x2 - g.x1, g.y2 - g.y1), squash = gr.aspect > 0 && Math.abs(gr.aspect - 1) > 1e-3 ? ` gradientTransform="matrix(1 0 0 ${num(gr.aspect, 4)} 0 ${num(g.y1 * (1 - gr.aspect), this.p)})"` : '';
+      this.defs.push(`<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${num(g.x1, this.p)}" cy="${num(g.y1, this.p)}" r="${num(r, this.p)}"${g.fx !== undefined ? ` fx="${num(g.fx, this.p)}" fy="${num(g.fy ?? g.y1, this.p)}"` : ''}${squash}>${stops}</radialGradient>`);
     } else {
       this.defs.push(`<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${num(g.x1, this.p)}" y1="${num(g.y1, this.p)}" x2="${num(g.x2, this.p)}" y2="${num(g.y2, this.p)}">${stops}</linearGradient>`);
     }
@@ -184,6 +191,14 @@ class Writer {
     return lines ? `<text xml:space="preserve"${xfAttr}>${lines}</text>` : '';
   }
 
+  mesh(n: MeshNode): string {
+    const cells = meshQuads(n, Math.max(4, Math.min(16, Math.round(64 / Math.max(n.rows, n.cols))))).map((c) => `<path d="M${c.pts.map((v) => `${num(v.x, this.p)} ${num(v.y, this.p)}`).join('L')}Z" fill="${cssColor(c.color)}"${c.opacity < 1 ? ` fill-opacity="${num(c.opacity, 3)}"` : ''}/>`).join('');
+    if (strayPatches(n).length) return `<g shape-rendering="crispEdges">${cells}</g>`;
+    const id = this.id('cp');
+    this.defs.push(`<clipPath id="${id}"><path d="${toSvgD(meshRim(n), this.p)}"/></clipPath>`);
+    return `<g shape-rendering="crispEdges" clip-path="url(#${id})">${cells}</g>`;
+  }
+
   node(n: VNode): string {
     if (n.hidden) return '';
     switch (n.kind) {
@@ -201,6 +216,7 @@ class Writer {
       }
       case 'blend': case 'envelope': case 'repeat': return this.wrap(n, this.kids(liveChildren(this.doc, n)));
       case 'symbol': { const art = instanceArt(this.doc, n); return art ? this.wrap(n, `<g transform="${mat(n.xf, this.p)}">${this.node(art)}</g>`) : ''; }
+      case 'mesh': return this.wrap(n, this.mesh(n));
       case 'text': return this.wrap(n, this.text(n));
       case 'image': return this.wrap(n, /^data:|^https?:/.test(n.src) ? `<image href="${esc(n.src)}" width="${num(n.w, this.p)}" height="${num(n.h, this.p)}" transform="${mat(n.xf, this.p)}"/>` : '');
       default: return '';

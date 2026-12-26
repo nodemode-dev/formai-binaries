@@ -106,12 +106,15 @@ function luma(px: Px): Plane {
   return out;
 }
 
+/** How many pixels apart edges and reliefs are measured: one point, so they look alike at every zoom and export size. `runFilter` sets it. */
+let nib = 1;
+
 function sobel(L: Plane, w: number, h: number): { mag: Plane; gx: Plane; gy: Plane } {
   const n = w * h, mag = new Float32Array(n), gx = new Float32Array(n), gy = new Float32Array(n);
   for (let y = 0; y < h; y++) {
-    const y0 = Math.max(0, y - 1) * w, y1 = y * w, y2 = Math.min(h - 1, y + 1) * w;
+    const y0 = Math.max(0, y - nib) * w, y1 = y * w, y2 = Math.min(h - 1, y + nib) * w;
     for (let x = 0; x < w; x++) {
-      const x0 = Math.max(0, x - 1), x2 = Math.min(w - 1, x + 1);
+      const x0 = Math.max(0, x - nib), x2 = Math.min(w - 1, x + nib);
       const sx = L[y0 + x2] + 2 * L[y1 + x2] + L[y2 + x2] - L[y0 + x0] - 2 * L[y1 + x0] - L[y2 + x0];
       const sy = L[y2 + x0] + 2 * L[y2 + x] + L[y2 + x2] - L[y0 + x0] - 2 * L[y0 + x] - L[y0 + x2];
       gx[y1 + x] = sx / 4; gy[y1 + x] = sy / 4; mag[y1 + x] = Math.hypot(sx, sy) / 4;
@@ -229,9 +232,9 @@ function kuwahara(px: Px, radius: number): Px {
 function shade(H: Plane, w: number, h: number, lightDeg: number, depth: number): Plane {
   const out = new Float32Array(w * h), a = (lightDeg * Math.PI) / 180, lx = Math.cos(a), ly = -Math.sin(a);
   for (let y = 0; y < h; y++) {
-    const yu = Math.max(0, y - 1) * w, yd = Math.min(h - 1, y + 1) * w;
+    const yu = Math.max(0, y - nib) * w, yd = Math.min(h - 1, y + nib) * w;
     for (let x = 0; x < w; x++) {
-      const gx = H[y * w + Math.min(w - 1, x + 1)] - H[y * w + Math.max(0, x - 1)], gy = H[yd + x] - H[yu + x];
+      const gx = H[y * w + Math.min(w - 1, x + nib)] - H[y * w + Math.max(0, x - nib)], gy = H[yd + x] - H[yu + x];
       out[y * w + x] = clamp(0.5 - (gx * lx + gy * ly) * depth);
     }
   }
@@ -405,11 +408,11 @@ const RUNS: Record<string, Run> = {
     return map(B, (r, g, b, _i, o) => { o[0] = post(r, n); o[1] = post(g, n); o[2] = post(b, n); });
   },
   'gallery.plastic_wrap': (px, p, F) => {
-    const H = blurPlane(luma(px), px.w, px.h, num(p, 'smoothness', 7) * 0.6 * F.scale), k = (16 - num(p, 'detail', 9)) * 6 / Math.max(0.3, F.scale), strength = num(p, 'highlight', 15) / 15;
+    const H = blurPlane(luma(px), px.w, px.h, num(p, 'smoothness', 7) * 0.6 * F.scale), k = (16 - num(p, 'detail', 9)) * 6, strength = num(p, 'highlight', 15) / 15;
     const lx = -0.45, ly = -0.55, lz = 0.7;
     return map(px, (r, g, b, i, o) => {
       const x = i % px.w, y = (i / px.w) | 0, w = px.w;
-      const gx = (H[y * w + Math.min(w - 1, x + 1)] - H[y * w + Math.max(0, x - 1)]) * k, gy = (H[Math.min(px.h - 1, y + 1) * w + x] - H[Math.max(0, y - 1) * w + x]) * k;
+      const gx = (H[y * w + Math.min(w - 1, x + nib)] - H[y * w + Math.max(0, x - nib)]) * k, gy = (H[Math.min(px.h - 1, y + nib) * w + x] - H[Math.max(0, y - nib) * w + x]) * k;
       const len = Math.hypot(gx, gy, 1), d = (-gx * lx - gy * ly + lz) / len, spec = Math.pow(clamp(d), 24) * strength, rim = clamp(Math.hypot(gx, gy) * 0.4) * 0.25;
       o[0] = r * (1 - rim) + spec; o[1] = g * (1 - rim) + spec; o[2] = b * (1 - rim) + spec;
     });
@@ -807,6 +810,7 @@ export function runFilter(id: string, p: Params, img: ImageData, F: FilterFrame)
   if (!run || img.width < 1 || img.height < 1) return;
   const px = unpack(img), alpha = Float32Array.from(px.a);
   bleed(px);
+  nib = Math.max(1, Math.round(F.scale));
   const out = run(px, p, F);
   if (!MOVES_ALPHA.has(id)) out.a = alpha;
   pack(out, img);
