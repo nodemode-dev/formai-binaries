@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
 from .clips import Cancelled, Clip, Match, Options, Report
 from .coarse import Line, Listener, candidates
-from .features import HOP, RATE, Sound, Unit
+from .features import HOP, LEAST_FRAMES, RATE, Sound, Unit
 from .fine import phase_lag, stretched
 from .fit import straight
 from .sweep import Piece, sweep
@@ -21,6 +21,9 @@ SHARP_PLACES = 14
 SHARP_SEARCH = 0.003
 CLEAR = 8.0
 FAIR = 5.5
+FAIR_BACKED = 4.5
+CLEAR_UNIQUE = 6.0
+FAIR_CERTAIN = 3.8
 BEYOND_DOUBT = 12.0
 BACKED = 4.0
 ALONE = 0.85
@@ -142,10 +145,11 @@ class _Job:
                     self.tell(0.6 + 0.4 * step / (step + steps), units[key].heard[0].clip.id)
                     step += 1
                     lines = candidates(listener, units[key], *self.limits(unit, units[key], place), self.check)
-                    short = len(units[key].mask) * HOP < SHORT
-                    found[key] = None if short else self.compare(unit, units[key], place, lines)
+                    second = lines[1].score if len(lines) > 1 else 0.0
+                    settled = bool(lines) and self.certain(lines[0], second) and len(units[key].mask) * HOP >= SHORT
+                    found[key] = self.compare(unit, units[key], place, lines) if settled else None
                     if found[key] is None:
-                        unsure.append((key, lines if short else []))
+                        unsure.append((key, [] if settled else lines))
                 for key, lines in self.swept(unit, unsure, units, place):
                     found[key] = self.compare(unit, units[key], place, lines)
                 for key, one in found.items():
@@ -170,7 +174,7 @@ class _Job:
 
     def item(self, clip: Clip, sound: Sound, unit: Unit, place: Place | None, heard: bool) -> Match:
         detail = self.errors.get(clip.id, "")
-        quiet = "unreadable" if detail else "too-short" if sound.count < 25 else "silent" if sound.silent else ""
+        quiet = "unreadable" if detail else "too-short" if sound.count < LEAST_FRAMES else "silent" if sound.silent else ""
         if place is None:
             key = ("group", clip.group) if clip.group else ("clip", clip.id)
             guess = getattr(self, "guesses", {}).get(key, 0.0)
@@ -210,9 +214,10 @@ class _Job:
         for (key, lines), piece in zip(unsure, pieces):
             tops = piece.best()
             middle = piece.start + piece.count / RATE / 2
-            single = len(tops) > 1 and tops[1][0] <= UNIQUE * tops[0][0]
-            swept = [Line(lag, 0.0, middle, height, True, single and i == 0, tops[0 if i else 1][0] / height if len(tops) > 1 else 0.0) for i, (height, lag) in enumerate(tops)]
-            yield key, swept + [line for line in lines if all(abs(line.lag - other.lag) > 0.05 for other in swept)]
+            rival = tops[1][0] / tops[0][0] if len(tops) > 1 else 0.0
+            swept = [Line(lag, 0.0, middle, height, True, i == 0 and rival <= UNIQUE, 1.0 if i else rival) for i, (height, lag) in enumerate(tops)]
+            others = [replace(line, rival=rival) for line in lines if all(abs(line.lag - one.lag) > 0.05 for one in swept)]
+            yield key, swept + others
 
     def compare(self, fixed: Unit, unit: Unit, place: Place, lines: list[Line]) -> Found | None:
         if not lines:
@@ -226,16 +231,24 @@ class _Job:
                 continue
             sure = line.unique or backed and not line.swept
             points = self.rough(fixed, unit, line, 3, sure)
-            tried.append((line, self.agree(points, sure), points))
+            good = self.agree(points, sure, CLEAR_UNIQUE, pair=2 * CLEAR_UNIQUE) if line.unique else self.agree(points, sure)
+            if good is None and self.certain(line, second):
+                good = self.agree(points, True, CLEAR, True)
+            tried.append((line, good, points))
         sure = [entry for entry in tried if entry[1] is not None]
         if not sure:
             return self.loudness(heard) if heard else None
         height = {id(line): float(np.median([p[3] for p in good])) for line, good, _ in sure}
         most = max(height.values())
-        equal = [entry for entry in sure if height[id(entry[0])] >= 0.85 * most and len(entry[1]) >= 0.6 * len(entry[2])] or sure[:1]
+        equal = [entry for entry in sure if height[id(entry[0])] >= 0.85 * most and len(entry[1]) >= 0.6 * len(entry[2])] or [max(sure, key=lambda entry: height[id(entry[0])])]
         here = place.at(place.middle) - place.middle
         line = min(equal, key=lambda entry: abs(entry[0].lag + here))[0]
-        return self.measure(fixed, unit, line, len(equal) > 1)
+        return self.measure(fixed, unit, line, len(equal) > 1, self.certain(line, second))
+
+    @staticmethod
+    def certain(line: Line, second: float) -> bool:
+        """Loudness alone has settled the place, so that faint peaks that agree closely may measure it."""
+        return not line.swept and line.score >= UNRELATED and second <= 0.6 * line.score
 
     def loudness(self, lines: list[Line]) -> Found | None:
         best = lines[0]
@@ -257,7 +270,7 @@ class _Job:
         width = min(round(seconds / HOP), b - a)
         total = np.concatenate([[0.0], np.cumsum(lively, dtype=np.float64)])
         sums = total[width:] - total[:-width]
-        parts = max(1, min(most, (b - a) // width))
+        parts = max(1, min(most, 1 + int((b - a - width) / (0.75 * width))))
         cuts = np.linspace(0, len(sums), parts + 1).astype(int)
         found = []
         last = -width
@@ -302,24 +315,25 @@ class _Job:
         return points
 
     @staticmethod
-    def agree(points: list[tuple], backed: bool) -> list[tuple] | None:
+    def agree(points: list[tuple], backed: bool, clear: float = CLEAR, certain: bool = False, pair: float = 0.0) -> list[tuple] | None:
         """The windows whose peaks are real: two or more that one steady clock could give, or a single one that stands
         clear and has the loudness behind it. One shared click is enough for a tall peak, so a lone peak needs more."""
-        fair = [p for p in points if p[2] >= FAIR]
+        fair = [p for p in points if p[2] >= (FAIR_CERTAIN if certain else FAIR_BACKED if backed else FAIR)]
+        same = SAME / 4 if certain else SAME
         best: list[tuple] = []
         for p in fair:
-            near = [q for q in fair if abs(q[1] - p[1]) <= SAME + STEEPEST * abs(q[0] - p[0])]
+            near = [q for q in fair if abs(q[1] - p[1]) <= same + STEEPEST * abs(q[0] - p[0])]
             if len(near) > len(best) or (len(near) == len(best) and sum(q[2] for q in near) > sum(q[2] for q in best)):
                 best = near
         total = sum(p[2] for p in best)
-        if len(best) >= 2 and (backed or total >= FAIR + CLEAR):
+        if len(best) >= 2 and total >= (pair if backed else FAIR + CLEAR):
             return best
-        return best if best and total >= (CLEAR if backed else BEYOND_DOUBT) else None
+        return best if len(best) == 1 and total >= (clear if backed else BEYOND_DOUBT) else None
 
-    def measure(self, fixed: Unit, unit: Unit, line: Line, repeats: bool) -> Found:
+    def measure(self, fixed: Unit, unit: Unit, line: Line, repeats: bool, certain: bool) -> Found:
         rate = self.options.rate
         points = self.rough(fixed, unit, line, ROUGH_PLACES, True)
-        good = self.agree(points, True) or []
+        good = self.agree(points, True, CLEAR_UNIQUE, certain) or self.agree(points, True, CLEAR_UNIQUE) or []
         if not good:
             return Found(line, 0.0, None, "matched")
         line = self.through(good, 0.25 / RATE, line)[0]
@@ -327,7 +341,7 @@ class _Job:
         seconds = min(SHARP_SAMPLES / rate, shared)
         search = SHARP_SEARCH if len(good) > 1 else 2 * SHARP_SEARCH
         sharp = [self.window(fixed, unit, line, t, seconds, rate, search) for t in self.spots(fixed, unit, line, seconds, SHARP_PLACES)]
-        fine = [p for p in sharp if p[2] >= FAIR]
+        fine = [p for p in sharp if p[2] >= (FAIR_CERTAIN if certain else FAIR_BACKED)]
         tried = points
         if len(fine) >= max(1, 0.4 * len(sharp)):
             good, tried = fine, sharp
@@ -337,10 +351,10 @@ class _Job:
         clear = float(np.median([p[2] for p, ok in zip(good, fit.inside) if ok]))
         confidence = 0.3 + 0.7 * share * float(np.clip((clear - 4) / 12, 0, 1))
         reason = "matched"
-        if inside == 1:
-            confidence *= 0.9 * float(np.clip(2 * (1 - line.rival), 0.2, 1))
         if repeats:
             confidence, reason = confidence * 0.5, "repeats"
+        elif inside == 1:
+            confidence *= 0.9 * float(np.clip(2 * (1 - line.rival), 0.2, 1))
         t = np.array([p[0] for p in good])[fit.inside]
         steady = None
         span = float(np.ptp(t))

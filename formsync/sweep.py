@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 
 from .features import HOP, RATE, STEP, Unit
-from .fine import spectrum_band, taper
+from .fine import flattened, spectrum_band, taper
 
 BLOCK = 1 << 19
 EVEN = 800
@@ -26,9 +26,7 @@ class Piece:
         self.start = start
         self.count = len(sound)
         band = spectrum_band(BLOCK, RATE)
-        shape = np.conj(np.fft.rfft(taper(_evened(sound)), BLOCK))
-        size = np.abs(shape)
-        self.shape = band * shape / (size + 1e-6 * float(size.mean()) + 1e-30)
+        self.shape = band * np.conj(flattened(np.fft.rfft(taper(_evened(sound)), BLOCK)))
         self.found: list[tuple[float, float]] = []
 
     def meet(self, spectrum: np.ndarray, at: float, there: np.ndarray, low: float, high: float) -> None:
@@ -39,7 +37,7 @@ class Piece:
             return
         lag = at - self.start
         first = max(0, int(np.ceil((low - lag) * RATE)))
-        last = min(hop, int(np.floor((high - lag) * RATE)) + 1)
+        last = max(first, min(hop, int(np.floor((high - lag) * RATE)) + 1))
         part = np.abs(values[first:last]) / usual
         for _ in range(TOPS):
             if not len(part):
@@ -78,8 +76,6 @@ def sweep(unit: Unit, pieces: list[Piece], limits: list[tuple[float, float]], de
         x, exact = unit.gathered(decode, at, BLOCK, RATE)
         if not x.any():
             continue
-        spectrum = np.fft.rfft(_evened(x), BLOCK)
-        size = np.abs(spectrum)
-        spectrum /= size + 1e-6 * float(size.mean()) + 1e-30
+        spectrum = flattened(np.fft.rfft(_evened(x), BLOCK))
         for piece, (low, high) in zip(pieces, limits):
             piece.meet(spectrum, exact, there, low, high)

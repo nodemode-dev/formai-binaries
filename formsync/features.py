@@ -19,6 +19,7 @@ SILENT = 1e-4
 SLOW_FRAMES = 101
 FLOOR = 3e-3
 CEILING = 4.0
+LEAST_FRAMES = 25
 
 _window = np.hanning(FRAME + 1)[:FRAME].astype(np.float32)
 _cuts = [round(edge * FRAME / RATE) for edge in EDGES]
@@ -87,7 +88,7 @@ class Unit:
 
     def __init__(self, sounds: list[Sound]):
         self.sounds = sounds
-        self.heard = [s for s in sounds if not s.silent and s.rows.shape[1] > 0]
+        self.heard = [s for s in sounds if not s.silent and s.rows.shape[1] >= LEAST_FRAMES]
         self.start = min(s.clip.start for s in sounds)
         self.first = min((s.first for s in self.heard), default=0)
         end = max((s.first + s.count for s in self.heard), default=0)

@@ -70,7 +70,7 @@ A clip that does not match the reference is then compared with the clips that di
 
 ## What to expect
 
-Measured on generated sound (`HASHOUT_LOG.md` has the cases): places within 5 microseconds and drift within 0.02 ppm over 20 minutes, with noise as loud as the sound and different microphones. A clip shorter than about 5 seconds in much noise may be left unmatched. Sound that repeats exactly, such as a programmed loop, cannot tell one repeat from the next; a short clip of it is left alone or gets a low confidence. The offset is where the sounds meet, so a microphone 34 metres further away is a tenth of a second late, and that is part of it.
+Measured on generated sound (`HASHOUT_LOG.md` has the cases): places within 5 microseconds and drift within 0.01 ppm over 20 minutes, with noise as loud as the sound and different microphones. A clip shorter than about 5 seconds in much noise may be left unmatched. Sound that repeats exactly, such as a programmed loop, cannot tell one repeat from the next; a short clip of it is left alone or gets a low confidence, and a longer one can land on another bar. The offset is where the sounds meet, so a microphone 34 metres further away is a tenth of a second late, and that is part of it.
 
 ## Layout
 
