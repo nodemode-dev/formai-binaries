@@ -1681,7 +1681,7 @@ export class Engine extends Emitter<EngineEvents> {
     if (nodes.length < 2 || !intertwineOverlapping(p.doc, nodes)) { this.notice('Select two or more overlapping objects to intertwine.'); return null; }
     const order = inDocOrder(p.doc, nodes.map((n) => n.id)), last = order[order.length - 1];
     const g = intertwineNode(order.map((id) => findNode(p.doc, id) as VNode));
-    try { g.intertwine = weaveZones(p.doc, g.children); } catch (err) { this.notice(`Interlace: ${message(err)}`, 'error'); }
+    try { g.intertwine = weaveZones(p.doc, g.children); } catch (err) { this.notice(message(err), 'error'); }
     this.edit('Make Interlace', (d) => ({ doc: updateNodes(removeNodes(d, order.filter((id) => id !== last)), [last], () => g), select: [g.id] }));
     return g.id;
   }
