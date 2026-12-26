@@ -1,0 +1,53 @@
+{
+  "app": "formencoder",
+  "title": "FormEncoder",
+  "repository": "nodemode-dev/formencoder",
+  "package": "dev.formai.formencoder",
+  "activity": "ai.nodemode.formencoder.MainActivity",
+  "data": "files/FormEncoder",
+  "ready": "document.body.classList.contains('app-ready') && !!window.formencoder && (document.querySelector('.fx-st-engine-t') || {}).textContent === 'Engine ready'",
+  "enter": {
+    "run": "(() => { if (window.__aeeWatch) return; window.__aeeNotice = ''; window.__aeeWatch = new MutationObserver((list) => { for (const m of list) for (const n of m.addedNodes) { const said = (n.textContent || '').trim(); if (said && !/^(Queue finished|Making the files)/.test(said)) window.__aeeNotice = said; } }); window.__aeeWatch.observe(document.getElementById('toast-root'), {childList: true}); })()",
+    "done": "!!window.__aeeWatch"
+  },
+  "notice": "window.__aeeNotice || ''",
+  "claims": "^Saved ",
+  "dismiss": [
+    "Escape"
+  ],
+  "exports": [
+    {
+      "name": "Save Queue",
+      "keys": [
+        "ctrl+s"
+      ],
+      "file": "*.fequeue"
+    },
+    {
+      "name": "Export Preset",
+      "run": "void window.formencoder.invoke('preset.export', {preset: 'system/aac-256'})",
+      "file": "*.fepreset"
+    },
+    {
+      "name": "Finished encode, Save",
+      "before": "!document.querySelector('.fe-q-out[data-status=done] .fe-q-save:not([hidden])')",
+      "run": "(async () => { const f = window.formencoder, i = f.state().items.find((n) => /^aee-sample/.test(n.name)); if (!i) return; await f.execute('queue.setPreset', {refs: [i.outputs[0].id], preset: 'system/aac-256'}); await f.execute('queue.start'); })()",
+      "wait": "!!document.querySelector('.fe-q-out[data-status=done] .fe-q-save:not([hidden])')",
+      "click": "document.querySelector('.fe-q-out[data-status=done] .fe-q-save:not([hidden])')",
+      "file": "aee-sample*.m4a",
+      "seconds": 60
+    }
+  ],
+  "open": {
+    "name": "aee-sample.wav",
+    "mime": "audio/x-wav",
+    "base64": "UklGRmQGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YUAGAABYWFhYWFhYWKioqKioqKioWFhYWFhYWFioqKioqKioqFhYWFhYWFhYqKioqKioqKhYWFhYWFhYWKioqKioqKioWFhYWFhYWFioqKioqKioqFhYWFhYWFhYqKioqKioqKhYWFhYWFhYWKioqKioqKioWFhYWFhYWFioqKioqKioqFhYWFhYWFhYqKioqKioqKhYWFhYWFhYWKioqKioqKioWFhYWFhYWFioqKioqKioqFhYWFhYWFhYqKioqKioqKhYWFhYWFhYWKioqKioqKioWFhYWFhYWFioqKioqKioqFhYWFhYWFhYqKioqKioqKhYWFhYWFhYWKioqKioqKioWFhYWFhYWFioqKioqKioqFhYWFhYWFhYqKioqKioqKhYWFhYWFhYWKioqKioqKioWFhYWFhYWFioqKioqKioqFhYWFhYWFhYqKioqKioqKhYWFhYWFhYWKioqKioqKioWFhYWFhYWFioqKioqKioqFhYWFhYWFhYqKioqKioqKhYWFhYWFhYWKioqKioqKioWFhYWFhYWFioqKioqKioqFhYWFhYWFhYqKioqKioqKhYWFhYWFhYWKioqKioqKioWFhYWFhYWFioqKioqKioqFhYWFhYWFhYqKioqKioqKhYWFhYWFhYWKioqKioqKioWFhYWFhYWFioqKioqKioqFhYWFhYWFhYqKioqKioqKhYWFhYWFhYWKioqKioqKioWFhYWFhYWFioqKioqKioqFhYWFhYWFhYqKioqKioqKhYWFhYWFhYWKioqKioqKioWFhYWFhYWFioqKioqKioqFhYWFhYWFhYqKioqKioqKhYWFhYWFhYWKioqKioqKioWFhYWFhYWFioqKioqKioqFhYWFhYWFhYqKioqKioqKhYWFhYWFhYWKioqKioqKioWFhYWFhYWFioqKioqKioqFhYWFhYWFhYqKioqKioqKhYWFhYWFhYWKioqKioqKioWFhYWFhYWFioqKioqKioqFhYWFhYWFhYqKioqKioqKhYWFhYWFhYWKioqKioqKioWFhYWFhYWFioqKioqKioqFhYWFhYWFhYqKioqKioqKhYWFhYWFhYWKioqKioqKioWFhYWFhYWFioqKioqKioqFhYWFhYWFhYqKioqKioqKhYWFhYWFhYWKioqKioqKioWFhYWFhYWFioqKioqKioqFhYWFhYWFhYqKioqKioqKhYWFhYWFhYWKioqKioqKioWFhYWFhYWFioqKioqKioqFhYWFhYWFhYqKioqKioqKhYWFhYWFhYWKioqKioqKioWFhYWFhYWFioqKioqKioqFhYWFhYWFhYqKioqKioqKhYWFhYWFhYWKioqKioqKioWFhYWFhYWFioqKioqKioqFhYWFhYWFhYqKioqKioqKhYWFhYWFhYWKioqKioqKioWFhYWFhYWFioqKioqKioqFhYWFhYWFhYqKioqKioqKhYWFhYWFhYWKioqKioqKioWFhYWFhYWFioqKioqKioqFhYWFhYWFhYqKioqKioqKhYWFhYWFhYWKioqKioqKioWFhYWFhYWFioqKioqKioqFhYWFhYWFhYqKioqKioqKhYWFhYWFhYWKioqKioqKioWFhYWFhYWFioqKioqKioqFhYWFhYWFhYqKioqKioqKhYWFhYWFhYWKioqKioqKioWFhYWFhYWFioqKioqKioqFhYWFhYWFhYqKioqKioqKhYWFhYWFhYWKioqKioqKioWFhYWFhYWFioqKioqKioqFhYWFhYWFhYqKioqKioqKhYWFhYWFhYWKioqKioqKioWFhYWFhYWFioqKioqKioqFhYWFhYWFhYqKioqKioqKhYWFhYWFhYWKioqKioqKioWFhYWFhYWFioqKioqKioqFhYWFhYWFhYqKioqKioqKhYWFhYWFhYWKioqKioqKioWFhYWFhYWFioqKioqKioqFhYWFhYWFhYqKioqKioqKhYWFhYWFhYWKioqKioqKioWFhYWFhYWFioqKioqKioqFhYWFhYWFhYqKioqKioqKhYWFhYWFhYWKioqKioqKioWFhYWFhYWFioqKioqKioqFhYWFhYWFhYqKioqKioqKhYWFhYWFhYWKioqKioqKio",
+    "opened": "[...document.querySelectorAll('.fe-q-src')].some((e) => /aee-sample/.test(e.textContent))"
+  },
+  "change": {
+    "name": "a duplicated output",
+    "click": "(document.querySelector('.fe-q-out').click(), document.querySelector('.fe-queue [data-a=duplicate]'))",
+    "count": "document.querySelectorAll('.fe-q-out').length"
+  },
+  "buttons": ":is(button, [role=button], [role=tab], select, input)"
+}

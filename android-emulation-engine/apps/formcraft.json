@@ -1,0 +1,47 @@
+{
+  "app": "formcraft",
+  "title": "FormCraft",
+  "repository": "nodemode-dev/formcraft",
+  "package": "ai.nodemode.formcraft",
+  "activity": "ai.nodemode.formcraft.MainActivity",
+  "data": "files/FormCraft",
+  "ready": "!!document.querySelector('.fc-sw[data-studio=canvas]') && (document.querySelector('.cv-st-engine') || {dataset: {}}).dataset.state === 'open'",
+  "enter": {
+    "run": "(async () => { for (const id of ['create', 'canvas', 'scene', 'board', 'edit']) localStorage.setItem('formcraft.tour.' + id, '1'); const wait = (ms) => new Promise((r) => setTimeout(r, ms)); const seen = (e) => !!e && e.getClientRects().length > 0; const shown = (s) => [...document.querySelectorAll(s)].find(seen); await wait(1500); if (shown('.fc-wl')) { [...document.querySelector('.fc-wl').closest('.cv-dialog').querySelectorAll('button')].find((b) => b.dataset.en === 'Skip' || b.textContent.trim() === 'Skip').click(); await wait(500); } document.querySelector('.fc-sw[data-studio=canvas]').click(); for (let i = 0; i < 20; i++) { await wait(400); const blank = shown('.fc-cg-act[data-act=blank]'); if (blank) { blank.click(); await wait(500); (shown('.fc-cg-size[data-w=\"512\"]') || { click() {} }).click(); await wait(200); const go = shown('.cv-dialog .cv-btn-primary'); if (go) go.click(); break; } } })()",
+    "done": "(() => { const empty = document.querySelector('.fc-cg-empty'); return !!empty && empty.hidden && ![...document.querySelectorAll('.cv-dialog, .fc-tour')].some((e) => e.getClientRects().length > 0); })()"
+  },
+  "notice": "(() => { const all = [...document.querySelectorAll('.cv-toast:not(.is-leaving) .cv-toast-text')]; return all.length ? all[all.length - 1].textContent : ''; })()",
+  "claims": "^(?!.*not saved).*(saved|exported)",
+  "dismiss": [
+    "Escape"
+  ],
+  "exports": [
+    {
+      "name": "Canvas as PNG",
+      "keys": [
+        "ctrl+shift+e"
+      ],
+      "file": "canvas*.png"
+    },
+    {
+      "name": "Save As",
+      "keys": [
+        "ctrl+shift+s"
+      ],
+      "wait": "(async () => { for (let i = 0; i < 8; i++) { const go = [...document.querySelectorAll('.cv-dialog .cv-btn-primary')].find((b) => b.getClientRects().length > 0); if (go) { go.click(); return true; } await new Promise((r) => setTimeout(r, 250)); } return true; })()",
+      "file": "*.fcrft"
+    }
+  ],
+  "open": {
+    "name": "aee-sample.fcrft",
+    "mime": "application/x-formcraft-project",
+    "base64": "UEsDBBQAAAAIAABgmV17xYokjAAAANIAAAANAAAAbWFuaWZlc3QuanNvbo3NuwrCQBBG4Xf5602YXdBiOkt7sVAsht0JBLMXJpdGfHeJYG99PjgvDNWyLGAM0YYFDpvaPNYC9g7S2l6q5WjyrdLa9QdAffA9weE5lgRGlLLJDIciWcEQ1W6W3CaFQzSVRdNpfwUKx86HLhwuPjARE/VEdIPD2tI/LNZN7ZzAZZ0mh6xpFPD98f4AUEsDBBQAAAAIAABgmV1PNVDXwAAAAE8BAAAMAAAAcHJvamVjdC5qc29ufU/basMwDP2Xs1cN5Law4C/ZGCOoibyYeHaJzdYS/O/DWcP2ND2cC4gjnRUuLR9SYA3hLFlhV8w+jrA4B4kzCLPedtcPEj8l98cDX03HvagyMxsQvvxYJtjjgQmT+vepZXZcCXnQqLkF/59hV8Q0ts3XFb59YO7zuMGpQbfbfUC4wp6YcPuhJRUpPkVYbrcl6PPWbpMvmwxpmHWEdRKy0t43T3JR0J0tFh3KbzHzt1jHBOdDgMWDc09iBPWt1voNUEsBAhQDFAAAAAgAAGCZXXvFiiSMAAAA0gAAAA0AAAAAAAAAAAAAAIABAAAAAG1hbmlmZXN0Lmpzb25QSwECFAMUAAAACAAAYJldTzVQ18AAAABPAQAADAAAAAAAAAAAAAAAgAG3AAAAcHJvamVjdC5qc29uUEsFBgAAAAACAAIAdQAAAKEBAAAAAA==",
+    "opened": "(() => { const ask = [...document.querySelectorAll('.cv-dialog button')].find((b) => b.getClientRects().length > 0 && b.textContent.trim() === 'Discard changes'); if (ask) ask.click(); return [...document.querySelectorAll('.cv-tab-name')].some((e) => /aee-sample/.test(e.textContent)); })()"
+  },
+  "change": {
+    "name": "a new picture in the library",
+    "click": "{ click() { const c = document.createElement('canvas'); c.width = c.height = 8; const g = c.getContext('2d'); g.fillStyle = '#' + (Date.now() % 16777216).toString(16).padStart(6, '0'); g.fillRect(0, 0, 8, 8); c.toBlob((b) => { const f = new FormData(); f.append('file', b, 'aee-' + Date.now() + '.png'); fetch('/api/media/import', { method: 'POST', body: f }); }); } }",
+    "count": "parseInt((document.querySelector('[data-v=library] .cv-home-count') || {}).textContent, 10) || 0"
+  },
+  "buttons": "button, [role=button], [role=tab], select, input"
+}

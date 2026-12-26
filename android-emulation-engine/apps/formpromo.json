@@ -1,0 +1,32 @@
+{
+  "app": "formpromo",
+  "title": "FormPromo",
+  "repository": "nodemode-dev/formpromo",
+  "package": "ai.nodemode.formpromo",
+  "activity": "ai.nodemode.formpromo.MainActivity",
+  "data": "files/FormPromo",
+  "ready": "!!document.querySelector('body.app-ready') && !!document.querySelector('.tg-card .tg-export')",
+  "enter": {
+    "run": "(() => { const go = document.querySelector('.cv-home [data-go=templates]'); if (go && document.querySelector('.cv-home').getClientRects().length) go.click(); else document.querySelector('.rail-btn[data-page=templates]').click(); })()",
+    "done": "!(document.querySelector('.cv-home') || document.head).getClientRects().length && !!document.querySelector('.tg-card .tg-export').getClientRects().length"
+  },
+  "notice": "((document.getElementById('toast-root') || {}).lastElementChild || {}).textContent || ''",
+  "claims": "^(saved|exported) ",
+  "dismiss": [
+    "Escape"
+  ],
+  "exports": [
+    {
+      "name": "Export a template",
+      "run": "document.querySelector('.tg-card .tg-export').click()",
+      "file": "*.fptemplate"
+    }
+  ],
+  "open": {
+    "name": "aee-sample.fptemplate",
+    "mime": "application/x-formpromo-template",
+    "base64": "UEsDBBQAAAAIAAAAIVx3DPrZygEAAK4DAAANAAAAdGVtcGxhdGUuanNvbp1SXYvbMBD8K2Je+qKYM4TA6an0J/QeSzjW9joW0YcrybkLQf+9SHbSUCiUPnnXO6vZ2Z0bRh8sJagazMFbv0tsZ0OJIbfq+4VD1N5BtRJ6gAIx7yLZ2RSQI8t//hs49kHPqXbhTX+KyL13QxSjDyJNLGKikIQPgt0g/ChIXPTAXtXiHPyw9OlLFIHjYlIUo6E4aXcS3lVEx5RkidbU+JMXhtzwBJl0Eh86TTUpQwpyg7B05tBAwgd90mW6JXKAxEMk2ualeYFEolOE+oFusXOFdIHcAIk4+ZBwlJh8TBUyB75o/thW1i9piy7jZ8FRnLlfke1BvULiVbUHSLSqLXXHPESoGyyFM4cCPEoEb7j2FHUFZvRGNzKlJXCERG9I24hjlog9O67PlInLN13ncpqHAOrLqb/dU0MdGyh8//clF/XGp8oSkzamRmXS4qFtrCbRubjAkrtCpbBwlquI39ia5rt7bhiDt1DQbvTNdv6m1rJEdy2IqrSoue7qEZFzzhL9UndyW525HJ50HXar68RjAZsLoQ4l/rmw67k2191tqyqn11a7U51LGwPV5nzM8s6xf+LY/51j/x8cR4mOIg/v1Ynrm19XQ+ZfUEsBAhQDFAAAAAgAAAAhXHcM+tnKAQAArgMAAA0AAAAAAAAAAAAAAIABAAAAAHRlbXBsYXRlLmpzb25QSwUGAAAAAAEAAQA7AAAA9QEAAAAA",
+    "opened": "(() => { const ask = document.querySelector('.tg-import-body'); if (ask && /aee-sample/.test(ask.textContent)) { const go = [...ask.closest('.scrim').querySelectorAll('button')].find((b) => b.textContent.trim() === 'Import'); if (go) go.click(); } return [...document.querySelectorAll('.tg-name')].some((e) => e.textContent === 'aee-sample'); })()"
+  },
+  "buttons": "button, [role=button], [role=tab], select, a.icon-btn, input:not([type=checkbox]):not([type=radio])"
+}

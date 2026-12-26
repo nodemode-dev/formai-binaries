@@ -1,5 +1,14 @@
 # android-emulation-engine changes
 
+## v0.1.6 · 2026-12-25
+
+- Two more APKs are run and checked: FormAnything from 0.15.0 on and FormLingo from 0.17.0. FormAnything lists no export, since it saves through the folder sheet only.
+
+## v0.1.5 · 2026-12-25
+
+- Six more APKs are run and checked: FormSubstrate from 0.31.0 on, FormChem from 0.19.0, FormCraft from 0.21.0, FormPromo from 2.16.0, FormRef from 0.51.0 and FormEncoder from 0.19.0. Earlier versions of these stop at the engine's start on Android, which `start` reports.
+- FormChem and FormPromo name no `change`, so `background` is skipped for them.
+
 ## v0.1.4 · 2026-12-24
 
 - `apps/formmorpheus.json`: FormMorpheus's APK is run and checked too, from FormMorpheus 1.2.0 on. Its exports are the movie file (`.fmo`), the current frame (`.png`) and the HTML page (`.html`). It names no `change`, so `background` is skipped for it.
