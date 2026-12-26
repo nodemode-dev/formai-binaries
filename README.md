@@ -2,7 +2,7 @@
 
 The programs the Form apps depend on and do not carry in their installers,
 published as release archives for every app of the family to download and
-verify when it needs them. Today it holds three sets of programs, several
+verify when it needs them. Today it holds five sets of programs, several
 libraries and one data pack:
 
 - **ffmpeg**, the LGPL builds the media apps use, one archive per platform.
@@ -18,8 +18,8 @@ libraries and one data pack:
 - **vectorimport**, the program that reads `.cdr` and `.cmx` drawings into SVG
   for the drawing apps, over libcdr (MPL-2.0, unmodified). It has its own folder
   and page: [`vectorimport/`](vectorimport/README.md).
-- **formvector**, the vector library FormPath and FormMorpheus share: the
-  document engine, the drawing and editing tools, their icons, settings and
+- **formvector**, the vector library FormPath, FormMorpheus, FormVis and
+  FormDesign share: the document engine, the drawing and editing tools, their icons, settings and
   strings, as TypeScript source under Apache-2.0. See [formvector](#formvector)
   below and its page, [`formvector/`](formvector/README.md).
 - **formsync**, the audio sync FormCut and FormWav share: separately recorded
