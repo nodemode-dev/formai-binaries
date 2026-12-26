@@ -12,6 +12,7 @@ Each set has one JSON record. The app ships a copy and checks every downloaded f
 | `formcad/records/occt-licence.json`, `mesher-licence.json`, `bim-licence.json`, `dwg-licence.json` | FormCAD's workers |
 | `formcad/energyplus/energyplus-licence.json` | EnergyPlus |
 | `formmark/records/ttfautohint-licence.json` | ttfautohint |
+| `vectorimport/records/vectorimport-licence.json` | vectorimport |
 
 Common keys (schema 2; `formcad/records/SCHEMA.md` has the full table):
 

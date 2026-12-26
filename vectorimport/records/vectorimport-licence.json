@@ -1,0 +1,58 @@
+{
+  "schema": 2,
+  "program": "vectorimport",
+  "release": "0.1.0",
+  "licence": "Apache-2.0 AND MPL-2.0 AND MIT AND Zlib AND BSL-1.0",
+  "licence_choice": "librevenge is offered under the Mozilla Public License 2.0 or the GNU LGPL 2.1 or later; these builds are distributed under the Mozilla Public License 2.0",
+  "documents": {},
+  "source": {
+    "upstream": [
+      {
+        "key": "libcdr",
+        "name": "libcdr",
+        "version": "0.1.11",
+        "licence": "MPL-2.0",
+        "url": "https://dev-www.libreoffice.org/src/libcdr/libcdr-0.1.11.tar.xz",
+        "sha256": "63943c9777deab7c67cb82d117e7d68f712239469bedf053e1baea96fd484b2d"
+      },
+      {
+        "key": "librevenge",
+        "name": "librevenge",
+        "version": "0.0.7",
+        "licence": "MPL-2.0 OR LGPL-2.1-or-later",
+        "url": "https://downloads.sourceforge.net/project/libwpd/librevenge/librevenge-0.0.7/librevenge-0.0.7.tar.bz2",
+        "sha256": "53b8a75d40f3161d912406d5f43db3ee0324f8563b1bc37d108c7700e46faaee"
+      },
+      {
+        "key": "lcms2",
+        "name": "Little CMS",
+        "version": "2.20",
+        "licence": "MIT",
+        "url": "https://github.com/mm2/Little-CMS/releases/download/lcms2.20/lcms2-2.20.tar.gz",
+        "sha256": "18ff5504fa9cc8a2b1f3591180d90ead16c8a2ea78e530523b46eab70e1ca6b9"
+      },
+      {
+        "key": "zlib",
+        "name": "zlib",
+        "version": "1.4",
+        "licence": "Zlib",
+        "url": "https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.xz",
+        "sha256": "4f11c512053d7bab8d9e9b89bde3575add3e4c50a383b42ef6cb837035fc5a7c"
+      },
+      {
+        "key": "boost",
+        "name": "Boost",
+        "version": "1.93.0",
+        "licence": "BSL-1.0",
+        "url": "https://archives.boost.io/release/1.93.0/source/boost_1_93_0.tar.bz2",
+        "sha256": "f398a9271c363c7a6bb51f57734db9226dd8a89be2bad6792ba906c9e5b0febb"
+      }
+    ],
+    "asset": "vectorimport-source-0.1.0.tar.gz"
+  },
+  "targets": {},
+  "licence_gates": {
+    "forbidden_names": ["icudt", "cppunit", "fast_float", "threaded"],
+    "needs_review": []
+  }
+}

@@ -1,0 +1,22 @@
+Where the source code is
+========================
+
+The vectorimport archives contain libcdr and librevenge, free software under the Mozilla
+Public License, version 2.0. Both are unmodified. On Linux and macOS they are separate shared
+libraries in the lib folder, which you may replace with your own builds; on Windows they are
+linked into the program.
+
+You may obtain their source code, with the source of vectorimport itself, Little CMS and zlib
+and the script that builds the program from them, at no charge from the release page that
+hosts the binary:
+
+  https://github.com/nodemode-dev/formai-binaries/releases/tag/vectorimport-<release>
+  asset: vectorimport-source-<release>.tar.gz
+
+If you cannot reach that page, write to us through
+
+  https://github.com/nodemode-dev/formai-binaries/issues
+
+and we will send the source for no more than the cost of sending it. This offer is valid for
+at least three years after the last time we distributed the corresponding binary, and the
+source asset stays on the release for that period. A published release is never replaced.

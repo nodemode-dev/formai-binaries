@@ -12,6 +12,7 @@ formai-binaries is a pipeline from pinned upstream sources to release archives t
 | `LGPL-2.1.txt`, `THIRD-PARTY-NOTICES.txt`, `LICENSE` | FFmpeg's licence, the notices for libopus and libvpx, and this repository's Apache-2.0 licence |
 | `formcad/` | FormCAD's sets: `formcad/records/`, `formcad/tools/`, `formcad/templates/`, `formcad/licences/`, `formcad/energyplus/` ([[FormCAD-Workers]]) |
 | `formmark/` | FormMark's ttfautohint: `formmark/build/ttfautohint.sh`, `formmark/tools/fmbin.py`, `formmark/records/` ([[FormMark-ttfautohint]]) |
+| `vectorimport/` | The `.cdr` and `.cmx` reader of the drawing apps: `vectorimport/src/`, `vectorimport/build/vectorimport.sh`, `vectorimport/tools/vibin.py`, `vectorimport/client/`, `vectorimport/records/`; `vectorimport/README.md` is the full reference |
 | `tests/` | The pytest suite for the tools, the build scripts and the records |
 | `.github/workflows/` | `build.yml`, `build-android.yml`, `formmark-ttfautohint.yml`, `formcad-preflight.yml`, `tests.yml`, `wiki.yml` |
 

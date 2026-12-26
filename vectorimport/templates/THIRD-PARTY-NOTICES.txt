@@ -1,0 +1,30 @@
+vectorimport {release} ({triple})
+
+vectorimport reads .cdr and .cmx drawings and writes SVG. Copyright 2026 NodeAgentc, Inc.,
+under the Apache License 2.0 (LICENSE.txt). It uses the parts below, all unmodified.
+
+Parts and their licences
+  libcdr {libcdr}          MPL-2.0, MPL-2.0.txt
+                         Fridrich Strba, David Tardon and contributors
+  librevenge {librevenge}      MPL-2.0 (chosen; MPL-2.0 OR LGPL-2.1-or-later upstream), MPL-2.0.txt
+                         Ariya Hidayat, Fridrich Strba, Laurent Alonso, David Tardon,
+                         William Lachance, Marc Maurer and contributors
+  Little CMS {lcms2}        MIT, LCMS2-LICENSE.txt
+                         Copyright (c) 2023 Marti Maria Saguer
+  zlib {zlib}               Zlib, ZLIB-LICENSE.txt
+                         (C) 1995-2026 Jean-loup Gailly and Mark Adler
+  Boost {boost}           BSL-1.0, BOOST-LICENSE_1_0.txt (headers compiled into the libraries)
+
+Windows archives only, linked into the program
+  mingw-w64 runtime      MINGW-W64-RUNTIME.txt, WINPTHREADS-COPYING.txt
+  libgcc, libstdc++      GPL-3.0-or-later WITH GCC-exception-3.1, which lets a compiled
+                         program carry them under any terms
+
+Source
+
+The source of libcdr and librevenge, and of everything else but the Boost headers, is the
+asset vectorimport-source-{release}.tar.gz on
+https://github.com/nodemode-dev/formai-binaries/releases/tag/vectorimport-{release}
+SOURCE-OFFER.txt says how else to get it.
+
+The .cdr and .cmx file formats belong to their vendor, which has no part in this program.
