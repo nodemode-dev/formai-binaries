@@ -21,11 +21,11 @@ import { setCornersOp, type CornerTargets } from '../engine/ops/corner-ops';
 import { CURSORS, cursorFor } from '../ui/cursors';
 import { isMac } from '../ui/platform';
 import { anchorUi, axisLine, fmt, hud, layerColor, measureHud, marquee, outlineNode, sizeLines, stroke2, tolDoc, unitLabel } from './util';
-import { pivotIsSet, pivotOf, setPivot } from './pivot';
+import { angleSeen, pivotIsSet, pivotOf, setPivot } from './pivot';
 import { drawLoop, freehand, Loop, loopTakes, loopTouch, pickOptions } from './loop';
 import { vf } from '../i18n/text';
 
-const xf = (e: Engine) => ({ strokes: e.view.scaleStrokes, patterns: e.view.transformPatterns, gradients: true });
+const xf = (e: Engine): Engine['xfOpts'] => e.xfOpts;
 
 export function boxHandles(r: Rect): Pt[] {
   const cx = r.x + r.w / 2, cy = r.y + r.h / 2, x1 = r.x + r.w, y1 = r.y + r.h;
@@ -49,13 +49,13 @@ export function handleAt(ctx: ToolContext, p: ToolPointer): number {
 }
 
 type Frame = NonNullable<ReturnType<Engine['selectionFrame']>>;
-interface Drag { mode: 'move' | 'scale' | 'rotate' | 'marquee' | 'loop' | null; start: Pt; cur: Pt; ids: string[]; box: Rect | null; frame: Frame | null; handle: number; moved: boolean; copyIds: string[] | null; info: string[]; pivot: Pt | null }
-export const newDrag = (): Drag => ({ mode: null, start: { x: 0, y: 0 }, cur: { x: 0, y: 0 }, ids: [], box: null, frame: null, handle: -1, moved: false, copyIds: null, info: [], pivot: null });
+interface Drag { mode: 'move' | 'scale' | 'rotate' | 'marquee' | 'loop' | null; start: Pt; cur: Pt; ids: string[]; box: Rect | null; frame: Frame | null; handle: number; moved: boolean; copyIds: string[] | null; info: string[]; pivot: Pt | null; m: Mat | null }
+export const newDrag = (): Drag => ({ mode: null, start: { x: 0, y: 0 }, cur: { x: 0, y: 0 }, ids: [], box: null, frame: null, handle: -1, moved: false, copyIds: null, info: [], pivot: null, m: null });
 const PV = { on: false };
 
 export function beginTransform(ctx: ToolContext, S: Drag, p: ToolPointer, mode: 'move' | 'scale' | 'rotate', handle = -1): void {
   const e = ctx.engine;
-  S.pivot = pivotIsSet(e) ? pivotOf(e) : null;
+  S.pivot = pivotIsSet(e) ? pivotOf(e) : null; S.m = null;
   S.mode = mode; S.start = p.doc; S.cur = p.doc; S.moved = false; S.copyIds = null; S.handle = handle;
   S.ids = e.targetIds(); S.box = e.selectionBounds(false); S.frame = e.selectionFrame();
   e.beginDrag(mode === 'move' ? 'Move' : mode === 'scale' ? 'Scale' : 'Rotate');
@@ -78,7 +78,7 @@ export function dragTransform(ctx: ToolContext, S: Drag, p: ToolPointer): void {
     e.noteDragTransform(translate(dx, dy), p.alt);
     S.info = [vf('dX: {d}', { d: unitLabel(e, dx) }), vf('dY: {d}', { d: unitLabel(e, dy) })];
   } else if (S.mode === 'scale') {
-    const a = S.frame?.angle ?? 0, r = S.frame?.local ?? b, toLocal = rotateAbout(-a, 0, 0), toDoc = rotateAbout(a, 0, 0);
+    const r = S.frame?.local ?? b, toLocal = S.frame?.to ?? translate(0, 0), toDoc = S.frame?.from ?? translate(0, 0);
     const i = S.handle, hs = boxHandles(r), h = hs[i], o = p.alt ? (S.pivot ? apply(toLocal, S.pivot.x, S.pivot.y) : { x: r.x + r.w / 2, y: r.y + r.h / 2 }) : hs[(i + 4) % 8];
     const qd = ctx.snap(p.doc, new Set(S.ids)).p, q = apply(toLocal, qd.x, qd.y);
     const flatX = Math.abs(h.x - o.x) <= 1e-6, flatY = Math.abs(h.y - o.y) <= 1e-6;
@@ -94,13 +94,16 @@ export function dragTransform(ctx: ToolContext, S: Drag, p: ToolPointer): void {
     const sm = mul(toDoc, mul(scaleAbout(sx, sy, o.x, o.y), toLocal));
     e.dragTo(transformNodes(origin, S.ids, sm, false, xf(e)).doc);
     e.noteDragTransform(sm, false);
-    S.info = sizeLines(unitLabel(e, r.w * Math.abs(sx)), unitLabel(e, r.h * Math.abs(sy)));
+    S.m = sm;
+    S.info = sizeLines(unitLabel(e, r.w * Math.abs(sx) * Math.hypot(toDoc[0], toDoc[1])), unitLabel(e, r.h * Math.abs(sy) * Math.hypot(toDoc[2], toDoc[3])));
   } else if (S.mode === 'rotate') {
     const fc = S.frame?.corners, c = S.pivot ?? (fc ? { x: (fc[0].x + fc[2].x) / 2, y: (fc[0].y + fc[2].y) / 2 } : { x: b.x + b.w / 2, y: b.y + b.h / 2 });
-    let deg = ((Math.atan2(p.doc.y - c.y, p.doc.x - c.x) - Math.atan2(S.start.y - c.y, S.start.x - c.x)) * 180) / Math.PI;
+    let deg = ((angleSeen(e, c, p.doc) - angleSeen(e, c, S.start)) * 180) / Math.PI;
     if (p.shift) deg = Math.round(deg / 45) * 45;
-    e.dragTo(transformNodes(origin, S.ids, rotateAbout(deg, c.x, c.y), p.alt, xf(e)).doc);
-    e.noteDragTransform(rotateAbout(deg, c.x, c.y), p.alt);
+    const turn = e.turned(rotateAbout(deg, 0, 0), c);
+    e.dragTo(transformNodes(origin, S.ids, turn, p.alt, xf(e)).doc);
+    e.noteDragTransform(turn, p.alt);
+    S.m = p.alt ? null : turn;
     S.info = [`${fmt((((-deg % 360) + 540) % 360) - 180)}°`];
   }
 }
@@ -108,7 +111,8 @@ export function dragTransform(ctx: ToolContext, S: Drag, p: ToolPointer): void {
 export function endTransform(ctx: ToolContext, S: Drag): void {
   const e = ctx.engine;
   if (e.dragging) { if (!S.moved) e.cancelDrag(); else e.commitDrag(S.copyIds ?? undefined); }
-  S.mode = null; S.info = [];
+  if (S.moved && S.pivot && S.m) setPivot(e, apply(S.m, S.pivot.x, S.pivot.y));
+  S.mode = null; S.info = []; S.m = null;
 }
 
 const S = newDrag();

@@ -1,9 +1,9 @@
-import type { Engine, PathNode, Rect, Units } from '../../../engine';
+import type { Engine, PathNode, Pt, Rect, Units } from '../../../engine';
 import { nodeLabel, ownLabel } from '../../../engine/doc';
 import { CONVERT_KINDS, liveParams, type ConvertKind, type LivePatch } from '../../../engine/ops/live-shapes';
 import { firstFill, firstStroke } from '../../../engine/paint';
 import { UNIT_PT } from '../../../engine/types';
-import { setPivotFraction } from '../../../tools/pivot';
+import { pivotIsSet, pivotOf, setPivot, setPivotFraction } from '../../../tools/pivot';
 import { el, q, setClass, setDisabled, setHidden, setHtml, setOwnText, setStyleVar, setText } from '../dom';
 import { icon, t, tf } from '../host';
 import { paintCss } from '../rail';
@@ -117,8 +117,10 @@ class TransformFields {
     this.y = numField('Y', '', (v) => { const b = engine.selectionBounds(); if (b) apply({ y: v * unit(engine).k + ab().y - b.h * refPoint.y }); });
     this.w = numField('W', '', (v) => this.resize(v * unit(engine).k, null), { min: 0 });
     this.h = numField('H', '', (v) => this.resize(null, v * unit(engine).k), { min: 0 });
-    this.rot = numField('', '°', (v) => { const b = engine.selectionBounds(); if (b && v) { engine.rotateBy(v, at(b)); this.rot.set(0); } }, { title: 'Rotate' });
-    this.shear = numField('', '°', (v) => { const b = engine.selectionBounds(); if (b && v) { engine.shear(v, 'horizontal', at(b)); this.shear.set(0); } }, { title: 'Shear' });
+    // round the mark on the canvas when it has been moved, and the mark stays where it is
+    const round = (run: (o: Pt) => void): void => { const b = engine.selectionBounds(), kept = pivotIsSet(engine) ? pivotOf(engine) : null, o = kept ?? (b && at(b)); if (!o) return; run(o); if (kept) setPivot(engine, kept); };
+    this.rot = numField('', '°', (v) => { if (v) { round((o) => engine.rotateBy(v, o)); this.rot.set(0); } }, { title: 'Rotate' });
+    this.shear = numField('', '°', (v) => { if (v) { round((o) => engine.shear(v, 'horizontal', o)); this.shear.set(0); } }, { title: 'Shear' });
     q(this.rot.el, '.cv-pf-label').innerHTML = icon('vRotate', 14);
     q(this.shear.el, '.cv-pf-label').innerHTML = icon('vShear', 14);
     this.grid = refGrid(() => { syncRef(this.grid); setPivotFraction(engine, refPoint.x, refPoint.y); this.sync(); });

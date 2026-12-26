@@ -97,7 +97,8 @@ const LINE: Line = { ext: null, from: { x: 0, y: 0 }, to: null, left: false, see
 
 function startLine(ctx: ToolContext, p: ToolPointer, pencil: boolean): void {
   const e = ctx.engine, at = snapAt(ctx, p.doc), near = 8 / ctx.view().zoom;
-  const doc = at.on ? at.p : pencil && (e.view.smartGuides || e.view.snapGrid) ? ctx.snap(p.doc).p : p.doc;
+  const doc = at.on ? at.p : pencil && e.view.snapGrid ? ctx.snap(p.doc).p : p.doc;
+  e.clearOverlay();
   const hit = pencil ? openEnd(e, p.doc, near) ?? openEnd(e, doc, near) : null;
   begin(p);
   hoverAt = p.doc;
