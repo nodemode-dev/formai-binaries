@@ -6,12 +6,14 @@ import os
 import platform
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tarfile
 import tempfile
 import time
 import urllib.request
+import zlib
 import xml.etree.ElementTree as ElementTree
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -222,10 +224,33 @@ def clean_reference(value):
         return None
     data = "".join(match.group(2).split())
     try:
-        base64.b64decode(data, validate=True)
+        raw = base64.b64decode(data, validate=True)
     except ValueError:
         return None
+    picture = png(raw) if match.group(1) == "bmp" else None
+    if picture:
+        return "data:image/png;base64," + base64.b64encode(picture).decode("ascii")
     return f"data:image/{match.group(1)};base64,{data}"
+
+
+def png(bitmap):
+    if len(bitmap) < 54 or bitmap[:2] != b"BM":
+        return None
+    offset, header, width, height, planes, depth, packing = struct.unpack_from("<IIiiHHI", bitmap, 10)
+    rows = abs(height)
+    if header != 40 or depth != 32 or packing or width <= 0 or not rows or offset < 54 or len(bitmap) - offset < width * rows * 4:
+        return None
+    pixels = bytearray(bitmap[offset:offset + width * rows * 4])
+    pixels[0::4], pixels[2::4] = pixels[2::4], pixels[0::4]
+    if not any(pixels[3::4]):
+        pixels[3::4] = b"\xff" * (width * rows)
+    stride = width * 4
+    order = range(rows - 1, -1, -1) if height > 0 else range(rows)
+    lines = b"".join(b"\0" + pixels[row * stride:(row + 1) * stride] for row in order)
+    out = b"\x89PNG\r\n\x1a\n"
+    for name, data in ((b"IHDR", struct.pack(">IIBBBBB", width, rows, 8, 6, 0, 0, 0)), (b"IDAT", zlib.compress(lines, 6)), (b"IEND", b"")):
+        out += struct.pack(">I", len(data)) + name + data + struct.pack(">I", zlib.crc32(name + data))
+    return out
 
 
 def clean_svg(data):

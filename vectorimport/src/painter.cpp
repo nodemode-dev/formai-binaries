@@ -100,7 +100,7 @@ void Painter::startPage(const librevenge::RVNGPropertyList &p)
 {
   if (m_pages.size() >= m_pageLimit)
   {
-    warn("The file has more pages than the limit; only the first " + std::to_string(m_pageLimit) + " were read.");
+    warn("The file has more pages than the page limit of " + std::to_string(m_pageLimit) + "; the rest were left out.");
     m_atPageLimit();
   }
   Page page;

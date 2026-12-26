@@ -15,6 +15,9 @@ libraries and one data pack:
 - **FormMark's ttfautohint**, the program that adds TrueType hinting to the
   fonts FormMark builds, under the FreeType License with LGPL gnulib code
   inside. It has its own folder and page: [`formmark/`](formmark/README.md).
+- **vectorimport**, the program that reads `.cdr` and `.cmx` drawings into SVG
+  for the drawing apps, over libcdr (MPL-2.0, unmodified). It has its own folder
+  and page: [`vectorimport/`](vectorimport/README.md).
 - **formvector**, the vector library FormPath and FormMorpheus share: the
   document engine, the drawing and editing tools, their icons, settings and
   strings, as TypeScript source under Apache-2.0. See [formvector](#formvector)
