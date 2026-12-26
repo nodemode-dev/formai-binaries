@@ -11,6 +11,7 @@
 - [[FormMark-ttfautohint]]
 - [[FormVector]]
 - [[FormSync]]
+- [[FormTranslate]]
 - [[Records-and-Archives]]
 - [[Using-the-Binaries]]
 

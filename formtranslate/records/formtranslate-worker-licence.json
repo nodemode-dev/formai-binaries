@@ -1,0 +1,26 @@
+{
+  "schema": 2,
+  "program": "formtranslate-worker",
+  "release": "0.1.0",
+  "licence": "Apache-2.0",
+  "documents": {},
+  "source": {
+    "repository": "nodemode-dev/formai-binaries",
+    "path": "formtranslate",
+    "upstream": [
+      { "key": "python", "name": "Python", "version": "3.12", "licence": "PSF-2.0", "url": "https://www.python.org/" },
+      { "key": "ctranslate2", "name": "CTranslate2", "version": "4.9.2", "licence": "MIT", "url": "https://github.com/OpenNMT/CTranslate2" },
+      { "key": "sentencepiece", "name": "SentencePiece", "version": "0.2.3", "licence": "Apache-2.0", "url": "https://github.com/google/sentencepiece" },
+      { "key": "numpy", "name": "NumPy", "version": "2.5.5", "licence": "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0", "url": "https://github.com/numpy/numpy" },
+      { "key": "PyYAML", "name": "PyYAML", "version": "6.0.3", "licence": "MIT", "url": "https://github.com/yaml/pyyaml" },
+      { "key": "pyinstaller", "name": "PyInstaller", "version": "6.22.3", "licence": "GPL-2.0-or-later WITH Bootloader-exception", "url": "https://github.com/pyinstaller/pyinstaller" }
+    ]
+  },
+  "targets": {},
+  "licence_gates": {
+    "forbidden_names": ["cudnn", "cublas", "readline", "libiconv"],
+    "needs_review": [
+      "CTranslate2's x86_64 wheels for Linux and Windows hold Intel oneAPI Math Kernel Library 2025.3 (and on Windows libiomp5md.dll), under the Intel End User License Agreement for Developer Tools, which has terms for passing its redistributable parts on. A person must agree to them before the first publication for those two triples."
+    ]
+  }
+}

@@ -23,6 +23,10 @@ libraries and one data pack:
   clips lined up by their sound, with the drift of their clocks, as a Python
   package under Apache-2.0. See [formsync](#formsync) below and its page,
   [`formsync/`](formsync/README.md).
+- **formtranslate**, translation on the person's own computer: FormLingo's
+  engine and models, a translation memory, terms and exchange files, as Python
+  source under Apache-2.0, and a worker program per platform for apps that are
+  not Python. FormPDF and form.md use it. See its page, [`formtranslate/`](formtranslate/README.md).
 - **form3d**, the 3D Rust engine the 3D apps share: FormRig's document,
   skinning, weights, controls, face and morph crates, and the family's wgpu
   viewport `form3d-view`, as Rust source under Apache-2.0. See [form3d](#form3d) below and its page, [`form3d/`](form3d/README.md).

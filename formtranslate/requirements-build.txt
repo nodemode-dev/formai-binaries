@@ -1,0 +1,3 @@
+-r requirements.txt
+pyinstaller==6.22.3   # freezes the worker; GPL-2.0-or-later with the bootloader exception, build tool only
+pyinstaller-hooks-contrib==2026.11   # its hooks; Apache-2.0 and GPL-2.0-or-later, build tool only
