@@ -5,7 +5,7 @@ export interface StagePaint extends Paint { checkerA: string; checkerB: string; 
 let cache: StagePaint | null = null;
 let from: Element | null = null;
 
-/** Reads the Stage's colors from `node` instead of the page (null: the page again). */
+/** Takes the Stage's colors as an element has them, not the page; null goes back to the page. */
 export function paintFrom(node: Element | null): void { from = node; cache = null; }
 
 /** The Stage’s colors, read once from the page: each from its kit token (`--kit-accent` for `--accent-color`,
