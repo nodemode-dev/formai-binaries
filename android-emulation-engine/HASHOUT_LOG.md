@@ -156,6 +156,19 @@ FormEncoder's third export encodes the sample file, so it needs the `open` check
 
 Checked in desktop Chrome on each app's built window and its Android engine, with a stand-in for the shell's bridge. Not on a device.
 
+## apps/formanything.json, formlingo.json
+
+### two apps that showed "Not Found" instead of a window
+- refers-to: aee/checks.py :: start, exports
+- kind: decision
+- logged: v0.1.6 · 2026-12-25
+
+Both engines answered on Android while their window's files were still packed in the APK, so the page was `{"detail":"Not Found"}`. `ready` is never true on such a page, so `start` would have answered "could not tell" with the picture, not a fault.
+
+FormAnything's one way out of the app is Save a Copy, which opens the folder sheet. The engine presses the file sheet's Save only, so it lists no export and `exports` is skipped. FormLingo reopens the last page, so its `ready` asks for the workspace switch and not for Home. Neither names `open` or `change`.
+
+Checked in desktop Chrome on each app's built window and its Android engine, with a stand-in for the shell's bridge. Not on a device.
+
 ## aee/checks.py
 
 ### webview_broken · a WebView that shows nothing is not the app's fault
