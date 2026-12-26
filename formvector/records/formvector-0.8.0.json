@@ -6,13 +6,13 @@
   "tag": "formvector-0.8.0",
   "asset": "formvector-0.8.0.tar",
   "url": "https://github.com/nodemode-dev/formai-binaries/releases/download/formvector-0.8.0/formvector-0.8.0.tar",
-  "sha256": "2416e5a7ecb3fef35b95f77983c0fd14ed8faf6947768d39cd5780fb0124241b",
+  "sha256": "f05084b716cefe9686083c24e227d9f367b66563fb39554caaecc03befdc91ae",
   "bytes": 7157760,
   "files": 289,
   "source": {
     "repository": "nodemode-dev/formai-binaries",
     "path": "formvector",
-    "commit": "d76f056e20c45ef26aa115bf00cf2bc73f058ebd",
+    "commit": "14503e97c1bb94f00a1cb8581dd24c4857ce06b0",
     "note": "the commit that last changed a packed file when the record was written; a commit signed on merge gets a new hash, the sha256 is what binds the archive",
     "origin": "nodemode-dev/formpath frontend/src (engine, tools, extensions/registry.ts, ui/cursors.ts, ui/icons-vector.ts), Apache-2.0, the same owner"
   },
