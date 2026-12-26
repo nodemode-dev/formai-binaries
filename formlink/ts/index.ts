@@ -80,9 +80,14 @@ export interface LinkOptions {
 }
 
 export class LinkError extends Error {
-  constructor(message: string, readonly code: string, readonly status: number) {
+  readonly code: string;
+  readonly status: number;
+
+  constructor(message: string, code: string, status: number) {
     super(message);
     this.name = 'LinkError';
+    this.code = code;
+    this.status = status;
   }
 }
 
