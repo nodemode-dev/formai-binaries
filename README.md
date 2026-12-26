@@ -2,7 +2,7 @@
 
 The programs the Form apps depend on and do not carry in their installers,
 published as release archives for every app of the family to download and
-verify when it needs them. Today it holds three sets of programs, two
+verify when it needs them. Today it holds three sets of programs, several
 libraries and one data pack:
 
 - **ffmpeg**, the LGPL builds the media apps use, one archive per platform.
@@ -19,6 +19,10 @@ libraries and one data pack:
   document engine, the drawing and editing tools, their icons, settings and
   strings, as TypeScript source under Apache-2.0. See [formvector](#formvector)
   below and its page, [`formvector/`](formvector/README.md).
+- **formsync**, the audio sync FormCut and FormWav share: separately recorded
+  clips lined up by their sound, with the drift of their clocks, as a Python
+  package under Apache-2.0. See [formsync](#formsync) below and its page,
+  [`formsync/`](formsync/README.md).
 - **form3d**, the 3D Rust engine the 3D apps share: FormRig's document,
   skinning, weights, controls, face and morph crates, and the family's wgpu
   viewport `form3d-view`, as Rust source under Apache-2.0. See [form3d](#form3d) below and its page, [`form3d/`](form3d/README.md).
@@ -207,6 +211,32 @@ request that touches it, and on the tag `formvector-<version>` it publishes
 the release, refusing a release that exists. How to cut a version is in
 [`formvector/README.md`](formvector/README.md#cutting-a-new-version).
 
+## formsync
+
+`formsync/` holds the Python package FormCut and FormWav line recordings up
+with: every clip is matched by its sound over its whole length to a fraction of
+a sample, its clock's drift is measured, and a clip that sounds like nothing
+else stays where it is. It is published like formvector: the tag
+`formsync-<version>` carries `formsync-<version>.tar`, uncompressed (one top
+folder `formsync-<version>/`, which is the package), the record
+`formsync-<version>.json` and `SHA256SUMS`. The record is also committed as
+`formsync/records/formsync-<version>.json`.
+
+An app carries a copy of the record as `backend/formsync.json` and of
+[`formsync/install/formsync.py`](formsync/install/formsync.py) as
+`setup/formsync.py`, which downloads
+`https://github.com/nodemode-dev/formai-binaries/releases/download/formsync-<version>/formsync-<version>.tar`,
+checks its SHA-256 against the record, and unpacks the top folder to
+`backend/vendor/formsync/`; if the hash differs, nothing is installed.
+`FORMSYNC_ARCHIVE=/path/to/formsync-<version>.tar` makes it use a local archive
+instead, still checked against the record.
+
+`python3 formsync/pack.py` packs the committed tree reproducibly and writes the
+record; `--check` compares a fresh pack with the committed record. The
+`formsync` workflow runs that check on every pull request that touches it, and
+on the tag it publishes the release, refusing a release that exists. How to cut
+a version is in [`formsync/README.md`](formsync/README.md#cutting-a-new-version).
+
 ## form3d
 
 `form3d/` holds the 3D Rust engine the Form apps with characters share:
@@ -309,6 +339,8 @@ each target.
 The scripts and documents of this repository are Apache-2.0 ([`LICENSE`](LICENSE)).
 formvector is Apache-2.0 too ([`formvector/LICENSE`](formvector/LICENSE), FormPath's,
 the same owner); its one dependency, paper.js (MIT), is installed by each app
+and is not inside its archive. formsync is Apache-2.0 too ([`formsync/LICENSE`](formsync/LICENSE)),
+from FormCut's and FormWav's code, the same owner; NumPy (BSD-3-Clause) is installed by each app
 and is not inside its archive. form3d is Apache-2.0 too ([`form3d/LICENSE`](form3d/LICENSE),
 FormRig's code, the same owner); the face template inside `frg-facefit` is
 derived from ICT-FaceKit Light (MIT), whose notice and change list
