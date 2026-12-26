@@ -10,6 +10,7 @@
 - [[FormCAD-Workers]]
 - [[FormMark-ttfautohint]]
 - [[FormVector]]
+- [[FormTranslate]]
 - [[Records-and-Archives]]
 - [[Using-the-Binaries]]
 
