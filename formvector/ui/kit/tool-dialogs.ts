@@ -7,6 +7,7 @@ import { UNIT_PT } from '../../engine';
 import { toolHost } from '../../tools/registry';
 import { pendingShape, shapeAt } from '../../tools/draw';
 import { pendingGraph } from '../../tools/graph';
+import { pivotIsSet, setPivot } from '../../tools/pivot';
 import { toolOrigin } from '../../tools/transform';
 import { askForm, type FieldValue } from './form-dialog';
 import { kit } from './host';
@@ -26,7 +27,7 @@ import { editWidthPoint } from './width-point-dialog';
  */
 export function hostToolCommands(engine: Engine, more: Record<string, () => void> = {}): Record<string, () => void> {
   const sel = (): boolean => !!engine.current?.selection.size;
-  const xfo = () => ({ strokes: engine.view.scaleStrokes, patterns: engine.view.transformPatterns, gradients: true });
+  const xfo = (): Engine['xfOpts'] => engine.xfOpts;
   const centerOfSel = (): Pt => { const b = engine.selectionBounds(false); return b ? { x: b.x + b.w / 2, y: b.y + b.h / 2 } : { x: 0, y: 0 }; };
   let graphData: GraphDataWindow | null = null;
   const data = (id?: string): void => { graphData ??= new GraphDataWindow(engine); graphData.open(id); };
@@ -42,15 +43,17 @@ export function hostToolCommands(engine: Engine, more: Record<string, () => void
     }[kind] as Parameters<typeof askForm>[1];
     const matrix = (v: Record<string, FieldValue>) => {
       switch (kind) {
-        case 'rotate': return rotateAbout(-Number(v.angle), o.x, o.y);
+        case 'rotate': return engine.turned(rotateAbout(-Number(v.angle), 0, 0), o);
         case 'scale': { const h = Number(v.h) / 100, vv = v.uniform ? h : Number(v.v) / 100; return scaleAbout(h || 0.001, vv || 0.001, o.x, o.y); }
         case 'reflect': return v.axis === 'horizontal' ? reflectAbout('vertical', o.x, o.y) : reflectAbout('horizontal', o.x, o.y);
         default: return shearAbout(Number(v.angle), v.axis === 'vertical' ? 'vertical' : 'horizontal', o.x, o.y);
       }
     };
     let copied = false;
+    const kept = pivotIsSet(engine);
     const r = await previewEdit(engine, kind[0].toUpperCase() + kind.slice(1), fields, (origin, v) => { const res = transformNodes(origin, ids, matrix(v), false, xfo()); return { doc: res.doc, select: res.ids }; }, { extra: { label: 'Copy', build: (origin, v) => { copied = true; const res = transformNodes(origin, ids, matrix(v), true, xfo()); return { doc: res.doc, select: res.ids }; } } });
     if (r) engine.lastTransform = { m: matrix(r), copy: copied };
+    if (r && kept && !copied) setPivot(engine, o);
   }
 
   async function cornersDialog(): Promise<void> {

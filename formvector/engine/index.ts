@@ -137,6 +137,22 @@ export class Engine extends Emitter<EngineEvents> {
   clipboard: ClipboardData | null = null;
   readonly failures: ErrorEntry[] = [];
   lastTransform: { m: Mat; copy: boolean } | null = null;
+  /** How a host shows the document when it stretches or slants it (a block with unequal scales): from the document to
+   *  what is seen, with the host's turn left out and area 1, and back. Null when shapes are seen as they are. */
+  shown: { to: Mat; from: Mat } | null = null;
+  setShown(m: Mat | null): void {
+    const w = m ? Math.hypot(m[0], m[1]) : 0, det = m ? m[0] * m[3] - m[1] * m[2] : 0, z = Math.sqrt(Math.abs(det));
+    const to: Mat = m && w > 1e-9 && z > 1e-9 ? [w / z, 0, (m[0] * m[2] + m[1] * m[3]) / (w * z), det / (w * z), 0, 0] : [1, 0, 0, 1, 0, 0];
+    if (Math.abs(to[0] - 1) + Math.abs(to[2]) + Math.abs(to[3] - 1) < 1e-6) { this.shown = null; return; }
+    const was = this.shown?.to;
+    if (!was || was.some((v, i) => Math.abs(v - to[i]) > 1e-9)) this.shown = { to, from: invert(to) };
+  }
+  /** A turn or a reflection `m` (its a, b, c and d) about a document point, made in what is seen. */
+  turned(m: Mat, at: Pt): Mat {
+    const s = this.shown, l = s ? mul(s.from, mul([m[0], m[1], m[2], m[3], 0, 0], s.to)) : m;
+    return [l[0], l[1], l[2], l[3], at.x - l[0] * at.x - l[2] * at.y, at.y - l[1] * at.x - l[3] * at.y];
+  }
+  get xfOpts(): { strokes: boolean; patterns: boolean; gradients: boolean; shown?: Mat } { return { strokes: this.view.scaleStrokes, patterns: this.view.transformPatterns, gradients: true, shown: this.shown?.to }; }
   lastEffect: { id: string; params: Record<string, number | string | boolean> } | null = null;
   overlay: { lines: Array<{ x1: number; y1: number; x2: number; y2: number }>; label: string | null; at: Pt | null; tags: Array<{ x: number; y: number; v: number }> } = { lines: [], label: null, at: null, tags: [] };
   private busy = 0;
@@ -926,7 +942,7 @@ export class Engine extends Emitter<EngineEvents> {
     const t = this.targetIds(opts.ids);
     if (!t.length) return false;
     this.lastTransform = { m, copy: !!opts.copy };
-    const o = { strokes: this.view.scaleStrokes, patterns: this.view.transformPatterns, gradients: true };
+    const o = this.xfOpts;
     const b = selectionBounds(p.doc, t.map((id) => findNode(p.doc, id)).filter((n): n is VNode => !!n), false);
     const ok = this.edit(opts.name ?? 'Transform', (d) => { const r = transformNodes(d, t, m, opts.copy, o); return { doc: r.doc, select: r.ids }; });
     if (ok && !opts.ids) this.rec({ op: 'transform', m, c: { x: b.x + b.w / 2, y: b.y + b.h / 2 }, copy: !!opts.copy, name: opts.name ?? 'Transform' });
@@ -935,7 +951,7 @@ export class Engine extends Emitter<EngineEvents> {
   transformEach(make: (b: Rect) => Mat, opts: { copy?: boolean; ids?: string[] } = {}): boolean {
     const p = this.current; if (!p) return false;
     const t = this.targetIds(opts.ids);
-    const o = { strokes: this.view.scaleStrokes, patterns: this.view.transformPatterns, gradients: true };
+    const o = this.xfOpts;
     return this.edit('Transform Each', (d) => {
       let out = d;
       const sel: string[] = [];
@@ -945,7 +961,7 @@ export class Engine extends Emitter<EngineEvents> {
   }
   transformAgain(): boolean { return this.lastTransform ? this.transform(this.lastTransform.m, { copy: this.lastTransform.copy, name: 'Transform Again' }) : false; }
   moveBy(dx: number, dy: number, copy = false): boolean { return this.transform(translate(dx, dy), { copy, name: copy ? 'Copy' : 'Move' }); }
-  rotateBy(deg: number, origin?: Pt, copy = false): boolean { const b = this.selectionBounds(false); if (!b) return false; const o = origin ?? { x: b.x + b.w / 2, y: b.y + b.h / 2 }; return this.transform(rotateAbout(-deg, o.x, o.y), { copy, name: 'Rotate' }); }
+  rotateBy(deg: number, origin?: Pt, copy = false): boolean { const b = this.selectionBounds(false); if (!b) return false; const o = origin ?? { x: b.x + b.w / 2, y: b.y + b.h / 2 }; return this.transform(this.turned(rotateAbout(-deg, 0, 0), o), { copy, name: 'Rotate' }); }
   scaleBy(sx: number, sy: number, origin?: Pt, copy = false): boolean { const b = this.selectionBounds(false); if (!b) return false; const o = origin ?? { x: b.x + b.w / 2, y: b.y + b.h / 2 }; return this.transform(scaleAbout(sx, sy, o.x, o.y), { copy, name: 'Scale' }); }
   reflect(axis: 'horizontal' | 'vertical', origin?: Pt, copy = false): boolean { const b = this.selectionBounds(false); if (!b) return false; const o = origin ?? { x: b.x + b.w / 2, y: b.y + b.h / 2 }; return this.transform(reflectAbout(axis, o.x, o.y), { copy, name: 'Reflect' }); }
   shear(deg: number, axis: 'horizontal' | 'vertical', origin?: Pt, copy = false): boolean { const b = this.selectionBounds(false); if (!b) return false; const o = origin ?? { x: b.x + b.w / 2, y: b.y + b.h / 2 }; return this.transform(shearAbout(deg, axis, o.x, o.y), { copy, name: 'Shear' }); }
@@ -1938,22 +1954,24 @@ export class Engine extends Emitter<EngineEvents> {
   }
   removeEnvelopeMeshLines(id: string, index: number): boolean { return this.editEnvelopeMesh(id, 'Delete Envelope Mesh Point', (s) => { const r = meshRemoveLines(s, index); return r === s ? null : r; }); }
 
-  private frameCache = new WeakMap<VNode, { a: number; r: Rect }>();
-  selectionFrame(ids?: string[]): { angle: number; local: Rect; corners: Pt[] } | null {
+  private frameCache = new WeakMap<VNode, { a: number; r: Rect; s: Engine['shown'] }>();
+  /** The box around the selection, turned with it: its rectangle in its own axes, `to` those axes from the document and `from` them. */
+  selectionFrame(ids?: string[]): { angle: number; local: Rect; corners: Pt[]; to: Mat; from: Mat } | null {
     const p = this.current; if (!p) return null;
     const nodes = (ids ?? topObjects(p.doc, p.selection)).map((id) => findNode(p.doc, id)).filter((n): n is VNode => !!n);
     if (!nodes.length) return null;
     const a = nodes[0].bbox ?? 0;
-    if (!a || !nodes.every((n) => Math.abs((n.bbox ?? 0) - a) < 0.01)) { const b = selectionBounds(p.doc, nodes, false); return isEmptyRect(b) ? null : { angle: 0, local: b, corners: rectCorners(b) }; }
+    if (!a || !nodes.every((n) => Math.abs((n.bbox ?? 0) - a) < 0.01)) { const b = selectionBounds(p.doc, nodes, false); return isEmptyRect(b) ? null : { angle: 0, local: b, corners: rectCorners(b), to: translate(0, 0), from: translate(0, 0) }; }
+    const s = this.shown, back = rotateAbout(-a, 0, 0), to = s ? mul(back, s.to) : back;
     let r = emptyRect();
     for (const n of nodes) {
       let c = this.frameCache.get(n);
-      if (!c || c.a !== a) { c = { a, r: geomBounds(p.doc, transformNode(n, rotateAbout(-a, 0, 0))) }; this.frameCache.set(n, c); }
+      if (!c || c.a !== a || c.s !== s) { c = { a, r: geomBounds(p.doc, transformNode(n, to)), s }; this.frameCache.set(n, c); }
       r = unionRect(r, c.r);
     }
     if (isEmptyRect(r)) return null;
-    const L = rotateAbout(a, 0, 0);
-    return { angle: a, local: r, corners: rectCorners(r).map((q) => apply(L, q.x, q.y)) };
+    const L = rotateAbout(a, 0, 0), from = s ? mul(s.from, L) : L;
+    return { angle: a, local: r, corners: rectCorners(r).map((q) => apply(from, q.x, q.y)), to, from };
   }
   resetBoundingBox(ids?: string[]): boolean {
     const t = this.targetIds(ids).filter((id) => this.nodeById(id)?.bbox !== undefined);
