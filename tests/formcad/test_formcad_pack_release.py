@@ -230,7 +230,7 @@ def test_packing_twice_gives_identical_bytes(build, run_tool, tmp_path):
 
 def test_checksum_file_lists_every_asset_with_its_hash(packed):
     sums = read_sums(packed.out)
-    assert sorted(sums) == sorted([packed.archive_name, "occt-licence.json", "requirements.lock"])
+    assert sorted(sums) == sorted([packed.archive_name, "app-occt-licence.json", "occt-licence.json", "requirements.lock"])
     for name, digest in sums.items():
         assert digest == hashlib.sha256((packed.out / name).read_bytes()).hexdigest()
     assert (packed.out / "requirements.lock").read_bytes() == packed.lock.read_bytes()
@@ -251,7 +251,6 @@ def test_release_notes_name_kind_release_assets_and_offer(packed):
     assert f"- `{TRIPLE}`: {len(packed.contents)} files, minimum OS glibc 2.35" in notes
 
 
-@pytest.mark.xfail(strict=True, reason="defect: RELEASE_NOTES.md lists the assets by name only, without their SHA-256")
 def test_release_notes_give_each_asset_hash(packed):
     notes = (packed.out / "RELEASE_NOTES.md").read_text(encoding="utf-8")
     for name, digest in read_sums(packed.out).items():
@@ -291,7 +290,7 @@ def test_check_passes_on_what_pack_made(packed, run_tool):
     result = run_tool(TOOL, *packed.args("check"))
     assert result.returncode == 0, result.stderr
     assert "check passed" in result.stdout
-    assert "3 checksums" in result.stdout
+    assert "4 checksums" in result.stdout
     assert not any((packed.out / ".check").glob("*"))
 
 
@@ -326,7 +325,6 @@ def test_check_exits_non_zero_and_names_a_missing_asset(packed, run_tool):
     assert "check passed" not in result.stdout
 
 
-@pytest.mark.xfail(strict=True, reason="defect: check on a missing asset dies with a FileNotFoundError traceback instead of a check failed message")
 def test_check_reports_a_missing_asset_without_a_traceback(packed, run_tool):
     (packed.out / packed.archive_name).unlink()
     result = run_tool(TOOL, *packed.args("check"))

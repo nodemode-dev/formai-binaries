@@ -378,10 +378,6 @@ def test_formcad_versions_in_docs_match_the_records(repo_root, formcad):
     assert f"Netgen {netgen}" in sources
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="defect: formcad/README.md and SCHEMA.md still call the filled records empty skeletons",
-)
 def test_docs_do_not_call_the_filled_records_empty(repo_root, formcad):
     assert all(t["files"] for rec in formcad.values() for t in rec["targets"].values())
     readme = read(repo_root, "formcad/README.md").decode("utf-8")

@@ -32,7 +32,7 @@ jobs:
       - name: Records are well formed and equal to the copies inside the app
         run: |
           if [ -d formCAD/backend/app/data ]; then
-            python formcad/tools/preflight.py --records formcad/records --app-data formCAD/backend/app/data
+            python formcad/tools/preflight.py --records formcad/records --app-data formCAD/backend/app/data --mirror formCAD/release/formCAD-binaries
           else
             echo "::notice::nodemode-dev/formCAD is not readable from this workflow; the records were checked on their own"
             python formcad/tools/preflight.py --records formcad/records

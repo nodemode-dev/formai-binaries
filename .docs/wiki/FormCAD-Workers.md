@@ -1,6 +1,6 @@
 # FormCAD Workers
 
-The worker programs FormCAD downloads on first use: two LGPL workers (the geometry kernel and the mesher), two GPL program sets that run as separate processes (the BIM worker and the DWG tools), and EnergyPlus, unmodified files of its official release archives that FormCAD installs on request for its energy study. Everything for them lives under `formcad/`; nothing else in this repository depends on that folder. `formcad/README.md` is the full reference, and the release/formCAD-binaries folder in the FormCAD repository mirrors this folder.
+The worker programs FormCAD downloads on first use: two LGPL workers (the geometry kernel and the mesher), the BIM worker (GPL), and EnergyPlus, unmodified files of its official release archives that FormCAD installs on request for its energy study. Each runs as a separate process. The DWG tools (GPL) are prepared and have never been released; FormCAD reads and writes DWG itself. Everything for them lives under `formcad/`; nothing else in this repository depends on that folder. `formcad/README.md` is the full reference, and the release/formCAD-binaries folder in the FormCAD repository mirrors this folder.
 
 ## The programs
 
@@ -18,13 +18,15 @@ Triples: `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-unknown-linux-gn
 
 | Path | What lives there |
 | --- | --- |
-| `formcad/records/` | `occt-licence.json`, `mesher-licence.json`, `bim-licence.json`, `dwg-licence.json` (schema 2, empty skeletons until a release is recorded) and `formcad/records/SCHEMA.md` |
+| `formcad/records/` | `occt-licence.json`, `mesher-licence.json`, `bim-licence.json`, `dwg-licence.json` (schema 2, each the newest published release; the DWG one names no files) and `formcad/records/SCHEMA.md` |
 | `formcad/energyplus/` | `energyplus-licence.json` (filled in) and its notices and README templates |
-| `formcad/tools/` | `fcbin.py` (shared code), `stage_notices.py`, `update_record.py`, `pack_release.py` (`pack`, `finalize`, `app-record`, `check`), `merge_records.py`, `preflight.py` |
+| `formcad/tools/` | `fcbin.py` (shared code), `stage_notices.py`, `update_record.py`, `pack_release.py` (`pack`, `finalize`, `app-record`, `check`), `merge_records.py`, `component_list.py` (parts lists), `preflight.py` |
+| `formcad/notes/` | What changed in a release, printed at the top of its release text |
 | `formcad/templates/` | Per-archive README and THIRD-PARTY-NOTICES texts |
 | `formcad/licences/` | The licence texts, copied unedited from upstream |
 | `formcad/LGPL-OFFER.txt`, `formcad/GPL-OFFER.txt`, `formcad/SOURCES.md` | The written offers of source, and where each source lives |
-| `.github/workflows/formcad-preflight.yml` | Record checks, including equality with the copies inside the FormCAD app |
+| `.github/workflows/formcad-preflight.yml` | Record checks, including equality with the copies inside the FormCAD app and of this folder with its copy there |
+| `.github/workflows/formcad-sign.yml` | By hand, for a published tag: checks every file against `SHA256SUMS` and the record, then signs the list with a GitHub attestation |
 
 ## How it works
 
