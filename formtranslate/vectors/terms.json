@@ -1,0 +1,30 @@
+{
+  "add": [
+    {"source": "button", "target": "Schaltfläche", "src": "en", "tgt": "de", "forms": ["Schaltfläch*"], "source_forms": ["buttons"]},
+    {"source": "button", "target": "Knopf", "src": "en", "tgt": "de", "status": "forbidden"},
+    {"source": "file", "target": "Datei", "src": "en", "tgt": "de", "forms": ["Dateien"]},
+    {"source": "file system", "target": "Dateisystem", "src": "en", "tgt": "de"},
+    {"source": "IT", "target": "IT-Abteilung", "src": "en", "tgt": "de", "source_case": "exact"},
+    {"source": "Formly", "target": "Formly", "src": "en", "tgt": "de", "case": "exact"},
+    {"source": "ファイル", "target": "Datei", "src": "ja", "tgt": "de"},
+    {"source": "زر", "target": "button", "src": "ar", "tgt": "en", "source_forms": ["الزر", "أزرار"]}
+  ],
+  "find": [
+    {"text": "Press the  Buttons of the file system in it, then a file.", "src": "en-US", "tgt": "de", "is": [
+      ["button", "Schaltfläche", "preferred", 10, 17], ["button", "Knopf", "forbidden", 10, 17], ["file system", "Dateisystem", "preferred", 25, 36], ["file", "Datei", "preferred", 51, 55]]},
+    {"text": "IT and it", "src": "en", "tgt": "de", "is": [["IT", "IT-Abteilung", "preferred", 0, 2]]},
+    {"text": "Die Schaltflächen", "src": "de", "tgt": "en", "is": [["Schaltfläche", "button", "allowed", 4, 17]]},
+    {"text": "profile", "src": "en", "tgt": "de", "is": []},
+    {"text": "このファイルを開く", "src": "ja", "tgt": "de", "is": [["ファイル", "Datei", "preferred", 2, 6]]},
+    {"text": "اضغط على الزر", "src": "ar", "tgt": "en", "is": [["زر", "button", "preferred", 9, 13]]}
+  ],
+  "tbx": [
+    {
+      "name": "the martif form",
+      "file": "<!DOCTYPE martif SYSTEM \"TBXBasiccoreStructV02.dtd\"><martif type=\"TBX-Basic\" xml:lang=\"en\"><text><body><termEntry id=\"1\"><langSet xml:lang=\"en\"><ntig><termGrp><term>car</term><termNote type=\"partOfSpeech\">noun</termNote></termGrp></ntig></langSet><langSet xml:lang=\"de\"><tig><term>Auto</term><termNote type=\"administrativeStatus\">supersededTerm-admn-sts</termNote></tig><tig><term>Wagen</term><note>case: exact</note><note>forms: Wagens | Wägen</note><note>older</note></tig></langSet></termEntry></body></text></martif>",
+      "find": {"text": "A car", "src": "en", "tgt": "de", "is": [["car", "Wagen", "allowed", 2, 5], ["car", "Auto", "forbidden", 2, 5]]},
+      "names": [["de", "Auto", "forbidden", "any", [], ""], ["de", "Wagen", "allowed", "exact", ["Wagens", "Wägen"], "older"], ["en", "car", "allowed", "any", [], ""]]
+    },
+    {"name": "own entities", "file": "<!DOCTYPE martif [<!ENTITY a \"b\">]><martif><text><body/></text></martif>", "refused": true}
+  ]
+}

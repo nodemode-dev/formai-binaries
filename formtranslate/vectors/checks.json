@@ -1,0 +1,25 @@
+{
+  "terms": "terms.json",
+  "cases": [
+    {"src": "en", "tgt": "de", "source": "Press the button.", "target": "Drücken Sie die Schaltflächen.", "is": []},
+    {"src": "en", "tgt": "de", "source": "Press the button {1}.", "target": "Drücken Sie den Knopf.", "is": [["placeholder", ["{1}"]], ["term-missing", ["button", "Schaltfläche"]], ["term-forbidden", ["Knopf", "Schaltfläche"]]]},
+    {"src": "en", "tgt": "de", "source": "{1}{1}a", "target": "{1}{2}b", "is": [["placeholder", ["{1}", "+{2}"]]]},
+    {"src": "en", "tgt": "de", "source": "Good morning", "target": "Good morning", "is": [["same-as-source", []]]},
+    {"src": "en", "tgt": "en-GB", "source": "Good morning", "target": "Good morning", "is": []},
+    {"src": "en", "tgt": "de", "source": "Formly", "target": "Formly", "is": []},
+    {"src": "en", "tgt": "de", "source": "12 {1}", "target": "12 {1}", "is": []},
+    {"src": "en", "tgt": "de", "source": "Something 5.", "target": "  ", "is": [["empty", []]]},
+    {"src": "en", "tgt": "de", "source": "Fixed", "target": "", "locked": true, "is": []},
+    {"src": "en", "tgt": "de", "source": "Pay 1,234.50 by 3/4", "target": "Zahlen Sie 1.234,50 bis 3.4", "is": []},
+    {"src": "en", "tgt": "fr", "source": "Pay 1234 now", "target": "Payez 1\u202f234 maintenant", "is": []},
+    {"src": "en", "tgt": "de", "source": "Pay 12 now", "target": "Zahle 13  jetzt!", "is": [["number", ["12", "+13"]], ["double-space", []], ["end-punctuation", ["none", "exclamation"]]]},
+    {"src": "ar", "tgt": "en", "source": "هل تريد ٣ ملفات؟", "target": "Do you want 3 files?", "is": []},
+    {"src": "ja", "tgt": "de", "source": "３個のファイル", "target": "4 Dateien", "is": [["number", ["3", "+4"]], ["term-missing", ["ファイル", "Datei"]]]},
+    {"src": "en", "tgt": "el", "source": "Really?", "target": "Αλήθεια;", "is": []},
+    {"src": "en", "tgt": "th", "source": "Save it now.", "target": "บันทึกทันที", "is": []},
+    {"src": "en", "tgt": "de", "source": "He said \"yes.\"", "target": "Er sagte „ja.“", "is": []},
+    {"src": "en", "tgt": "de", "source": "Wait...", "target": "Warte …", "is": []},
+    {"src": "en", "tgt": "de", "source": "This is a long sentence here", "target": "Ja", "is": [["length", ["2", "short"]]]},
+    {"src": "en", "tgt": "de", "source": "ok", "target": "zu lang", "max": 5, "is": [["length", ["7", "5"]]]}
+  ]
+}

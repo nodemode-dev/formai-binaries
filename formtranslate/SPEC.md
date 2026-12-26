@@ -79,7 +79,7 @@ A name has: `term`; `status`, one of `preferred`, `allowed`, `forbidden`; `case`
 
 **Where a name is.** Its tokens, or those of one of its forms, stand one after another among the tokens of the text. With `case` `any` compare after `lower`, with `exact` as they are. A form ending in `*` compares its last token as a beginning: `Schaltfläch*` is in `Schaltflächen`. Inflection is never guessed: it is in `forms` or not known.
 
-`find(text, src, tgt)` gives one answer for each place and target name: `{"source","target","status","case","forms","source_forms","note","definition","subject","start","end","concept"}`. `start` and `end` are positions in the normalised text. A place that lies wholly inside a longer place found for another name is dropped. Order: `start`, then `end` the furthest first, then status (preferred, allowed, forbidden), then target by code point.
+`find(text, src, tgt)` gives one answer for each place and target name: `{"source","target","status","case","forms","source_forms","note","definition","subject","start","end","concept"}`. `start` and `end` are positions in the normalised text. A place that lies wholly inside a longer place found is dropped; equal places are all kept. Order: `start`, then `end` the furthest first, then status (preferred, allowed, forbidden), then target by code point.
 
 **CSV.** UTF-8 with or without a mark, `,`, `;` or tab. With a first row naming `source` and `target`, the other known columns are `status`, `case`, `forms` (parted by `|`), `note`, `definition`, `subject`. Without one: source, target, status, note.
 
@@ -165,6 +165,7 @@ Read: attributes on the target's `tuv` win over those on `tu`. `bpt`, `ept`, `it
 - Limits: 64 MB for XLIFF and TBX, 4 GB for TMX, 100 elements deep, 8 MB for one tag or one piece of markup, 100,000 code points for one text, 1,000 codes in one segment.
 - A file that is not well formed is refused whole, with the line, before anything is stored.
 - A TMX file is read in pieces, never whole.
+- A character that XML cannot hold is left out of TMX and TBX, which have no way to write it, and of notes.
 
 ## 9. Checks
 
@@ -187,3 +188,15 @@ Read: attributes on the target's `tuv` win over those on `tu`. `bpt`, `ept`, `it
 **Last mark.** Take the placeholders out, NFKC is not applied. From the end pass over white space, Cf, and categories Pe, Pf, Pi, and `"`, `'`. The kinds are: stop `.` `。` `．` `।` `۔` `｡`; ellipsis `…`, `⋯` or `..` at the end; question `?` `？` `؟`; exclamation `!` `！`; colon `:` `：`; semicolon `;` `；` `؛`; comma `,` `，` `、` `،`; none. In Greek (`el`) `;` is a question. When either language is `th`, a stop and none agree.
 
 **Length** counts the code points of the normalised text without the placeholders; in a comparison, not against `max`, each code point of a `zh` or `ja` text counts 2.
+
+## 10. The cases in `vectors/`
+
+| file | what it holds |
+| --- | --- |
+| `text.json` | `normalise`, `tokens`, `lower`, `mask`, context keys (null when there is none), fitting languages, written tags |
+| `score.json` | two texts of one language and their score, the same both ways round |
+| `memory.json` | entries added in order, how many are left, lookups with `[target, score]` in order, and the meta of one |
+| `terms.json` | names added, `find` as `[source, target, status, start, end]`, TBX files read or refused |
+| `checks.json` | one segment each with the terms of `terms.json`, and `[rule, values]` in order |
+| `xliff.json` | documents that come back the same, files read (only the fields named are compared), files refused |
+| `tmx.json` | files read into an empty memory, files refused that must leave it empty |
