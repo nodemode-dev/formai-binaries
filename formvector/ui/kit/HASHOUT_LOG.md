@@ -54,7 +54,7 @@ ui/kit/
 - stage.ts · a selected brush stroke shows its line
 - panels/brushes.ts, panels/libraries.ts, style-dialog.ts, form-dialog.ts, tool-dialogs.ts · brushes of one's own in both apps
 
-## Unreleased
+## 0.8.0
 
 ### pattern-thumb.ts · a pattern swatch in its own layout
 

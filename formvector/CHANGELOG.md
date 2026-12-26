@@ -1,5 +1,18 @@
 # formvector changes
 
+## v0.8.0 · 2026-12-25
+
+- **A whole editor in one call.** `openVectorEditor` opens the tools, the option bar, the Stage, Layers and color in a host's own element, with SVG in and out, so an app that is not a vector app can edit vector artwork. FormVis and FormDesign use it.
+- FormPath's SVG reader and writer are in the library, in `io/`.
+- **Gradient meshes are smooth** at any zoom and opacity. Round shapes stay round and corners stay sharp. The library's SVG includes meshes, and Add Mesh Line works anywhere on a large mesh.
+- The Gradient tool paints a stroke even over a freeform fill, reaches into groups, and has a hint of its own for strokes. A radial gradient's Aspect shows on the canvas, and dithered gradients no longer repeat on wide strokes.
+- Editing a global swatch reaches type, masks, symbols and patterns, and deleting one keeps the tints. Changing the stops of a linked gradient swatch takes effect.
+- Pattern swatches show the pattern's own layout and spacing.
+- Fresco, Glowing Edges, Plastic Wrap and other gallery effects look the same at every zoom and export size.
+- Make Interlace weaves at once where objects cross more than once.
+- Smooth reaches every corner of a closed path.
+- Alt with a click on a layer's row selects its art. Locking an object in Layers deselects it.
+
 ## v0.6.0 · 2026-12-25
 
 - **Brushes of your own.** The Paintbrush's option bar has **New Brush** and **Brush Options**. Both show a picture of the brush that follows every setting. A scatter, art or pattern brush is made from the selected artwork, and a Vector Brush stroke counts as artwork now.
