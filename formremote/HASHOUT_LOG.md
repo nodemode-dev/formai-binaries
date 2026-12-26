@@ -115,6 +115,20 @@ TCP queues whatever it is given, so a sender that does not count makes the pictu
 
 A helper in a text editor presses Esc often, and that must not end the session. An Esc is passed over only when it comes from the server's XTEST keyboard within 300 ms of one that the viewer sent. Every other Esc counts, from a real keyboard always, so the doubt falls on the side of stopping.
 
+### a screen larger than 8K is sent smaller
+- refers-to: crates/formremote-proto/src/lib.rs :: limits; crates/formremote-capture/src/shrink.rs; src/screen.rs :: run
+- kind: decision
+- logged: v0.1.0 · 2026-12-26
+
+A frame of 16384 on both sides would cost the helper's window a gigabyte, and the sharer alone would decide that. The limit holds 8K UHD and 8K DCI, upright too. The mean of the pixels keeps thin lines visible. The viewer's pointer travels from 0 to 1, so it needs no change; the drawn pointer is counted down with the picture.
+
+### a signal is a stop
+- refers-to: src/talk.rs :: Talk.heed_signals
+- kind: rationale
+- logged: v0.1.0 · 2026-12-26
+
+Ctrl+C is how a terminal session is ended, and it left held keys and half a file behind. The sender is held weakly, else a closed standard input would no longer be noticed.
+
 ### typed text goes in by sixteen characters
 - refers-to: src/hands.rs :: Hands.start, TEXT_AT_ONCE
 - kind: rationale

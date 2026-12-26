@@ -54,6 +54,7 @@ fn main() -> ExitCode {
     };
     let mut talk = Talk::open(lines);
     let end = runtime.block_on(async {
+        talk.heed_signals();
         match command {
             Command::Share(options) => share::run(options, &mut talk).await,
             Command::View(options) => view::run(options, &mut talk).await,

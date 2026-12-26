@@ -7,6 +7,8 @@ use formremote_proto::{encode, limits, Error, FileAnswer, Message, Result, Role}
 use serde_json::{json, Value};
 use tokio::sync::mpsc::OwnedPermit;
 
+/// How long a question waits. Nobody's answer is a no.
+pub const ANSWER_TIME: Duration = Duration::from_secs(60);
 const TELL_EVERY: Duration = Duration::from_millis(250);
 
 /// Small messages to send at once, and events for the app.
@@ -25,6 +27,7 @@ pub struct Files {
     moving: VecDeque<u32>,
     receiver: Receiver,
     told: Option<Instant>,
+    until: Instant,
 }
 
 impl Files {
@@ -36,6 +39,7 @@ impl Files {
             moving: VecDeque::new(),
             receiver: Receiver::new(),
             told: None,
+            until: Instant::now(),
         }
     }
 
@@ -131,10 +135,37 @@ impl Files {
         moved
     }
 
+    /// When the open question about a file counts as answered with no.
+    pub fn until(&self) -> Instant {
+        self.until
+    }
+
+    /// Nobody answered the open question in time.
+    pub fn expire(&mut self) -> Step {
+        let Some(id) = self.receiver.question().map(|question| question.id) else { return Step::default() };
+        let mut moved = self.receiver.refuse(id).unwrap_or_default();
+        moved.events.insert(0, Event::Stopped { id, reason: "Nobody answered in time, so the file was not taken.".into() });
+        self.step(moved)
+    }
+
+    /// What the end of the session does to a file that has arrived in part, in
+    /// words for the person. Ask before [`Files::lost`].
+    pub fn unfinished(&self, keep: bool) -> String {
+        match self.receiver.unfinished() {
+            Some((name, folder)) if keep => format!(
+                " {name} had arrived in part. The part is kept in {}, and the same file sent again goes on from there.",
+                folder.display()
+            ),
+            Some((name, _)) => format!(" {name} had not arrived whole, so the part that came was removed."),
+            None => String::new(),
+        }
+    }
+
     /// The session or the right ended. Events for whatever did not finish.
-    pub fn lost(&mut self) -> Vec<Value> {
+    /// `keep` says that the connection broke, so that a file can go on later.
+    pub fn lost(&mut self, keep: bool) -> Vec<Value> {
         self.moving.clear();
-        let mut events = self.receiver.lost().events;
+        let mut events = self.receiver.lost(keep).events;
         for sender in self.sending.drain(..).filter(|sender| !sender.is_over()) {
             events.push(Event::Stopped { id: sender.offer().id, reason: "The connection ended.".into() });
         }
@@ -145,6 +176,9 @@ impl Files {
         self.sending.retain(|sender| !sender.is_over());
         let mut events = Vec::new();
         for event in &moved.events {
+            if matches!(event, Event::Ask(_)) {
+                self.until = Instant::now() + ANSWER_TIME;
+            }
             if matches!(event, Event::Progress { done, size, .. } if done < size) {
                 if self.told.is_some_and(|at| at.elapsed() < TELL_EVERY) {
                     continue;
@@ -171,7 +205,10 @@ fn shown(event: &Event) -> Value {
             "size": question.size,
             "size_text": question.size_text,
             "can_run": question.can_run,
+            "seconds": ANSWER_TIME.as_secs(),
         }),
+        Event::Begun { id, part } => json!({ "event": "file-begun", "id": id, "path": part.to_string_lossy() }),
+        Event::Kept { id, part } => json!({ "event": "file-kept", "id": id, "path": part.to_string_lossy() }),
         Event::Progress { id, done, size } => json!({ "event": "file-progress", "id": id, "done": done, "size": size }),
         Event::Saved(saved) => json!({
             "event": "file-saved",

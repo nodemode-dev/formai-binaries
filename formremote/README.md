@@ -60,13 +60,17 @@ Files, once the right `files` is given, work the same on both sides:
 | Event | Fields |
 | --- | --- |
 | `file-offered` | `id`, `name`, `size`: this side's file was offered |
-| `file-ask` | `id`, `name`, `size`, `size_text`, `can_run`: the other side's file; the person here has to answer |
+| `file-ask` | `id`, `name`, `size`, `size_text`, `can_run`, `seconds` until it counts as no: the other side's file; the person here has to answer |
+| `file-begun` | `id`, `path` of the unfinished file, `formremote-` and 16 hex digits and `.part`, in the folder that was chosen |
+| `file-kept` | `id`, `path`: the connection broke and the unfinished file stays; `file-stopped` follows |
 | `file-progress` | `id`, `done`, `size`, at most four times a second |
 | `file-saved` | `id`, `path`, `size`, `sha256` |
 | `file-sent` | `id`: the other side has it, with the same hash |
 | `file-stopped` | `id`, `message` |
 
 Answers: `{"answer":"send","path":"/home/me/a.pdf"}`, `{"answer":"accept","id":2,"folder":"/home/me/Downloads"}`, `{"answer":"refuse","id":2}`, `{"answer":"cancel","id":2}`. Files the sharer sends have odd numbers, the viewer's even ones.
+
+When a session ends while a file arrives, the program removes the unfinished file and says so in the `message` of `ended`. Only when the connection broke (`lost`) does it keep it: the message names the folder, and the same file sent again goes on from there. An app that was told the `path` should remove it when nobody sends the file again, and after a crash of the program. Ctrl+C and SIGTERM end a session like `stop`.
 
 Reasons of `ended`: `stopped` (the app or this person), `notice`, `escape`, `other-side`, `nobody`, `locked`, `lost`, `protocol`, `not-done`, `screen`, `network`, `window`, `certificate`, `code`, and for `view` also `wrong-code`, `not-proven`, `wait`, `blocked`, `busy`, `version`, `slow`, `gone`, `unreachable`, `tls`.
 
@@ -84,6 +88,8 @@ Text messages to the window are JSON objects with a `type`:
 | `cursor` | `x`, `y` in pixels of the frame, `visible` |
 | `right` | `right`, `given` |
 | `ended` | `reason`, `message` |
+
+A frame has at most 8192 pixels on a side and 8192 x 4320 in all, which holds 8K. A larger screen is sent smaller, in the same shape; `displays` still says its real size. A viewer ends the session when a larger frame is announced, before it makes anything for it.
 
 Binary messages, numbers big endian:
 

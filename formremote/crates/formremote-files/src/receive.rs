@@ -67,6 +67,11 @@ impl Receiver {
         }
     }
 
+    /// The name and the folder of a file of which a part has arrived.
+    pub fn unfinished(&self) -> Option<(&str, &Path)> {
+        self.current.as_ref().filter(|c| c.at > 0).map(|c| (c.question.name.as_str(), c.folder.as_path()))
+    }
+
     pub fn offered(&mut self, offer: &FileOffer) -> Step {
         let refuse = |reason: &str| Step { send: vec![refusal(offer.id, reason)], events: Vec::new() };
         if offer.id <= self.last {
@@ -113,11 +118,11 @@ impl Receiver {
         let incoming = Incoming::open(question, folder)?;
         let from = incoming.at;
         let held = (from > 0).then(|| hex(incoming.hash.clone()));
-        let progress = incoming.progress();
+        let events = vec![Event::Begun { id, part: incoming.part.clone() }, incoming.progress()];
         self.waiting.pop_front();
         self.current = Some(incoming);
         let answer = FileAnswer { id, accepted: true, reason: None, from, held };
-        Ok(Step { send: vec![Message::FileAnswer(answer)], events: vec![progress] })
+        Ok(Step { send: vec![Message::FileAnswer(answer)], events })
     }
 
     pub fn refuse(&mut self, id: u32) -> Result<Step> {
@@ -187,17 +192,24 @@ impl Receiver {
         }
     }
 
-    /// The connection broke or the session ended. What has arrived stays in
-    /// the chosen folder under its `.part` name, so the same file offered
-    /// again goes on from there. Open questions are gone.
-    pub fn lost(&mut self) -> Step {
+    /// The connection broke, or a person ended the session. Only after a
+    /// broken connection, `keep`, what has arrived stays in the chosen folder
+    /// under its `.part` name, so the same file offered again goes on from
+    /// there. Open questions are gone.
+    pub fn lost(&mut self, keep: bool) -> Step {
         let mut step = Step::default();
         if let Some(incoming) = self.current.take() {
-            let _ = incoming.file.sync_all();
-            if incoming.at == 0 {
+            let id = incoming.question.id;
+            let reason = if keep && incoming.at > 0 {
+                let _ = incoming.file.sync_all();
+                step.events.push(Event::Kept { id, part: incoming.part });
+                "The connection broke. The part that arrived is kept, and the same file sent again goes on from there."
+            } else {
+                drop(incoming.file);
                 let _ = fs::remove_file(&incoming.part);
-            }
-            step.events.push(Event::Stopped { id: incoming.question.id, reason: "The connection ended.".into() });
+                "It did not arrive whole, so the part that came was removed."
+            };
+            step.events.push(Event::Stopped { id, reason: reason.into() });
         }
         for question in self.waiting.drain(..) {
             step.events.push(Event::Stopped { id: question.id, reason: "The connection ended.".into() });

@@ -43,7 +43,7 @@ An accepted answer says what the receiver already holds: `from` is the number of
 - kind: decision
 - logged: v0.1.0 · 2026-12-26
 
-It lies in the folder the person chose, so the last step is a rename on one disk, and its name is made from the size and the name of the offer, so the same offer finds it again after a broken connection. A cancel, a wrong hash or a full disk deletes it; only a lost connection keeps it. An offered file whose own name looks like an unfinished one gets a `_` in front, else a later offer could open a finished file and write into it.
+It lies in the folder the person chose, so the last step is a rename on one disk, and its name is made from the size and the name of the offer, so the same offer finds it again after a broken connection. A cancel, a wrong hash, a full disk or a session that a person ended deletes it; only a broken connection keeps it, and the person is told. `Begun` names it to the app, which clears it away when this program cannot. An offered file whose own name looks like an unfinished one gets a `_` in front, else a later offer could open a finished file and write into it.
 
 ### no file is ever replaced
 - refers-to: src/receive.rs :: Incoming::place

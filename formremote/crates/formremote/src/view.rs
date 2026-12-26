@@ -4,7 +4,7 @@ use formremote_capture::picture_size;
 use formremote_proto::{clean_label, encode, FrameStart, Message, Right, Role, Tile};
 use formremote_session::{join, Code, Identity, PairError, Paired, Refusal, Rights, Verdict};
 use serde_json::{json, Value};
-use tokio::time::{interval, Instant};
+use tokio::time::{interval, sleep_until, Instant};
 
 use crate::files::{self, Files};
 use crate::link::{Link, Lost, PING_EVERY};
@@ -110,7 +110,7 @@ async fn help(paired: Paired, options: &View, talk: &mut Talk) -> End {
     };
     let mut ping = interval(PING_EVERY);
     let started = Instant::now();
-    let end = match this.ask(Right::View).await {
+    let mut end = match this.ask(Right::View).await {
         Err(end) => end,
         Ok(()) => loop {
             let file_room = this.files.wants_room();
@@ -134,6 +134,10 @@ async fn help(paired: Paired, options: &View, talk: &mut Talk) -> End {
                     Some(Err(error)) => Err(broken(error)),
                     None => Err(lost(Lost)),
                 },
+                _ = sleep_until(this.files.until().into()), if this.files.asks() => {
+                    let step = this.files.expire();
+                    this.file_step(step).await
+                }
                 Ok(room) = this.link.files.clone().reserve_owned(), if file_room => {
                     let step = this.files.next(room);
                     this.file_step(step).await
@@ -144,7 +148,9 @@ async fn help(paired: Paired, options: &View, talk: &mut Talk) -> End {
             }
         },
     };
-    for event in this.files.lost() {
+    let keep = end.reason == "lost";
+    end.message += &this.files.unfinished(keep);
+    for event in this.files.lost(keep) {
         this.talk.say(event);
     }
     this.window.say(json!({ "type": "ended", "reason": end.reason, "message": end.message }));
@@ -247,7 +253,7 @@ impl Viewer<'_> {
                 for right in self.rights.take(right) {
                     self.right(right, false);
                     if right == Right::Files {
-                        for event in self.files.lost() {
+                        for event in self.files.lost(false) {
                             self.talk.say(event);
                         }
                     }

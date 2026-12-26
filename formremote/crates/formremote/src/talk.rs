@@ -11,6 +11,27 @@ pub struct Talk {
     lines: bool,
     heard: mpsc::Receiver<Value>,
     asked: Option<Asked>,
+    end: mpsc::WeakSender<Value>,
+}
+
+/// Comes back when the program is asked to end.
+#[cfg(unix)]
+async fn signal() {
+    use tokio::signal::unix::{signal, SignalKind};
+    let kinds = [SignalKind::interrupt(), SignalKind::terminate(), SignalKind::hangup()];
+    let [Ok(mut stop), Ok(mut end), Ok(mut gone)] = kinds.map(signal) else { return std::future::pending().await };
+    tokio::select! {
+        _ = stop.recv() => {}
+        _ = end.recv() => {}
+        _ = gone.recv() => {}
+    }
+}
+
+#[cfg(not(unix))]
+async fn signal() {
+    if tokio::signal::ctrl_c().await.is_err() {
+        std::future::pending::<()>().await;
+    }
 }
 
 enum Asked {
@@ -22,8 +43,24 @@ impl Talk {
     pub fn open(lines: bool) -> Self {
         let lines = lines || !std::io::stdin().is_terminal();
         let (tell, heard) = mpsc::channel(32);
+        let end = tell.downgrade();
         std::thread::spawn(move || listen(lines, tell));
-        Talk { lines, heard, asked: None }
+        Talk { lines, heard, asked: None, end }
+    }
+
+    /// Takes Ctrl+C, or the system's wish that the program ends, as a stop, so
+    /// that held keys and unfinished files are cleared away. The second time
+    /// the program ends at once. Call it inside the runtime.
+    pub fn heed_signals(&self) {
+        let end = self.end.clone();
+        tokio::spawn(async move {
+            signal().await;
+            if let Some(tell) = end.upgrade() {
+                let _ = tell.try_send(json!({ "answer": "stop" }));
+            }
+            signal().await;
+            std::process::exit(1);
+        });
     }
 
     /// The next answer, or `None` when the other end is gone. A program whose

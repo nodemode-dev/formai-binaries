@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 use tokio::sync::mpsc;
 use tokio::time::{interval, sleep_until, Instant};
 
-use crate::files::{self, Files};
+use crate::files::{self, Files, ANSWER_TIME};
 use crate::hands::{self, FarEscape, Hands};
 use crate::link::{Link, Lost, PING_EVERY};
 use crate::notice::{Halt, Notice, Shown};
@@ -15,7 +15,6 @@ use crate::screen::Screen;
 use crate::talk::Talk;
 use crate::End;
 
-const ANSWER_TIME: Duration = Duration::from_secs(60);
 const NOBODY_ANSWERS: Duration = Duration::from_secs(120);
 
 struct Sharer<'a> {
@@ -83,7 +82,7 @@ pub async fn run(paired: Box<Paired>, capture: Box<dyn Capture>, notice: Notice,
     let mut ping = interval(PING_EVERY);
     let started = Instant::now();
     let mut idle_until = started + NOBODY_ANSWERS;
-    let end = loop {
+    let mut end = loop {
         let asking = this.rights.open().is_some();
         if !this.rights.given().is_empty() || asking {
             idle_until = Instant::now() + NOBODY_ANSWERS;
@@ -112,6 +111,10 @@ pub async fn run(paired: Box<Paired>, capture: Box<dyn Capture>, notice: Notice,
                 this.take(right).await
             }
             _ = sleep_until(this.until), if asking => this.answer(false).await,
+            _ = sleep_until(this.files.until().into()), if this.files.asks() => {
+                let step = this.files.expire();
+                this.file_step(step).await
+            }
             _ = sleep_until(idle_until) => Err(End::plain("nobody", "The other computer did nothing, so the session has ended.")),
             _ = ping.tick() => {
                 if this.link.silent() {
@@ -137,7 +140,9 @@ pub async fn run(paired: Box<Paired>, capture: Box<dyn Capture>, notice: Notice,
     };
     this.hands = None;
     this.screen = None;
-    for event in this.files.lost() {
+    let keep = end.reason == "lost";
+    end.message += &this.files.unfinished(keep);
+    for event in this.files.lost(keep) {
         this.talk.say(event);
     }
     let Sharer { link, notice, .. } = this;
@@ -153,6 +158,9 @@ pub fn lost(_: Lost) -> End {
 pub fn broken(error: formremote_proto::Error) -> End {
     match error {
         formremote_proto::Error::Io(_) => End::fault("lost", "The connection to the other computer was lost."),
+        error @ formremote_proto::Error::PictureTooLarge { .. } => {
+            End::fault("protocol", format!("The session has ended, because {error}."))
+        }
         error => End::fault("protocol", format!("The session has ended, because the other computer broke its rules: {error}")),
     }
 }
@@ -301,7 +309,7 @@ impl Sharer<'_> {
                 Right::View => self.screen = None,
                 Right::Control => self.hands = None,
                 Right::Files => {
-                    for event in self.files.lost() {
+                    for event in self.files.lost(false) {
                         self.talk.say(event);
                     }
                 }
@@ -309,6 +317,7 @@ impl Sharer<'_> {
             self.talk.say(json!({ "event": "right", "right": right, "given": false }));
             self.link.send(&Message::Taken(right)).await.map_err(lost)?;
         }
+        self.hold();
         self.notice.rights(&self.rights.given());
         Ok(())
     }

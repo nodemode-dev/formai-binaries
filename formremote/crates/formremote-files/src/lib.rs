@@ -11,6 +11,8 @@ mod name;
 mod receive;
 mod send;
 
+use std::path::PathBuf;
+
 use formremote_proto::{clean_label, Message};
 use sha2::{Digest, Sha256};
 
@@ -23,6 +25,10 @@ pub use send::Sender;
 pub enum Event {
     /// The person has to answer this one now.
     Ask(Question),
+    /// Taken by the person. It arrives under this name until it is whole.
+    Begun { id: u32, part: PathBuf },
+    /// The connection broke. This much stays, and the same file goes on from it.
+    Kept { id: u32, part: PathBuf },
     Progress { id: u32, done: u64, size: u64 },
     /// Received and checked.
     Saved(Saved),
