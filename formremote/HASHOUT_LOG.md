@@ -115,6 +115,27 @@ TCP queues whatever it is given, so a sender that does not count makes the pictu
 
 A helper in a text editor presses Esc often, and that must not end the session. An Esc is passed over only when it comes from the server's XTEST keyboard within 300 ms of one that the viewer sent. Every other Esc counts, from a real keyboard always, so the doubt falls on the side of stopping.
 
+### typed text goes in by sixteen characters
+- refers-to: src/hands.rs :: Hands.start, TEXT_AT_ONCE
+- kind: rationale
+- logged: v0.1.0 · 2026-12-26
+
+A message may hold 2048 characters, and typing those that the layout lacks takes seven seconds. Typed in one go, a text that ends in Tab and Enter went on over a question that opened meanwhile, and over a Stop. So the thread looks between the pieces whether input rests.
+
+### the notice looks where it is
+- refers-to: src/notice/x11.rs :: Board.keep, Board.settle
+- kind: rationale
+- logged: v0.1.0 · 2026-12-26
+
+The server reports no covered window while a compositor runs, and says nothing about a screen that became smaller. Four times a second the notice reads its place, its size and the order of the windows itself, and puts right what is wrong.
+
+### stopped means ended within three seconds
+- refers-to: src/notice/x11.rs :: Notice.show, PATIENCE
+- kind: decision
+- logged: v0.1.0 · 2026-12-26
+
+The session loop can wait: for an app that does not read its lines, or for a slow disk. The thread of the notice waits for nobody, so it ends the program when the session has not ended by itself. A key that the viewer held may then stay down until it is pressed, or until the next control.
+
 ### odd numbers for the sharer's files, even ones for the viewer's
 - refers-to: src/files.rs :: Files.first, Files.is_ours
 - kind: rationale

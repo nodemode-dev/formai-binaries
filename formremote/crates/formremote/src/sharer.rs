@@ -91,10 +91,10 @@ pub async fn run(paired: Box<Paired>, capture: Box<dyn Capture>, notice: Notice,
         let file_room = this.files.wants_room();
         let step = tokio::select! {
             biased;
-            Some(how) = halted.recv() => Err(match how {
-                Halt::Button => End::plain("notice", "The session was stopped with the notice."),
-                Halt::Escape => End::plain("escape", "The session was stopped with the Esc key."),
-                Halt::Gone => End::fault("notice", "The notice was taken off the screen, so the session has ended."),
+            how = halted.recv() => Err(match how {
+                Some(Halt::Button) => End::plain("notice", "The session was stopped with the notice."),
+                Some(Halt::Escape) => End::plain("escape", "The session was stopped with the Esc key."),
+                Some(Halt::Gone) | None =>End::fault("notice", "The notice was taken off the screen, so the session has ended."),
             }),
             said = this.talk.hear() => match said {
                 Some(said) => this.told(said).await,

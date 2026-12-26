@@ -19,6 +19,8 @@ const TIMES: usize = 3;
 const WITHIN: Duration = Duration::from_millis(1500);
 const TICK: Duration = Duration::from_millis(40);
 const RAISE_EVERY: Duration = Duration::from_millis(250);
+/// How long the session may take to end after the person here stopped it.
+const PATIENCE: Duration = Duration::from_secs(3);
 const EVERY_MASTER: u16 = 1;
 
 const GROUND: u32 = 0x1b1d21;
@@ -103,10 +105,12 @@ impl Notice {
                 }
             };
             let how = board.run(&said).unwrap_or(Some(Halt::Gone));
-            if let Some(how) = how {
-                let _ = halt.blocking_send(how);
-            }
+            let halted = how.is_some_and(|how| halt.blocking_send(how).is_ok());
             board.close();
+            if halted {
+                std::thread::sleep(PATIENCE);
+                std::process::exit(1);
+            }
         });
         match wait.recv_timeout(Duration::from_secs(5)) {
             Ok(result) => result.map(|()| Shown { say }),
@@ -172,7 +176,6 @@ impl Board {
                 | EventMask::BUTTON_PRESS
                 | EventMask::BUTTON_RELEASE
                 | EventMask::BUTTON1_MOTION
-                | EventMask::VISIBILITY_CHANGE
                 | EventMask::STRUCTURE_NOTIFY,
         );
         let lines = [
@@ -245,7 +248,48 @@ impl Board {
         for line in &self.lines {
             longest = longest.max(self.length(line)?);
         }
-        Ok((longest + PAD * 3) as u16 + BUTTON_WIDTH)
+        let least = PAD as u16 * 3 + BUTTON_WIDTH;
+        Ok((longest as u16 + least).min(self.x.size.0.saturating_sub(2 * EDGE as u16)).max(least))
+    }
+
+    /// Puts the notice into its corner, at its own size and on top.
+    fn settle(&mut self) -> Result<()> {
+        self.width = self.fit()?;
+        let (left, top) = self.corner();
+        let place = ConfigureWindowAux::new()
+            .x(i32::from(left))
+            .y(i32::from(top))
+            .width(u32::from(self.width))
+            .height(u32::from(self.height))
+            .stack_mode(StackMode::ABOVE);
+        self.x.connection.configure_window(self.window, &place).map_err(Error::system)?;
+        self.draw()
+    }
+
+    /// Looks where the notice is. A compositor never reports that a window is
+    /// covered, and a screen that became smaller leaves the notice outside.
+    fn keep(&mut self) -> Result<()> {
+        self.raised = Instant::now();
+        let connection = &self.x.connection;
+        let root = connection.get_geometry(self.x.root).map_err(Error::system)?;
+        let own = connection.get_geometry(self.window).map_err(Error::system)?;
+        let tree = connection.query_tree(self.x.root).map_err(Error::system)?;
+        let root = root.reply().map_err(Error::system)?;
+        let own = own.reply().map_err(Error::system)?;
+        let tree = tree.reply().map_err(Error::system)?;
+        let size = (root.width, root.height);
+        let inside = |at: i16, part: u16, whole: u16| at >= 0 && i32::from(at) + i32::from(part) <= i32::from(whole);
+        let whole = (own.width, own.height) == (self.width, self.height)
+            && inside(own.x, own.width, size.0)
+            && inside(own.y, own.height, size.1);
+        if size != self.x.size || !whole {
+            self.x.size = size;
+            return self.settle();
+        }
+        if tree.children.last() != Some(&self.window) {
+            return self.raise();
+        }
+        Ok(())
     }
 
     fn draw(&self) -> Result<()> {
@@ -290,28 +334,19 @@ impl Board {
     }
 
     fn run(&mut self, said: &Receiver<String>) -> Result<Option<Halt>> {
-        let mut covered = false;
         loop {
             while let Some(event) = self.x.connection.poll_for_event().map_err(Error::system)? {
-                if let Some(halt) = self.event(event, &mut covered)? {
+                if let Some(halt) = self.event(event)? {
                     return Ok(Some(halt));
                 }
             }
-            if covered && self.raised.elapsed() >= RAISE_EVERY {
-                self.raise()?;
+            if self.raised.elapsed() >= RAISE_EVERY {
+                self.keep()?;
             }
             match said.try_recv() {
                 Ok(line) => {
                     self.lines[1] = line;
-                    self.width = self.fit()?;
-                    let (left, top) = self.corner();
-                    let place = ConfigureWindowAux::new()
-                        .x(i32::from(left))
-                        .y(i32::from(top))
-                        .width(u32::from(self.width))
-                        .stack_mode(StackMode::ABOVE);
-                    self.x.connection.configure_window(self.window, &place).map_err(Error::system)?;
-                    self.draw()?;
+                    self.settle()?;
                 }
                 Err(TryRecvError::Empty) => std::thread::sleep(TICK),
                 Err(TryRecvError::Disconnected) => return Ok(None),
@@ -319,10 +354,9 @@ impl Board {
         }
     }
 
-    fn event(&mut self, event: Event, covered: &mut bool) -> Result<Option<Halt>> {
+    fn event(&mut self, event: Event) -> Result<Option<Halt>> {
         match event {
             Event::Expose(_) => self.draw()?,
-            Event::VisibilityNotify(change) => *covered = change.state != Visibility::UNOBSCURED,
             Event::UnmapNotify(_) | Event::DestroyNotify(_) => return Ok(Some(Halt::Gone)),
             Event::MappingNotify(_) => self.x.escape = escape_keys(&self.x.connection)?,
             Event::ButtonPress(press) => {

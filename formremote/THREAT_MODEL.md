@@ -45,6 +45,8 @@ Outside the model: somebody who already controls one of the two computers, a per
 
 - **Control is control.** Once it is allowed, the other person can do what the person at the keyboard can: open a terminal, change settings, start other programs. The rights limit what formremote does, not what can be done with a keyboard. The question should say so.
 - **The notice can be fought.** A program running as the same user can draw over it, slow it or end formremote. X11 does not separate programs of one user. The notice comes back on top, four times a second at most.
+- **A key after a crash.** X11 keeps a key down when the program that pressed it dies. If formremote is killed while the viewer holds one, it stays down until somebody presses it or control is given again.
+- **Half a file.** When the connection ends while a file arrives, what came stays in the chosen folder as `formremote-….part`, so that the same file can go on from there. A cancel deletes it.
 - **Esc from a program** on the sharer's computer that comes within 300 ms of an Esc of the viewer is taken for the viewer's and not counted. An Esc from a real keyboard always counts.
 - **The answer is trusted.** formremote believes its standard input. Another program of the same user that can type into the app could answer for the person.
 - **Anyone on the network can end the sharing** by giving ten wrong codes from four addresses. That is chosen: ending is safer than waiting.
