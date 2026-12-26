@@ -1,0 +1,24 @@
+{
+  "app": "formlingo",
+  "title": "FormLingo",
+  "repository": "nodemode-dev/formlingo",
+  "package": "ai.nodemode.formlingo",
+  "activity": "ai.nodemode.formlingo.MainActivity",
+  "data": "files/FormLingo",
+  "ready": "!!document.body && document.body.classList.contains('app-ready') && (document.querySelector('.ui-status-link') || {dataset: {}}).dataset.state === 'open' && !!document.querySelector('[data-automation-id=\"workspace.translate\"]')",
+  "notice": "(() => { const all = document.querySelectorAll('#toast-root .cv-toast'); return all.length ? all[all.length - 1].textContent : ''; })()",
+  "claims": "^saved ",
+  "dismiss": [
+    "Escape"
+  ],
+  "exports": [
+    {
+      "name": "Export Phrasebook",
+      "run": "(() => { document.querySelector('[data-automation-id=\"workspace.translate\"]').click(); document.querySelector('.fx-tab[data-panel=phrasebook]').click(); })()",
+      "wait": "[...document.querySelectorAll('.fx-panel[data-panel=phrasebook]:not([hidden]) button')].some((b) => b.textContent.trim() === 'Export' && b.getClientRects().length)",
+      "click": "[...document.querySelectorAll('.fx-panel[data-panel=phrasebook] button')].find((b) => b.textContent.trim() === 'Export')",
+      "file": "phrasebook*.csv"
+    }
+  ],
+  "buttons": "button, [role=button], [role=tab], [role=menuitem], select, input:not([type=checkbox]):not([type=radio]), textarea"
+}
