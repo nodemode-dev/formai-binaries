@@ -1,7 +1,7 @@
 import { ancestors, childrenOf, findNode, isContainer, LAYER_COLORS, nodeLabel, ownLabel, updateNode } from '../../../engine/doc';
 import type { Engine, LayerNode, VNode } from '../../../engine';
 import { el, patchList, q, setAttr, setClass, setHtml, setStyleVar, setText, setTitle } from '../dom';
-import { icon, localized, onLanguage, t, tf, tn } from '../host';
+import { icon, localized, observeSize, onLanguage, t, tf, tn } from '../host';
 import { askForm } from '../form-dialog';
 import { LayerMenu } from './layer-menu';
 
@@ -58,7 +58,7 @@ export class LayersPanel {
     this.bind();
     onLanguage(() => this.sync());
     this.list.addEventListener('scroll', () => { if (!this.scrollFrame) this.scrollFrame = requestAnimationFrame(() => { this.scrollFrame = 0; this.paint(); }); }, { passive: true });
-    new ResizeObserver(() => this.paint()).observe(this.list);
+    observeSize(this.list, () => this.paint());
     for (const k of ['doc', 'selection', 'active', 'projects'] as const) engine.on(k, () => this.queue());
     this.sync();
   }

@@ -1,21 +1,32 @@
 import type { Engine, ToolId } from '../../engine';
 import { toolList, type OptionSpec } from '../../tools/registry';
 import { el, q, setChecked, setClass, setHidden, setText, setValue } from './dom';
-import { enhanceSelect, icon, t } from './host';
+import { enhanceSelect, icon, observeSize, t } from './host';
 import { fitOf } from './coherence';
 
 export interface OptionGroup { node: HTMLElement; sync: Array<() => void> }
 type Group = OptionGroup;
 
+/** A control's words in the current language, for a host that does not translate the page's text itself. */
+function inLanguage(spec: OptionSpec): OptionSpec {
+  const named = <T extends { label: string }>(list: readonly T[]): T[] => list.map((c) => ({ ...c, label: t(c.label) }));
+  if (spec.kind === 'title') return { ...spec, text: t(spec.text) };
+  if (spec.kind === 'segment') return { ...spec, label: spec.label && t(spec.label), choices: named(spec.choices) };
+  if (spec.kind === 'select') { const live = spec.live; return { ...spec, label: t(spec.label), choices: named(spec.choices), ...(live ? { live: () => named(live()) } : {}) }; }
+  if (spec.kind === 'tiles') return { ...spec, label: t(spec.label), empty: spec.empty && t(spec.empty), items: () => named(spec.items()) };
+  return { ...spec, label: t(spec.label) };
+}
+
 /** The tool options bar: one group per tool, built once and shown by the tool in use; the scroll edges, and the hint
- *  (with its Convert button) when the tool cannot act on the drawing. `fitHint: false` leaves the hint out. */
+ *  (with its Convert button) when the tool cannot act on the drawing. `fitHint: false` leaves the hint out;
+ *  `translate: true` puts the labels in the library's language, where the host does not. */
 export class OptionsBar {
   private readonly groups = new Map<ToolId, Group>();
   private frame = 0;
   private readonly fit = el('<span class="cv-opt-fit" role="status" hidden><span class="cv-opt-fit-text"></span><button class="cv-btn cv-btn-ghost cv-opt-fit-do" type="button" hidden></button></span>');
   private fitRun: (() => void) | null = null;
 
-  constructor(private readonly root: HTMLElement, private readonly engine: Engine, private readonly opts: { fitHint?: boolean } = {}) {
+  constructor(private readonly root: HTMLElement, private readonly engine: Engine, private readonly opts: { fitHint?: boolean; translate?: boolean } = {}) {
     for (const tool of toolList()) {
       const g = this.build(tool.options?.(engine) ?? [{ kind: 'title', text: tool.label } as OptionSpec], () => tool.icon(engine));
       this.groups.set(tool.id, g);
@@ -38,7 +49,7 @@ export class OptionsBar {
       root.scrollLeft += e.deltaY;
     }, { passive: false });
     root.addEventListener('scroll', () => this.syncEdges(), { passive: true });
-    new ResizeObserver(() => this.syncEdges()).observe(root);
+    observeSize(root, () => this.syncEdges());
     engine.on('tool', () => this.show());
     for (const k of ['options', 'active', 'colors', 'doc'] as const) engine.on(k, () => this.queue());
     this.show();
@@ -49,7 +60,8 @@ export class OptionsBar {
     this.frame = requestAnimationFrame(() => { this.frame = 0; this.refresh(); });
   }
 
-  build(specs: readonly OptionSpec[], titleIcon: (() => string) | null): Group {
+  build(given: readonly OptionSpec[], titleIcon: (() => string) | null): Group {
+    const specs = this.opts.translate ? given.map(inLanguage) : given;
     const node = el('<div class="cv-opt-group" hidden></div>');
     const sync: Array<() => void> = [];
     for (const spec of specs) {

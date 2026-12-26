@@ -3,7 +3,7 @@ import { defaultBrushes } from '../../engine/brushes';
 import { newDoc } from '../../engine/doc';
 import { defaultGradient, NONE, solid } from '../../engine/paint';
 import { registerExtras } from '../../extras';
-import { useVectorLanguage, vectorTextLanguage, vt } from '../../i18n/text';
+import { useVectorLanguage, vectorTextLanguage, vf, vt } from '../../i18n/text';
 import { vectorLanguage } from '../../i18n';
 import { blobToDataUrl, dataUrlToBlob, exportSvg, readSvg } from '../../io/svg';
 import { registerBuiltinTools } from '../../tools';
@@ -62,11 +62,14 @@ export interface VectorEditor {
   readonly leftOut: readonly string[];
 }
 
+const ACCENT = 'var(--kit-accent, var(--accent-color))';
+const tint = (percent: number): string => `color-mix(in srgb, ${ACCENT} ${percent}%, transparent)`;
+
 /** Tokens an app may lack: the kit's name, the family's shared name and the value used when the page has neither. */
 const FALLBACK: ReadonlyArray<readonly [string, string, string]> = [
   ['text-primary', 'text-primary', '#f2f2f3'], ['text-secondary', 'text-secondary', '#b3b3b8'], ['text-muted', 'text-muted', '#85858c'], ['text-on-cta', 'text-on-cta', '#111111'],
-  ['accent', 'accent-color', '#f97316'], ['accent-soft', 'accent-soft', 'rgba(249, 115, 22, 0.18)'], ['accent-ink', 'accent-ink', '#ffb27a'], ['accent-line', 'accent-line', 'rgba(249, 115, 22, 0.5)'],
-  ['accent-wash', 'accent-wash', 'rgba(249, 115, 22, 0.12)'], ['accent-tint', 'accent-tint', 'rgba(249, 115, 22, 0.12)'], ['accent-tint-strong', 'accent-tint-strong', 'rgba(249, 115, 22, 0.28)'],
+  ['accent', 'accent-color', '#f97316'], ['accent-soft', 'accent-soft', tint(18)], ['accent-ink', 'accent-ink', `color-mix(in srgb, ${ACCENT} 60%, var(--kit-text-primary, var(--text-primary)))`], ['accent-line', 'accent-line', tint(50)],
+  ['accent-wash', 'accent-wash', tint(12)], ['accent-tint', 'accent-tint', tint(12)], ['accent-tint-strong', 'accent-tint-strong', tint(28)],
   ['cta-bg', 'cta-bg', '#ffffff'], ['cta-bg-hover', 'cta-bg-hover', '#e4e4e7'], ['warn', 'warn', '#eab308'],
   ['surface-0', 'surface-0', '#131214'], ['surface-1', 'surface-1', '#19181c'], ['surface-2', 'surface-2', '#212026'], ['surface-raised', 'surface-raised', '#2b2a31'], ['surface-field', 'surface-field', '#151417'],
   ['line-0', 'line-0', '#242328'], ['line-2', 'line-2', '#34333a'], ['line-3', 'line-3', '#45444c'], ['border-color', 'border-color', '#2a2a2e'], ['border-light', 'border-light', '#3a3940'],
@@ -92,6 +95,7 @@ const PLAIN_FONTS: FontSource = {
 const TYPING = 'textarea, [contenteditable="true"], select, input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="button"], [type="file"])';
 const FLYOUT = '.cv-flyout:not([hidden])';
 let open: Engine | null = null;
+let spent: KitHost | null = null;
 
 const isUnit = (u: string | undefined): u is Units => !!u && Object.prototype.hasOwnProperty.call(UNIT_PT, u);
 
@@ -136,7 +140,8 @@ export function openVectorEditor(host: HTMLElement, options: VectorEditorOptions
     doc.brushes = defaultBrushes(freshId());
   }
 
-  const before = { kit: installedKit(), engine: Engine.attached, run: toolHost.run, editor: typing.editor };
+  const now = installedKit();
+  const before = { kit: now === spent ? null : now, engine: Engine.attached, run: toolHost.run, editor: typing.editor };
   const engine = new Engine();
   open = engine;
   registerBuiltinTools();
@@ -222,7 +227,12 @@ export function openVectorEditor(host: HTMLElement, options: VectorEditorOptions
   for (const type of ['keydown', 'keyup', 'keypress'] as const) root.addEventListener(type, (e) => { if (type === 'keydown' && e.key === 'Escape') e.preventDefault(); e.stopPropagation(); });
   for (const type of ['copy', 'cut', 'paste', 'wheel', 'contextmenu', 'dblclick', 'drop', 'dragover'] as const) root.addEventListener(type, (e) => e.stopPropagation());
 
-  const build = (): void => { if (live) surface = buildSurface(root, engine, kitHost, status, options, shell); };
+  const build = (): void => {
+    if (!live) return;
+    const d = engine.doc;
+    if (d && !options.doc && !options.svg && !project.history.canUndo) engine.replaceDocument({ ...d, artboards: d.artboards.map((a, i) => ({ ...a, name: vf('Artboard {n}', { n: i + 1 }) })), layers: d.layers.map((l, i) => ({ ...l, name: vf('Layer {n}', { n: i + 1 }) })) });
+    surface = buildSurface(root, engine, kitHost, status, options, shell);
+  };
   const want = options.language && options.language !== 'en' ? vectorLanguage(options.language) ?? 'en' : options.language ? 'en' : vectorTextLanguage();
   root.lang = want;
   if (want === 'ar') root.dir = 'rtl';
@@ -248,7 +258,11 @@ export function openVectorEditor(host: HTMLElement, options: VectorEditorOptions
       paintFrom(null);
       typing.editor = before.editor;
       toolHost.run = before.run;
-      installKit(before.kit);
+      if (before.kit) installKit(before.kit);
+      else {
+        spent = kitHost;
+        window.setTimeout(() => { if (spent === kitHost) spent = null; if (installedKit() === kitHost) installKit(null); }, 200);
+      }
       if (before.engine) before.engine.attach(); else Engine.detach();
       open = null;
     },
@@ -298,7 +312,7 @@ function buildSurface(root: HTMLElement, engine: Engine, kitHost: KitHost, statu
   const stage = new Stage(stageEl, engine);
   new Rail(rail, engine);
   new RailDock(rail, root);
-  const bars = new OptionsBar(bar, engine);
+  const bars = new OptionsBar(bar, engine, { translate: true });
   const editor = new TextEditor(stageEl, engine);
   typing.editor = editor;
   editor.redraw = () => stage.ctx.redraw();
