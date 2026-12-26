@@ -505,12 +505,7 @@ class Memory(Store):
         hits: dict[int, int] = {}
         passed = 0
 
-        def reach(unit: int, shared: int) -> int:
-            length = unit & 255
-            shared += size - passed
-            if length == LENGTH_CAP:
-                return 10000 * shared // max(size, length)
-            return 10000 * min(shared, length) // max(size, length)
+        needed = [-(-least * max(size, length) // 10000) for length in range(256)]
 
         for token in order:
             opening = passed <= budget
@@ -532,21 +527,35 @@ class Memory(Store):
                             hits[unit] += weight
             passed += weight
             if passed > budget:
-                hits = {unit: shared for unit, shared in hits.items() if reach(unit, shared) >= least}
+                rest = size - passed
+                hits = {unit: shared for unit, shared in hits.items() if shared + rest >= needed[unit & 255]}
 
-        waiting = [(-reach(unit, shared), -unit) for unit, shared in hits.items() if unit not in found]
-        waiting = heapq.nsmallest(FUZZY_KEEP, waiting)
+        groups: dict[tuple[int, int], list[int]] = {}
+        for unit, shared in hits.items():
+            groups.setdefault((unit & 255, shared), []).append(unit)
+        ranked: dict[int, list[int]] = {}
+        for (length, shared), units in groups.items():
+            shared += size - passed
+            if length < LENGTH_CAP:
+                shared = min(shared, length)
+            ranked.setdefault(10000 * shared // max(size, length), []).extend(units)
+        waiting: list[tuple[int, int]] = []
+        for reach in sorted(ranked, reverse=True):
+            units = [unit for unit in ranked[reach] if unit not in found]
+            waiting += [(reach, unit) for unit in heapq.nlargest(FUZZY_KEEP - len(waiting), units)]
+            if len(waiting) >= FUZZY_KEEP:
+                break
         fold = self._fold(query)
         for at in range(0, len(waiting), DIRECT):
             part = waiting[at : at + DIRECT]
             worst = worst_of(found, limit)
-            part = [item for item in part if -item[0] >= worst]
+            part = [item for item in part if item[0] >= worst]
             if not part:
                 return
             marks = ",".join("?" * len(part))
             for row in self._db.execute(
                 f"SELECT {COLUMNS} FROM units WHERE id IN ({marks}) AND fold <> ?",
-                [*(-unit for _reach, unit in part), fold],
+                [*(unit for _reach, unit in part), fold],
             ).fetchall():
                 other = tokens_of(normalise(row[1]), query.characters)
                 found[row[0]] = (closeness(query.tokens, other), row)
@@ -645,7 +654,7 @@ class Memory(Store):
             while True:
                 with self._lock:
                     rows = self._db.execute(
-                        f"SELECT {COLUMNS} FROM units WHERE pair = ? AND id > ? ORDER BY id LIMIT 1000",
+                        f"SELECT {COLUMNS} FROM units WHERE +pair = ? AND id > ? ORDER BY id LIMIT 1000",
                         (pair, last),
                     ).fetchall()
                     keys: dict[int, list[str]] = {}
