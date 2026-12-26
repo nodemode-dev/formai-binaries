@@ -1,0 +1,14 @@
+[package]
+name = "formremote-files"
+description = "Files from one side of formremote to the other: offered, accepted by the person who receives them, checked, never run"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+formremote-proto.workspace = true
+sha2 = "0.10.9"
