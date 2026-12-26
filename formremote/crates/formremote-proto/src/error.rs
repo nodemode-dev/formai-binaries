@@ -1,5 +1,7 @@
 use std::fmt;
 
+use crate::limits;
+
 pub type Result<T, E = Error> = std::result::Result<T, E>;
 
 #[derive(Debug)]
@@ -9,6 +11,8 @@ pub enum Error {
     /// A message that does not say what its kind must say.
     Malformed(String),
     UnknownKind(u8),
+    /// A picture larger than any that is taken. Nothing was made for it.
+    PictureTooLarge { width: u32, height: u32 },
     /// This platform or this build cannot do it, in words for the person.
     NotDone(String),
     /// The system said no, or a device went away.
@@ -34,7 +38,14 @@ impl fmt::Display for Error {
             }
             Error::Malformed(what) => write!(f, "a message is not valid: {what}"),
             Error::UnknownKind(kind) => write!(f, "there is no message of kind {kind}"),
-            Error::NotDone(what) | Error::System(what) => f.write_str(what),
+            Error::PictureTooLarge { width, height } => write!(
+                f,
+                "the screen of {width} x {height} pixels that the other computer announced is larger than formremote takes, \
+                 which is {} on a side and {} million pixels in all",
+                limits::PICTURE_SIDE,
+                limits::PICTURE_PIXELS / 1_000_000
+            ),
+            Error::NotDone(what) |Error::System(what) => f.write_str(what),
             Error::Io(error) => write!(f, "{error}"),
         }
     }

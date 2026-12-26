@@ -312,12 +312,19 @@ fn check(message: &Message) -> Result<()> {
             need(!displays.is_empty() && displays.len() <= limits::DISPLAYS, "a list of displays is empty or too long")?;
             need(displays.iter().all(|d| side(d.width) && side(d.height)), "a display has no possible size")
         }
-        Message::FrameStart(start) => need(side(start.width) && side(start.height), "a frame has no possible size"),
+        Message::FrameStart(start) => {
+            need(start.width > 0 && start.height > 0, "a frame has no possible size")?;
+            if limits::fits_picture(start.width, start.height) {
+                Ok(())
+            } else {
+                Err(Error::PictureTooLarge { width: start.width, height: start.height })
+            }
+        }
         Message::Tile(tile) => need(
             tile.width > 0
                 && tile.height > 0
-                && u32::from(tile.x) + u32::from(tile.width) <= limits::SIDE
-                && u32::from(tile.y) + u32::from(tile.height) <= limits::SIDE,
+                && u32::from(tile.x) + u32::from(tile.width) <= limits::PICTURE_SIDE
+                && u32::from(tile.y) + u32::from(tile.height) <= limits::PICTURE_SIDE,
             "a tile lies outside every possible frame",
         ),
         Message::CursorShape(shape) => need(

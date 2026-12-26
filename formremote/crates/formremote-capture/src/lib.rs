@@ -5,6 +5,7 @@
 mod changes;
 mod compress;
 mod macos;
+mod shrink;
 mod wayland;
 mod windows;
 #[cfg(target_os = "linux")]
@@ -12,6 +13,7 @@ mod x11;
 
 pub use changes::{Changes, Rect};
 pub use compress::{compress, compress_cursor, picture_size};
+pub use shrink::{sent_size, shrink};
 
 use formremote_proto::{Cursor, CursorShape, Display, Result};
 

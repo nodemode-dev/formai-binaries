@@ -33,7 +33,17 @@ pub mod limits {
     pub const TEXT_CHARS: usize = 2048;
     pub const NAME_CHARS: usize = 64;
     pub const FILE_NAME_BYTES: usize = 255;
-    pub const SIDE: u32 = 16384;
+    /// A display, or a desktop of several: as far as X11 counts.
+    pub const SIDE: u32 = 32767;
+    /// The longest side and the most pixels of a picture that is sent. A
+    /// larger screen is sent smaller. 8K is 7680 x 4320 or 8192 x 4320.
+    pub const PICTURE_SIDE: u32 = 8192;
+    pub const PICTURE_PIXELS: u32 = 8192 * 4320;
+
+    pub fn fits_picture(width: u32, height: u32) -> bool {
+        (1..=PICTURE_SIDE).contains(&width) && (1..=PICTURE_SIDE).contains(&height) && width * height <= PICTURE_PIXELS
+    }
+
     pub const DISPLAYS: usize = 16;
     pub const CURSOR_SIDE: u32 = 256;
     pub const WHEEL: f64 = 100.0;

@@ -3,7 +3,7 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use formremote_capture::{compress, Capture, Changes, Picture, Rect};
+use formremote_capture::{compress, sent_size, shrink, Capture, Changes, Picture, Rect};
 use formremote_proto::{encode, Display, Error, FrameEnd, FrameStart, Message, Result};
 use tokio::sync::mpsc;
 
@@ -147,7 +147,10 @@ fn run(
         }
         let read_at = Instant::now();
         let fresh = capture.grab(&mut picture, refresh || pick.is_some())?;
-        let (at, shape) = capture.cursor()?;
+        let (mut at, shape) = capture.cursor()?;
+        let (wide, high) = sent_size(shown.width, shown.height);
+        let part = |at: i32, sent: u32, whole: u32| (i64::from(at) * i64::from(sent) / i64::from(whole.max(1))) as i32;
+        (at.x, at.y) = (part(at.x, wide, shown.width), part(at.y, high, shown.height));
         if let Some(shape) = shape {
             let _ = notes.try_send(Message::CursorShape(shape));
         }
@@ -165,6 +168,7 @@ fn run(
             shared.wishes.lock().expect("no holder panics").shown = Some(shown.clone());
             let _ = notes.blocking_send(Message::Displays(displays.clone()));
         }
+        shrink(&mut picture);
         let (width, height) = (picture.width, picture.height);
         let rects = changes.take(&mut picture);
         if rects.is_empty() {
