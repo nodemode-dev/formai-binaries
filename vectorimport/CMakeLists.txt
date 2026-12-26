@@ -22,7 +22,6 @@ set(CMAKE_BUILD_WITH_INSTALL_RPATH ON)
 
 if(WIN32)
   set(LIBRARY_KIND STATIC)
-  add_compile_definitions(NOMINMAX)
 else()
   set(LIBRARY_KIND SHARED)
 endif()
