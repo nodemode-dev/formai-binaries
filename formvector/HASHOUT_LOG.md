@@ -45,10 +45,12 @@ formvector/
 - engine/guard.ts · what counts as a change to hidden or locked art
 - engine/canvas.ts · the canvas from a host seam
 - engine/point-ids.ts · ids that survive edits
+- engine/pen.ts · a line as wide all round in a stretched view
 - engine/render.ts · clipping masks the Rive way; layers clipped to the one below, guides
 - engine/svg.ts · text in docSvg; docSvg
 - i18n · lists in the language's own form; swatch kinds, default names and the kit's own lowercase words; the canvas readouts; strings at run time, templates and plural forms; every language complete, checked; names the registry composes; Greek, Serbian (Latin), Arabic and Hindi; language aliases, the Falloff row; rows copied from FormPath
 - pack.py · a reproducible archive from a commit
+- fx · the Mirror effect reaches past the picture
 - ui/kit · one UI layer for both apps (details in ui/kit/HASHOUT_LOG.md)
 
 ## the library as a whole
@@ -391,6 +393,22 @@ The engine made its own canvases with `OffscreenCanvas` or, without it, `documen
 
 Keys on points need ids that survive edits, but dozens of path ops build anchors anew. Rather than touch each, the ids are carried after the fact: for each changed node, same point count means ids by index (moves, the Magnet, Direct Selection), a different count means ids by equal position (an added or deleted point leaves the others where they were), then new points get fresh ids and duplicates in a node are renamed. `transformAnchor` copies `id` because it builds a fresh anchor. Compound children are handled as the paths they are.
 
+## engine/pen.ts
+
+### engine/pen.ts · a line as wide all round in a stretched view
+- refers-to: engine/pen.ts :: penFor, penPath, penInside; engine/render.ts :: strokeInPen, inPen, penNode, penRoom; engine/hit.ts :: lineAt; engine/bounds.ts :: lineReach, penBounds; engine/index.ts :: pen; ui/kit/stage.ts :: renderContext; tools/live-stroke.ts; tools/freehand.ts :: blobOutline; extras/vbrush/tool.ts :: asSeen
+- kind: fix (a FormMorpheus tester's video)
+- logged: v0.6.2 · 2026-12-26
+
+A FormMorpheus block with unequal scales stretched the lines of its drawing: an oval's line was thick at the top and thin at the sides, and turned over when the oval was turned. The matrix M a drawing is seen with is split into a turn and size times S, a stretch along two square axes with area 1. A path times S, stroked with a round pen under the inverse of S, lies where it did and has an even line. The canvas's own transform and any CSS transform over it stay as they are, so the same code serves the Stage of a host and an overlay that a style stretches.
+
+- Only lines go through it. Fills, images, live corners and effects keep the shape the block gives them, so nothing else in an old drawing moves. Putting the whole node in the even space was considered and dropped: a live corner is a radius, so it would come out round where the outline the tools draw is not.
+- A gradient or pattern line keeps its colors where they lie: the even line is the mask of a rectangle painted with them.
+- A brush stroke and a line with a style make their own outline, so the node itself is put in the even space (`penNode`) and drawn under the inverse.
+- The pen's space inside a symbol instance is the same one seen through the instance's matrix (`penInside`).
+- A line can go farther than half its width in the drawing's space (`Pen.reach`), so every layer cut to a box gets that much more room.
+- The outline of live text still stretches with the block: letters are drawn by the canvas, not from paths.
+
 ## engine/render.ts
 
 ### engine/hit.ts · picking follows the order a clip is drawn in
@@ -503,3 +521,12 @@ FormPath translates by English string. `strings.py` harvests `engine/`, `tools/`
 - logged: v0.1.0 · 2026-12-19
 
 The files come from `git ls-tree` and `git cat-file` at a ref, never from the working tree, so untracked or uncommitted files cannot change the archive and the same commit gives the same SHA-256. Entries are sorted, every time is 0, owners are 0 with no names, files are 0644 and folders 0755. The archive is an uncompressed tar, unlike `pack_release.py`'s `.tar.gz` for ffmpeg: those records are written from the build that is published, but this record is committed before CI packs, and gzip's bytes depend on the zlib (PR #18's check failed with record 31e54cd3... from zlib-ng and fresh pack 2c6d56d8... from CI's stock zlib, for the same tar 9afa2baf...). The record is outside the archive (a file cannot hold its own hash), so the release commit that writes it does not change the archive. `source.commit` is the last commit that changed a packed file; signing on merge rewrites it, so `--check` and the workflow compare version, asset, sha256 and the file count, not the commit. Before packing, every import of a packed file must resolve inside the folder or name `paper`.
+
+## fx
+
+### fx/mirror.ts · the Mirror effect reaches past the picture
+- refers-to: fx/mirror.ts :: pad; fx/registry.ts :: applyFxCpu
+- kind: fix
+- logged: v0.6.2 · 2026-12-26
+
+`applyFxCpu` works on the box of the pixels with alpha, grown by the effect's `pad`. Mirror gave 0, so the mirrored half was cut at the edge of the picture it came from; the shader has no such box and drew it whole. It gives the size of the Stage now, as Kaleidoscope and Radial Blur do.
