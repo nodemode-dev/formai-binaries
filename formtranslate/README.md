@@ -92,6 +92,8 @@ Run `python -m formtranslate.worker --data DIR`, or the program from a worker ar
 < {"id":1,"result":[{"target":"Good morning.","alternatives":[],"model":"opus-es-en","from":"es"}]}
 ```
 
+`--check` loads the runtime, prints its versions and ends.
+
 | Method | `params` | `result` |
 | --- | --- | --- |
 | `status`, `languages`, `models` | none | as above |

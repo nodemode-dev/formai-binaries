@@ -1,14 +1,16 @@
 Written offer for the GCC run-time libraries
 
 The Linux worker holds libgomp, in the ctranslate2 and sentencepiece wheels it
-is built from, and libgfortran inside numpy's OpenBLAS. They are parts of GCC,
+is built from, libstdc++ and libgcc from the system it was built on, and
+libgfortran inside numpy's OpenBLAS. They are parts of GCC,
 under the GNU General Public License version 3 with the GCC Runtime Library
 Exception 3.1. Both texts are in NUMPY-LICENSE.txt. They are unchanged, in
 files of their own where the wheels have them so, and can be replaced.
 
 Their source is GCC's: https://gcc.gnu.org/releases.html, and for the libgomp
-in the wheels, AlmaLinux 8's package gcc 8.5.0 at
-https://vault.almalinux.org/. For three years from the date of the release you
+in the wheels, AlmaLinux 8's package gcc 8.5.0 at https://vault.almalinux.org/, and
+for the other two, Ubuntu 22.04's package gcc-12 at
+https://launchpad.net/ubuntu/+source/gcc-12. For three years from the date of the release you
 got this program from, NodeAgentc, Inc. will also send a copy of that source
 to anyone who asks at https://github.com/nodemode-dev/formai-binaries/issues,
 for no more than the cost of sending it.

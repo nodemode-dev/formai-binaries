@@ -32,7 +32,7 @@ NumPy 2.5.5, BSD-3-Clause, with OpenBLAS (BSD-3-Clause), LAPACK (BSD-3-Clause)
 PyYAML 6.0.3, MIT
   licences/PYYAML-LICENSE.txt
 
-GCC's run-time libraries libgomp and libgfortran (Linux, and libgfortran in
-  NumPy), GPL-3.0-or-later with the GCC Runtime Library Exception 3.1
+GCC's run-time libraries libgomp, libstdc++ and libgcc (Linux) and libgfortran
+  (in NumPy), GPL-3.0-or-later with the GCC Runtime Library Exception 3.1
   the texts are in licences/NUMPY-LICENSE.txt, the source in
   licences/GCC-OFFER.txt

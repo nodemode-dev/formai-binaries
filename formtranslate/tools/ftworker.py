@@ -131,7 +131,8 @@ def plain_copy(built, folder):
     for path in Path(built).rglob("*"):
         if path.is_symlink() and not path.resolve().is_relative_to(root):
             sys.exit(f"{path} points outside the build")
-    shutil.copytree(built, folder, symlinks=False)
+    second = lambda at, names: [n for n in names if (Path(at) / n).is_symlink() and (Path(at) / n).resolve().parent.name.endswith(".libs")]
+    shutil.copytree(built, folder, symlinks=False, ignore=second)
 
 
 def stage(args):

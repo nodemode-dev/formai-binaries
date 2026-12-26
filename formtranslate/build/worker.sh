@@ -59,6 +59,7 @@ BIN=$BUILT/formtranslate-worker
 [ -f "$BIN" ] || BIN=$BIN.exe
 VERSION=$("$VPY" -c 'import re, sys; print(re.search(r"\"(.+)\"", open(sys.argv[1]).read())[1])' "$HERE/formtranslate/version.py")
 [ "$("$BIN" --version | tr -d '\r')" = "$VERSION" ] || { echo "the worker does not say $VERSION" >&2; exit 1; }
+env -u PYTHONPATH "$BIN" --check
 ANSWER=$(printf '{"id":1,"method":"status"}\n' | env -u PYTHONPATH "$BIN" --data "$WORK/data" | tr -d '\r')
 echo "$ANSWER" | "$VPY" -c '
 import json, sys

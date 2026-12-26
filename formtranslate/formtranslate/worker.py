@@ -199,9 +199,17 @@ class Worker:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="formtranslate-worker", description="Translate for a Form app: one JSON object per line on stdin and stdout. It opens no port.")
-    parser.add_argument("--data", required=True, metavar="DIR", help="the folder that holds the models")
+    parser.add_argument("--data", metavar="DIR", help="the folder that holds the models")
+    parser.add_argument("--check", action="store_true", help="load the translation runtime, say its versions and end")
     parser.add_argument("--version", action="version", version=_version())
     args = parser.parse_args(argv)
+    if args.check:
+        from . import ct2
+
+        print(", ".join(f"{name} {found}" for name, found in ct2.versions().items()))
+        return 0
+    if not args.data:
+        parser.error("--data DIR is needed")
     incoming, outgoing = _own_pipes()
     code = Worker(incoming, outgoing, args.data).run()
     sys.stderr.flush()

@@ -127,7 +127,11 @@ A frozen Python looks for certificates where the computer that built it had them
 - kind: rationale
 - logged: v0.1.0 · 2026-12-25
 
-PyInstaller's one-file mode unpacks 200 MB to a temporary folder at every start, and an app could not check what it unpacks. As a folder, every file is in the record. The archives hold plain files, no links, so any unpacker will do.
+PyInstaller's one-file mode unpacks 200 MB to a temporary folder at every start, and an app could not check what it unpacks. As a folder, every file is in the record. The archives hold plain files, no links, so any unpacker will do. PyInstaller links each library of a `.libs` folder a second time beside it on Linux; those links are left out, because copies would add 107 MB, and the program finds the first ones through their own paths.
+
+`--check` loads the runtime and says its versions. `status` only looks whether the packages are there, which a frozen program with a missing library would pass.
+
+A Linux worker built on 26 December 2026 with Ubuntu 24.04's Python answered over its pipes, kept placeholders, stopped in 0.03 s, installed a model over HTTPS, held no socket, and ended 0.3 s after stdin closed, 0.2 s to start. The macOS and Windows ones have not been built yet.
 
 - `readline` is excluded (GPL), as in FormCAD's workers. cuDNN comes in ctranslate2's Windows wheel under NVIDIA's own terms and only a graphics card needs it, so the build deletes it.
 - ctranslate2's x86_64 wheels are linked with Intel's Math Kernel Library, whose licence has terms for passing it on. That is a person's decision, so the record names it under `needs_review` and the workflow publishes only when told to. The way around it, if the answer is no, is a build of CTranslate2 with OpenBLAS.

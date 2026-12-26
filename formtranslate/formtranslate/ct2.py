@@ -17,6 +17,13 @@ def missing() -> list[str]:
     return [m for m in MODULES if importlib.util.find_spec(m) is None]
 
 
+def versions() -> dict[str, str]:
+    import ctranslate2
+    import sentencepiece
+
+    return {"ctranslate2": ctranslate2.__version__, "sentencepiece": sentencepiece.__version__}
+
+
 def _threads() -> int:
     return max(1, min(8, (os.cpu_count() or 2) - 1))
 
