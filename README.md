@@ -27,6 +27,10 @@ libraries and one data pack:
   into F3BODY files at pack time from pinned upstream files. See
   [form3d-bodies](#form3d-bodies) below and its page, [`form3d-bodies/`](form3d-bodies/README.md).
 
+- **formremote**, the program FormTools starts when one person helps another
+  on the same private network, in Rust under Apache-2.0, one archive per
+  platform. It has its own folder and page: [`formremote/`](formremote/README.md).
+
 - **android-emulation-engine**, which runs a Form app's released Android APK on
   an emulated Android 14 device and reports what works, for formcompiler and for
   anyone with an x86_64 Linux machine. It is a tool and publishes no release. See

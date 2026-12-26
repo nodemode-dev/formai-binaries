@@ -8,6 +8,7 @@ use crate::hands::FarEscape;
 
 /// How the person at this computer ended the session without the app.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub enum Halt {
     Button,
     Escape,
