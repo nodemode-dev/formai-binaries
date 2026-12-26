@@ -461,9 +461,13 @@ export class GradientPanel {
     this.engine.setFill({ type: 'gradient', gradient: { ...o.g, points: pts.map((p, i) => (i === FF.sel ? { ...p, ...patch } : p)) } }, [o.id]);
   }
 
-  private gradient(): Gradient | null { const p = activePaint(this.engine); return p.type === 'gradient' ? p.gradient : null; }
+  private gradient(): Gradient | null { const raw = activePaint(this.engine), doc = this.engine.doc, p = doc ? resolvePaint(doc, raw) : raw; return p.type === 'gradient' ? p.gradient : null; }
   private sorted(g: Gradient): GradientStop[] { return [...g.stops].sort((a, b) => a.offset - b.offset); }
-  private set(g: Gradient): void { const p = activePaint(this.engine); this.engine.setActivePaint({ type: 'gradient', gradient: g, ...(p.type === 'gradient' && p.swatch ? { swatch: p.swatch } : {}) }); }
+  /** A linked swatch gives its own stops, kind and method when drawn, so a change to one of those makes the gradient the object's own. */
+  private set(g: Gradient): void {
+    const p = activePaint(this.engine), was = this.gradient(), same = !!was && was.stops === g.stops && was.kind === g.kind && was.blend === g.blend && !!was.dither === !!g.dither;
+    this.engine.setActivePaint({ type: 'gradient', gradient: g, ...(same && p.type === 'gradient' && p.swatch ? { swatch: p.swatch } : {}) });
+  }
 
   private editStop(patch: Partial<GradientStop>): void {
     const g = this.gradient();

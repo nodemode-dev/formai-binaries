@@ -143,7 +143,7 @@ export class SwatchLibraryPanel {
         const b = el('<button class="cv-sw-tile" type="button" role="option"></button>');
         b.dataset.at = `${r.gi}:${r.si}`;
         const pat = r.s.pattern, doc = this.engine.doc ?? this.blank;
-        setStyleVar(b, '--paint', r.s.paint.type === 'pattern' ? (pat ? tileThumb(doc, pat.tile, pat.art) : null) ?? 'transparent' : paintCss(r.s.paint));
+        setStyleVar(b, '--paint', r.s.paint.type === 'pattern' ? (pat ? tileThumb(doc, pat.tile, pat.art, pat) : null) ?? 'transparent' : paintCss(r.s.paint));
         setTitle(b, swatchTitle(r.s));
         setClass(b, 'is-spot', !!r.s.spot);
         setClass(b, 'is-global', !!r.s.global && !r.s.spot);

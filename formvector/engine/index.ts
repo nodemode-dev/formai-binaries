@@ -11,7 +11,8 @@ import { hitTest, nodeTouchesRect, type Hit } from './hit';
 import { liveChildren } from './live';
 import { buildMesh } from './mesh';
 import { getMesh, MESH_MIME, registerMesh, setMeshSource, type Mesh } from './modelmesh';
-import { align, arrange, duplicateNodes, fillRuleTargets, groupNodes, makeClip, makeCompound, moveRelative, moveToParent, releaseClip, releaseCompound, setFillRule, setProps, transformNodes, ungroupNodes, type AlignAction, type ArrangeOrder, type OpResult } from './ops/objects';
+import { mapPaints, unlinked } from './ops/swatch-links';
+import { align, arrange,duplicateNodes, fillRuleTargets, groupNodes, makeClip, makeCompound, moveRelative, moveToParent, releaseClip, releaseCompound, setFillRule, setProps, transformNodes, ungroupNodes, type AlignAction, type ArrangeOrder, type OpResult } from './ops/objects';
 import { expandAppearance, expandFx } from './ops/expand';
 import { duplicateLayers, flattenArtwork, hiddenArt, mergeLayers, releaseToLayers, reverseOrder } from './ops/layers';
 import { allTargets, expandCornersOp, setCornersOp, type CornerTargets } from './ops/corner-ops';
@@ -1202,19 +1203,20 @@ export class Engine extends Emitter<EngineEvents> {
       const sw = d.swatches.find((s) => s.id === id);
       let out: Doc = { ...d, swatches: d.swatches.map((s) => (s.id === id ? { ...s, ...patch } : s)) };
       if (sw && (sw.global || sw.spot) && patch.paint && patch.paint.type === 'color' && sw.paint.type === 'color') {
-        const ids = allNodes(out).filter((n) => n.ap.items.some((i) => i.paint.type === 'color' && i.paint.swatch === id)).map((n) => n.id);
-        const newColor = patch.paint.color;
-        out = updateNodes(out, ids, (n) => ({ ...n, ap: { ...n.ap, items: n.ap.items.map((i) => (i.paint.type === 'color' && i.paint.swatch === id ? { ...i, paint: { ...i.paint, color: newColor } } : i)) } }) as VNode);
-        out = { ...out, swatches: out.swatches.map((s) => (s.paint.type === 'color' && s.paint.swatch === id ? { ...s, paint: { ...s.paint, color: newColor } } : s)) };
+        const newColor = patch.paint.color, relink = (p: Paint): Paint => (p.type === 'color' && p.swatch === id ? { ...p, color: newColor } : p);
+        out = mapPaints(out, relink);
+        out = { ...out, swatches: out.swatches.map((s) => { const paint = relink(s.paint); return paint === s.paint ? s : { ...s, paint }; }) };
+        this.fillPaint = relink(this.fillPaint); this.strokePaint = relink(this.strokePaint);
       }
       return out;
     });
+    this.emit('colors', null);
   }
   deleteSwatch(id: string): void { this.deleteSwatches([id]); }
   deleteSwatches(ids: string[]): void {
     const gone = new Set(ids.filter((id) => !this.doc?.swatches.find((s) => s.id === id)?.name.startsWith('[')));
     if (!gone.size) return;
-    this.edit(gone.size > 1 ? 'Delete Swatches' : 'Delete Swatch', (d) => ({ ...d, swatches: d.swatches.filter((s) => !gone.has(s.id)).map((s) => (s.paint.type === 'color' && s.paint.swatch && gone.has(s.paint.swatch) ? { ...s, paint: { type: 'color' as const, color: tinted(s.paint.color, s.paint.tint ?? 100) } } : s)) }));
+    this.edit(gone.size > 1 ? 'Delete Swatches' : 'Delete Swatch', (d) => ({ ...mapPaints(d, unlinked(d, gone)), swatches: d.swatches.filter((s) => !gone.has(s.id)).map((s) => (s.paint.type === 'color' && s.paint.swatch && gone.has(s.paint.swatch) ? { ...s, paint: { type: 'color' as const, color: tinted(s.paint.color, s.paint.tint ?? 100) } } : s)) }));
   }
   addTintSwatch(parent: string, tint: number): string {
     const sw = this.doc?.swatches.find((s) => s.id === parent);
@@ -1248,7 +1250,7 @@ export class Engine extends Emitter<EngineEvents> {
   }
   ungroupSwatches(group: string, remove = false): boolean {
     if (!this.doc?.swatches.some((s) => s.group === group)) return false;
-    return this.edit(remove ? 'Delete Color Group' : 'Ungroup Color Group', (d) => ({ ...d, swatches: remove ? d.swatches.filter((s) => s.group !== group) : d.swatches.map((s) => { if (s.group !== group) return s; const { group: _g, ...rest } = s; void _g; return rest; }) }));
+    return this.edit(remove ? 'Delete Color Group' : 'Ungroup Color Group', (d) => ({ ...(remove ? mapPaints(d, unlinked(d, new Set(d.swatches.filter((s) => s.group === group).map((s) => s.id)))) : d), swatches: remove ? d.swatches.filter((s) => s.group !== group) : d.swatches.map((s) => { if (s.group !== group) return s; const { group: _g, ...rest } = s; void _g; return rest; }) }));
   }
   addLibrarySwatches(lib: SwatchLibrary, only?: string[], opts: { group?: string | null } = {}): string[] {
     if (!this.current) return [];

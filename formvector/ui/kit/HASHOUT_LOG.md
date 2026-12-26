@@ -31,6 +31,7 @@ ui/kit/
 
 ## Table of contents
 
+- pattern-thumb.ts · a pattern swatch in its own layout
 - the kit as a whole · why one layer, where each file comes from
 - host.ts · the one host interface
 - stage.ts · two Stages in one
@@ -50,6 +51,12 @@ ui/kit/
 - panels/layers.ts · the layer clipping mask in the host's clip style
 - stage.ts · a selected brush stroke shows its line
 - panels/brushes.ts, panels/libraries.ts, style-dialog.ts, form-dialog.ts, tool-dialogs.ts · brushes of one's own in both apps
+
+## Unreleased
+
+### pattern-thumb.ts · a pattern swatch in its own layout
+
+- 2026-12-26 · Swatch thumbnails tiled the art as a plain grid whatever the pattern was, so a brick or hex pattern, or one with spacing, looked like another pattern until it was on the canvas. `tileThumb` now takes the layout and draws through `patternLattice` and `latticeCopies`, as the canvas does. The key has the layout, since Pattern Options changes it and keeps the art.
 
 ## 0.6.0
 
