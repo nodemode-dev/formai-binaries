@@ -10,7 +10,7 @@ import type { SymbolLibrary } from '../../../engine/symbol-libraries';
 import { libraryFromDoc, SWATCH_LIBRARIES, type LibSwatch, type SwatchLibrary } from '../../../engine/swatch-libraries';
 import { toolHost } from '../../../tools/registry';
 import { el, patchList, q, setClass, setDisabled, setStyleVar, setText, setTitle } from '../dom';
-import { icon, kit, localized, overlayRoot, readStore, t, tf, tn, writeStore, type KitMenuItem } from '../host';
+import { icon, kit, localized, overlayRoot, readStore, t, tf, tn, whenDone, writeStore, type KitMenuItem } from '../host';
 import { readAse, writeAse } from '../ase';
 import { askForm } from '../form-dialog';
 import { tileThumb } from '../pattern-thumb';
@@ -29,7 +29,7 @@ const isBrush = (b: LibBrush | null): boolean => !!b && typeof b.name === 'strin
 let brushRaw: string | null = null, brushLibs: BrushLibrary[] = [];
 const brushWatch = new Set<() => void>();
 /** Runs `fn` whenever the person's own brush libraries change here. */
-export function onUserBrushes(fn: () => void): void { brushWatch.add(fn); }
+export function onUserBrushes(fn: () => void): void { brushWatch.add(fn); whenDone(() => brushWatch.delete(fn)); }
 export function userBrushLibraries(): BrushLibrary[] {
   const raw = readStore(USER_BR);
   if (raw !== brushRaw) {

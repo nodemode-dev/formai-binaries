@@ -62,6 +62,8 @@ ui/kit/
 - Keys are taken on the window in the capture phase, so a host's document handlers never see them; a key in a field, a kit dialog or an open flyout goes its usual way and is stopped at the root. The Stage blurs what has the focus on a press, so keys also come with the body as their target: they are the editor's while the last press was in it.
 - One at a time: the kit's host, `typing`, `toolHost` and the traced-picture seam are single. `destroy` puts back what was there. `kitScope` in host.ts collects every listener, observer and list entry the kit adds outside its own elements; without a scope, as in FormPath and FormMorpheus, nothing is collected and nothing changes.
 - The result comes from `io/svg.ts`, not `docSvg`: `docSvg` leaves raster effects, opacity masks and meshes to the host, and an SVG with a shadow would lose it on the way through. Pictures in `doc` are renamed to their own data address, which `openVectorEditor` reads back.
+- `askForm` keeps one window per kit host, not one for the page: the window of a destroyed editor would have opened in an element that is gone.
+- Layers: Alt with a click on a layer's row selects its art, beside the target circle and the square; a plain click still picks the layer alone.
 - The icons were drawn for this set; the apps' own chrome icons are not the library's to give.
 
 ## 0.6.0

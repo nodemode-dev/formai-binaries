@@ -27,6 +27,7 @@ formvector/
 ## Table of contents
 
 - the library as a whole · a loop belongs to a key; motion and fx stand alone; where it comes from
+- engine/intertwine.ts · a new Interlace weaves; the Smooth tool's missed corners; a lock deselects
 - io/svg.ts · FormPath's SVG in and out
 - tools/registry.ts · a press that goes on with work; every tool edits through the hidden or locked check; acts, kinds and panels
 - tools/live-stroke.ts · the line as it will be, while it is drawn
@@ -83,6 +84,19 @@ FormMorpheus 0.92.0 carried copies of FormPath's rail, bars, panels and dialogs 
 - logged: v0.1.0 · 2026-12-19
 
 The base is FormPath's code at 0.73.0 (origin/main 253f505): `frontend/src/engine/` whole, `frontend/src/tools/`, `extensions/registry.ts` (now `tools/registry.ts`), `ui/cursors.ts` and `ui/icons-vector.ts`. The owner's decision is one vector library for FormPath and FormMorpheus, kept here so every Form app takes it the way it takes its binaries. It was extracted, not redesigned: FormPath must behave the same after it switches. The tools changed only in their imports: `../extensions/registry` is `./registry`, `../ui/dom` is `../ui/platform` (the `isMac` line, the only thing the select tool took from it), and `../ui/text-editor` and `../io/fonts` are `./host`. The text editor is a DOM class bound to FormPath's stage, and `io/fonts.ts` loads HarfBuzz and calls the engine service, so both stay in the app. The engine still makes a canvas with `document.createElement` where `OffscreenCanvas` is missing, as in FormPath; that fallback was kept so behaviour stays the same. `CUT.md` in the sprint folder has the dependency graph.
+
+## engine/intertwine.ts
+
+### engine/intertwine.ts :: weaveZones · a new Interlace weaves
+- refers-to: engine/index.ts :: makeIntertwine; engine/ops/paths.ts :: smoothRegion; engine/index.ts :: setObjectProps
+- kind: rationale
+- logged: unreleased · 2026-12-25
+
+FormPath's seventh audit: Make Interlace changed nothing one could see until an overlap was clicked. The zones now start as a weave: the crossings are found once, each member lists its own in order (along its line when it is only a line, along the longer side of its area when it is filled), and from a first crossing with the upper object on top every next one along a member turns. Two objects that overlap once keep their order, since one crossing has nothing to alternate with. Overlaps of three or more are left as stacked. Past 60 members or 400 crossings the zones start empty, as before.
+
+The Smooth tool skipped some corners for good. An anchor at the start of a path was the first point of its run, so a closed shape's first and last corners were never smoothed, and a brush that covered two separate stretches at once did nothing. Runs are now taken one by one and round the end of a closed path, and a fitted stretch joins a smooth neighbor in its direction, which left small kinks before. A drag that smooths nothing no longer makes a history step.
+
+Locking an object in the Layers panel deselects it and what is in it, as locking a layer and Object > Lock did already.
 
 ## io/svg.ts
 

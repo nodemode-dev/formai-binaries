@@ -102,10 +102,11 @@
 .fv-embed :is(button, select, input[type="range"], input[type="checkbox"]):focus-visible { outline: 2px solid var(--k-accent); outline-offset: 1px; }
 
 .fv-scrim { position: fixed; inset: 0; z-index: var(--fv-z-dialog); display: flex; align-items: center; justify-content: center; background: rgba(8, 6, 14, 0.45); }
-.fv-dialog { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; max-height: calc(100vh - 32px); border: 1px solid var(--k-line-3); border-radius: 12px; outline: 0; background: var(--k-surface-2); box-shadow: var(--k-shadow-window); color: var(--k-text); }
+.fv-dialog { display: grid; width: min(var(--cv-dialog-w, 440px), calc(100vw - 32px)); grid-template-rows: auto minmax(0, 1fr) auto; max-height: calc(100vh - 32px); border: 1px solid var(--k-line-3); border-radius: 12px; outline: 0; background: var(--k-surface-2); box-shadow: var(--k-shadow-window); color: var(--k-text); }
 .fv-dialog-head { display: flex; align-items: center; justify-content: space-between; height: 44px; padding: 0 8px 0 16px; cursor: move; touch-action: none; }
 .fv-dialog-title { font-size: 14px; font-weight: 600; }
 .fv-dialog-body { display: grid; gap: 10px; padding: 4px 16px 12px; overflow-y: auto; }
+.fv-embed .fv-dialog-body .cv-field .cv-num input { flex: 1 1 auto; width: 100%; text-align: start; }
 .fv-dialog-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 16px 14px; }
 
 .fv-menu { position: fixed; z-index: var(--k-z-menu); min-width: 208px; max-height: calc(100vh - 8px); padding: 5px; overflow-y: auto; border: 1px solid var(--k-line-3); border-radius: 10px; background: var(--k-surface-2); box-shadow: var(--k-shadow-window); font-size: 12.5px; }

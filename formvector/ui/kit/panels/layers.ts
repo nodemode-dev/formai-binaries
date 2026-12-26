@@ -174,6 +174,7 @@ export class LayersPanel {
       if (t.closest('.cv-lrow-target') && n.kind === 'layer' && !(ev.shiftKey || ev.metaKey || ev.ctrlKey)) { e.targetLayer(n.id); return; }
       if (t.closest('.cv-lrow-target') || t.closest('.cv-lrow-sel')) { this.selectNode(n, ev.shiftKey || ev.metaKey || ev.ctrlKey); return; }
       if (n.kind === 'layer') {
+        if (ev.altKey) { this.selectNode(n, ev.shiftKey); return; }
         if (ev.shiftKey && this.anchor) {
           const rows = this.flatRows, a = rows.findIndex((r) => r.node.id === this.anchor), b = rows.findIndex((r) => r.node.id === n.id);
           if (a >= 0 && b >= 0) { e.selectLayers(rows.slice(Math.min(a, b), Math.max(a, b) + 1).filter((r) => r.node.kind === 'layer').map((r) => r.node.id)); return; }

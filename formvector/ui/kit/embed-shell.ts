@@ -22,7 +22,7 @@ export class EmbedShell {
     x.title = t('Close');
     x.setAttribute('aria-label', t('Close'));
     head.appendChild(x);
-    frame.style.width = `min(${width}px, calc(100vw - 32px))`;
+    frame.style.setProperty('--cv-dialog-w', `${width}px`);
     let last: Element | null = null, dx = 0, dy = 0;
     const d: KitDialog = {
       scrim, body, foot, onClose: null,
