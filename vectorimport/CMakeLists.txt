@@ -34,6 +34,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 elseif(APPLE)
   add_compile_options(-fstack-protector-strong)
   set(CMAKE_INSTALL_NAME_DIR "@rpath")
+  set(CMAKE_BUILD_WITH_INSTALL_NAME_DIR ON)
   set(CMAKE_INSTALL_RPATH "@loader_path")
 endif()
 
