@@ -1,0 +1,128 @@
+name: formremote
+
+# formremote, the remote help program FormTools starts. On a pull request that
+# touches it: check the record and the licences, build it for all four triples.
+# On a tag formremote-<version>: the same, then record every triple, pack and
+# publish. A published release is never replaced: a tag whose release exists
+# fails here.
+on:
+  pull_request:
+    paths:
+      - formremote/**
+      - .github/workflows/formremote.yml
+  push:
+    tags: ['formremote-[0-9]*']
+  workflow_dispatch:
+
+concurrency:
+  group: formremote-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - name: Rust
+        run: rustup toolchain install 1.100.1 --profile minimal
+      - name: The record and the documents
+        run: python3 formremote/pack.py check
+      - name: Every crate has a permissive licence
+        run: RUSTUP_TOOLCHAIN=1.100.1 python3 formremote/pack.py licences
+
+  build:
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - triple: aarch64-apple-darwin
+            runner: macos-15
+          - triple: x86_64-apple-darwin
+            runner: macos-15-intel
+          - triple: x86_64-unknown-linux-gnu
+            runner: ubuntu-22.04
+          - triple: x86_64-pc-windows-msvc
+            runner: windows-2022
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - name: Rust
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal
+          rustup target add ${{ matrix.triple }} --toolchain 1.100.1
+      - name: Build and stage
+        run: OUT=staged formremote/build/build.sh ${{ matrix.triple }}
+      - name: The program answers
+        run: |
+          staged/formremote-*/formremote --version
+          staged/formremote-*/formremote check
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: formremote-${{ matrix.triple }}
+          path: staged/
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/formremote-')
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - name: The tag names the version in Cargo.toml
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("formremote/Cargo.toml", "rb"))["workspace"]["metadata"]["formremote"]["version"])')
+          if [ "$TAG" != "formremote-$version" ]; then
+            echo "::error title=Wrong tag::$TAG does not match formremote/Cargo.toml version $version"
+            exit 1
+          fi
+      - name: Refuse a release that exists
+        run: |
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error title=Published already::$TAG is published and is never replaced"
+            exit 1
+          fi
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/staged
+          merge-multiple: true
+      - name: Record every triple and pack
+        run: |
+          for triple in aarch64-apple-darwin x86_64-apple-darwin x86_64-unknown-linux-gnu x86_64-pc-windows-msvc; do
+            python3 formremote/pack.py record --triple "$triple" --stage "$(ls -d "$RUNNER_TEMP"/staged/formremote-*-"$triple")" \
+              --toolchain "Rust 1.100.1" --verification "built from the locked versions; --version and check run on the build machine"
+          done
+          python3 formremote/pack.py pack --stage-root "$RUNNER_TEMP/staged" --out "$RUNNER_TEMP/release"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: formremote-record
+          path: formremote/records/formremote-licence.json
+          if-no-files-found: error
+      - name: Publish
+        run: |
+          find "$RUNNER_TEMP/release" -maxdepth 1 -type f ! -name RELEASE_NOTES.md -print0 | xargs -0 \
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --verify-tag \
+              --title "formremote ${TAG#formremote-} for FormTools" --notes-file "$RUNNER_TEMP/release/RELEASE_NOTES.md"
