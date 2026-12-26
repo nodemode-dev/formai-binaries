@@ -7,7 +7,8 @@ import { hasLowerings, lowerOther, nodeKind } from './kinds';
 import { liveChildren } from './live';
 import { fxNode } from './groupfx';
 import { plateValue } from './inks';
-import { meshQuads } from './mesh';
+import { meshLines, meshRim, strayPatches } from './mesh';
+import { rasterMesh } from './mesh-raster';
 import { rayTraced, textureOf } from './threed';
 import { cssColor, freeformPixels, gray, gradientAt, perceptualStops, resolvePaint, toCmyk, toRgb } from './paint';
 import { liveFaceNodes } from './livepaint';
@@ -18,7 +19,7 @@ import { instanceArt } from './symbolism';
 import { runFilter, type FilterFrame } from './filters';
 import { gradientStrokeArt, type GradientStrokeArt, type StrokePiece } from './stroke-gradient';
 import { drawText, textEpoch } from './text';
-import { BLEND_MODES, type AppearanceItem, type BlendMode, type Color, type Doc, type Gradient, type ImageNode, type Mat, type GroupNode, type Paint, type PathData, type PatternDef, type Pt, type Rect, type StrokeItem, type TraceView, type VNode } from './types';
+import { BLEND_MODES, type AppearanceItem, type BlendMode, type Color, type Doc, type Gradient, type ImageNode, type Mat, type GroupNode, type MeshNode, type Paint, type PathData, type PatternDef, type Pt, type Rect, type StrokeItem, type TraceView, type VNode } from './types';
 
 export interface RenderContext {
   doc: Doc;
@@ -129,15 +130,32 @@ function ditheredPattern(ctx: CanvasRenderingContext2D, rc: RenderContext, gr: G
   return pat;
 }
 
-export function paintStyle(ctx: CanvasRenderingContext2D, rc: RenderContext, raw: Paint, b: Rect, alpha = 1): Style | null {
+/** A radial gradient whose height is not its width: canvas gradients take no transform, so it is drawn through one into a picture and used as a pattern. */
+function squashedPattern(ctx: CanvasRenderingContext2D, rc: RenderContext, gr: Gradient, b: Rect, g: { x1: number; y1: number; x2: number; y2: number; fx?: number; fy?: number }, alpha: number): CanvasPattern | null {
+  if (b.w <= 0 || b.h <= 0) return null;
+  const k = Math.min(rc.scale * (rc.pixelRatio ?? 1), 1024 / Math.max(b.w, b.h)), w = Math.max(1, Math.ceil(b.w * k)), h = Math.max(1, Math.ceil(b.h * k));
+  const { canvas, ctx: c } = canvas2d(w, h), cg = c.createRadialGradient(g.fx ?? g.x1, g.fy ?? g.y1, 0, g.x1, g.y1, Math.max(1e-3, Math.hypot(g.x2 - g.x1, g.y2 - g.y1)));
+  addStops(cg, gr, alpha);
+  c.setTransform(w / b.w, 0, 0, (h / b.h) * gr.aspect, (-b.x * w) / b.w, (g.y1 * (1 - gr.aspect) - b.y) * (h / b.h));
+  c.fillStyle = cg;
+  c.fillRect(b.x, g.y1 + (b.y - g.y1) / gr.aspect, b.w, b.h / gr.aspect);
+  const pat = ctx.createPattern(canvas as CanvasImageSource, 'repeat');
+  if (!pat) return null;
+  pat.setTransform(new DOMMatrix([b.w / w, 0, 0, b.h / h, b.x, b.y]));
+  return pat;
+}
+
+/** `pad` is how far past `b` the paint reaches, as a stroke's does. */
+export function paintStyle(ctx: CanvasRenderingContext2D, rc: RenderContext, raw: Paint, b: Rect, alpha = 1, pad = 0): Style | null {
   const p = resolvePaint(rc.doc, raw);
   if (p.type === 'none') return null;
   if (p.type === 'color') return cssColor(plateGray(rc, raw, p.color), alpha);
   if (p.type === 'gradient') {
     const gr = rc.separation ? { ...p.gradient, stops: p.gradient.stops.map((s) => ({ ...s, color: plateGray(rc, p, s.color) })) } : p.gradient;
     if (gr.kind === 'freeform') { const v = gradientAt(gr, 0.5); return cssColor(v.color, alpha); }
-    const g = gradientGeom(gr, b);
-    if (gr.dither) { const dp = ditheredPattern(ctx, rc, gr, b, g, alpha); if (dp) return dp; }
+    const g = gradientGeom(gr, b), box = inflate(b, pad + 2 / Math.max(1e-6, rc.scale * (rc.pixelRatio ?? 1)));
+    if (gr.dither) { const dp = ditheredPattern(ctx, rc, gr, box, g, alpha); if (dp) return dp; }
+    if (gr.kind === 'radial' && gr.aspect > 0 && Math.abs(gr.aspect - 1) > 1e-3) { const sp = squashedPattern(ctx, rc, gr, box, g, alpha); if (sp) return sp; }
     let cg: CanvasGradient;
     if (gr.kind === 'linear') cg = ctx.createLinearGradient(g.x1, g.y1, g.x2, g.y2);
     else { const r = Math.hypot(g.x2 - g.x1, g.y2 - g.y1); cg = ctx.createRadialGradient(g.fx ?? g.x1, g.fy ?? g.y1, 0, g.x1, g.y1, Math.max(1e-3, r)); }
@@ -147,15 +165,14 @@ export function paintStyle(ctx: CanvasRenderingContext2D, rc: RenderContext, raw
   return patternStyle(ctx, rc, p.pattern, p.xf, alpha);
 }
 
-const patternTiles = new Map<string, { key: string; def: PatternDef; canvas: HTMLCanvasElement | OffscreenCanvas; sx: number; sy: number }>();
+const patternTiles = new Map<string, { key: string; def: PatternDef; swatches: Doc['swatches']; canvas: HTMLCanvasElement | OffscreenCanvas; sx: number; sy: number }>();
 function patternStyle(ctx: CanvasRenderingContext2D, rc: RenderContext, id: string, xf: Mat, alpha: number): Style | null {
   const def = rc.doc.patterns.find((p) => p.id === id);
   if (!def || def.tile.w <= 0 || def.tile.h <= 0) return null;
   const scale = Math.min(8, Math.max(1, rc.scale * (rc.pixelRatio ?? 1) * (Math.sqrt(Math.abs(xf[0] * xf[3] - xf[1] * xf[2])) || 1)));
-  const key = `${def.id}:${scale.toFixed(2)}`;
+  const stamp = `${def.id}:${scale.toFixed(2)}:${rc.separation ?? ''}:${layerEpoch}`;
   let tile = patternTiles.get(def.id);
-  const stamp = key;
-  if (!tile || tile.key !== stamp || tile.def !== def) {
+  if (!tile || tile.key !== stamp || tile.def !== def || tile.swatches !== rc.doc.swatches) {
     const l = patternLattice(def);
     const w = Math.min(4096, Math.ceil(l.w * scale)), h = Math.min(4096, Math.ceil(l.h * scale));
     const sx = w / l.w, sy = h / l.h;
@@ -163,7 +180,7 @@ function patternStyle(ctx: CanvasRenderingContext2D, rc: RenderContext, id: stri
     t.scale(sx, sy);
     t.translate(-def.tile.x, -def.tile.y);
     for (const o of latticeCopies(def, 1)) { t.save(); t.translate(o.x, o.y); renderNode(t, def.art, { ...rc, scale }); t.restore(); }
-    tile = { key: stamp, def, canvas, sx, sy };
+    tile = { key: stamp, def, swatches: rc.doc.swatches, canvas, sx, sy };
     patternTiles.set(def.id, tile);
   }
   const pat = ctx.createPattern(tile.canvas as CanvasImageSource, 'repeat');
@@ -351,7 +368,7 @@ function applyFx(off: CanvasRenderingContext2D, canvas: HTMLCanvasElement | Offs
 }
 
 function strokeWith(ctx: CanvasRenderingContext2D, rc: RenderContext, path: Path2D, d: PathData, s: StrokeItem, b: Rect, rule: CanvasFillRule, solo = false): void {
-  const style = paintStyle(ctx, rc, s.paint, b);
+  const style = paintStyle(ctx, rc, s.paint, b, 1, strokeReach(s));
   if (!style || s.width <= 0) return;
   const art = gradientStrokeArt(rc.doc, d, s, rule);
   if (art) { gradientStroke(ctx, rc, art, path, d, s, b, rule, solo); return; }
@@ -706,21 +723,37 @@ function drawBody(ctx: CanvasRenderingContext2D, n: VNode, rc: RenderContext): v
       return;
     }
     case 'mesh': {
-      if (rc.outline) { for (const q of meshQuads(n, 1)) { const p = new Path2D(); p.moveTo(q.pts[0].x, q.pts[0].y); for (const v of q.pts.slice(1)) p.lineTo(v.x, v.y); p.closePath(); outlineStroke(ctx, rc, p); } return; }
-      const b = selectionBounds(rc.doc, [n]);
-      const level = Math.max(3, Math.min(24, Math.ceil((Math.max(b.w, b.h) * rc.scale) / Math.max(1, Math.max(n.rows, n.cols)) / 6)));
-      const grow = 0.6 / Math.max(1e-6, rc.scale * (rc.pixelRatio ?? 1));
-      for (const q of meshQuads(n, level)) {
-        ctx.fillStyle = cssColor(q.color, q.opacity);
-        ctx.beginPath();
-        const cx = (q.pts[0].x + q.pts[2].x) / 2, cy = (q.pts[0].y + q.pts[2].y) / 2;
-        q.pts.forEach((v, i) => { const dx = v.x - cx, dy = v.y - cy, l = Math.hypot(dx, dy) || 1, x = v.x + (dx / l) * grow, y = v.y + (dy / l) * grow; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
-        ctx.closePath();
-        ctx.fill();
-      }
+      if (rc.outline) outlineStroke(ctx, rc, toPath2D(meshLines(n)));
+      else drawMesh(ctx, n);
       return;
     }
   }
+}
+
+const meshCache = new WeakMap<MeshNode, { key: string; canvas: HTMLCanvasElement | OffscreenCanvas }>();
+function drawMesh(ctx: CanvasRenderingContext2D, n: MeshNode): void {
+  const t = ctx.getTransform(), at = deviceRect(ctx, strayPatches(n).reduce((r, d) => unionRect(r, pathBounds(d)), pathBounds(meshRim(n))));
+  if (!at) return;
+  const xf: Mat = [t.a, t.b, t.c, t.d, t.e - at.x, t.f - at.y], key = [layerEpoch, ...xf.map((v) => v.toFixed(4)), at.w, at.h].join(',');
+  let hit = meshCache.get(n);
+  if (!hit || hit.key !== key) {
+    const { canvas, ctx: g } = canvas2d(at.w, at.h), img = g.createImageData(at.w, at.h);
+    img.data.set(rasterMesh(n, xf, at.w, at.h));
+    g.putImageData(img, 0, 0);
+    const { canvas: cut, ctx: c } = canvas2d(at.w, at.h);
+    c.setTransform(...xf);
+    c.fill(cachedPath(meshRim(n)), 'nonzero');
+    c.lineWidth = 0.5 / Math.max(1e-6, Math.sqrt(Math.abs(t.a * t.d - t.b * t.c)));
+    for (const d of strayPatches(n)) { const p = cachedPath(d); c.fill(p, 'nonzero'); c.stroke(p); }
+    g.globalCompositeOperation = 'destination-in';
+    g.drawImage(cut as CanvasImageSource, 0, 0);
+    hit = { key, canvas };
+    meshCache.set(n, hit);
+  }
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(hit.canvas as CanvasImageSource, at.x, at.y);
+  ctx.restore();
 }
 
 function drawTraceView(ctx: CanvasRenderingContext2D, n: GroupNode, view: TraceView, rc: RenderContext): void {

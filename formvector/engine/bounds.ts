@@ -4,6 +4,7 @@ import { filterReach } from './filters';
 import { cornered } from './corners';
 import { emptyRect, inflate, isEmptyRect, pathBounds, transformRect, unionRect } from './geometry';
 import { liveChildren } from './live';
+import { meshLines } from './mesh';
 import { liveArt } from './pathfinder';
 import { instanceArt } from './symbolism';
 import { fxNode } from './groupfx';
@@ -50,7 +51,7 @@ function computeGeom(doc: Doc, n: VNode): Rect {
       const art = instanceArt(doc, n);
       return art ? transformRect(geomBounds(doc, art), n.xf) : transformRect({ x: -10, y: -10, w: 20, h: 20 }, n.xf);
     }
-    case 'mesh': return n.points.reduce((r, p) => unionRect(r, { x: p.x, y: p.y, w: 0, h: 0 }), emptyRect());
+    case 'mesh': return pathBounds(meshLines(n));
     case 'group': {
       if (n.clip && n.children.length) return geomBounds(doc, n.children[clipIndexOf(n)]);
       const art = liveArt(n);
