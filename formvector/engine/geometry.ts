@@ -600,7 +600,9 @@ function generateBezier(d: Pt[], first: number, last: number, u: number[], tHat1
   const det = c00 * c11 - c01 * c01;
   let alpha1 = Math.abs(det) < 1e-12 ? 0 : (x0 * c11 - c01 * x1) / det, alpha2 = Math.abs(det) < 1e-12 ? 0 : (c00 * x1 - c01 * x0) / det;
   const segLen = dist(p0, p3), eps = 1e-6 * segLen;
-  if (alpha1 < eps || alpha2 < eps) { alpha1 = alpha2 = segLen / 3; }
+  let drawn = 0;
+  for (let i = first + 1; i <= last; i++) drawn += dist(d[i], d[i - 1]);
+  if (!(alpha1 >= eps && alpha2 >= eps && alpha1 <= drawn && alpha2 <= drawn)) { alpha1 = alpha2 = segLen / 3; }
   return [p0, { x: p0.x + tHat1.x * alpha1, y: p0.y + tHat1.y * alpha1 }, { x: p3.x + tHat2.x * alpha2, y: p3.y + tHat2.y * alpha2 }, p3];
 }
 function reparameterize(d: Pt[], first: number, last: number, u: number[], bez: Seg): number[] {
@@ -616,6 +618,12 @@ function maxError(d: Pt[], first: number, last: number, bez: Seg, u: number[]): 
   for (let i = first + 1; i < last; i++) {
     const p = bezPoint(bez, u[i - first]), dd = (p.x - d[i].x) ** 2 + (p.y - d[i].y) ** 2;
     if (dd >= maxD) { maxD = dd; split = i; }
+  }
+  for (let i = first; i < last; i++) {
+    const a = d[i], x = d[i + 1].x - a.x, y = d[i + 1].y - a.y, l2 = x * x + y * y, q = bezPoint(bez, (u[i - first] + u[i + 1 - first]) / 2);
+    const t = l2 ? Math.max(0, Math.min(1, ((q.x - a.x) * x + (q.y - a.y) * y) / l2)) : 0;
+    const past = Math.hypot(a.x + x * t - q.x, a.y + y * t - q.y) - Math.sqrt(l2) / 4;
+    if (past > 0 && past * past > maxD) { maxD = past * past; split = i + (i === first ? 1 : 0); }
   }
   return [Math.sqrt(maxD), Math.max(first + 1, Math.min(last - 1, split))];
 }
