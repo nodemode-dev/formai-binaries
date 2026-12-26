@@ -157,8 +157,10 @@ export function brushSpan(e: Engine, id: string | null, width: number): number {
 
 export function sizeRing(ctx: ToolContext, g: CanvasRenderingContext2D, at: Pt | null, size: number): void {
   if (!at) return;
-  const v = ctx.view(), s = v.toScreen(at), r = Math.max(2, (size / 2) * v.zoom);
+  const v = ctx.view(), s = v.toScreen(at), r = Math.max(2, (size / 2) * v.zoom), ring = new Path2D(), k = r / v.zoom;
+  if (!ctx.engine.shown) ring.arc(s.x, s.y, r, 0, Math.PI * 2);
+  else for (let i = 0; i <= 64; i++) { const a = (i * Math.PI) / 32, q = v.toScreen({ x: at.x + Math.cos(a) * k, y: at.y + Math.sin(a) * k }); if (i) ring.lineTo(q.x, q.y); else ring.moveTo(q.x, q.y); }
   g.save();
-  for (const [color, w] of [['rgba(0, 0, 0, 0.55)', 3], ['#ffffff', 1]] as const) { g.strokeStyle = color; g.lineWidth = w; g.beginPath(); g.arc(s.x, s.y, r, 0, Math.PI * 2); g.stroke(); }
+  for (const [color, w] of [['rgba(0, 0, 0, 0.55)', 3], ['#ffffff', 1]] as const) { g.strokeStyle = color; g.lineWidth = w; g.stroke(ring); }
   g.restore();
 }

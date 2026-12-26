@@ -227,6 +227,7 @@ export class Stage {
   syncView(force = false): void {
     const p = this.engine.current, m = this.fm.matrix();
     if (!p || !m) return;
+    this.engine.setShown(m);
     const z = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) || 1;
     const a = m[0] / z, b = m[1] / z, c = m[2] / z, d = m[3] / z;
     const R: Mat = [a, b, c, d, m[4] - (a * m[4] + c * m[5]), m[5] - (b * m[4] + d * m[5])];

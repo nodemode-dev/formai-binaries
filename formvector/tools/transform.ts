@@ -8,29 +8,26 @@ import { registerTool, toolHost, type ToolContext, type ToolPointer } from './re
 import { CURSORS, cursorFor } from '../ui/cursors';
 import { beginTransform, dragTransform, endTransform, handleAt, newDrag, replaceNode } from './select';
 import { refine } from './liquify-detail';
-import { pivotOf, setPivot } from './pivot';
+import { angleSeen, pivotIsSet, pivotOf, setPivot } from './pivot';
 import { fmt, hud, marquee } from './util';
 import { vf, vt } from '../i18n/text';
 
-const xf = (e: Engine) => ({ strokes: e.view.scaleStrokes, patterns: e.view.transformPatterns, gradients: true });
+const xf = (e: Engine): Engine['xfOpts'] => e.xfOpts;
 
-interface T { on: boolean; start: Pt; cur: Pt; moved: boolean; copy: boolean; copyIds: string[] | null; ids: string[]; info: string[] }
-const T: T = { on: false, start: { x: 0, y: 0 }, cur: { x: 0, y: 0 }, moved: false, copy: false, copyIds: null, ids: [], info: [] };
+interface T { on: boolean; start: Pt; cur: Pt; moved: boolean; copy: boolean; copyIds: string[] | null; ids: string[]; info: string[]; o: Pt | null }
+const T: T = { on: false, start: { x: 0, y: 0 }, cur: { x: 0, y: 0 }, moved: false, copy: false, copyIds: null, ids: [], info: [], o: null };
 
-function origin(e: Engine): Pt | null { return pivotOf(e); }
+function origin(e: Engine): Pt | null { return T.on && T.o ? T.o : pivotOf(e); }
 
 export function toolOrigin(e: Engine): Pt | null { return origin(e); }
 
-function reflectAcross(o: Pt, deg: number): Mat {
-  const r = rotateAbout(deg, o.x, o.y), back = rotateAbout(-deg, o.x, o.y);
-  return mul(r, mul([1, 0, 0, -1, 0, 2 * o.y], back));
-}
+const reflectAcross = (deg: number): Mat => mul(rotateAbout(deg, 0, 0), mul([1, 0, 0, -1, 0, 0], rotateAbout(-deg, 0, 0)));
 
 type Kind = 'rotate' | 'reflect' | 'scale' | 'shear';
-function matrixFor(kind: Kind, o: Pt, s: Pt, p: Pt, shift: boolean): { m: Mat; info: string } {
-  const a0 = Math.atan2(s.y - o.y, s.x - o.x), a1 = Math.atan2(p.y - o.y, p.x - o.x);
-  if (kind === 'rotate') { let deg = ((a1 - a0) * 180) / Math.PI; if (shift) deg = Math.round(deg / 45) * 45; return { m: rotateAbout(deg, o.x, o.y), info: `${fmt(-deg)}°` }; }
-  if (kind === 'reflect') { let deg = (a1 * 180) / Math.PI; if (shift) deg = Math.round(deg / 45) * 45; return { m: reflectAcross(o, deg), info: vf('Axis {deg}°', { deg: fmt(-deg) }) }; }
+function matrixFor(e: Engine, kind: Kind, o: Pt, s: Pt, p: Pt, shift: boolean): { m: Mat; info: string } {
+  const a0 = angleSeen(e, o, s), a1 = angleSeen(e, o, p);
+  if (kind === 'rotate') { let deg = ((a1 - a0) * 180) / Math.PI; if (shift) deg = Math.round(deg / 45) * 45; return { m: e.turned(rotateAbout(deg, 0, 0), o), info: `${fmt(-deg)}°` }; }
+  if (kind === 'reflect') { let deg = (a1 * 180) / Math.PI; if (shift) deg = Math.round(deg / 45) * 45; return { m: e.turned(reflectAcross(deg), o), info: vf('Axis {deg}°', { deg: fmt(-deg) }) }; }
   if (kind === 'scale') {
     let sx = Math.abs(s.x - o.x) > 1e-9 ? (p.x - o.x) / (s.x - o.x) : 1, sy = Math.abs(s.y - o.y) > 1e-9 ? (p.y - o.y) / (s.y - o.y) : 1;
     if (shift) { const k = Math.max(Math.abs(sx), Math.abs(sy)); sx = Math.sign(sx || 1) * k; sy = Math.sign(sy || 1) * k; }
@@ -62,7 +59,7 @@ function xformTool(id: string, label: string, iconName: string, group: string, o
       const e = ctx.engine, o = origin(e);
       if (!e.hasSelection || !o) return;
       if (Math.hypot(p.doc.x - o.x, p.doc.y - o.y) * ctx.view().zoom < 5) { setPivot(e, ctx.snap(p.doc).p); ctx.redraw(); return; }
-      T.on = true; T.start = p.doc; T.cur = p.doc; T.moved = false; T.ids = e.targetIds(); T.copyIds = null;
+      T.on = true; T.start = p.doc; T.cur = p.doc; T.moved = false; T.ids = e.targetIds(); T.copyIds = null; T.o = o;
       e.beginDrag(label.replace(/ Tool$/, ''));
     },
     move: (ctx, p) => {
@@ -71,7 +68,7 @@ function xformTool(id: string, label: string, iconName: string, group: string, o
       T.cur = p.doc;
       if (!T.moved && Math.hypot(p.doc.x - T.start.x, p.doc.y - T.start.y) * ctx.view().zoom < 3) return;
       T.moved = true;
-      const r = matrixFor(kind, o, T.start, p.doc, p.shift);
+      const r = matrixFor(e, kind, o, T.start, p.doc, p.shift);
       const res = transformNodes(base, T.ids, r.m, p.alt, xf(e));
       T.copyIds = p.alt ? res.ids : null;
       T.info = [r.info];
@@ -83,7 +80,7 @@ function xformTool(id: string, label: string, iconName: string, group: string, o
       const e = ctx.engine;
       if (!T.on) return;
       T.on = false;
-      if (T.moved) e.commitDrag(T.copyIds ?? undefined);
+      if (T.moved) { const at = !T.copyIds && pivotIsSet(e) ? T.o : null; e.commitDrag(T.copyIds ?? undefined); if (at) setPivot(e, at); }
       else { e.cancelDrag(); setPivot(e, ctx.snap(p.doc).p); if (p.alt) toolHost.run(dialog); }
       T.info = [];
       ctx.redraw();
@@ -127,7 +124,7 @@ function shearDrag(ctx: ToolContext, p: ToolPointer): void {
   FT.cur = p.doc;
   if (!FT.moved && Math.hypot(p.doc.x - FT.start.x, p.doc.y - FT.start.y) * ctx.view().zoom < 3) return;
   FT.moved = true;
-  const toLocal = rotateAbout(-f.angle, 0, 0), toDoc = rotateAbout(f.angle, 0, 0), r = f.local;
+  const toLocal = f.to, toDoc = f.from, r = f.local;
   const a = apply(toLocal, FT.start.x, FT.start.y), b = apply(toLocal, p.doc.x, p.doc.y), horiz = FT.handle === 1 || FT.handle === 5;
   const top = FT.handle === 1, left = FT.handle === 7;
   const k = horiz ? (b.x - a.x) / Math.max(1e-6, r.h) * (top ? -1 : 1) : (b.y - a.y) / Math.max(1e-6, r.w) * (left ? -1 : 1);
@@ -135,6 +132,7 @@ function shearDrag(ctx: ToolContext, p: ToolPointer): void {
   const s: Mat = horiz ? [1, 0, k, 1, -k * oy, 0] : [1, k, 0, 1, 0, -k * ox];
   const m = mul(toDoc, mul(s, toLocal)), res = transformNodes(base, FT.ids, m, p.alt, xf(e));
   FT.copyIds = p.alt ? res.ids : null;
+  FT.m = p.alt ? null : m;
   e.dragTo(res.doc);
   e.noteDragTransform(m, p.alt);
   FT.info = [`${fmt((Math.atan(k) * 180) / Math.PI)}°`];
@@ -146,9 +144,9 @@ const FT_HINT: Record<FtMode, string> = {
   free: 'Free Distort: drag any corner of the bounding box anywhere.',
 };
 function distortQuad(p: ToolPointer, constrain: boolean): Pt[] {
-  const src = FT.src as Pt[], q = src.map((c) => ({ ...c })), k = FT.corner, a = (FT.angle * Math.PI) / 180;
-  const u = { x: Math.cos(a), y: Math.sin(a) }, v = { x: -Math.sin(a), y: Math.cos(a) };
-  const dx = p.doc.x - FT.start.x, dy = p.doc.y - FT.start.y, du = dx * u.x + dy * u.y, dv = dx * v.x + dy * v.y;
+  const src = FT.src as Pt[], q = src.map((c) => ({ ...c })), k = FT.corner, f = FT.frame?.from ?? rotateAbout(FT.angle, 0, 0);
+  const u = { x: f[0], y: f[1] }, v = { x: f[2], y: f[3] }, det = u.x * v.y - u.y * v.x || 1;
+  const dx = p.doc.x - FT.start.x, dy = p.doc.y - FT.start.y, du = (dx * v.y - dy * v.x) / det, dv = (dy * u.x - dx * u.y) / det;
   if (FT.distort === 'perspective') {
     const horiz = Math.abs(du) >= Math.abs(dv), partner = horiz ? k ^ 1 : 3 - k, dir = horiz ? u : v, t = horiz ? du : dv;
     q[k] = { x: src[k].x + dir.x * t, y: src[k].y + dir.y * t };
@@ -189,7 +187,7 @@ registerTool({
       const f = e.selectionFrame();
       if (!f) return;
       FT.distort = persp ? 'perspective' : 'free'; FT.corner = h / 2; FT.ids = e.targetIds(); FT.start = p.doc; FT.cur = p.doc; FT.moved = false;
-      FT.src = f.corners; FT.q = f.corners.map((c) => ({ ...c })); FT.angle = f.angle; FT.envIds = new Map(); FT.copyIds = null;
+      FT.src = f.corners; FT.q = f.corners.map((c) => ({ ...c })); FT.frame = f; FT.angle = f.angle; FT.envIds = new Map(); FT.copyIds = null;
       e.beginDrag(persp ? 'Perspective Distort' : 'Free Distort');
       return;
     }

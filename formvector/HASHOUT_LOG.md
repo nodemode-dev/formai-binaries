@@ -32,12 +32,15 @@ formvector/
 - tools/loop.ts · Freehand selection
 - tools/acts.ts · the Eraser cuts brush strokes; the stroke kind in the tools' acts; the kinds of FormPath's tools
 - tools/host.ts · the app seams
+- tools/freehand.ts · the Pencil starts where it is pressed
 - tools/select.ts · a line is picked with its fill; Direct Selection on a stroke's centre line; the Falloff a host turns on
+- tools/pivot.ts · the turning point is a place in the drawing's own box
+- engine/geometry.ts · a fitted curve never leaves the line it follows
 - engine/starter-brushes.ts · the brushes a new document starts with, apart from the brush code
 - engine/effects.ts · the warp styles' names written out
 - engine/kinds.ts · Convert to Path may give a group; render and lowerings; the node-kind registry
 - engine/types.ts · the stroke node, point ids, clip below, the commit event; ext on nodes and on the document
-- engine/index.ts · the point map on every commit, and the hidden or locked check; the seams for animating hosts
+- engine/index.ts · a turn is made in what is seen; the point map on every commit, and the hidden or locked check; the seams for animating hosts
 - engine/point-map.ts · kept neighbours only when they were neighbours; which old points each new point comes from
 - engine/guard.ts · what counts as a change to hidden or locked art
 - engine/canvas.ts · the canvas from a host seam
@@ -187,6 +190,28 @@ One entry per registered FormPath tool id (86, the shape, graph and symbolism fa
 
 `typing` is the same singleton FormPath's `ui/text-editor.ts` exported; the app's editor must set `typing.editor` on this object, so the app imports it from here and re-exports it. `TypingEditor` lists only what the type tools call. The font functions start empty and the app installs its own with `setFontSource` at boot; until then the Font and Style lists are empty.
 
+## tools/freehand.ts
+
+### tools/freehand.ts · the Pencil starts where it is pressed
+- refers-to: tools/freehand.ts :: startLine
+- kind: fix (a FormMorpheus tester's video)
+- logged: v0.6.1 · 2026-12-26
+
+The press went through `ctx.snap` when smart guides were on, so the first point could jump to the edge or the middle of another object, and the pink guides that said so were never cleared: they stood across the canvas for the whole stroke. A freehand line has Snap (its ends on other lines) and the grid; alignment to other objects is for placing things, so the Pencil no longer asks for it. `clearOverlay` at the press takes away guides a hover or an earlier tool left.
+
+## tools/pivot.ts
+
+### tools/pivot.ts · the turning point is a place in the drawing's own box
+- refers-to: tools/pivot.ts :: pivotOf, setPivot, place, PAST; tools/select.ts :: endTransform; tools/transform.ts :: T.o
+- kind: fix (a FormMorpheus tester's video)
+- logged: v0.6.1 · 2026-12-26
+
+The point was kept as a share of the upright box around the selection. That box changes shape as the drawing turns, so the point wandered with every turn and the next turn went round another place. It is a share of `selectionFrame` now, the box that turns with the drawing.
+
+- A turn moves the frame and the point with it, so nothing has to be done after one. A free transform does not keep shares, so `endTransform` carries a point that was set by the matrix of the drag.
+- `PAST` holds the shares per document state. Undo brings back an older document, and with it the point as it was then; without it the point stayed at the share of the newer state.
+- The Rotate, Reflect, Scale and Shear tools hold the point of the press (`T.o`) until release: read again during the drag it would come from the box of the half-turned drawing.
+
 ## tools/select.ts
 
 ### tools/select.ts · Direct Selection on a stroke's centre line; the Falloff a host turns on
@@ -273,7 +298,32 @@ A style on a path's own line and a stamp of several colors (M1's request 8) draw
 
 Agent X asked for a place to keep the extras' data: the Vector Brush's centre line on its node and the custom styles on the document. Both are optional and typed only, so nothing in the engine reads them; nodes are spread when cloned and transformed and history keeps the whole document, so the field survives those. Keys are namespaced (`formvector.<extra>`). X's larger request, a registry for new node kinds, was declined for 0.1.0: export to SVG, PDF and AI lives in each app, outside the library, so a new kind could not be saved there, and adding cases in the engine would change FormPath's behaviour.
 
+## engine/geometry.ts
+
+### engine/geometry.ts · a fitted curve never leaves the line it follows
+- refers-to: engine/geometry.ts :: generateBezier, maxError
+- kind: fix (a FormMorpheus tester's video: black lines shooting out of the Blob Brush)
+- logged: v0.6.1 · 2026-12-26
+
+The least squares fit of a curve to points can give handles of any length when its two equations are nearly the same, on short, nearly straight runs with a sharp end. The points still lay on the curve, so the error was small and the curve was taken; between the points it went out thousands of pixels and back.
+
+- A handle longer than the line that was drawn is never right. Such a fit falls back to a third of the distance, as the code already did for handles that are too short or point backward.
+- `maxError` also looks at the curve halfway between two points, and counts what lies further off the straight step than a quarter of its length. That finds a loop between two points that the points do not show.
+- Checked on 12000 outlines of jittered strokes: the worst was 11441 px off the line before and is 9 px now. The curves have 3 % more points.
+
 ## engine/index.ts
+
+### engine/index.ts · a turn is made in what is seen
+- refers-to: engine/index.ts :: shown, setShown, turned, xfOpts, selectionFrame; engine/transform.ts :: XfOpts.shown; ui/kit/stage.ts :: syncView; tools/pivot.ts :: angleSeen
+- kind: fix (a FormMorpheus tester's video: a turn widened the drawing)
+- logged: v0.6.1 · 2026-12-26
+
+FormMorpheus shows a document through the block it sits in, and that block may be scaled 24 % across and 55 % down. A turn by 90 degrees in the document is then not a turn on the screen: what was wide comes out wide in the other direction as well, 2.3 times as long. The drawing seemed to grow as it was turned.
+
+- `shown` is the part of the host's matrix that is not a turn, with area 1: `R * shown` is the host's own. A turn is made there and brought back (`turned`), so the sides keep the lengths they have on the screen. The host's own turn does not matter to it, and leaving it out keeps the angle of the box the same in a turned block.
+- `null` when the host scales evenly and in FormPath, where nothing changes: every path through the code is then the old one.
+- The angle of the box around an object (`bbox`) is measured in the same space, and `selectionFrame` gives `to` and `from`, the box's axes both ways. Handles, the pivot, Free Transform and distortions use them instead of a plain turn by the angle.
+- What it cannot do: an outline's pen is stretched by the block itself, so a turned line keeps the block's thick and thin directions.
 
 ### engine/index.ts · the clipboard carries what extras keep in the document
 - refers-to: engine/index.ts :: Engine.copy, Engine.paste, ClipboardData.ext; engine/clipboard.ts :: registerClipboardExt, collectClipboardExt, mergeClipboardExt; extras/styles/clipboard.ts

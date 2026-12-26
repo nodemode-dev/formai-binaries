@@ -1,5 +1,5 @@
 import { mapMeshSpec, meshFromMapper } from './envelope';
-import { apply, applyPt, cornerScale, isIdentity, matScale, mul, transformPath } from './geometry';
+import { apply, applyPt, cornerScale, invert, isIdentity, matScale, mul, transformPath } from './geometry';
 import { liveShapePath, normalizeLive } from './ops/live-shapes';
 import { envelopeMapper } from './live';
 import { dimHandles, dimOffsetFor } from './dimension';
@@ -21,7 +21,8 @@ export function boxAngle(prev: number | undefined, m: Mat): number | undefined {
   return Math.abs(r) < 0.01 ? undefined : r;
 }
 
-export interface XfOpts { strokes?: boolean; patterns?: boolean; gradients?: boolean }
+/** `shown`: document to what is seen (Engine.shown), where the angle of the box around an object is measured. */
+export interface XfOpts { strokes?: boolean; patterns?: boolean; gradients?: boolean; shown?: Mat }
 
 function xfGradient(g: Gradient, m: Mat): Gradient {
   if (!g.geom) return g.points?.length ? { ...g, points: g.points.map((p) => ({ ...p, ...applyPt(m, p), spread: p.spread * matScale(m) })) } : g;
@@ -49,7 +50,7 @@ export function transformNode<T extends VNode>(n: T, m: Mat, o: XfOpts = { strok
   if (isIdentity(m)) return n;
   const ap = xfAppearance(n.ap, m, o);
   const mask = n.mask ? { ...n.mask, art: n.mask.linked ? transformNode(n.mask.art, m, o) : n.mask.art } : n.mask;
-  const ang = boxAngle(n.bbox, m);
+  const ang = boxAngle(n.bbox, o.shown ? mul(o.shown, mul(m, invert(o.shown))) : m);
   const base = { ...n, ap, ...(n.mask !== undefined ? { mask } : {}), ...(ang !== undefined ? { bbox: ang } : n.bbox !== undefined ? { bbox: undefined } : {}) };
   switch (n.kind) {
     case 'path': {

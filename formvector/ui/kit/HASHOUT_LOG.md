@@ -50,6 +50,14 @@ ui/kit/
 - panels/layers.ts · the layer clipping mask in the host's clip style
 - stage.ts · a selected brush stroke shows its line
 - panels/brushes.ts, panels/libraries.ts, style-dialog.ts, form-dialog.ts, tool-dialogs.ts · brushes of one's own in both apps
+- stage.ts, tool-dialogs.ts, panels/properties.ts · turns in a stretched view
+
+## 0.6.1
+
+### stage.ts, tool-dialogs.ts, panels/properties.ts · turns in a stretched view
+
+- 2026-12-26 · `syncView` hands the block's matrix to the engine (`Engine.setShown`) each frame; it keeps the old object when nothing changed, so the box cache holds. The rotate dialog and the Rotate field turn through `engine.turned`. Why is in the library's log, engine/index.ts.
+- A turn, a slant or a dialog that goes round a point the person has moved puts the mark back on that point: the mark is a share of the box, and the box is another one after a slant.
 
 ## 0.6.0
 

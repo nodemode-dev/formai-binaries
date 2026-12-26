@@ -1,5 +1,15 @@
 # formvector changes
 
+## v0.6.1 · 2026-12-26
+
+- **The Blob Brush, Pencil and Paintbrush no longer shoot lines across the canvas.** On a short, nearly straight stretch with a sharp end, the smoothing could give a curve that went out far and came back between two points.
+- **The Pencil starts where you press.** It jumped to the edge or the middle of another object, and pink guides stood on the canvas while the line was drawn.
+- **A turn keeps the size and the shape** in an app that shows the drawing stretched, as FormMorpheus does inside a block with unequal scales. Rotate, Reflect, the corner handles and Free Transform work in what you see there. Before, a drawing got wider or narrower as it was turned.
+- **The turning point stays where it is** while a drawing is turned, sized or slanted, and with Undo and Redo. It moved a little with every turn.
+- Rotate and Shear in Properties go round the turning point when you have moved it.
+- The ring at the pointer that shows a line's width has the line's shape in a stretched view.
+- For hosts: `Engine.setShown` takes the matrix the document is shown with; the kit's Stage calls it. `selectionFrame` also gives `to` and `from`, the axes of the turned box.
+
 ## v0.6.0 · 2026-12-25
 
 - **Brushes of your own.** The Paintbrush's option bar has **New Brush** and **Brush Options**. Both show a picture of the brush that follows every setting. A scatter, art or pattern brush is made from the selected artwork, and a Vector Brush stroke counts as artwork now.
