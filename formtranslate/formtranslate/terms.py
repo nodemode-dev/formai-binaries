@@ -135,6 +135,7 @@ class Terms(Store):
     ) -> int:
         with self._write() as db:
             same = self._term(source)
+            self._term(target)
             row = db.execute(
                 "SELECT concept, exact, forms FROM names WHERE lang = ? AND same = ? ORDER BY concept LIMIT 1",
                 (tag_form(src), same),

@@ -136,3 +136,13 @@ A Linux worker built on 26 December 2026 with Ubuntu 24.04's Python answered ove
 - `readline` is excluded (GPL), as in FormCAD's workers. cuDNN comes in ctranslate2's Windows wheel under NVIDIA's own terms and only a graphics card needs it, so the build deletes it.
 - ctranslate2's x86_64 wheels are linked with Intel's Math Kernel Library, whose licence has terms for passing it on. That is a person's decision, so the record names it under `needs_review` and the workflow publishes only when told to. The way around it, if the answer is no, is a build of CTranslate2 with OpenBLAS.
 - The tags are `formtranslate-worker-<version>`, so the library's workflow listens to `formtranslate-[0-9]*`.
+
+## formtranslate/memory.py, terms.py
+
+### tmx_number · a placeholder used twice
+
+- 2026-12-26 · Numbers were kept only when each occurred once in a text, so `{1}Save{2} and {1}close{2}`, written here, came back as `{3}close{4}` and no longer matched itself. Numbers written by the family are kept as they are; only codes with no number of their own are counted anew. form.md's Go reader does the same.
+
+### Terms.add · nothing stored for half a pair
+
+- 2026-12-26 · A CSV row with an empty target is skipped and the import goes on inside one transaction, so the source term written before the target was checked stayed behind alone. Both terms are checked before the first write.

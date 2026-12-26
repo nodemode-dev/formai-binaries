@@ -767,7 +767,7 @@ def tmx_number(source: list[Any], target: list[Any]) -> tuple[str, str]:
         raise ValueError(f"a text has more than {MAX_CODES} inline codes")
     shown = [PLACEHOLDER.fullmatch(code[3]) for code in codes + others]
     own = [int(found.group(1)) for found in shown if found]
-    keep = len(own) == len(shown) and not literal.intersection(own) and len(set(own[: len(codes)])) == len(codes)
+    keep = len(own) == len(shown) and not literal.intersection(own)
     if keep:
         given = own[: len(codes)], own[len(codes) :]
     else:
