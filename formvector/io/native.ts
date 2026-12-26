@@ -11,7 +11,7 @@ export function docFromManifest(manifest: Record<string, unknown>): Doc {
   const raw = manifest.document as Partial<Doc> & { artboards?: Array<Partial<Artboard> & { rect?: number[] }> };
   if (!raw || typeof raw !== 'object') throw new Error('The document is missing from the project.');
   const base = newDoc(612, 792);
-  const artboards: Artboard[] = (raw.artboards ?? []).map((a, i) => {
+  const artboards: Artboard[] = ((raw.artboards ?? []) as Array<Partial<Artboard> & { rect?: number[] }>).map((a, i) => {
     const r = Array.isArray(a.rect) && a.rect.length === 4 ? a.rect : [a.x ?? 0, a.y ?? 0, a.w ?? 612, a.h ?? 792];
     return { id: a.id ?? `ab${i}`, name: a.name ?? `Artboard ${i + 1}`, x: Number(r[0]), y: Number(r[1]), w: Math.max(1, Number(r[2])), h: Math.max(1, Number(r[3])), bg: a.bg ?? null };
   });
