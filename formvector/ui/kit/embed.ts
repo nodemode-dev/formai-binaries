@@ -23,6 +23,7 @@ import { ColorPicker } from './panels/color-picker';
 import { ColorPanel, GradientPanel, SwatchesPanel } from './panels/color';
 import { LayerMenu } from './panels/layer-menu';
 import { LayersPanel } from './panels/layers';
+import { BrushLibraryMenu, BrushLibraryPanel, SwatchLibraryMenu, SwatchLibraryPanel, swatchInfo } from './panels/libraries';
 import { PropertiesPanel } from './panels/properties';
 import { registeredPanel } from './panels/registered';
 import { StrokePanel } from './panels/stroke';
@@ -347,10 +348,28 @@ function buildSurface(root: HTMLElement, engine: Engine, kitHost: KitHost, statu
   };
   page('properties', 'Properties', 'panelProps', new PropertiesPanel(engine, { run: (c) => quick[c]?.(), has: (c) => c in quick }).body);
   page('color', 'Color', 'paintColor', new ColorPanel(engine).body);
-  page('swatches', 'Swatches', 'swatchAdd', new SwatchesPanel(engine, pick).body);
+  const under = (main: HTMLElement, lib: HTMLElement): { node: HTMLElement; reveal(): void } => {
+    const node = document.createDocumentFragment(), box = el('<div class="fv-library" hidden></div>');
+    box.appendChild(lib);
+    node.append(main, box);
+    return { node: node as unknown as HTMLElement, reveal: () => { setHidden(box, false); box.scrollIntoView({ block: 'nearest' }); } };
+  };
+  const swatchLib: SwatchLibraryPanel = new SwatchLibraryPanel(engine, (a) => swatchMenu.openAt(a));
+  const swatchMenu: SwatchLibraryMenu = new SwatchLibraryMenu(engine, (l) => { swatchLib.show(l); swatches.reveal(); });
+  const swatchesPanel: SwatchesPanel = new SwatchesPanel(engine, pick, (a) => swatchMenu.openAt(a), () => swatchInfo(engine, swatchesPanel.pickedIds()));
+  const swatches = under(swatchesPanel.body, swatchLib.body);
+  page('swatches', 'Swatches', 'swatchAdd', swatches.node);
   page('stroke', 'Stroke', 'pStroke', new StrokePanel(engine).body);
   page('gradient', 'Gradient', 'paintGradient', new GradientPanel(engine, pick).body);
-  page('brushes', 'Brushes', 'vPaintbrush', new BrushesPanel(engine, () => undefined).body);
+  const brushLib: BrushLibraryPanel = new BrushLibraryPanel(engine, (a) => openBrushes(a));
+  const brushMenu = new BrushLibraryMenu(engine, (l) => { brushLib.show(l); brushes.reveal(); }, { accept: '', ext: '', read: () => Promise.reject(new Error()), write: () => Promise.reject(new Error()) });
+  const openBrushes = (a: HTMLElement): void => {
+    const items = brushMenu.items().filter((i) => i === '-' || !('id' in i) || !/^br-lib-(other|save)$/.test(i.id)), r = a.getBoundingClientRect();
+    while (items[items.length - 1] === '-') items.pop();
+    shell.menu(items, r.left, r.top - 8);
+  };
+  const brushes = under(new BrushesPanel(engine, openBrushes).body, brushLib.body);
+  page('brushes', 'Brushes', 'vPaintbrush', brushes.node);
   for (const m of panelList()) page(m.id, m.label, m.icon, registeredPanel(engine, bars, m));
   const layers = el('<div class="fv-layers"></div>'), layersTitle = el('<div class="fv-tab-title"></div>');
   setText(layersTitle, t('Layers'));

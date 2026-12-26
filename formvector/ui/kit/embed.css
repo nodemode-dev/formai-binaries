@@ -98,6 +98,10 @@
 :where(.fv-embed) .cv-form-color .cv-color { width: 56px; height: 28px; padding: 2px; border: 1px solid var(--k-line-2); border-radius: 6px; background: none; }
 :where(.fv-embed) .cv-form-preview { display: inline-flex; align-items: center; gap: 6px; margin-inline-end: auto; color: var(--k-text-2); font-size: 12.5px; }
 :where(.fv-embed) .cv-form-preview input { accent-color: var(--k-accent); }
+.fv-page .cv-colorp-head > .cv-props-field:not(.cv-colorp-hex) { flex: 1 1 80px; min-width: 0; }
+.fv-page .cv-colorp-head > .cv-colorp-hex { flex: none; }
+.fv-page .cv-colorp-hex .cv-num input { width: 52px; }
+.fv-page > .fv-library { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--k-line-2); }
 .fv-embed [hidden] { display: none; }
 .fv-embed :is(button, select, input[type="range"], input[type="checkbox"]):focus-visible { outline: 2px solid var(--k-accent); outline-offset: 1px; }
 
