@@ -8,8 +8,8 @@ EDGE_BEFORE = re.compile(r"(?:\{[1-9][0-9]*\})+(?=\S)")
 EDGE_AFTER = re.compile(r"(?<=\S)(?:\{[1-9][0-9]*\})+$")
 FORMS = (
     ("{%s}", re.compile(r"\{\s*([0-9]+)\s*\}")),
-    ("<%s>", re.compile(r"<\s*([0-9]+)\s*>")),
     ("[%s]", re.compile(r"\[\s*([0-9]+)\s*\]")),
+    ("(%s)", re.compile(r"\(\s*([0-9]+)\s*\)")),
     (" X%s ", re.compile(r"(?<![^\W\d_])[Xx]\s?([0-9]+)(?![0-9])")),
 )
 
@@ -49,26 +49,33 @@ def peel(text: str) -> tuple[str, str, str]:
     return "", text, ""
 
 
+def _gap(source_side: str, neighbour: str, space: str, lang: str) -> str:
+    if not neighbour:
+        return ""
+    if lang in UNSPACED and not neighbour.isascii():
+        return ""
+    if not source_side or source_side.isspace():
+        return space or (" " if neighbour.isalnum() and lang not in UNSPACED else "")
+    if source_side.isalnum() or not neighbour.isalnum():
+        return ""
+    return " "
+
+
 def settle(source: str, target: str, lang: str) -> str:
-    sides = {}
-    for m in MARK.finditer(source):
-        sides[m[1]] = (source[m.start() - 1:m.start()], source[m.end():m.end() + 1])
-    out, at = "", 0
-    for m in MARK.finditer(target):
-        left, right = sides.get(m[1], ("", ""))
-        gap = target[at:m.start()]
-        if left and not left.isspace():
-            gap = gap.rstrip()
-        elif left and lang not in UNSPACED and (out + gap)[-1:].isalnum():
-            gap += " "
-        out += gap + m.group()
-        at = m.end()
-        if right and not right.isspace():
-            while target[at:at + 1].isspace():
-                at += 1
-        elif right and lang not in UNSPACED and target[at:at + 1].isalnum():
-            out += " "
-    return out + target[at:]
+    sides = {m[1]: (source[m.start() - 1:m.start()], source[m.end():m.end() + 1]) for m in MARK.finditer(source)}
+    parts = pieces(target)
+    for i in range(1, len(parts), 2):
+        left, right = sides.get(parts[i][1:-1], ("", ""))
+        before, after = parts[i - 1], parts[i + 1]
+        bare = before.rstrip()
+        if bare or i == 1:
+            parts[i - 1] = bare + _gap(left, bare[-1:], before[len(bare):], lang)
+        elif not left.isspace():
+            parts[i - 1] = ""
+        bare = after.lstrip()
+        if bare or i == len(parts) - 2:
+            parts[i + 1] = _gap(right, bare[:1], after[: len(after) - len(bare)], lang) + bare
+    return "".join(parts)
 
 
 def pieces(text: str) -> list[str]:

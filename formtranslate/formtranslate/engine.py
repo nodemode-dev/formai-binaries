@@ -10,7 +10,7 @@ from .languages import LANGUAGES, UNSPACED, code
 from .version import VERSION
 
 BATCH = 16
-BATCH_CHARS = 1600
+BATCH_CHARS = 800
 MAX_WORDINGS = 5
 TRY = 4
 
@@ -194,8 +194,8 @@ def _chunks(lines: list[_Line]):
         yield chunk
 
 
-def _join(rows: list[tuple[list[dict], list[str]]], pick: int, table: dict[str, _Line], tgt: str) -> str:
-    units, bodies = rows
+def _join(row: tuple[list[dict], list[str]], pick: int, table: dict[str, _Line], tgt: str) -> str:
+    units, bodies = row
     said = []
     for body in bodies:
         line = table.get(body)
