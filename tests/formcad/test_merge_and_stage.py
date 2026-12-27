@@ -224,7 +224,6 @@ def test_merge_with_invalid_json_fails_and_writes_nothing(run_tool, tmp_path):
     assert not out.exists()
 
 
-@pytest.mark.xfail(strict=True, reason="defect: invalid JSON ends in a JSONDecodeError traceback that does not name the file")
 def test_merge_with_invalid_json_names_the_broken_file(run_tool, tmp_path):
     a = write_record(tmp_path / "a.json", make_record([LINUX]))
     bad = tmp_path / "broken.json"
@@ -235,7 +234,6 @@ def test_merge_with_invalid_json_names_the_broken_file(run_tool, tmp_path):
     assert "Traceback" not in result.stderr
 
 
-@pytest.mark.xfail(strict=True, reason="defect: source.asset is not compared, the first record wins and the result depends on argument order")
 def test_merge_with_another_source_asset_is_refused_or_order_free(run_tool, tmp_path):
     other = make_record([WINDOWS])
     other["source"]["asset"] = "occt-source-8.0.1-2.tar.gz"
