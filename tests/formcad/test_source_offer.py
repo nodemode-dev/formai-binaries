@@ -7,7 +7,7 @@ import pytest
 
 LINUX = "x86_64-unknown-linux-gnu"
 WINDOWS = "x86_64-pc-windows-msvc"
-NEXT = {"kernel": "8.0.1-3", "mesher": "6.2.2608-2", "bim": "0.9.0-2"}
+NEXT = {"kernel": "8.0.1-4", "mesher": "6.2.2608-3", "bim": "0.9.0-3"}
 RECORDS = {"kernel": "occt-licence.json", "mesher": "mesher-licence.json", "bim": "bim-licence.json"}
 PACKED = {
     "kernel": {"OpenCascade-8.0.1.tar.gz", "LibRaw-0.19.5-6.el8_10.src.rpm", "LibRaw-0.22.2.tar.gz", "freeimage-3.17.0-5.el8.src.rpm",
@@ -102,7 +102,7 @@ def test_the_kernel_archive_says_what_the_freeimage_public_license_asks_for(next
     notice = " ".join((stage / "THIRD-PARTY-NOTICES.txt").read_text(encoding="utf-8").split())
     assert "under the FreeImage Public License, version 1.0, which is in KERNEL-LIBRARIES-LICENCES.txt" in notice
     assert "The source code of FreeImage is available under the terms of that licence" in notice
-    assert "occt-source-8.0.1-3.tar.gz on the release page" in notice
+    assert "occt-source-8.0.1-4.tar.gz on the release page" in notice
     texts = (stage / "KERNEL-LIBRARIES-LICENCES.txt").read_text(encoding="utf-8")
     assert "3.6. Distribution of Executable Versions." in texts and "EXHIBIT A." in texts
     shipped = [i for i in json.loads(record.read_text(encoding="utf-8"))["source"]["upstream"] if i["name"].startswith("FreeImage")]
