@@ -1,5 +1,6 @@
 import { geomBounds, selectionBounds, visualBounds } from '../bounds';
-import { childrenOf, cloneNode, comparePaths, findNode, indexOf, inDocOrder, insertInto, newId, nodeAt, parentOf, pathOf, removeNodes, topObjects, updateAt, updateNodes, withChildren, type IndexPath } from '../doc';
+import { childrenOf, clipIndexOf, cloneNode, cloneNodes, comparePaths, findNode, indexOf, inDocOrder, insertInto, newId, nodeAt, parentOf, pathOf, removeNodes, topObjects, updateAt, updateNodes, walk, withChildren, type IndexPath } from '../doc';
+import { effectDef, effectPath } from '../effects';
 import { flattenSub, mul, reversePath, signedArea, translate } from '../geometry';
 import { emptyAppearance, NONE } from '../paint';
 import { transformNode, type XfOpts } from '../transform';
@@ -58,18 +59,14 @@ export function arrange(doc: Doc, ids: string[], order: ArrangeOrder): Doc {
 }
 
 export function duplicateNodes(doc: Doc, ids: string[], dx = 0, dy = 0): OpResult {
-  const tops = topObjects(doc, ids);
+  const src = topObjects(doc, ids).map((id) => findNode(doc, id)).filter((n): n is VNode => !!n && n.kind !== 'layer');
+  const copies = cloneNodes(src.map((n) => (dx || dy ? transformNode(n, translate(dx, dy)) : n)));
   let out = doc;
-  const fresh: string[] = [];
-  for (const id of [...tops].reverse()) {
-    const n = findNode(out, id);
-    if (!n || n.kind === 'layer') continue;
-    const copy = cloneNode(dx || dy ? transformNode(n, translate(dx, dy)) : n);
-    const p = pathOf(out, id) as IndexPath;
-    out = insertInto(out, p.slice(0, -1), p[p.length - 1] + 1, [copy]);
-    fresh.unshift(copy.id);
+  for (let i = src.length - 1; i >= 0; i--) {
+    const p = pathOf(out, src[i].id) as IndexPath;
+    out = insertInto(out, p.slice(0, -1), p[p.length - 1] + 1, [copies[i]]);
   }
-  return { doc: out, ids: fresh };
+  return { doc: out, ids: copies.map((n) => n.id) };
 }
 
 export function transformNodes(doc: Doc, ids: string[], m: Mat, copy = false, o?: XfOpts): OpResult {
@@ -153,6 +150,40 @@ export function makeClip(doc: Doc, ids: string[], under = false): OpResult {
     return { ...n, clip: true, children: kids };
   });
   return { doc: out, ids: g.ids };
+}
+
+/** Whether Draw Inside can clip to a shape: a path or compound path with an area, among plain siblings. */
+export function clipsInside(doc: Doc, n: VNode): boolean {
+  const d = n.kind === 'path' && !n.guide ? n.d : n.kind === 'compound' ? n.children.flatMap((c) => c.d) : [], home = parentOf(doc, n.id);
+  return d.some((sp) => sp.pts.length > 2) && (home?.kind === 'layer' || (!!home && plainGroup(home)));
+}
+
+/** A clip group in the place of the shape `id`, with `nodes` clipped to it; the picture of the shape stays as it was.
+ *  By default its fill lies under them and the shape on top clips and draws its stroke, and the group takes its opacity,
+ *  blending, mask and effects. A shape with effects or styles that need it whole stays whole, under the clip group.
+ *  With `under` the shape is the bottom object of the clip group, as with Make Clipping Mask. */
+export function drawInside(doc: Doc, id: string, nodes: VNode[], under = false): OpResult {
+  const n = findNode(doc, id);
+  if (!n || (n.kind !== 'path' && n.kind !== 'compound') || !clipsInside(doc, n)) return { doc, ids: [] };
+  const base = { id: newId('g'), kind: 'group' as const, clip: true, opacity: 1, blend: 'normal' as const, ap: emptyAppearance() };
+  const put = (g: VNode): OpResult => ({ doc: updateNodes(doc, [id], () => g), ids: [base.id] });
+  if (under) return put({ ...base, clipUnder: true, children: [n, ...nodes] });
+  if (n.ext || n.ap.effects.some((e) => e.visible && (e.id.startsWith('3d.') || !effectDef(e.id)?.raster))) {
+    const d = effectPath(n.kind === 'path' ? n.d : n.children.flatMap((c) => c.d), n.ap.effects);
+    const edge: VNode = { id: newId('p'), kind: 'path', d, rule: n.rule, opacity: 1, blend: 'normal', ap: emptyAppearance() };
+    return put({ ...base, id: newId('g'), clip: false, children: [n, { ...base, children: [...nodes, edge] }] });
+  }
+  const { opacity, blend, mask, wrap, isolate, knockout, knockoutShape } = n;
+  const own = Object.fromEntries(Object.entries({ mask, wrap, isolate, knockout, knockoutShape }).filter(([, v]) => v !== undefined));
+  const shape: VNode = { ...n, opacity: 1, blend: 'normal', mask: undefined, wrap: undefined, isolate: undefined, knockout: undefined, knockoutShape: undefined, style: undefined };
+  const fills = n.ap.items.filter((i) => i.kind === 'fill'), strokes = n.ap.items.filter((i) => i.kind === 'stroke');
+  const back: VNode[] = fills.some((i) => i.paint.type !== 'none') ? [{ ...cloneNode(shape), name: undefined, ap: { items: fills, effects: [] } }] : [];
+  return put({ ...base, ...own, opacity, blend, ap: { items: [], effects: n.ap.effects }, children: [...back, ...nodes, { ...shape, ap: { items: strokes, effects: [] } }] });
+}
+
+/** Adds `nodes` to a clip group or clip layer, on top of what it clips. */
+export function addInside(doc: Doc, id: string, nodes: VNode[]): OpResult {
+  return { doc: updateNodes(doc, [id], (g) => { const ch = childrenOf(g) ?? [], at = (g.kind === 'group' || g.kind === 'layer') && !g.clipUnder ? ch.length - 1 : ch.length; return withChildren(g, [...ch.slice(0, at), ...nodes, ...ch.slice(at)]); }), ids: [id] };
 }
 
 export function releaseClip(doc: Doc, ids: string[]): OpResult {
@@ -250,20 +281,36 @@ export function setProps(doc: Doc, ids: string[], patch: Partial<Pick<VNode, 'na
   return updateNodes(doc, ids, (n) => ({ ...n, ...patch }) as VNode);
 }
 
-export function cleanDoc(doc: Doc): { doc: Doc; removed: number } {
-  let removed = 0;
-  const bad: string[] = [];
-  const visit = (nodes: VNode[]): void => {
-    for (const n of nodes) {
-      if (n.kind === 'path' && (n.d.every((sp) => sp.pts.length < 2) || (!n.ap.items.some((i) => i.visible && i.paint.type !== 'none') && !n.guide))) bad.push(n.id);
-      else if (n.kind === 'text' && !n.spans.some((s) => s.text.trim())) bad.push(n.id);
-      const ch = childrenOf(n);
-      if (ch && n.kind !== 'compound') visit(ch);
+const paints = (n: VNode): boolean => n.ap.items.some((i) => i.paint.type !== 'none');
+const plainGroup = (n: VNode): n is GroupNode => n.kind === 'group' && !n.trace && !n.livePaint && !n.dim && !n.intertwine && !n.shaper && !n.graph && !n.compoundShape;
+
+/** Removes stray points, paths without paint and empty type, in the whole document or among `ids` and what they hold.
+ *  Art that something else rests on stays: clip shapes, the parts of live objects, art painted by its group, guides,
+ *  shapes with effects or a text wrap, the frames of a text thread, objects a variable or an export asset names, and
+ *  hidden or locked art. */
+export function cleanDoc(doc: Doc, ids?: Iterable<string>): { doc: Doc; removed: number } {
+  const only = ids ? new Set(ids) : null, held = new Set<string>((doc.exportAssets ?? []).flatMap((a) => a.ids)), bad: string[] = [];
+  for (const v of doc.variables ?? []) if (v.node) held.add(v.node);
+  walk(doc.layers, (n) => { if (n.kind === 'text' && n.next) held.add(n.id).add(n.next); });
+  const useless = (n: VNode, painted: boolean): boolean => {
+    if (held.has(n.id)) return false;
+    if (n.kind === 'text') return !n.spans.some((s) => s.text.trim());
+    if (n.kind !== 'path' && n.kind !== 'compound') return false;
+    const d = n.kind === 'path' ? n.d : n.children.flatMap((c) => c.d);
+    if ((n.kind === 'path' && n.guide) || n.wrap || n.ap.effects.some((e) => e.visible)) return false;
+    return d.every((sp) => sp.pts.length < 2) || !(painted || paints(n));
+  };
+  const visit = (parent: VNode, within: boolean, painted: boolean): void => {
+    if (parent.hidden || parent.locked || !(parent.kind === 'layer' || plainGroup(parent))) return;
+    const clip = parent.clip && parent.children.length ? parent.children[clipIndexOf(parent)] : null;
+    for (const n of parent.children) {
+      const own = within || !only || only.has(n.id);
+      if (n === clip || n.hidden || n.locked) continue;
+      if (own && useless(n, painted)) bad.push(n.id); else visit(n, own, painted || paints(n));
     }
   };
-  for (const l of doc.layers) visit(l.children);
-  removed = bad.length;
-  return { doc: removed ? removeNodes(doc, bad) : doc, removed };
+  for (const l of doc.layers) visit(l, !only || only.has(l.id), paints(l));
+  return { doc: bad.length ? removeNodes(doc, bad) : doc, removed: bad.length };
 }
 
 export function sortedByDepth(doc: Doc, ids: string[]): string[] { const idx = indexOf(doc); return [...ids].sort((a, b) => comparePaths(idx.get(a) ?? [], idx.get(b) ?? [])); }

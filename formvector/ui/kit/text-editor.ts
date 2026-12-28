@@ -155,6 +155,7 @@ export class TextEditor {
       const style = this.style();
       const vertical = pd.vertical || undefined;
       if (pd.mode === 'path' || (pd.mode === 'area' && pd.replace)) {
+        if (pd.replace && e.options.shapeMode === 'inside' && e.selectedIds().includes(pd.replace)) e.select([]);
         e.beginStep();
         const id = e.addText(s, pd.x, pd.y, pd.mode === 'path' ? { mode: 'path', path: pd.path, style, vertical } : { mode: 'area', width: pd.box?.w, height: pd.box?.h, framePath: pd.path, style, vertical });
         if (pd.replace) e.deleteSelection([pd.replace]);

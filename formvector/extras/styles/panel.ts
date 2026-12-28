@@ -2,6 +2,7 @@
 // them. A click on a style picks it, its settings show below, and Apply to Stroke or Apply to Fill links the selection
 // to it; a click on a kind under New Style makes a style of that kind and links the selection to it at once. Editing
 // a setting repaints every stroke and fill linked to the style.
+import { freeName } from '../../engine/doc';
 import { findNode, type Doc, type Engine, type ExtraPanel, type OptionSpec, type RGB } from '../core';
 import { strokeMode, vstrokeOf } from '../vbrush/node';
 import { vt } from '../../i18n/text';
@@ -25,9 +26,9 @@ function stroked(d: Doc, ids: string[]): boolean {
   return ids.some((id) => { const n = findNode(d, id); return !!n && (n.kind === 'stroke' || !!vstrokeOf(n) || n.ap.items.some((i) => i.kind === 'stroke' && i.visible && i.paint.type !== 'none')); });
 }
 
-/** An edit of a style, which the copy My Styles keeps of it follows. */
-function change(e: Engine, id: string, label: string, fn: (d: Doc) => Doc, merge = false): void {
-  e.edit(label, fn, { merge });
+/** An edit of a style, which the copy My Styles keeps of it follows. With a `mergeKey` it joins the step before it for the same thing. */
+function change(e: Engine, id: string, label: string, fn: (d: Doc) => Doc, mergeKey?: string): void {
+  e.edit(label, fn, { merge: mergeKey !== undefined, mergeKey });
   const s = myStyle(id) && styleById(e.doc, id);
   if (s) keepMyStyle(s);
 }
@@ -37,7 +38,7 @@ function paramSpecs(e: Engine): OptionSpec[] {
   for (const k of styleKinds()) for (const p of k.params as StyleParam[]) {
     const boil = BOIL_PARAMS.includes(p.id);
     const when = (): boolean => style(e.doc)?.kind === k.id && (!boil || lineBoilEnabled());
-    const write = (v: number | string): void => { const s = style(e.doc); if (s) change(e, s.id, 'Custom Style Options', (d) => setParam(d, s.id, p.id, v), true); };
+    const write = (v: number | string): void => { const s = style(e.doc); if (s) change(e, s.id, 'Custom Style Options', (d) => setParam(d, s.id, p.id, v), `${s.id}:${p.id}`); };
     if (p.type === 'color') out.push({ kind: 'color', label: p.label, when, get: () => { const s = style(e.doc); return rgbOf(s ? pcolor(s, p.id, String(p.def)) : String(p.def)); }, set: (c) => write(hexOf(c)) });
     else if (p.min === 0 && p.max === 1) out.push({ kind: 'toggle', label: p.label, when, get: () => { const s = style(e.doc); return (s ? pnum(s, p.id, Number(p.def)) : Number(p.def)) > 0; }, set: (v) => write(v ? 1 : 0) });
     else out.push({ kind: 'range', label: p.label, min: p.min ?? 0, max: p.max ?? 100, step: p.step, when, get: () => { const s = style(e.doc); return s ? pnum(s, p.id, Number(p.def)) : Number(p.def); }, set: (v) => write(v) });
@@ -67,7 +68,7 @@ function options(e: Engine): OptionSpec[] {
     S.style = id;
     e.emit('options', null);
   };
-  const make = (kind: string): void => { const n = stylesOf(doc()).length + 1; start((d) => addStyle(d, kind, `${vt(styleKind(kind)?.label ?? 'Style')} ${n}`)); };
+  const make = (kind: string): void => { const have = stylesOf(doc()), name = freeName((n) => `${vt(styleKind(kind)?.label ?? 'Style')} ${n}`, have.length + 1, have.map((s) => s.name)); start((d) => addStyle(d, kind, name)); };
   const mine = (): Array<{ id: string; label: string; svg: string }> => myStyles().filter((s) => !styleById(doc(), s.id)).map((s) => ({ id: s.id, label: s.name, svg: styleThumb(s) }));
   const useMine = (id: string): void => start((d) => ({ doc: withMyStyle(d, id), id }));  return [
     { kind: 'tiles', label: 'Document styles', items, get: () => (hasStyle() ? S.style : ''), set: (v) => { S.style = S.style === v ? '' : v; e.emit('options', null); }, empty: 'No styles yet: pick a kind under New Style.' },

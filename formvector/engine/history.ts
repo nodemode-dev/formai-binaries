@@ -1,6 +1,6 @@
 import type { Doc } from './types';
 
-export interface HistoryState { name: string; doc: Doc; selection: string[] }
+export interface HistoryState { name: string; doc: Doc; selection: string[]; key?: string }
 
 export class History {
   static limit = 200;
@@ -25,12 +25,12 @@ export class History {
   get revision(): number { return this.rev; }
   get modified(): boolean { return this.dirty || this.current.doc !== this.savedDoc; }
 
-  push(name: string, doc: Doc, selection: string[], merge = false): boolean {
+  push(name: string, doc: Doc, selection: string[], merge = false, key?: string): boolean {
     this.merged = false;
     if (doc === this.current.doc) { this.states[this.at] = { ...this.current, selection }; return false; }
-    if (merge && this.at > 0 && this.at === this.states.length - 1 && this.current.name === name) { this.states[this.at] = { name, doc, selection }; this.rev += 1; this.merged = true; return true; }
+    if (merge && this.at > 0 && this.at === this.states.length - 1 && this.current.name === name && (key === undefined || key === this.current.key)) { this.states[this.at] = { ...this.current, doc, selection }; this.rev += 1; this.merged = true; return true; }
     this.states = this.states.slice(0, this.at + 1);
-    this.states.push({ name, doc, selection });
+    this.states.push({ name, doc, selection, key });
     if (this.states.length > History.limit + 1) {
       const drop = this.states.length - History.limit - 1;
       this.states.splice(0, drop);

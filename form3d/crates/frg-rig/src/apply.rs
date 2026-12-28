@@ -72,6 +72,7 @@ pub(crate) fn remove_nodes(doc: &mut Document, gone: &[bool]) {
 }
 
 fn flatten_meshes(doc: &mut Document) {
+    doc.separate_meshes();
     let world = doc.world_matrices();
     let mut done = vec![false; doc.meshes.len()];
     for (ni, m) in world.iter().copied().enumerate() {
@@ -101,6 +102,11 @@ fn flatten_meshes(doc: &mut Document) {
                 }
                 for v in morph.normals.iter_mut() {
                     *v = (normal * Vec3::from(*v)).normalize_or_zero().to_array();
+                }
+            }
+            if lin.determinant() < 0.0 {
+                for t in mesh.indices.as_chunks_mut::<3>().0 {
+                    t.swap(1, 2);
                 }
             }
         }

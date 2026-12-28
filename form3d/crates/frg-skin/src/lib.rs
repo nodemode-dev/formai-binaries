@@ -143,6 +143,7 @@ type Slot = Option<(Vec<Sparse>, PartReport)>;
 
 #[allow(clippy::needless_range_loop)]
 pub fn flatten(doc: &mut Document) {
+    doc.separate_meshes();
     let world = doc.world_matrices();
     let mut done = vec![false; doc.meshes.len()];
     for ni in 0..doc.nodes.len() {
@@ -168,6 +169,9 @@ pub fn flatten(doc: &mut Document) {
             for morph in mesh.morphs.iter_mut() {
                 morph.positions.iter_mut().for_each(|p| *p = (lin * Vec3::from(*p)).to_array());
                 morph.normals.iter_mut().for_each(|v| *v = (normal * Vec3::from(*v)).normalize_or_zero().to_array());
+            }
+            if lin.determinant() < 0.0 {
+                mesh.indices.as_chunks_mut::<3>().0.iter_mut().for_each(|t| t.swap(1, 2));
             }
         }
         if moved {

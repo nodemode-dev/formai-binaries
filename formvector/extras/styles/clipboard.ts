@@ -3,7 +3,7 @@ import { registerClipboardExt } from '../../engine/clipboard';
 import { walk } from '../../engine/doc';
 import type { Doc, VNode } from '../core';
 import { vstrokeOf } from '../vbrush/node';
-import { lineStyleOf } from './line';
+import { fillStyleOf, lineStyleOf } from './line';
 import type { BrushStyle } from './kinds';
 import { STYLES_KEY, stylesOf, withStyles } from './list';
 
@@ -12,9 +12,8 @@ function used(doc: Doc, nodes: readonly VNode[]): BrushStyle[] | undefined {
   if (!all.length) return undefined;
   const ids = new Set<string>(), pats = new Set<string>();
   walk([...nodes], (n) => {
-    const b = vstrokeOf(n)?.bstyle ?? lineStyleOf(n);
-    if (b) ids.add(b);
-    for (const i of n.ap.items) if (i.paint.type === 'pattern') pats.add(i.paint.pattern);
+    for (const b of [vstrokeOf(n)?.bstyle ?? lineStyleOf(n), fillStyleOf(n)]) if (b) ids.add(b);
+    for (const q of [...n.ap.items.map((i) => i.paint), ...(n.kind === 'text' ? n.spans.flatMap((s) => [s.style.fill, s.style.stroke]) : [])]) if (q.type === 'pattern') pats.add(q.pattern);
   });
   const out = all.filter((s) => ids.has(s.id) || (!!s.pattern && pats.has(s.pattern)));
   return out.length ? out : undefined;

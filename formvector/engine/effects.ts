@@ -5,8 +5,8 @@ import { cornered } from './corners';
 import { offsetPath, strokeToPath } from './kernel';
 import { mapPathNonlinear, warpPoint } from './live';
 import { parseColor, cssColor, BLACK, effect, fill, gradientAt, resolvePaint, rgb, solid, stroke, toRgb } from './paint';
-import { childrenOf } from './doc';
-import { textBounds, textOutline, textEpoch } from './text';
+import { childrenOf, relink } from './doc';
+import { textBounds, textOutlineRuns, textEpoch } from './text';
 import { modelRayMesh, rayMesh, type MatMap, type RayMap, type SurfExt } from './raymesh';
 import { meshEpoch, simplifyMesh } from './modelmesh';
 import { RAY_DRAFT_PX, RAY_QUALITY, rayDraftTaken, rayTrace, setRayDraft, type RayLight, type RayQuality, type RayResult, type RaySurf } from './raytrace';
@@ -339,7 +339,7 @@ export function threeDFaces(doc: Doc, n: VNode): VNode[] | null {
     const f = x.ap.items.find((i) => i.visible && i.kind === 'fill'), s = x.ap.items.find((i): i is StrokeItem => i.visible && i.kind === 'stroke');
     const vec = own.filter((e) => e.visible && !VECTOR_3D.has(e.id) && !effectDef(e.id)?.raster);
     if (x.kind === 'path' || x.kind === 'compound') { solids.push({ d: effectPath(x.kind === 'path' ? x.d : x.children.flatMap((c) => c.d), vec), rule: x.rule, fill: f ? tone(f.paint) : null, stroke: s ? tone(s.paint) : null, strokeWidth: s?.width ?? 0 }); paints.push(f && f.paint.type !== 'none' ? f.paint : null); }
-    else if (x.kind === 'text') { const d = textOutline(x), st = x.spans[0]?.style; if (d && d.length) { solids.push({ d, rule: 'nonzero', fill: st ? tone(st.fill) : [0, 0, 0], stroke: null, strokeWidth: 0 }); paints.push(st && st.fill.type !== 'none' ? st.fill : null); } }
+    else if (x.kind === 'text') for (const { d, style: st } of textOutlineRuns(x) ?? []) { if (d.length) { solids.push({ d, rule: 'nonzero', fill: tone(st.fill), stroke: null, strokeWidth: 0 }); paints.push(st.fill.type !== 'none' ? st.fill : null); } }
     else childrenOf(x)?.forEach((c) => add(c, c.ap.effects));
   };
   add(n, n.ap.effects.slice(0, at));
@@ -572,13 +572,19 @@ export function textureImageKeys(doc: Doc): Set<string> {
 }
 
 function reid(x: VNode, prefix: string): VNode {
+  const ids = new Map<string, string>(), fresh: VNode[] = [];
   let k = 0;
   const go = (v: VNode): VNode => {
     const id = `${prefix}${k++}`, kids = childrenOf(v);
+    ids.set(v.id, id);
     if (v.kind === 'compound') return { ...v, id, children: v.children.map((c) => ({ ...c, id: `${prefix}${k++}` })) };
-    return kids ? ({ ...v, id, children: kids.map(go) } as VNode) : { ...v, id };
+    const out = kids ? ({ ...v, id, children: kids.map(go) } as VNode) : { ...v, id };
+    fresh.push(out);
+    return out;
   };
-  return go(x);
+  const made = go(x);
+  relink(fresh, ids);
+  return made;
 }
 
 function mapped(doc: Doc, art: VNode, scene: Scene, scale: number, dx: number, dy: number, prefix: string): VNode | null {

@@ -46,7 +46,12 @@ formvector/
 - engine/filters.ts · an effect looks the same at every zoom
 - engine/kinds.ts · Convert to Path may give a group; render and lowerings; the node-kind registry
 - engine/types.ts · the stroke node, point ids, clip below, the commit event; ext on nodes and on the document
-- engine/index.ts · a turn is made in what is seen; the point map on every commit, and the hidden or locked check; the seams for animating hosts
+- engine/doc.ts · copies stay linked among each other
+- engine/index.ts · a turn is made in what is seen; type in several colors keeps them as outlines; default names that are free; copy follows everything the art needs; the clipboard carries what extras keep in the document; the point map on every commit, and the hidden or locked check; the seams for animating hosts
+- engine/history.ts · edits that merge say what they belong to
+- engine/kernel.ts · Simplify fits the curve, not the anchors
+- engine/ops/objects.ts · Draw Inside; Clean Up removes only what nothing rests on
+- engine/transform.ts · a grid repeat moves as one picture
 - engine/point-map.ts · kept neighbours only when they were neighbours; which old points each new point comes from
 - engine/guard.ts · what counts as a change to hidden or locked art
 - engine/canvas.ts · the canvas from a host seam
@@ -380,6 +385,15 @@ The least squares fit of a curve to points can give handles of any length when i
 - `maxError` also looks at the curve halfway between two points, and counts what lies further off the straight step than a quarter of its length. That finds a loop between two points that the points do not show.
 - Checked on 12000 outlines of jittered strokes: the worst was 11441 px off the line before and is 9 px now. The curves have 3 % more points.
 
+## engine/doc.ts
+
+### engine/doc.ts · copies stay linked among each other
+- refers-to: engine/doc.ts :: cloneNodes, cloneNode, relink; engine/index.ts :: Engine.paste; engine/ops/objects.ts :: duplicateNodes; engine/intertwine.ts :: reid; engine/effects.ts :: reid
+- kind: fix
+- logged: v0.8.0 · 2026-12-25
+
+An Interlace keeps which strand is on top by the strand's id, a Shaper Group the source of a merged region the same way, and a text frame the id of the next one. A copy got new ids and kept the old references, so a copied Interlace lost its weave. Copying now follows the new ids in all three, also between several objects copied together, so two threaded frames copied as a pair are a thread of their own. A frame copied alone still points at the original's next frame, and `reflow` drops that link, as before. The two places that rename art for drawing (the overlays of an Interlace, art mapped on a 3D shape) use the same `relink`, so an Interlace inside another one keeps its weave there.
+
 ## engine/index.ts
 
 ### engine/index.ts · a turn is made in what is seen
@@ -393,6 +407,27 @@ FormMorpheus shows a document through the block it sits in, and that block may b
 - `null` when the host scales evenly and in FormPath, where nothing changes: every path through the code is then the old one.
 - The angle of the box around an object (`bbox`) is measured in the same space, and `selectionFrame` gives `to` and `from`, the box's axes both ways. Handles, the pivot, Free Transform and distortions use them instead of a plain turn by the angle.
 - What it cannot do: an outline's pen is stretched by the block itself, so a turned line keeps the block's thick and thin directions.
+
+### engine/index.ts · type in several colors keeps them as outlines
+- refers-to: engine/index.ts :: Engine.createOutlines, Engine.outlined, OutlineRun; engine/effects.ts :: threeDFaces
+- kind: fix
+- logged: v0.8.0 · 2026-12-25
+
+Create Outlines painted every letter with the first character's fill and stroke, because the host's `provider` gave one path for the whole text. A provider may now give runs, as `textOutlineRuns` does: the outlines of consecutive characters painted alike, each with its style. One run gives the compound path it always gave; more give a group of compound paths, which carries the name, opacity, blending and effects of the text. Outlines have always stretched a gradient over the whole text, so its line is fixed before the text is split. A provider that gives one path works as before. 3D effects on type had the same fault and now take the runs too.
+
+### engine/doc.ts · default names that are free
+- refers-to: engine/doc.ts :: freeName; engine/index.ts :: Engine.addArtboard, Engine.layerName, Engine.addGraphDesign, Engine.captureDataSet, Engine.enterPatternEdit; engine/variables.ts :: variablesFromRows; tools/view.ts (the Artboard tool's copy); extras/palette/panel.ts, extras/styles/panel.ts; ui/kit/style-dialog.ts; ui/kit/panels/stroke.ts, graph-dialogs.ts, brushes.ts, perspective-grid.ts
+- kind: fix
+- logged: v0.8.0 · 2026-12-25
+
+Default names took their number from the count, so after a delete the next object got a name that was there already: two artboards called "Artboard 3", of which Export for Screens kept one file, and the same for a second copy made with the Artboard tool. A new Linked Palette with a taken name joined the old one, and a width profile or a perspective grid preset saved under the name on offer replaced the one that had it. `freeName` counts on until the name is free. Names a person types are left as they are, repeated or not.
+
+### engine/clipboard.ts · copy follows everything the art needs
+- refers-to: engine/clipboard.ts :: docUses, DocUses; engine/index.ts :: Engine.copy, Engine.paste, ClipboardData.designs; extras/styles/clipboard.ts :: used
+- kind: fix
+- logged: v0.8.0 · 2026-12-25
+
+`copy` looked at the copied nodes and their children only. A symbol came without the pictures and brushes inside it, an opacity mask without the picture in its art, type without its pattern, a 3D object without its map art symbol or the textures of single surfaces, a graph without its column designs. The new document drew them empty, and FormPath's engine would not save it, because it named pictures it did not hold. `docUses` works through a list that grows: the art of every mask, symbol, pattern, brush and design it meets joins the list once, so a symbol that holds itself ends too. Extras get the whole list, so a custom style used only inside a symbol travels, and so does a stamp style on a fill, which was never collected.
 
 ### engine/index.ts · the clipboard carries what extras keep in the document
 - refers-to: engine/index.ts :: Engine.copy, Engine.paste, ClipboardData.ext; engine/clipboard.ts :: registerClipboardExt, collectClipboardExt, mergeClipboardExt; extras/styles/clipboard.ts
@@ -416,6 +451,62 @@ Tools edited hidden and locked art: Pencil and Pen drew into a locked or hidden 
 - logged: v0.2.0 · 2026-12-19
 
 FormMorpheus keeps one library document per drawing and frame, and its own undo. `replaceDocument` swaps the document in with no history step. `edit` and `commitDrag` are the only places that push history, so both call `kept`, which applies point ids and then `commitHook`; a hook that throws is reported as an error notice and the unhooked document is kept, so a host bug cannot lose an edit. Live drag frames (`dragTo`) are not hooked: the host sees the gesture once, at its commit. The `commit` event follows the push with `History.merged`, which `push` now records, so a host can fold a gesture's merged steps into one of its own. With no hook, ids off and no listener, both paths do what 0.1.0 did.
+
+## engine/history.ts
+
+### engine/history.ts · edits that merge say what they belong to
+- refers-to: engine/history.ts :: History.push, HistoryState.key; engine/index.ts :: Engine.edit (mergeKey), Engine.setTextSpans; tools/paint.ts :: setMeshPoint; extras/styles/panel.ts :: paramSpecs; extras/palette/panel.ts :: options
+- kind: fix
+- logged: v0.8.0 · 2026-12-25
+
+A step merged into the one before when both had the same name. Typing is always "Typing", so words typed in one text and then in another were one step, and one Undo took back both. An edit that merges can now name what it belongs to (`mergeKey`), and it merges only into a step with the same key: the text for typing, the point for a gradient mesh, the style and setting for the Style Palette, the entry for the Linked Palette. Without a key an edit merges by name as before, and so does everything inside one gesture, so a slider drag stays one step.
+
+## engine/kernel.ts
+
+### engine/kernel.ts · Simplify fits the curve, not the anchors
+- refers-to: engine/kernel.ts :: simplifyWith, simplifyPath, trail, turnsAt, fitLoop, simplifyKeepingCorners; engine/ops/paths.ts :: pathOperation (simplify)
+- kind: fix
+- logged: v0.8.0 · 2026-12-25
+
+Simplify gave the anchors to paper's `simplify`, which reads their positions and not their handles. An arc of two anchors became a straight line, and a rectangle, four points with nothing between them, a blob a fifth larger on every side. The fit now goes through points along the drawn line (`trail`) with the library's own `fitCurve`, so at those points the result is no further from the line than the precision allows (between them, a jittery line went up to 2.2 times as far in 5 of 3,200 random runs); the slider means what it meant (the tolerance is the square of the distance, as paper has it).
+
+- With no Angle Threshold, sharp corners are kept. A corner turns by more than 41 degrees, at the anchor and also seen from twice the tolerance away, so the steps of a traced edge and the jitter of a drawn line are not corners. Regular polygons turn by 45, 40 or 36 degrees and so on, none of them near 41, where rounding would keep some corners and lose others.
+- A run between corners is replaced only when it gets fewer anchors. A path that gets none fewer stays as it is, with its live shape, and the history gets no step.
+- A closed line without a corner has one tangent where it meets itself. paper's fit of a closed line drops its first and last curve, which is why a noisy circle lost its shape. Outline Stroke, Offset Path and Expand used that fit too: the outline of a circle with a 10 pt radius was half a point off, and that of a very small one vanished. They use `fitLoop` now. `threeUp` splits a curve where a fit leaves a closed line with fewer than three anchors, since Pathfinder and others drop such a line.
+
+## engine/ops/objects.ts
+
+### engine/ops/objects.ts · Draw Inside
+- refers-to: engine/ops/objects.ts :: drawInside, addInside, clipsInside; engine/index.ts :: Engine.addNodes, Engine.insideTarget, Engine.insideOf; engine/bounds.ts :: visualBounds
+- kind: fix
+- logged: v0.8.0 · 2026-12-25
+
+The third drawing mode computed a clip group and threw it away, so what was drawn landed beside the selected shape. New art now goes into a clip group in the shape's place, in the same undo step.
+
+- The shape must look as it did. Make Clipping Mask strips the paint of the top object, so here the shape is split: its fill lies at the bottom of the group, the shape itself clips on top and draws its stroke (every exporter draws a clip shape's stroke), and the group takes its opacity, blending, mask and effects. Compared in Chrome: no pixel of the shape changes. A shape with a distorting or 3D effect or a custom style is drawn as one piece, so it stays whole and the clip group lies over it, cut to the outline as the effect draws it now.
+- With `clipStyle` `'under'` the shape is the bottom object of the clip group, as Make Clipping Mask does it there, attributes and all.
+- `insideOf` remembers the group, so everything drawn until the mode changes goes into it, although each new object is selected and could be a target itself. A selected clip group, or its clip shape, is drawn into as it is. A line picked together with the fill inside it (0.6.0) counts as one shape: the art goes into the fill, under the line, and with Keep Selected off the fill alone stays selected. A shape that stays whole and stays selected goes on filling the clip group beside it, so later art lies over earlier art.
+- A line, a guide, or a part of a live object (its weave, blend or graph refers to its children by id) has no inside; with one of them selected, or with nothing or several objects, the mode draws as Normal does.
+- Area or path type made from the selected shape takes the shape's place, so the text editor deselects the shape first; drawn into it, the type would be left as the clip shape when the shape goes.
+- `visualBounds` of a clip group with the shape on top left out the shape's stroke, so a layer made for opacity or an effect cut off its outer half.
+
+### engine/ops/objects.ts · Clean Up removes only what nothing rests on
+- refers-to: engine/ops/objects.ts :: cleanDoc; engine/ops/paths.ts :: pathOperation (clean_up)
+- kind: fix
+- logged: v0.8.0 · 2026-12-25
+
+The operation behind Clean Up was a stub that gave the document back and reported success, and `cleanDoc` was called by nobody. As it was, it would have done harm: a clip shape has no paint, so every clipping mask would have lost it. It now leaves clip shapes, the parts of live objects (blends, repeats, graphs and the like), art painted by its group, guides, shapes with an effect or a text wrap, the empty frames of a text thread, objects that a variable or an export asset names (a bound text is empty while a data set with a blank value shows) and hidden or locked art; a fill that is only switched off counts as paint. It works among the ids it is given, so an agent that names three objects gets those three looked at. With nothing to remove, `pathOp` returns false and the history gets no step; the app says so in its own words.
+
+## engine/transform.ts
+
+### engine/transform.ts · a grid repeat moves as one picture
+- refers-to: engine/transform.ts :: xfGrid, transformNode (repeat); engine/live.ts :: gridCell, repeatInstances; engine/types.ts :: RepeatSpec (grid, xf)
+- kind: fix
+- logged: v0.8.0 · 2026-12-25
+
+A grid repeat lays its copies out from the first one, to the right and down, and only the first one was transformed. So the gaps kept their size when the block was scaled, and after a rotation or a reflection the copies still ran right and down from a first copy that had gone elsewhere. The gaps now scale along the grid's own columns and rows, and what is left of the matrix (a turn, a mirror, a shear) stays in the spec as `xf`. The other way, moving the turned copies back into the old box, would have kept the place and not the rotation. A grid without `xf`, so every document made before, draws as it did, and a grid turned back to straight loses the field again. An older version ignores `xf` and draws the grid straight.
+
+The gaps are worked out from the pitch, since the cell of a picture, a symbol or type counts as 1 pt wide (`quickBounds` has no document to measure them with); that is an old choice that saved documents depend on. A radial repeat of less than a full circle now turns its arc over when it is mirrored. Radial and mirror repeats still have no exact form for a scale that is not uniform.
 
 ## engine/point-map.ts
 

@@ -1,3 +1,4 @@
+import { freeName } from '../../../engine/doc';
 import { hex, parseColor } from '../../../engine/paint';
 import { gridOf, presetGrid, PRESET_NAMES, reprojectDoc, sanitizeGrid } from '../../../engine/perspective';
 import type { Doc, Engine, PerspGrid } from '../../../engine';
@@ -31,7 +32,7 @@ export function presetChoices(): ReadonlyArray<readonly [string, string]> {
 export async function saveGridPreset(engine: Engine): Promise<boolean> {
   const g = engine.perspGrid();
   if (!g) return false;
-  const v = await askForm('Save Grid as Preset', [{ kind: 'text', key: 'name', label: 'Name', value: `${g.type}P-Custom ${savedPresets().length + 1}` }, { kind: 'note', text: 'Saved presets appear in the Preset menu of Define Grid.' }]);
+  const v = await askForm('Save Grid as Preset', [{ kind: 'text', key: 'name', label: 'Name', value: freeName((n) => `${g.type}P-Custom ${n}`, savedPresets().length + 1, savedPresets().map((p) => p.name)) }, { kind: 'note', text: 'Saved presets appear in the Preset menu of Define Grid.' }]);
   const name = v ? String(v.name).trim() : '';
   if (!name) return false;
   const list = savedPresets().filter((p) => p.name !== name);

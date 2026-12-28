@@ -2,6 +2,19 @@
 
 Living context log for `crates/frg-anim/`. The crate came from FormRig unchanged (see form3d's own log); this file holds the reasons for what form3d changed in it. Newest entry first.
 
+## src/bvh.rs
+
+### positions that already hold the offset
+- refers-to: src/bvh.rs :: parse, repeats_offsets, Block::positions
+- kind: fix
+- logged: v0.17.3 · 2026-12-25
+
+The first description of BVH adds a joint's OFFSET to its position channels, and `parse` did so always. Blender writes the joint's position in its parent, offset included, into the channels: a file written with Blender 4.5.18 has `OFFSET 0 0.9 0` at the hips and `0 0.9 0` in the first frame, and with location channels on every joint each one repeats its own offset. Read by adding, the hips stood at 1.8 and every bone with position channels was twice as long, so a character hung in the air by the height of its hips in every plain transfer.
+
+A file does not say which way it was written, so it is read off the numbers, once for the file: per joint with position channels, how near its values come to zero and how near to its offset at their closest frame. The difference is never more than the offset's length, so a long journey of the root cannot outvote the rest, and joints without an offset have no say. If the file leans to its offsets they are taken off again; on a tie the offsets are added as before. The closest frame is used, not the mean, because a root that starts at its offset and walks off would lean the wrong way by its mean.
+
+Not told apart: a file written the second way whose hips stay below half their rest height in every frame (a clip that is only lying down). It is read as before, unless enough other joints have position channels and repeat their offsets to outvote the root. FormRig's own writer puts the root at offset 0 and the difference to rest in the other joints, which is the first way; the six bundled clips have the root at offset 0. All read the same to the bit as before.
+
 ## src/names.rs
 
 ### MHR's joint names (joins: frg-anim range of motion on MHR names)

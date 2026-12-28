@@ -1,6 +1,6 @@
 import paper from 'paper/dist/paper-core';
 import { cornered } from './corners';
-import { anchor, EPS } from './geometry';
+import { anchor, bezPoint, bezSplit, dist, EPS, fitCurve, pathLength, segLength, segments, segOf, type Seg } from './geometry';
 import type { Anchor, FillRule, Join, PathData, Pt, SubPath } from './types';
 
 let scope: paper.PaperScope | null = null;
@@ -115,8 +115,50 @@ export function splitAtOffsets(sp: SubPath, offsets: number[]): SubPath[] {
   return pieces.map(fromPaperPath).filter((s) => s.pts.length > 1);
 }
 
-export function simplifyPath(d: PathData, tolerance: number): PathData {
-  return d.map((sp) => { const p = toPaperPath(sp); p.simplify(Math.max(0.01, tolerance)); return fromPaperPath(p); });
+export function simplifyPath(d: PathData, tolerance: number): PathData { return simplifyWith(d, Math.max(0.01, tolerance), false, 0); }
+
+/** Points along the curves of a subpath, close enough together for a fit within `tol`, and where its anchors are among them. */
+function trail(sp: SubPath, tol: number): { pts: Pt[]; at: number[] } {
+  const pts: Pt[] = [], at: number[] = [];
+  for (const s of segments(sp)) {
+    at.push(pts.length);
+    const k = Math.max(1, Math.min(16, Math.ceil(segLength(s) / (tol * 2))));
+    for (let j = 0; j < k; j++) pts.push(bezPoint(s, j / k));
+  }
+  if (!sp.closed) { const z = sp.pts[sp.pts.length - 1]; at.push(pts.length); pts.push({ x: z.x, y: z.y }); }
+  return { pts, at };
+}
+
+const CORNER = 0.75;
+
+/** Whether the line through P turns by a corner (over 41 degrees) at P[i], seen at the distance `reach` on both sides, so smaller steps are none. */
+function turnsAt(P: Pt[], i: number, closed: boolean, reach: number): boolean {
+  const away = (dir: 1 | -1): Pt => {
+    let k = i;
+    for (let c = 1; c < P.length && dist(P[k], P[i]) < reach; c++) {
+      if (!closed && (k + dir < 0 || k + dir >= P.length)) break;
+      k = (k + dir + P.length) % P.length;
+    }
+    return P[k];
+  };
+  const a = away(-1), b = away(1), p = P[i], ux = p.x - a.x, uy = p.y - a.y, vx = b.x - p.x, vy = b.y - p.y;
+  return ux * vx + uy * vy < CORNER * Math.hypot(ux, uy) * Math.hypot(vx, vy);
+}
+
+/** The same closed line with three anchors at least: Pathfinder, 3D and Shaper leave out a closed line with fewer. */
+function threeUp(pts: Anchor[]): Anchor[] {
+  if (pts.length > 2 || !pts.length) return pts;
+  let runs: Array<{ from: Partial<Anchor>; s: Seg }> = pts.map((a, i) => ({ from: a, s: segOf(a, pts[(i + 1) % pts.length]) }));
+  while (runs.length < 3) { const [l, r] = bezSplit(runs[0].s, 0.5); runs = [{ from: runs[0].from, s: l }, { from: { smooth: true }, s: r }, ...runs.slice(1)]; }
+  return runs.map(({ from, s }, i) => { const before = runs[(i + runs.length - 1) % runs.length].s; return { ...from, x: s[0].x, y: s[0].y, ix: before[2].x, iy: before[2].y, ox: s[1].x, oy: s[1].y }; });
+}
+
+/** Curves through a closed line of points, with one tangent where the loop meets itself. */
+function fitLoop(P: Pt[], tol: number): Anchor[] {
+  const a = P[P.length - 1], b = P[1], l = dist(a, b) || 1, t = { x: (b.x - a.x) / l, y: (b.y - a.y) / l };
+  const pts = fitCurve([...P, P[0]], tol, t, { x: -t.x, y: -t.y }), end = pts.pop();
+  if (end && pts.length) pts[0] = { ...pts[0], ix: end.ix, iy: end.iy, smooth: true };
+  return threeUp(pts);
 }
 function dpKeep(P: Pt[], tol: number): number[] {
   const keep = new Set<number>([0, P.length - 1]);
@@ -146,12 +188,19 @@ export function simplifyWith(d: PathData, tol: number, straight: boolean, angle:
   return d.map((sp) => {
     const n = sp.pts.length;
     if (n < 3) return sp;
+    const near = Math.sqrt(tol), line = straight ? null : trail(sp, near), reach = line ? Math.min(near * 2, pathLength(sp) / 8) : 0;
+    const isCorner = (i: number): boolean => {
+      if (!sp.closed && (i === 0 || i === n - 1)) return true;
+      if (angle > 0) return (cornerTurn(sp, i) * 180) / Math.PI > angle;
+      return !!line && (!!sp.pts[i].corner || (Math.cos(cornerTurn(sp, i)) < CORNER && turnsAt(line.pts, line.at[i], sp.closed, reach)));
+    };
     const corners: number[] = [];
-    for (let i = 0; i < n; i++) if ((!sp.closed && (i === 0 || i === n - 1)) || (angle > 0 && (cornerTurn(sp, i) * 180) / Math.PI > angle)) corners.push(i);
+    for (let i = 0; i < n; i++) if (isCorner(i)) corners.push(i);
     if (sp.closed && !corners.length) {
-      if (!straight) { const q = toPaperPath(sp); q.simplify(tol); return fromPaperPath(q); }
+      if (line) { const pts = fitLoop(line.pts, near); return pts.length > 1 && pts.length < n ? { closed: true, pts } : sp; }
       corners.push(0);
     }
+    let fitted = false;
     const out: Anchor[] = [], runs = sp.closed ? corners.length : corners.length - 1;
     for (let k = 0; k < runs; k++) {
       const i0 = corners[k], i1 = corners[(k + 1) % corners.length], idx: number[] = [];
@@ -159,19 +208,25 @@ export function simplifyWith(d: PathData, tol: number, straight: boolean, angle:
       const sub: SubPath = { closed: false, pts: idx.map((i) => sp.pts[i]) };
       let part: Anchor[];
       if (sub.pts.length < 3) part = sub.pts.map((a) => (straight ? anchor(a.x, a.y) : { ...a }));
-      else {
+      else if (line) {
+        const N = line.pts.length, from = line.at[i0], len = ((line.at[i1] - from + N - 1) % N) + 1;
+        const run = Array.from({ length: len + 1 }, (_, j) => line.pts[(from + j) % N]), head = sub.pts[0], tail = sub.pts[sub.pts.length - 1];
+        const pts = dpKeep(run, 0.01).length === 2 && dist(head, tail) > 0.01 ? [anchor(head.x, head.y), anchor(tail.x, tail.y)] : fitCurve(run, near);
+        const fewer = pts.length > 1 && pts.length < sub.pts.length, a = pts[0], z = pts[pts.length - 1];
+        part = fewer ? [{ ...head, ox: a.ox, oy: a.oy }, ...pts.slice(1, -1), { ...tail, ix: z.ix, iy: z.iy }] : sub.pts.map((q) => ({ ...q }));
+        fitted ||= fewer;
+      } else {
         const q = toPaperPath(sub);
-        if (straight) {
-          q.flatten(Math.max(0.05, tol / 2));
-          const P = q.segments.map((g) => ({ x: g.point.x, y: g.point.y }));
-          part = dpKeep(P, tol).map((i) => anchor(P[i].x, P[i].y));
-        } else { q.simplify(tol); part = fromPaperPath(q).pts; }
+        q.flatten(Math.max(0.05, tol / 2));
+        const P = q.segments.map((g) => ({ x: g.point.x, y: g.point.y }));
+        part = dpKeep(P, tol).map((i) => anchor(P[i].x, P[i].y));
       }
       const last = out[out.length - 1];
       if (last) { last.ox = part[0].ox; last.oy = part[0].oy; last.smooth = false; out.push(...part.slice(1)); } else out.push(...part);
     }
     if (sp.closed && out.length > 1) { const f = out[0], l = out[out.length - 1]; if (Math.abs(f.x - l.x) < 1e-6 && Math.abs(f.y - l.y) < 1e-6) { f.ix = l.ix; f.iy = l.iy; f.smooth = false; out.pop(); } }
-    return { closed: sp.closed, pts: out };
+    const pts = line && sp.closed ? threeUp(out) : out;
+    return line && (!fitted || pts.length >= n) ? sp : { closed: sp.closed, pts };
   });
 }
 
@@ -291,7 +346,7 @@ function simplifyKeepingCorners(sp: SubPath, tol: number): SubPath {
   };
   const corners: number[] = [];
   for (let i = 0; i < n; i++) if ((!sp.closed && (i === 0 || i === n - 1)) || turn(i) > 0.45) corners.push(i);
-  if (sp.closed && !corners.length) { const q = toPaperPath(sp); q.simplify(tol); return fromPaperPath(q); }
+  if (sp.closed && !corners.length) { const pts = fitLoop(P, Math.sqrt(tol) / 4); return pts.length > 1 ? { closed: true, pts } : sp; }
   const s = ps(), out: Anchor[] = [], runs = sp.closed ? corners.length : corners.length - 1;
   for (let k = 0; k < runs; k++) {
     const i0 = corners[k], i1 = corners[(k + 1) % corners.length], run: Pt[] = [];

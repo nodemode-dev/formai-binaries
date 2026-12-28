@@ -1,5 +1,5 @@
 import type { Engine } from '../../engine';
-import { newId } from '../../engine/doc';
+import { freeName, newId } from '../../engine/doc';
 import { partsFromSelection, stampFromSelection } from '../../extras/palette/panel';
 import { BOIL_PARAMS, lineBoilEnabled, pcolor, pnum, styleKind, styleKinds, type BrushStyle, type StyleKind, type StyleParam } from '../../extras/styles/kinds';
 import { stylesOf, withStyles } from '../../extras/styles/list';
@@ -43,7 +43,7 @@ export async function newLineStyle(engine: Engine): Promise<string> {
   ], { ok: 'Next' });
   const kind = styleKind(first ? String(first.kind) : undefined);
   if (!kind || !engine.doc) return '';
-  const from: BrushStyle = used?.kind === kind.id ? used : { id: '', name: '', kind: kind.id }, name = `${t(kind.label)} ${stylesOf(engine.doc).length + 1}`;
+  const from: BrushStyle = used?.kind === kind.id ? used : { id: '', name: '', kind: kind.id }, have = stylesOf(engine.doc), name = freeName((n) => `${t(kind.label)} ${n}`, have.length + 1, have.map((s) => s.name));
   const stamp = kind.id === STAMP && art ? { art, ...(parts ? { parts } : {}) } : {};
   const styled = (v: Record<string, FieldValue>, id: string): BrushStyle => { const p = settingsOf(kind, v); return { id, name: String(v.name).trim() || name, kind: kind.id, ...(Object.keys(p).length ? { p } : {}), ...stamp }; };
   const v = await askForm('Style Options', [
