@@ -218,7 +218,10 @@ export function nodeTouchesRect(doc: Doc, n: VNode, r: Rect): boolean {
 }
 
 export interface AnchorHit { id: string; index: number; part: 'anchor' | 'in' | 'out'; sub: number; local: number }
+/** The point or shown handle nearest to `p` within `tol`; of several in one place the topmost, and a handle before its point. */
 export function anchorHit(doc: Doc, nodes: VNode[], p: Pt, tol: number, handlesOf: (id: string) => Set<number> | null): AnchorHit | null {
+  let best: AnchorHit | null = null, bd = Infinity;
+  const near = (x: number, y: number): boolean => { const d = Math.hypot(x - p.x, y - p.y); if (d > tol || d >= bd) return false; bd = d; return true; };
   for (let k = nodes.length - 1; k >= 0; k--) {
     const n = nodes[k];
     const own = nodeKind(n.kind) ? editPath(n) : null;
@@ -228,17 +231,17 @@ export function anchorHit(doc: Doc, nodes: VNode[], p: Pt, tol: number, handlesO
       for (let s = 0; s < d.length; s++) for (let i = 0; i < d[s].pts.length; i++) {
         const a = d[s].pts[i], idx = flatIndex(d, s, i);
         if (shown && (shown.has(idx) || shown.has(-1))) {
-          if (hasOut(a) && Math.hypot(a.ox - p.x, a.oy - p.y) <= tol) return { id, index: idx, part: 'out', sub: s, local: i };
-          if (hasIn(a) && Math.hypot(a.ix - p.x, a.iy - p.y) <= tol) return { id, index: idx, part: 'in', sub: s, local: i };
+          if (hasOut(a) && near(a.ox, a.oy)) best = { id, index: idx, part: 'out', sub: s, local: i };
+          if (hasIn(a) && near(a.ix, a.iy)) best = { id, index: idx, part: 'in', sub: s, local: i };
         }
       }
       for (let s = 0; s < d.length; s++) for (let i = 0; i < d[s].pts.length; i++) {
         const a = d[s].pts[i];
-        if (Math.hypot(a.x - p.x, a.y - p.y) <= tol) return { id, index: flatIndex(d, s, i), part: 'anchor', sub: s, local: i };
+        if (near(a.x, a.y)) best = { id, index: flatIndex(d, s, i), part: 'anchor', sub: s, local: i };
       }
     }
   }
-  return null;
+  return best;
 }
 
 export function segmentHit(d: PathData, p: Pt, tol: number): { sub: number; seg: number; t: number; pt: Pt } | null {

@@ -14,7 +14,7 @@ import { latticeCopies, tileOutline } from '../../engine/pattern';
 import { UNIT_PT, type Doc, type Engine, type Mat, type PathData, type Pt, type Rect, type TextNode, type VNode } from '../../engine';
 import type { Project } from '../../engine/project';
 import { getTool, type SnapAt, type Tool, type ToolContext, type ToolPointer, type ViewInfo } from '../../tools/registry';
-import { anchorUi, unitLabel } from '../../tools/util';
+import { anchorUi, handleRound, nodeSize, unitLabel } from '../../tools/util';
 import { el, escapeHtml, isMac, q, setClass, setHidden, setStyleVar } from './dom';
 import { icon, newCanvas, t, type KitStageHost } from './host';
 import { paint, type StagePaint } from './palette';
@@ -925,7 +925,7 @@ export class Stage {
       else if (p.anchors.has(x.id)) { const d = ownLine(x); if (d) paths.push({ id: x.id, d }); }
     };
     collect(n);
-    const v = this.sv;
+    const v = this.sv, arms: number[][] = [], nodes: number[][] = [];
     g.save();
     g.lineWidth = 1;
     for (const { id, d } of paths) {
@@ -935,28 +935,27 @@ export class Stage {
         for (let i = 0; i < pts.length; i++) {
           if (budget-- <= 0) { g.restore(); return 0; }
           const a = pts[i], idx = flatIndex(d, s, i), on = !direct || set.has(idx) || set.has(-1);
-          const sa = v.toScreen(a.x, a.y);
+          const sa = v.toScreen(a.x, a.y), side = (q: PathData[number]['pts'][number] | undefined): number => { if (!q || q === a) return Infinity; const t = v.toScreen(q.x, q.y); return Math.hypot(t.x - sa.x, t.y - sa.y); };
+          const gap = Math.min(side(pts[i - 1]), side(pts[i + 1])), r = direct ? (set.has(idx) ? anchorUi.node * anchorUi.scale : nodeSize(gap)) : 3 * anchorUi.scale;
           if (direct && on) {
-            g.strokeStyle = color;
-            g.beginPath();
-            if (hasIn(a)) { const h = v.toScreen(a.ix, a.iy); g.moveTo(sa.x, sa.y); g.lineTo(h.x, h.y); }
-            if (hasOut(a)) { const h = v.toScreen(a.ox, a.oy); g.moveTo(sa.x, sa.y); g.lineTo(h.x, h.y); }
-            g.stroke();
-            g.fillStyle = color;
-            for (const [hx, hy, has] of [[a.ix, a.iy, hasIn(a)], [a.ox, a.oy, hasOut(a)]] as const) {
-              if (!has) continue;
-              const h = v.toScreen(hx, hy);
-              g.beginPath(); g.arc(h.x, h.y, 2.5 * anchorUi.scale, 0, Math.PI * 2); g.fill();
-            }
+            const hr = (r / anchorUi.node) * anchorUi.handle;
+            if (hasIn(a)) { const h = v.toScreen(a.ix, a.iy); arms.push([sa.x, sa.y, h.x, h.y, hr]); }
+            if (hasOut(a)) { const h = v.toScreen(a.ox, a.oy); arms.push([sa.x, sa.y, h.x, h.y, hr]); }
           }
-          const r = (direct ? 3 : 2.5) * anchorUi.scale;
-          g.fillStyle = on ? color : pal.handle;
-          g.strokeStyle = color;
-          g.fillRect(Math.round(sa.x - r), Math.round(sa.y - r), r * 2, r * 2);
-          g.strokeRect(Math.round(sa.x - r) + 0.5, Math.round(sa.y - r) + 0.5, r * 2 - 1, r * 2 - 1);
+          nodes.push([sa.x, sa.y, r, on ? 1 : 0]);
         }
       }
     }
+    // the handles' lines under every point, the handles over them, so that a near point hides no handle
+    g.strokeStyle = color;
+    if (arms.length) { g.beginPath(); for (const [x, y, hx, hy] of arms) { g.moveTo(x, y); g.lineTo(hx, hy); } g.stroke(); }
+    for (const [x, y, r, on] of nodes) {
+      const w = Math.max(4, Math.round(r * 2)), l = Math.round(x - w / 2), t = Math.round(y - w / 2);
+      g.fillStyle = on ? color : pal.handle;
+      g.fillRect(l, t, w, w);
+      g.strokeRect(l + 0.5, t + 0.5, w - 1, w - 1);
+    }
+    for (const [, , hx, hy, r] of arms) handleRound(g, hx, hy, r, color);
     g.restore();
     return budget;
   }

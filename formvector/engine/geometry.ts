@@ -197,7 +197,8 @@ export const cornerScale = { on: true };
 export function transformAnchor(a: Anchor, m: Mat): Anchor {
   const p = apply(m, a.x, a.y), i = apply(m, a.ix, a.iy), o = apply(m, a.ox, a.oy);
   const out: Anchor = { x: p.x, y: p.y, ix: i.x, iy: i.y, ox: o.x, oy: o.y };
-  if (a.smooth) out.smooth = true;
+  if (a.smooth !== undefined) out.smooth = a.smooth;
+  if (a.mirror) out.mirror = true;
   if (a.corner) out.corner = a.corner.mode === 'relative' || !cornerScale.on ? a.corner : { ...a.corner, r: a.corner.r * matScale(m) };
   if (a.id) out.id = a.id;
   return out;
@@ -464,7 +465,7 @@ export function roundCorners(d: PathData, radius: number): PathData {
 }
 
 export function reversePath(d: PathData): PathData {
-  return d.map((sp) => ({ closed: sp.closed, pts: [...sp.pts].reverse().map((a) => { const r: Anchor = { x: a.x, y: a.y, ix: a.ox, iy: a.oy, ox: a.ix, oy: a.iy }; if (a.smooth) r.smooth = true; if (a.corner) r.corner = a.corner; return r; }) }));
+  return d.map((sp) => ({ closed: sp.closed, pts: [...sp.pts].reverse().map((a) => { const r: Anchor = { x: a.x, y: a.y, ix: a.ox, iy: a.oy, ox: a.ix, oy: a.iy }; if (a.smooth !== undefined) r.smooth = a.smooth; if (a.mirror) r.mirror = true; if (a.corner) r.corner = a.corner; return r; }) }));
 }
 
 export function pathLength(sp: SubPath): number { return segments(sp).reduce((s, g) => s + segLength(g), 0); }
