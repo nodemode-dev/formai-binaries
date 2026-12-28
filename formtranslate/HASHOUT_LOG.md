@@ -136,6 +136,7 @@ A Linux worker built on 26 December 2026 with Ubuntu 24.04's Python answered ove
 - `readline` is excluded (GPL), as in FormCAD's workers. cuDNN comes in ctranslate2's Windows wheel under NVIDIA's own terms and only a graphics card needs it, so the build deletes it.
 - ctranslate2's x86_64 wheels are linked with Intel's Math Kernel Library, whose licence has terms for passing it on. That is a person's decision, so the record names it under `needs_review` and the workflow publishes only when told to. The way around it, if the answer is no, is a build of CTranslate2 with OpenBLAS.
 - The tags are `formtranslate-worker-<version>`, so the library's workflow listens to `formtranslate-[0-9]*`.
+- 2026-12-28 · The workflow looks for `formtranslate-worker` and `formtranslate-worker.exe` with one `ls`, which fails when either is missing, and one always is. GitHub runs `shell: bash` with `pipefail`, so the check stopped there on a worker that was in order. The `ls` may fail now; when neither file is there, the next line stops.
 
 ## formtranslate/memory.py, terms.py
 

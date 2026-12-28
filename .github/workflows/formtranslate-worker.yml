@@ -51,7 +51,7 @@ jobs:
         run: python formtranslate/tools/ftworker.py stage --triple "$TRIPLE" --built "build-worker/$TRIPLE" --out staged
       - name: The staged worker loads its runtime and cuts a text, with nothing else on the path
         run: |
-          bin=$(ls -d "$PWD"/staged/*/formtranslate-worker staged/*/formtranslate-worker.exe 2>/dev/null | head -1)
+          bin=$(ls -d "$PWD"/staged/*/formtranslate-worker staged/*/formtranslate-worker.exe 2>/dev/null | head -1) || true
           "$bin" --check
           printf '{"id":1,"method":"split","params":{"text":"One. Two."}}\n' | "$bin" --data build-worker/data | tee answer.json
           python -c 'import json; assert len(json.load(open("answer.json"))["result"]) == 2'
