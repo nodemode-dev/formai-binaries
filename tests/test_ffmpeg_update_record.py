@@ -185,7 +185,6 @@ def test_imports_for_windows_uses_mingw_objdump_and_ignores_case_of_bundled(load
     assert tools == {"x86_64-w64-mingw32-objdump"}
 
 
-@pytest.mark.xfail(strict=True, reason="defect: a Windows DLL imported under two spellings (KERNEL32.dll, kernel32.dll) is listed twice")
 def test_imports_lists_a_windows_dll_once_whatever_its_case(load_module, tmp_path, monkeypatch):
     module = load_module("update_record.py")
     folder = stage(tmp_path, WINDOWS)
@@ -306,7 +305,6 @@ def test_second_run_changes_nothing_but_the_timestamp(record_run, tool, tmp_path
     assert second == first
 
 
-@pytest.mark.xfail(strict=True, reason="defect: written_utc is restamped on every run, so a second run of the same build still rewrites the record")
 def test_second_run_later_leaves_the_record_byte_identical(load_module, tool, tool_env, tmp_path, monkeypatch):
     module = load_module("update_record.py")
     monkeypatch.setattr(module, "RECORD", tool / "ffmpeg-licence.json")
@@ -369,7 +367,6 @@ def test_broken_library_folder_fails_and_keeps_the_record(record_run, tool, tmp_
     assert (tool / "ffmpeg-licence.json").read_bytes() == before
 
 
-@pytest.mark.xfail(strict=True, reason="defect: an empty or missing lib-<triple> folder ends in a Python traceback (StopIteration, FileNotFoundError) instead of a message")
 @pytest.mark.parametrize("state", ["empty", "missing"])
 def test_broken_library_folder_fails_with_a_message(record_run, tool, tmp_path, state):
     folder = stage(tmp_path, LINUX)

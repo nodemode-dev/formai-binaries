@@ -40,6 +40,12 @@ release tags:
   Human Rig (Apache-2.0) and the MPFB2 base mesh and targets (CC0), converted
   into F3BODY files at pack time from pinned upstream files. See
   [form3d-bodies](#form3d-bodies) below and its page, [`form3d-bodies/`](form3d-bodies/README.md).
+- **Nine more form3d data packs**, each with its own page:
+  [`form3d-anatomy/`](form3d-anatomy/README.md), [`form3d-basemeshes/`](form3d-basemeshes/README.md),
+  [`form3d-ellie/`](form3d-ellie/README.md), [`form3d-gnm/`](form3d-gnm/README.md),
+  [`form3d-groom/`](form3d-groom/README.md), [`form3d-looks/`](form3d-looks/README.md),
+  [`form3d-motion/`](form3d-motion/README.md), [`form3d-poses/`](form3d-poses/README.md) and
+  [`form3d-vision/`](form3d-vision/README.md).
 
 - **formremote**, the program FormTools starts when one person helps another
   on the same private network, in Rust under Apache-2.0, one archive per
@@ -65,8 +71,9 @@ This repository was called `formcut-binaries` before, because FormCut was the
 first app to use it. The old address, `https://github.com/nodemode-dev/formcut-binaries`,
 keeps working, and builds made before the rename download from it, so release
 tags, file names and archive layout have not changed and never will for a
-published release. The apps that use these builds today are FormCut, FormDAM,
-FormEncoder, FormLit, FormTools, FormVFX, FormVis and FormWav.
+published release. The apps that use these builds today are FormAvatar, FormCraft,
+FormCut, FormDAM, FormEncoder, FormLit, FormMorpheus, FormPromo, FormShot,
+FormTools, FormVFX, FormVis and FormWav.
 
 This repository holds text only. The binaries live on the
 [releases](https://github.com/nodemode-dev/formai-binaries/releases) page, never
@@ -201,7 +208,7 @@ workers (kernel, mesher, BIM and the DWG tools) are desktop only;
 
 `formvector/` holds `@formai/vector`, the vector library FormPath and
 FormMorpheus share: FormPath's document engine, its drawing and editing tools,
-their cursors, icons and option descriptors, and their strings in 25
+their cursors, icons and option descriptors, and their strings in 29
 languages, with a registry where every tool says which kinds of object it
 acts on. It is source, not a build, and it is published like the binaries:
 the tag `formvector-<version>` carries `formvector-<version>.tar`, uncompressed so its hash does not depend on a zlib (one top
@@ -428,7 +435,7 @@ the run's artifacts.
 
 | Workflow | Input | Tag it publishes | What it carries |
 | --- | --- | --- | --- |
-| `build-android` | none (or a name) | `ffmpeg-7.1.5-3`, the next free name after the record's `7.1.5-2` | the five ffmpeg archives (the four desktop builds of `ffmpeg-7.1.5-2`, unchanged, and Android), the source, `SHA256SUMS`, `ffmpeg-licence.json` with the Android target; `RELEASE_NOTES.md` as its text |
+| `build-android` | none (or a name) | the next free name after the release the record names | the five ffmpeg archives (the four desktop builds of the recorded release, unchanged, and Android), the source, `SHA256SUMS`, `ffmpeg-licence.json` with the Android target; `RELEASE_NOTES.md` as its text |
 | `formmark-ttfautohint` | none | `ttfautohint-1.8.4` | the first ttfautohint release, five triples, its source asset, record and `SHA256SUMS`; `RELEASE_NOTES.md` as its text |
 
 After each, the filled record goes into this repository and into the apps

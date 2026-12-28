@@ -27,7 +27,7 @@ The LGPL FFmpeg that the media apps (FormCut, FormDAM, FormEncoder, FormLit, For
 
 ## How it works
 
-Each script downloads the pinned FFmpeg, libopus and libvpx archives (and, for Linux, libva and libdrm) into the dist folder, refuses any that does not match its SHA-256, builds, and stages `ffmpeg-<triple>`, `ffprobe-<triple>` and `lib-<triple>/` with the licence documents. `update_record.py` reads the staged files (with objdump; for Windows `x86_64-w64-mingw32-objdump`; for Android the NDK's `llvm-objdump`) and records the configure line FFmpeg compiled into libavutil, every file's size and SHA-256, and the system libraries imported. `pack_release.py` checks every file against the record and writes reproducible archives, so packing the same files again gives the same hashes.
+Each script downloads the pinned FFmpeg, libopus and libvpx archives (and, for Linux, libva and libdrm) into the dist folder, refuses any that does not match its SHA-256, and builds. The Linux and Android scripts stage `ffmpeg-<triple>`, `ffprobe-<triple>` and `lib-<triple>/`, one file per library; the Windows script leaves its build in `install-win`. None of them copies the licence documents. `update_record.py` reads the staged files (with objdump; for Windows `x86_64-w64-mingw32-objdump`; for Android the NDK's `llvm-objdump`) and records the configure line FFmpeg compiled into libavutil, every file's size and SHA-256, and the system libraries imported. `pack_release.py` checks every file against the record and writes reproducible archives, so packing the same files again gives the same hashes.
 
 The apps choose an encoder by test-encoding each candidate, so an encoder whose hardware or driver is missing is skipped rather than chosen.
 

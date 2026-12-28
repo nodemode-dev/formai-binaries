@@ -6,7 +6,7 @@ How changes are made and checked here. The branch model is in `.docs/BRANCHING.m
 
 - **Text only in git.** Never commit a binary, an archive or the dist folder (`.gitignore` keeps it out).
 - **Records are written by the tools.** Never edit a hash, size or target entry by hand; re-record from the staged files.
-- **Reasons in the READMEs.** This repository has no HASHOUT logs: the READMEs (`README.md`, `formcad/README.md`, `formmark/README.md`), `formcad/records/SCHEMA.md` and the header comment of each build script carry the reasons. Keep them in step with the scripts in the same pull request.
+- **Reasons in the READMEs.** form3d, formvector, the data packs and the emulation engine each keep a `HASHOUT_LOG.md`. For the rest, the READMEs (`README.md`, `formcad/README.md`, `formmark/README.md`), `formcad/records/SCHEMA.md` and the header comment of each build script carry the reasons. Keep them in step with the scripts in the same pull request.
 - **Surgical edits.** Change one region at a time, by hand. No scripted rewrites of existing files.
 - **Versions with dots**, in release names and tags (`7.1.5-3`, `1.8.4`).
 - **Commits.** Conventional Commits naming the set (`fix(formmark): ...`, `ci(ffmpeg): ...`), by `nodemode-ai <mackin@nodemode.ai>`, no attribution lines.

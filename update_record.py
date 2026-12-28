@@ -74,12 +74,18 @@ def shipped(folder: Path, triple: str) -> list[Path]:
     missing = [path.name for path in programs if not path.is_file()]
     if missing:
         raise SystemExit(f"not staged: {', '.join(missing)}")
-    return programs + sorted(path for path in (folder / f"lib-{triple}").iterdir() if path.is_file())
+    folder_of_libraries = folder / f"lib-{triple}"
+    libraries = sorted(path for path in folder_of_libraries.iterdir() if path.is_file()) if folder_of_libraries.is_dir() else []
+    if not libraries:
+        raise SystemExit(f"not staged: no libraries in lib-{triple}")
+    return programs + libraries
 
 
 def configure_line(libraries: list[Path]) -> str:
     """The configure line FFmpeg compiles into libavutil."""
-    avutil = next(path for path in libraries if "avutil" in path.name)
+    avutil = next((path for path in libraries if "avutil" in path.name), None)
+    if avutil is None:
+        raise SystemExit(f"no avutil library in {libraries[0].parent.name}")
     found = re.search(rb"--prefix=[^\x00]+", avutil.read_bytes())
     if not found:
         raise SystemExit(f"no configure line in {avutil.name}")
@@ -92,11 +98,13 @@ def imports(paths: list[Path], triple: str) -> list[str]:
     tool = "x86_64-w64-mingw32-objdump" if windows else "llvm-objdump" if "android" in triple else "objdump"
     pattern = re.compile(r"DLL Name: (\S+)" if windows else r"NEEDED\s+(\S+)")
     bundled = {path.name.lower() for path in paths}
-    found = set()
+    found: dict[str, str] = {}
     for path in paths:
         dump = subprocess.run([tool, "-p", str(path)], capture_output=True, text=True, check=True).stdout
-        found.update(name for name in pattern.findall(dump) if name.lower() not in bundled)
-    return sorted(found, key=str.lower)
+        for name in pattern.findall(dump):
+            if name.lower() not in bundled:
+                found.setdefault(name.lower() if windows else name, name)
+    return sorted(found.values(), key=str.lower)
 
 
 def main() -> int:
@@ -109,6 +117,7 @@ def main() -> int:
     args = parser.parse_args()
 
     record = json.loads(RECORD.read_text(encoding="utf-8"))
+    before = json.loads(json.dumps(record))
     if args.triple not in record["targets"] and args.triple in NEW_TARGETS:
         record["targets"][args.triple] = json.loads(json.dumps(NEW_TARGETS[args.triple]))
     target = record["targets"].get(args.triple)
@@ -127,6 +136,9 @@ def main() -> int:
     target["status"] = "shipped"
     record["release"] = args.release
     record["documents"] = {name: digest(args.binaries / name) for name in DOCUMENTS}
+    if record == before:
+        print(f"{args.triple} is already recorded as staged, so the record was not rewritten")
+        return 0
     record["written_utc"] = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     RECORD.write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"recorded {args.triple}: {len(paths)} files, {len(target['system_libraries_needed'])} system imports, release {args.release}")

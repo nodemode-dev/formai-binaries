@@ -40,6 +40,20 @@ The other folders here publish an archive under a tag because an app installs it
 
 ## aee/device.py
 
+### boot · a running device is never taken over
+- refers-to: aee/device.py :: boot
+- kind: fix
+- logged: v0.1.7 · 2026-12-25
+
+The port is fixed, so booting while a kept device ran rewrote that device's disk, then tested on it and shut it down. `boot` now stops when adb already lists the serial and points to `--attach`.
+
+### Device.form, do_check · an attached device says its own form
+- refers-to: aee/device.py :: Device.form; emulate.py :: do_check
+- kind: fix
+- logged: v0.1.7 · 2026-12-25
+
+With `--attach` and no `--device`, the expected form was the tablet default, so a phone was reported as faulty. The smallest width in dp now decides, 600 or more being a tablet. Unknown names given to `--only` are refused before anything is downloaded.
+
 ### boot · on software emulation the image's WebView may show no page
 - refers-to: aee/checks.py :: webview_broken; engine.json :: packages.emulator, packages.image-34
 - kind: finding

@@ -160,7 +160,6 @@ def test_problems_names_a_file_with_a_different_hash(module, tmp_path):
     assert "does not match" in found[0]
 
 
-@pytest.mark.xfail(strict=True, reason="defect: problems() never compares a file with the record's bytes field, so a wrong recorded size passes")
 def test_problems_names_a_file_whose_size_differs_from_the_record(module, tmp_path):
     contents = triple_files(MAC)
     write_files(tmp_path, contents)
@@ -170,7 +169,6 @@ def test_problems_names_a_file_whose_size_differs_from_the_record(module, tmp_pa
     assert any(listed[0]["path"] in line for line in found)
 
 
-@pytest.mark.xfail(strict=True, reason="defect: problems() ignores files in the build folder that the record does not list")
 def test_problems_names_an_extra_file_in_the_library_folder(module, tmp_path):
     contents = triple_files(MAC)
     write_files(tmp_path, contents)
@@ -461,7 +459,6 @@ def test_command_stops_on_a_missing_file_and_packs_nothing(make_site, run_tool):
     assert site.archives() == []
 
 
-@pytest.mark.xfail(strict=True, reason="defect: an unrecorded file in lib-<triple>/ is not reported and the run succeeds")
 def test_command_stops_on_an_extra_file_and_packs_nothing(make_site, run_tool):
     site = make_site()
     (site.binaries / f"lib-{MAC}" / "libextra.so").write_bytes(b"not recorded")
@@ -471,7 +468,6 @@ def test_command_stops_on_an_extra_file_and_packs_nothing(make_site, run_tool):
     assert site.archives() == []
 
 
-@pytest.mark.xfail(strict=True, reason="defect: a file whose length differs from the record's bytes field is not reported and the run succeeds")
 def test_command_stops_on_a_size_that_differs_from_the_record(make_site, run_tool):
     site = make_site()
     site.record["targets"][MAC]["files"][0]["bytes"] += 5
@@ -482,7 +478,6 @@ def test_command_stops_on_a_size_that_differs_from_the_record(make_site, run_too
     assert site.archives() == []
 
 
-@pytest.mark.xfail(strict=True, reason="defect: targets packed before a later target fails stay in the output folder, so something is packed")
 def test_command_leaves_no_archive_when_a_later_target_is_bad(make_site, run_tool):
     site = make_site(triples=(MAC, LINUX), built=(MAC, LINUX))
     (site.binaries / f"ffmpeg-{LINUX}").write_bytes(b"swapped")

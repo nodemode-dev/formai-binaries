@@ -28,7 +28,7 @@ formcompiler's binaries workflow (binaries.yml in that repository) builds, signs
 
 ## Release commits
 
-A release series ends with a `chore(release): <name>` commit; here it names the release the workflow will publish when the pull request merges (for example `chore(release): self-publishing, the two Android workflows publish ffmpeg-7.1.5-3 and ttfautohint-1.8.4 themselves when this merges`). There is no version file to bump: the release names live in the records, and a release commit may change only the README or nothing at all (an empty commit that re-runs a workflow). Pull requests merge with a merge commit through the owner's `fpush`. This repository is not built by formcompiler's app pipeline and has no CHANGELOG; the release notes go with each release.
+A release series ends with a `chore(release): <name>` commit; here it names the release the workflow will publish when the pull request merges (for example `chore(release): self-publishing, the two Android workflows publish ffmpeg-7.1.5-3 and ttfautohint-1.8.4 themselves when this merges`). There is no version file to bump: the release names live in the records, and a release commit may change only the README or nothing at all (an empty commit that re-runs a workflow). Pull requests merge with a merge commit through the owner's `fpush`. This repository is not built by formcompiler's app pipeline. form3d, formvector, the data packs and the emulation engine each keep a `CHANGELOG.md`; for the programs, the release notes go with each release.
 
 ## Related
 

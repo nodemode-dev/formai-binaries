@@ -53,6 +53,13 @@ def problems(folder: Path, files: list[dict]) -> list[str]:
             found.append(f"missing {entry['path']}")
         elif digest(path) != entry["sha256"]:
             found.append(f"{entry['path']} does not match the record")
+        elif path.stat().st_size != entry["bytes"]:
+            found.append(f"{entry['path']} has another size than the record gives")
+    listed = {entry["path"] for entry in files}
+    for library_dir in sorted({Path(path).parent for path in listed} - {Path(".")}):
+        if (folder / library_dir).is_dir():
+            present = sorted(path.relative_to(folder).as_posix() for path in (folder / library_dir).rglob("*") if not path.is_dir())
+            found += [f"{path} is not in the record" for path in present if path not in listed]
     return found
 
 
@@ -157,7 +164,7 @@ def main() -> int:
     # the apps pin, is never replaced. Without one, the FFmpeg version serves.
     version = record.get("release") or record["source"]["ffmpeg"]["version"]
     args.out.mkdir(parents=True, exist_ok=True)
-    packed, skipped = [], []
+    packed, skipped, staged = [], [], []
     for triple, target in record["targets"].items():
         files = target.get("files") or []
         if not files or not any((args.binaries / entry["path"]).is_file() for entry in files):
@@ -166,9 +173,15 @@ def main() -> int:
         found = problems(args.binaries, files)
         if found:
             raise SystemExit(f"{triple}: " + "; ".join(found))
+        staged.append((triple, files))
+    archives = []
+    for triple, files in staged:
         archive = pack(args.binaries, triple, files, version, args.out)
+        archives.append(archive)
         found = recheck(archive, files)
         if found:
+            for made_archive in archives:
+                made_archive.unlink()
             raise SystemExit(f"{archive.name}: " + "; ".join(found))
         packed.append(triple)
         print(f"  packed {archive.name}: {len(files)} files, each matching the record")

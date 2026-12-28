@@ -22,7 +22,7 @@ The `formmark-ttfautohint` workflow runs by itself when it, `formmark/build/` or
 
 ## State
 
-The record in git names release `1.8.4` and has no targets yet. The last two release commits on main re-ran the workflow after fixes for macOS's bash 3.2 and a fully static Windows build. Whether `ttfautohint-1.8.4` is published could not be checked from here; once it is, its filled record comes back through a pull request.
+`ttfautohint-1.8.4` is published, and the record in git is the one that release carries, with all five triples.
 
 ## The contract
 
