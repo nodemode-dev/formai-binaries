@@ -2,16 +2,15 @@
 
 The programs the Form apps depend on and do not carry in their installers,
 published as release archives for every app of the family to download and
-verify when it needs them. Today it holds five sets of programs, several
-libraries and one data pack:
+verify when it needs them. Each set has its own folder or section and its own
+release tags:
 
 - **ffmpeg**, the LGPL builds the media apps use, one archive per platform.
   The rest of this page describes them.
 - **FormCAD's workers**, the two LGPL programs behind its geometry kernel
-  and its mesher, and two GPL program sets it runs as separate processes: the
-  BIM worker and the DWG tools, and EnergyPlus version 26.2.0, unmodified files
-  of its official release archives that FormCAD installs on request for its
-  energy study. They have their own folder and page: [`formcad/`](formcad/README.md).
+  and its mesher, the GPL BIM worker it runs as a separate process, and
+  EnergyPlus version 26.2.0, unmodified files of its official release archives
+  that FormCAD installs on request for its energy study. They have their own folder and page: [`formcad/`](formcad/README.md).
 - **FormMark's ttfautohint**, the program that adds TrueType hinting to the
   fonts FormMark builds, under the FreeType License with LGPL gnulib code
   inside. It has its own folder and page: [`formmark/`](formmark/README.md).
@@ -185,11 +184,11 @@ that ships them puts this offer and `LGPL-2.1.txt` in its notices.
 
 ## Other apps
 
-This repository is being renamed formai-binaries, so that every form app pulls
-its binaries from one place. formCAD's worker releases, tagged `occt-<release>`,
-`mesher-<release>`, `bim-<release>` and `dwg-<release>`, its EnergyPlus releases,
-tagged `energyplus-<release>`, and their records live under `formcad/`; see
-[`formcad/README.md`](formcad/README.md). They never touch the `ffmpeg-<release>`
+Every form app pulls its binaries from this one place. FormCAD's worker
+releases, tagged `occt-<release>`, `mesher-<release>` and `bim-<release>`, its
+EnergyPlus releases, tagged `energyplus-<release>`, and their records live under
+`formcad/`; the tag `dwg-<release>` is kept for DWG tools that have never been
+released. See [`formcad/README.md`](formcad/README.md). They never touch the `ffmpeg-<release>`
 releases above. FormMark's ttfautohint releases, tagged `ttfautohint-<release>`,
 and their record live under `formmark/`; see [`formmark/README.md`](formmark/README.md).
 

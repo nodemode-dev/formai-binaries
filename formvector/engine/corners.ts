@@ -70,7 +70,8 @@ function bakeSub(sp: SubPath): SubPath {
     const a = sp.pts[i], inS = i > 0 ? subs[i - 1] : sp.closed ? subs[segCount - 1] : null, outS = i < segCount ? subs[i] : null, jn = joins.get(i);
     if (!jn || !inS || !outS) {
       const o: Anchor = { x: a.x, y: a.y, ix: inS ? inS[2].x : a.ix, iy: inS ? inS[2].y : a.iy, ox: outS ? outS[1].x : a.ox, oy: outS ? outS[1].y : a.oy };
-      if (a.smooth) o.smooth = true;
+      if (a.smooth !== undefined) o.smooth = a.smooth;
+      if (a.mirror) o.mirror = true;
       pts.push(o);
       continue;
     }

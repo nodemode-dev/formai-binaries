@@ -12,6 +12,26 @@
 - Make Interlace weaves at once where objects cross more than once.
 - Smooth reaches every corner of a closed path.
 - Alt with a click on a layer's row selects its art. Locking an object in Layers deselects it.
+
+## v0.7.0 · 2026-12-27
+
+- **Handles that go together.** With points picked, the option bar of Direct Selection, the Lasso and the Anchor Point tool has **Handles**: **Straight** takes both handles off, **Mirrored** keeps them opposite and as long as each other, **Asymmetric** keeps them in one line with lengths of their own, and **Detached** lets each go where it likes. It works on several points at once, and a point that had no handles gets some to pull.
+- A double-click on a point with Direct Selection takes its handles off, or gives a straight one mirrored handles.
+- What is set stays: a drag of a handle or of a curve, a move, a turn, Reverse and a saved document all keep it. Alt-drag still parts the two handles.
+- **Points and handles are larger** and easier to take: a point is 9 pixels wide where it was 6, a handle 8 where it was 5 and with a light edge, and a press within 9 pixels takes one where it had to be within 5. Where points lie close together on the screen their squares are smaller, so they do not run into each other. A host's own `anchorUi.scale` still multiplies all of it.
+- A press takes the point or handle nearest to it. It took the first one in reach, so a short handle could keep its own point from being picked.
+- A handle no longer jumps to the pointer when a drag begins beside its middle.
+- A drag of a curve keeps smooth ends smooth. Before, it broke the line at both of its points; Alt does that now.
+- For hosts: `Anchor.mirror`, with `smooth`, marks mirrored handles; `jointOf(anchor)` names a point's joint, `engine.pickedJoint()` that of the picked points and `engine.setJoint(joint)` sets it. `nodeTol` in `tools/util.ts` is the reach of a press. `transformAnchor` and `reversePath` keep `smooth: false`.
+
+## v0.6.2 · 2026-12-26
+
+- **A line is as wide all round** in an app that shows the drawing stretched, as FormMorpheus does inside a block with unequal scales. The line was stretched with the drawing: an oval's was thick at the top and thin at the sides, and it changed as the oval was turned. This holds for plain, dashed, tapered, gradient and brush lines, Vector Brush strokes, onion skins of the host, and the line while it is drawn.
+- The Blob Brush, the Path Eraser, and Draw as Paths and Convert to Path of the Vector Brush keep the width you see in such a view. The ring at the pointer is round for every tool that draws a line, and keeps the stretched shape for the erasers that cut an area.
+- A click on a line in such a view hits the line you see.
+- **The Mirror effect** draws the whole mirrored half in exports and wherever the picture is drawn without the graphics card. It was cut off at the edge of the original.
+- For hosts: `RenderContext.pen` and `HitOpts.pen`, from `penFor(matrix)` in `engine/pen.ts`; `Engine.pen` has it for the view given to `setShown`. `penBounds` is the box of what an object paints with it.
+
 ## v0.6.1 · 2026-12-26
 
 - **The Blob Brush, Pencil and Paintbrush no longer shoot lines across the canvas.** On a short, nearly straight stretch with a sharp end, the smoothing could give a curve that went out far and came back between two points.

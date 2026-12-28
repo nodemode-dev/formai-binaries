@@ -8,6 +8,7 @@ import { detachFrames, reflow, threadChains } from './flow';
 import { harmonyColors, isNeutral } from './harmony';
 import { apply, arcPath, ellipsePath, emptyRect, fitCurve, flarePath, insideFill, invert, isEmptyRect, linePath, mul, nearestOnPath, normRect, parseSvgD, pathBounds, piePath, polygonPath, rectPath, rectsTouch, reflectAbout, rotateAbout, scaleAbout, shearAbout, spiralPath, starPath, translate, unionRect } from './geometry';
 import { hitTest, nodeTouchesRect, type Hit } from './hit';
+import { penFor, type Pen } from './pen';
 import { liveChildren } from './live';
 import { buildMesh } from './mesh';
 import { getMesh, MESH_MIME, registerMesh, setMeshSource, type Mesh } from './modelmesh';
@@ -52,7 +53,8 @@ import type { IntertwineSpec } from './types';
 import { cleanData, graphNode, graphSpec, GRAPH_TYPES, restyleText, seriesOfPart } from './graph';
 import { applyDataSetDoc, captureValues, kindFits, uniqueName, type ResolvedImage } from './variables';
 import { History } from './history';
-import { lowerNode, migrateDoc } from './kinds';
+import { editPath, lowerNode, migrateDoc, withEditPath } from './kinds';
+import { patchJoints, sharedJoint, type Joint } from './joints';
 import { keepPointIds } from './point-ids';
 import { pointCorrespondence, type PointMap } from './point-map';
 import { lockedChange } from './guard';
@@ -76,6 +78,7 @@ export type { SymbolismArgs, SymbolismMethod, SymbolismOp } from './symbolism';
 export const SYMBOLISM_NAMES: Record<SymbolismOp, string> = { shift: 'Symbol Shifter', scrunch: 'Symbol Scruncher', size: 'Symbol Sizer', spin: 'Symbol Spinner', stain: 'Symbol Stainer', screen: 'Symbol Screener', style: 'Symbol Styler' };
 export { Viewport } from './viewport';
 export { registerNodeKind, nodeKind, nodeKinds, isKindNode, lowerNode, lowerDoc, registerLowering, type Lowering, canConvertToPath, convertToPath, editPath, withEditPath, migrateDoc, type NodeKindModule, type KindPart } from './kinds';
+export { JOINTS, jointOf, type Joint } from './joints';
 export { keepPointIds } from './point-ids';
 export { pointCorrespondence, type PointMap, type PointRef, type AddedPoint, type DroppedPoint } from './point-map';
 export { setCanvasFactory, type CanvasFactory, type AnyCanvas } from './canvas';
@@ -141,6 +144,15 @@ export class Engine extends Emitter<EngineEvents> {
   /** How a host shows the document when it stretches or slants it (a block with unequal scales): from the document to
    *  what is seen, with the host's turn left out and area 1, and back. Null when shapes are seen as they are. */
   shown: { to: Mat; from: Mat } | null = null;
+  /** The pen lines are drawn with in that view, as wide all round as they look in an even one; null in an even one. */
+  get pen(): Pen | null {
+    const s = this.shown;
+    if (!s) return null;
+    if (this.penOf !== s) { this.penOf = s; this.penNow = penFor(s.to); }
+    return this.penNow;
+  }
+  private penOf: object | null = null;
+  private penNow: Pen | null = null;
   setShown(m: Mat | null): void {
     const w = m ? Math.hypot(m[0], m[1]) : 0, det = m ? m[0] * m[3] - m[1] * m[2] : 0, z = Math.sqrt(Math.abs(det));
     const to: Mat = m && w > 1e-9 && z > 1e-9 ? [w / z, 0, (m[0] * m[2] + m[1] * m[3]) / (w * z), det / (w * z), 0, 0] : [1, 0, 0, 1, 0, 0];
@@ -485,7 +497,7 @@ export class Engine extends Emitter<EngineEvents> {
     visit(base);
     this.select(ids, mode);
   }
-  hit(pt: Pt, tolPx = 4, exclude?: Set<string>): Hit | null { const p = this.current; if (!p) return null; return hitTest(p.doc, pt, { tol: tolPx / p.viewport.zoom, outline: this.view.outline, exclude }); }
+  hit(pt: Pt, tolPx = 4, exclude?: Set<string>): Hit | null { const p = this.current; if (!p) return null; return hitTest(p.doc, pt, { tol: tolPx / p.viewport.zoom, outline: this.view.outline, exclude, pen: this.pen }); }
   selectBehind(pt: Pt, skip: Set<string>): string | null {
     const p = this.current; if (!p) return null;
     for (const id of p.selection) skip.add(this.selectableFor(id));
@@ -844,8 +856,37 @@ export class Engine extends Emitter<EngineEvents> {
   setCorners(patch: Partial<CornerSpec> | null, targets?: CornerTargets): boolean {
     return this.edit('Corners', (d) => setCornersOp(d, targets ?? this.cornerTargets(), patch));
   }
+  /** The paths with picked points, and which (null: all of them). A stroke has no handles of its own, so it is left out. */
+  private jointTargets(): CornerTargets {
+    const p = this.current, m: CornerTargets = new Map();
+    if (p) for (const [id, set] of p.anchors) {
+      const n = findNode(p.doc, id);
+      if (!(set.size === 1 && set.has(-2)) && (n?.kind === 'path' || (n?.kind === 'text' && editPath(n)))) m.set(id, set.has(-1) ? null : new Set(set));
+    }
+    return m;
+  }
+  /** How the handles of the picked points go together: the joint they share, '' where they differ, null with none picked. */
+  pickedJoint(): Joint | '' | null {
+    const doc = this.doc;
+    let found: Joint | null = null;
+    if (doc) for (const [id, which] of this.jointTargets()) {
+      const n = findNode(doc, id), d = n ? editPath(n) : null, j = d ? sharedJoint(d, which) : undefined;
+      if (j === undefined) continue;
+      if (j === null || (found && found !== j)) return '';
+      found = j;
+    }
+    return found;
+  }
+  setJoint(joint: Joint): boolean {
+    const targets = this.jointTargets();
+    if (!targets.size) return false;
+    return this.edit('Convert Anchor Point', (doc) => updateNodes(doc, [...targets.keys()], (n) => {
+      const d = editPath(n), out = d ? patchJoints(d, targets.get(n.id) ?? null, joint) : d;
+      return out && out !== d ? withEditPath(n, out) : n;
+    }));
+  }
   expandCorners(): boolean {
-    return this.edit('Expand Corners', (d) => expandCornersOp(d, this.targetIds()));
+    return this.edit('Expand Corners',(d) => expandCornersOp(d, this.targetIds()));
   }
   run(name: string, op:(doc: Doc, ids: string[]) => OpResult, ids?: string[]): boolean {
     const p = this.current; if (!p) return false;

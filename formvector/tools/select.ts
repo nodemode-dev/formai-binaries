@@ -20,7 +20,9 @@ import { CORNER_TYPES, cornerAlong, cornerFrame, cornerRadiusFor, tangentFromAlo
 import { setCornersOp, type CornerTargets } from '../engine/ops/corner-ops';
 import { CURSORS, cursorFor } from '../ui/cursors';
 import { isMac } from '../ui/platform';
-import { anchorUi, axisLine, fmt, hud, layerColor, measureHud, marquee, outlineNode, sizeLines, stroke2, tolDoc, unitLabel } from './util';
+import { pulled } from '../engine/joints';
+import { jointOptions } from './joints';
+import { anchorUi, axisLine, fmt, hud, layerColor, measureHud, marquee, nodeTol, outlineNode, sizeLines, stroke2, tolDoc, unitLabel } from './util';
 import { angleSeen, pivotIsSet, pivotOf, setPivot } from './pivot';
 import { drawLoop, freehand, Loop, loopTakes, loopTouch, pickOptions } from './loop';
 import { vf } from '../i18n/text';
@@ -490,13 +492,6 @@ export function setDirectFalloff(on: boolean, radius = FALLOFF.radius): void {
 
 function anchorAt(d: PathData, idx: number): Anchor | null { const u = unflatIndex(d, idx); return u ? d[u[0]].pts[u[1]] : null; }
 
-function collinear(a: Anchor): boolean {
-  if (!hasIn(a) || !hasOut(a)) return false;
-  const ix = a.ix - a.x, iy = a.iy - a.y, ox = a.ox - a.x, oy = a.oy - a.y;
-  const li = Math.hypot(ix, iy), lo = Math.hypot(ox, oy);
-  return Math.abs(ix * oy - iy * ox) / (li * lo) < 0.02 && ix * ox + iy * oy < 0;
-}
-
 function leafChild(doc: Doc, id: string, p: Pt): string {
   const n = findNode(doc, id);
   if (n?.kind !== 'compound') return id;
@@ -684,10 +679,10 @@ function directDown(ctx: ToolContext, p: ToolPointer, groupMode: boolean): void 
   const leaf = hit ? findNode(doc, hit.id) : null;
   if (!groupMode) {
     const cands = [...(leaf ? [leaf] : []), ...selectedLeaves(e)];
-    const ah = anchorHit(doc, cands, p.doc, t, (id) => pr.anchors.get(id) ?? null);
+    const ah = anchorHit(doc, cands, p.doc, nodeTol(ctx), (id) => pr.anchors.get(id) ?? null);
     if (ah) {
       const node = findNode(doc, ah.id), d = node ? pathDataOf(node) : null, a = d ? anchorAt(d, ah.index) : null;
-      if (ah.part !== 'anchor') { D.mode = 'handle'; D.path = ah.id; D.idx = ah.index; D.part = ah.part; e.beginDrag('Move Handle'); return; }
+      if (ah.part !== 'anchor') { D.mode = 'handle'; D.path = ah.id; D.idx = ah.index; D.part = ah.part; D.grab = !a ? p.doc : ah.part === 'in' ? { x: a.ix, y: a.iy } : { x: a.ox, y: a.oy }; e.beginDrag('Move Handle'); return; }
       const cur = pr.anchors.get(ah.id);
       if (p.shift) {
         const s = new Set(cur ?? []); s.delete(-1);
@@ -765,20 +760,8 @@ function directMove(ctx: ToolContext, p: ToolPointer): void {
   } else if (D.mode === 'handle') {
     const n = findNode(origin, D.path), d = n ? pathDataOf(n) : null;
     if (!n || !d) return;
-    const q = ctx.snap(p.doc, new Set([`${D.path}#${D.idx}`])).p;
-    const nd = mapAnchors(d, (k) => k === D.idx, (a) => {
-      const keep = !p.alt && (a.smooth !== false) && collinear(a);
-      if (D.part === 'out') {
-        const out = { ...a, ox: q.x, oy: q.y };
-        if (!keep) return { ...out, smooth: p.alt ? false : a.smooth };
-        const li = Math.hypot(a.ix - a.x, a.iy - a.y), dx = a.x - q.x, dy = a.y - q.y, l = Math.hypot(dx, dy) || 1;
-        return { ...out, ix: a.x + (dx / l) * li, iy: a.y + (dy / l) * li };
-      }
-      const inn = { ...a, ix: q.x, iy: q.y };
-      if (!keep) return { ...inn, smooth: p.alt ? false : a.smooth };
-      const lo = Math.hypot(a.ox - a.x, a.oy - a.y), dx = a.x - q.x, dy = a.y - q.y, l = Math.hypot(dx, dy) || 1;
-      return { ...inn, ox: a.x + (dx / l) * lo, oy: a.y + (dy / l) * lo };
-    });
+    const q = ctx.snap({ x: D.grab.x + p.doc.x - D.start.x, y: D.grab.y + p.doc.y - D.start.y }, new Set([`${D.path}#${D.idx}`])).p;
+    const nd = mapAnchors(d, (k) => k === D.idx, (a) => pulled(a, D.part, q, p.alt));
     e.dragTo(updateLeaf(origin, D.path, withPath(n, nd)));
   } else if (D.mode === 'segment' && D.seg) {
     const n = findNode(origin, D.path), d = n ? pathDataOf(n) : null;
@@ -789,8 +772,8 @@ function directMove(ctx: ToolContext, p: ToolPointer): void {
     if (line) { pts[i0] = shift(a, dx, dy); pts[i1] = shift(b, dx, dy); }
     else {
       const t = D.seg.t, b1 = 3 * (1 - t) * (1 - t) * t, b2 = 3 * (1 - t) * t * t, k = 1 / Math.max(1e-6, b1 * b1 + b2 * b2);
-      pts[i0] = { ...a, ox: a.ox + dx * b1 * k, oy: a.oy + dy * b1 * k, smooth: false };
-      pts[i1] = { ...b, ix: b.ix + dx * b2 * k, iy: b.iy + dy * b2 * k, smooth: false };
+      pts[i0] = pulled(a, 'out', { x: a.ox + dx * b1 * k, y: a.oy + dy * b1 * k }, p.alt);
+      pts[i1] = pulled(b, 'in', { x: b.ix + dx * b2 * k, y: b.iy + dy * b2 * k }, p.alt);
     }
     e.dragTo(updateLeaf(origin, D.path, withPath(n, d.map((s, k) => (k === D.seg?.sub ? { ...s, pts } : s)))));
   }
@@ -888,9 +871,19 @@ function directHover(ctx: ToolContext, p: ToolPointer | null): void {
     const h = e.hit(p.doc, 5);
     if (h) next = leafChild(pr.doc, h.id, p.doc);
     const cands = [...(h ? [findNode(pr.doc, h.id) as VNode] : []), ...selectedLeaves(e)].filter(Boolean);
-    onAnchor = !!anchorHit(pr.doc, cands, p.doc, tolDoc(ctx, 5), (id) => pr.anchors.get(id) ?? null) || !!envelopePointHit(ctx, p);
+    onAnchor = !!anchorHit(pr.doc, cands, p.doc, nodeTol(ctx), (id) => pr.anchors.get(id) ?? null) || !!envelopePointHit(ctx, p);
   }
   if (next !== hoverLeaf || onAnchor !== hoverAnchor) { hoverLeaf = next; hoverAnchor = onAnchor; ctx.redraw(); }
+}
+
+/** A double-click on a point: a straight one gets mirrored handles, any other loses its handles. */
+function turnJoint(ctx: ToolContext, p: ToolPointer): void {
+  const e = ctx.engine, pr = e.current;
+  if (!pr) return;
+  const at = anchorHit(pr.doc, selectedLeaves(e), p.doc, nodeTol(ctx), (id) => pr.anchors.get(id) ?? null);
+  if (at?.part !== 'anchor') return;
+  e.setAnchors(at.id, new Set([at.index]));
+  e.setJoint(e.pickedJoint() === 'straight' ? 'mirrored' : 'straight');
 }
 
 registerTool({
@@ -899,7 +892,8 @@ registerTool({
   options: (e) => [
     { kind: 'title', text: 'Direct Selection Tool' },
     ...pickOptions(e, false),
-    { kind: 'range', label: 'Falloff', min: 0, max: 1500, step: 10, unit: 'pt', get: () => FALLOFF.radius, set: (v) => { FALLOFF.radius = v; e.emit('options', null); }, when: () => FALLOFF.on },
+    ...jointOptions(e),
+    { kind: 'range', label: 'Falloff',min: 0, max: 1500, step: 10, unit: 'pt', get: () => FALLOFF.radius, set: (v) => { FALLOFF.radius = v; e.emit('options', null); }, when: () => FALLOFF.on },
   ],
   hint: () => 'Click an anchor or segment to edit it, drag handles to reshape curves, Alt-drag a handle to break it. Drag a marquee to select anchors.',
   cursor: (_ctx, p) => (p && hoverAnchor ? CURSORS.directPoint : CURSORS.direct),
@@ -907,7 +901,7 @@ registerTool({
   move: (ctx, p) => { if (CD.on) cornerMove(ctx, p); else if (BR.on) bracketMove(ctx, p); else directMove(ctx, p); },
   up: (ctx, p) => { if (CD.on) cornerUp(ctx); else if (BR.on) bracketUp(ctx); else directUp(ctx, p); },
   hover: directHover,
-  dblclick: (ctx, p) => { if (pathWidgetAt(ctx, p)) toolHost.run('corners-dialog'); },
+  dblclick: (ctx, p) => { if (pathWidgetAt(ctx, p)) toolHost.run('corners-dialog'); else if (!p.shift) turnJoint(ctx, p); },
   cancel: (ctx) => { if (ctx.engine.dragging) ctx.engine.cancelDrag(); D.mode = null; BR.on = false; EP.on = false; CD.on = false; CD.w = null; CD.clamped = false; ctx.engine.clearOverlay(); ctx.redraw(); },
   overlay: (ctx, g) => { directOverlay(ctx, g); if (!D.mode) cornerOverlay(ctx, g); },
 });
@@ -963,6 +957,7 @@ registerTool({
   id: 'lasso', label: 'Lasso Tool', group: 'wand', order: 15, shortcut: 'Q',
   icon: () => 'vLasso',
   hint: () => 'Drag around anchor points to select them. Shift adds to the selection.',
+  options: (e) => [{ kind: 'title', text: 'Lasso Tool' }, ...jointOptions(e)],
   cursor: () => CURSORS.direct,
   down: (_ctx, p) => { D.mode = 'lasso'; D.lasso = [p.doc]; D.start = p.doc; },
   move: directMove,

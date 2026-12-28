@@ -9,6 +9,7 @@ import { liveArt } from './pathfinder';
 import { instanceArt } from './symbolism';
 import { fxNode } from './groupfx';
 import { nodeKind } from './kinds';
+import type { Pen } from './pen';
 import { textBounds } from './text';
 import type { Doc, Effect, PathData, Rect, StrokeItem, VNode } from './types';
 
@@ -117,6 +118,28 @@ export function visualBounds(doc: Doc, n: VNode): Rect {
   if (fx && !isEmptyRect(r)) r = inflate(r, fx);
   visCache.set(n, r);
   return r;
+}
+
+const lineReaches = new WeakMap<VNode, number>();
+/** How far the widest line in an object goes from the path it runs along. */
+export function lineReach(doc: Doc, n: VNode): number {
+  let r = lineReaches.get(n);
+  if (r !== undefined) return r;
+  r = n.kind === 'stroke' ? n.size / 2 : n.ap.items.reduce((m, it) => (it.visible && it.kind === 'stroke' && it.paint.type !== 'none' ? Math.max(m, strokeReach(it)) : m), 0);
+  const inside = n.kind === 'symbol' ? [instanceArt(doc, n)] : childrenOf(n) ?? [];
+  for (const c of inside) if (c) r = Math.max(r, lineReach(doc, c));
+  if (n.kind !== 'symbol') lineReaches.set(n, r);
+  return r;
+}
+
+/** The box of what an object paints when its lines are as wide all round in the view `pen` is for (engine/pen.ts). */
+export function penBounds(doc: Doc, n: VNode, pen: Pen | null): Rect {
+  const b = visualBounds(doc, n);
+  if (!pen || isEmptyRect(b)) return b;
+  const ch = n.kind === 'compound' || (n.kind === 'group' && (n.clip || liveArt(n)?.length)) || n.ap.effects.length || n.ap.items.length ? null : childrenOf(n);
+  if (ch) return ch.reduce((r, c) => (c.hidden ? r : unionRect(r, penBounds(doc, c, pen))), emptyRect());
+  const r = lineReach(doc, n), dx = r * (Math.hypot(pen.l[0], pen.l[2]) - 1), dy = r * (Math.hypot(pen.l[1], pen.l[3]) - 1);
+  return { x: b.x - dx, y: b.y - dy, w: Math.max(0, b.w + 2 * dx), h: Math.max(0, b.h + 2 * dy) };
 }
 
 export function selectionBounds(doc: Doc, nodes: VNode[], preview = false): Rect {

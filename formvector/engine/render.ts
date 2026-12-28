@@ -1,4 +1,4 @@
-import { selectionBounds, strokeReach, visualBounds } from './bounds';
+import { lineReach, selectionBounds, strokeReach, visualBounds } from './bounds';
 import { makeCanvas } from './canvas';
 import { childrenOf, clipParts } from './doc';
 import { arrowGeometry, brushGeometry, effectPath, has3d, rasterEffects, rasterEffectsOf, rayTraceImage, strokeOutline, textureArt, textureTile, threeDFaces, TRACE_ID, type RasterFx } from './effects';
@@ -10,10 +10,12 @@ import { plateValue } from './inks';
 import { meshLines, meshRim, strayPatches } from './mesh';
 import { rasterMesh } from './mesh-raster';
 import { rayTraced, textureOf } from './threed';
-import { cssColor, freeformPixels, gray, gradientAt, perceptualStops, resolvePaint, toCmyk, toRgb } from './paint';
+import { BLACK, cssColor, freeformPixels, gray, gradientAt, perceptualStops, resolvePaint, solid, toCmyk, toRgb } from './paint';
 import { liveFaceNodes } from './livepaint';
 import { derivedArt } from './shaper';
 import { isLive } from './pathfinder';
+import { penInside, penPath, type Pen } from './pen';
+import { transformNode, xfAppearance } from './transform';
 import { latticeCopies, patternLattice } from './pattern';
 import { instanceArt } from './symbolism';
 import { runFilter, type FilterFrame } from './filters';
@@ -34,7 +36,33 @@ export interface RenderContext {
   overprint?: boolean;
   separation?: string | null;
   guides?: boolean;
+  /** Set where the document is shown stretched or slanted: its lines then come out as wide all round. */
+  pen?: Pen | null;
 }
+
+/** Draws under the pen: `draw` works in the pen's even space, with things put there by `penPath` or `penNode`. */
+function inPen(ctx: CanvasRenderingContext2D, rc: RenderContext, pen: Pen, draw: (even: RenderContext) => void): void {
+  ctx.save();
+  ctx.transform(pen.l[0], pen.l[1], pen.l[2], pen.l[3], pen.l[4], pen.l[5]);
+  draw({ ...rc, pen: null });
+  ctx.restore();
+}
+
+const penNodes = new WeakMap<VNode, { key: string; node: VNode }>();
+const PAINT_ONLY = { strokes: false, gradients: true, patterns: true };
+/** An object that makes its own line (a brush stroke, a line with a style), put in the pen's even space. */
+export function penNode(n: VNode, pen: Pen): VNode {
+  const hit = penNodes.get(n);
+  if (hit && hit.key === pen.key) return hit.node;
+  const flat = <T extends VNode>(p: T, d: PathData): T => ({ ...p, d: penPath(d, pen), live: undefined, ap: xfAppearance(p.ap, pen.s, PAINT_ONLY) });
+  let node: VNode = n.kind === 'path' ? flat(n, n.d) : n.kind === 'compound' ? { ...n, ap: xfAppearance(n.ap, pen.s, PAINT_ONLY), children: n.children.map((c) => flat(c, c.d)) } : transformNode({ ...n, mask: null }, pen.s, PAINT_ONLY);
+  if (n.mask) node = { ...node, mask: { ...n.mask, art: transformNode(n.mask.art, pen.s, PAINT_ONLY) } };
+  penNodes.set(n, { key: pen.key, node });
+  return node;
+}
+
+/** Room round an object's box for lines that go farther one way than the other. */
+const penRoom = (rc: RenderContext, n: VNode, box: Rect): Rect => (rc.pen && !isEmptyRect(box) ? inflate(box, lineReach(rc.doc, n) * (rc.pen.reach - 1)) : box);
 
 function plateGray(rc: RenderContext, raw: Paint, c: Color): Color {
   const s = rc.separation;
@@ -179,7 +207,7 @@ function patternStyle(ctx: CanvasRenderingContext2D, rc: RenderContext, id: stri
     const { canvas, ctx: t } = canvas2d(w, h);
     t.scale(sx, sy);
     t.translate(-def.tile.x, -def.tile.y);
-    for (const o of latticeCopies(def, 1)) { t.save(); t.translate(o.x, o.y); renderNode(t, def.art, { ...rc, scale }); t.restore(); }
+    for (const o of latticeCopies(def, 1)) { t.save(); t.translate(o.x, o.y); renderNode(t, def.art, { ...rc, scale, pen: null }); t.restore(); }
     tile = { key: stamp, def, swatches: rc.doc.swatches, canvas, sx, sy };
     patternTiles.set(def.id, tile);
   }
@@ -213,13 +241,13 @@ function wholeRect(ctx: CanvasRenderingContext2D, m: Mat, r: Rect): Rect | null 
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
 
-export function withLayer(ctx: CanvasRenderingContext2D, bounds: Rect, opts: { opacity: number; blend: BlendMode; fx?: RasterFx[]; mask?: ((c: CanvasRenderingContext2D) => void) | null; maskInvert?: boolean; maskAlpha?: boolean; cache?: { node: object; doc: object; skip?: object } }, draw: (c: CanvasRenderingContext2D) => void): void {
+export function withLayer(ctx: CanvasRenderingContext2D, bounds: Rect, opts: { opacity: number; blend: BlendMode; fx?: RasterFx[]; mask?: ((c: CanvasRenderingContext2D) => void) | null; maskInvert?: boolean; maskAlpha?: boolean; cache?: { node: object; doc: object; skip?: object; pen?: string } }, draw: (c: CanvasRenderingContext2D) => void): void {
   const margin = (opts.fx ?? []).reduce((m, f) => Math.max(m, f.reach), 0);
   const t = ctx.getTransform(), heavy = !!opts.cache && !!opts.fx?.some((f) => f.kind === 'filter');
   const ex = heavy ? Math.round(t.e) : t.e, ey = heavy ? Math.round(t.f) : t.f;
   const dev = heavy ? wholeRect(ctx, [t.a, t.b, t.c, t.d, ex, ey], inflate(bounds, margin)) : deviceRect(ctx, inflate(bounds, margin));
   if (!dev) return;
-  const key = heavy ? `${layerEpoch},${textEpoch()},${t.a},${t.b},${t.c},${t.d},${ex - dev.x},${ey - dev.y},${dev.w},${dev.h}` : '';
+  const key = heavy ? `${layerEpoch},${textEpoch()},${t.a},${t.b},${t.c},${t.d},${ex - dev.x},${ey - dev.y},${dev.w},${dev.h},${opts.cache?.pen ?? ''}` : '';
   const hit = heavy && opts.cache ? layerCache.get(opts.cache.node) : undefined;
   let canvas = hit && opts.cache && hit.doc === opts.cache.doc && hit.skip === opts.cache.skip && hit.key === key ? hit.canvas : null;
   if (!canvas) {
@@ -367,9 +395,21 @@ function applyFx(off: CanvasRenderingContext2D, canvas: HTMLCanvasElement | Offs
   off.restore();
 }
 
+const maskLines = new WeakMap<StrokeItem, StrokeItem>();
+function strokeInPen(ctx: CanvasRenderingContext2D, rc: RenderContext, pen: Pen, d: PathData, s: StrokeItem, style: Style, b: Rect, rule: CanvasFillRule, solo: boolean): void {
+  const even = penPath(d, pen), line = (c: CanvasRenderingContext2D, of: StrokeItem, alone: boolean): void => inPen(c, rc, pen, (r) => strokeWith(c, r, cachedPath(even), even, of, transformRect(b, pen.s), rule, alone));
+  if (typeof style === 'string' || gradientStrokeArt(rc.doc, even, s, rule)) { line(ctx, s, solo); return; }
+  // a gradient or a pattern lies where it did, so the line is its mask
+  let mask = maskLines.get(s);
+  if (!mask) { mask = { ...s, paint: solid(BLACK), opacity: 1, blend: 'normal', overprint: false }; maskLines.set(s, mask); }
+  const box = inflate(pathBounds(d), strokeReach(s) * pen.reach + 2), black = mask;
+  withLayer(ctx, box, { opacity: solo ? 1 : s.opacity, blend: solo ? 'normal' : plateBlend(rc, s), mask: (m) => line(m, black, true), maskAlpha: true }, (c) => { c.fillStyle = style; c.fillRect(box.x, box.y, box.w, box.h); });
+}
+
 function strokeWith(ctx: CanvasRenderingContext2D, rc: RenderContext, path: Path2D, d: PathData, s: StrokeItem, b: Rect, rule: CanvasFillRule, solo = false): void {
-  const style = paintStyle(ctx, rc, s.paint, b, 1, strokeReach(s));
+  const style = paintStyle(ctx, rc, s.paint, b, 1, strokeReach(s) * (rc.pen ? rc.pen.reach : 1));
   if (!style || s.width <= 0) return;
+  if (rc.pen) { strokeInPen(ctx, rc, rc.pen, d, s, style, b, rule, solo); return; }
   const art = gradientStrokeArt(rc.doc, d, s, rule);
   if (art) { gradientStroke(ctx, rc, art, path, d, s, b, rule, solo); return; }
   ctx.save();
@@ -458,7 +498,7 @@ function inflateTextured(ctx: CanvasRenderingContext2D, rc: RenderContext, n: VN
     ctx.translate(i * tile.w, j * tile.h);
     ctx.scale(tile.w / ta.b.w, tile.h / ta.b.h);
     ctx.translate(-(ta.b.x + ta.b.w / 2), -(ta.b.y + ta.b.h / 2));
-    renderNode(ctx, ta.art, { ...rc, skip: undefined });
+    renderNode(ctx, ta.art, { ...rc, skip: undefined, pen: null });
     ctx.restore();
   }
   ctx.restore();
@@ -476,8 +516,8 @@ function drawShapeItems(ctx: CanvasRenderingContext2D, rc: RenderContext, n: VNo
     const ip = id === d ? path : cachedPath(id);
     const fx = it.effects.length ? rasterEffectsOf(it.effects) : [];
     if (fx.length) {
-      const box = inflate(pathBounds(id), it.kind === 'stroke' ? strokeReach(it) : 0);
-      if (!isEmptyRect(box)) withLayer(ctx, box, { opacity: it.opacity, blend: it.blend, fx, cache: fx.some((f) => f.kind === 'filter') ? { node: itemKey(id, it), doc: rc.doc, skip: rc.skip } : undefined }, (c) => drawItem(c, rc, it, id, ip, b, rule, true));
+      const box = inflate(pathBounds(id), it.kind === 'stroke' ? strokeReach(it) * (rc.pen?.reach ?? 1) : 0);
+      if (!isEmptyRect(box)) withLayer(ctx, box, { opacity: it.opacity, blend: it.blend, fx, cache: fx.some((f) => f.kind === 'filter') ? { node: itemKey(id, it), doc: rc.doc, skip: rc.skip, pen: rc.pen?.key } : undefined }, (c) => drawItem(c, rc, it, id, ip, b, rule, true));
       continue;
     }
     drawItem(ctx, rc, it, id, ip, b, rule, false);
@@ -559,7 +599,7 @@ function drawTraced(ctx: CanvasRenderingContext2D, n: VNode, rc: RenderContext):
     const made = canvas2d(w, h);
     let missing = false;
     made.ctx.setTransform(w / b.w, 0, 0, h / b.h, -b.x * (w / b.w), -b.y * (h / b.h));
-    renderNode(made.ctx, art, { ...rc, skip: undefined, outline: false, assets: (k) => { const a = rc.assets(k); if (!a) missing = true; return a; } });
+    renderNode(made.ctx, art, { ...rc, skip: undefined, outline: false, pen: null, assets: (k) => { const a = rc.assets(k); if (!a) missing = true; return a; } });
     return missing ? 'pending' : made.ctx.getImageData(0, 0, w, h).data;
   };
   const t = ctx.getTransform(), r = rayTraceImage(rc.doc, n, region, Math.hypot(t.a, t.b), !!rc.printing, paint);
@@ -595,8 +635,8 @@ function drawKnockout(ctx: CanvasRenderingContext2D, kids: VNode[], rc: RenderCo
   const t = ctx.getTransform();
   for (const c of kids) {
     if (c.hidden || rc.skip?.has(c.id)) continue;
-    const vb = visualBounds(rc.doc, c);
-    const dev = isEmptyRect(vb) ? null : deviceRect(ctx, inflate(vb, 2 / Math.max(1e-6, Math.hypot(t.a, t.b))));
+    const vb = penRoom(rc, c, visualBounds(rc.doc, c));
+    const dev =isEmptyRect(vb) ? null : deviceRect(ctx, inflate(vb, 2 / Math.max(1e-6, Math.hypot(t.a, t.b))));
     if (!dev) continue;
     const draw = (n: VNode): HTMLCanvasElement | OffscreenCanvas => { const { canvas, ctx: o } = canvas2d(dev.w, dev.h); o.setTransform(t.a, t.b, t.c, t.d, t.e - dev.x, t.f - dev.y); renderNode(o, n, rc); return canvas; };
     const art = draw(c), sv = knockoutShape(c), shape = sv === c ? art : draw(sv);
@@ -620,6 +660,7 @@ function drawKids(ctx: CanvasRenderingContext2D, n: VNode, kids: VNode[], rc: Re
 export function renderNode(ctx: CanvasRenderingContext2D, n: VNode, rc: RenderContext): void {
   if (n.hidden || rc.skip?.has(n.id)) return;
   const kind = nodeKind(n.kind);
+  if (rc.pen && !rc.outline && (kind || (hasLowerings() && lowerOther(n, rc.doc)))) { const pen = rc.pen; inPen(ctx, rc, pen, (even) => renderNode(ctx, penNode(n, pen), even)); return; }
   if (kind) {
     const shown = kind.drawn ? kind.drawn(n, !!rc.guides && !rc.printing) : 1;
     if (shown <= 0) return;
@@ -635,11 +676,11 @@ export function renderNode(ctx: CanvasRenderingContext2D, n: VNode, rc: RenderCo
   const ch = n.kind === 'compound' ? null : childrenOf(n);
   const multi = !!ch || n.ap.items.filter((i) => i.visible).length > 1 || n.kind === 'text' || n.kind === 'symbol' || n.kind === 'mesh' || has3d(n);
   if (!rc.outline && needsLayer(n, multi, rc)) {
-    const vb = visualBounds(rc.doc, n);
+    const vb = penRoom(rc, n, visualBounds(rc.doc, n));
     if (isEmptyRect(vb)) return;
     const mask = n.mask && !n.mask.disabled ? (c: CanvasRenderingContext2D) => renderNode(c, n.mask!.art, { ...rc, skip: undefined }) : null;
     const clipMask = n.mask && !n.mask.disabled && n.mask.clip;
-    withLayer(ctx, clipMask ? visualBounds(rc.doc, n.mask!.art) : vb, { opacity: n.opacity, blend: n.blend, fx, mask, maskInvert: !!n.mask?.invert, cache: { node: n, doc: rc.doc, skip: rc.skip } }, (c) => drawBody(c, n, rc));
+    withLayer(ctx, clipMask ? visualBounds(rc.doc, n.mask!.art) : vb, { opacity: n.opacity, blend: n.blend, fx, mask, maskInvert: !!n.mask?.invert, cache: { node: n, doc: rc.doc, skip: rc.skip, pen: rc.pen?.key } }, (c) => drawBody(c, n, rc));
     return;
   }
   ctx.save();
@@ -718,7 +759,7 @@ function drawBody(ctx: CanvasRenderingContext2D, n: VNode, rc: RenderContext): v
       if (!art) return;
       ctx.save();
       ctx.transform(n.xf[0], n.xf[1], n.xf[2], n.xf[3], n.xf[4], n.xf[5]);
-      renderNode(ctx, art, rc);
+      renderNode(ctx, art, rc.pen ? { ...rc, pen: penInside(rc.pen, n.xf) } : rc);
       ctx.restore();
       return;
     }
@@ -827,7 +868,7 @@ export function renderNodes(ctx: CanvasRenderingContext2D, nodes: VNode[], rc: R
     const run = nodes.slice(i + 1, j).filter((k) => !k.hidden && !rc.skip?.has(k.id));
     i = j - 1;
     if (!run.length || base.hidden || rc.skip?.has(base.id)) continue;
-    const box = run.reduce((r, k) => unionRect(r, visualBounds(rc.doc, k)), emptyRect());
+    const box = run.reduce((r, k) => unionRect(r, penRoom(rc, k, visualBounds(rc.doc, k))), emptyRect());
     if (isEmptyRect(box)) continue;
     withLayer(ctx, box, { opacity: 1, blend: 'normal', mask: (c) => renderNode(c, base, rc), maskAlpha: true }, (c) => { for (const k of run) renderNode(c, k, rc); });
   }

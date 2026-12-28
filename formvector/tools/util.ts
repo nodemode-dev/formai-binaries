@@ -7,9 +7,15 @@ import type { Doc, Engine, PathData, Pt, Rect, VNode } from '../engine';
 import { dashed, type ToolContext } from './registry';
 import { vf } from '../i18n/text';
 
-export const anchorUi = { scale: 1 };
+/** Points and handles on the canvas, in screen pixels at scale 1: half the side of a point's square and a handle's radius. */
+export const anchorUi = { scale: 1, node: 4.5, handle: 4 };
 export const ANCHOR_TOL = 5;
 export const tolDoc = (ctx: ToolContext, px = 4): number => (px === ANCHOR_TOL ? px * anchorUi.scale : px) / ctx.view().zoom;
+/** How far from a point or a handle a press still takes it. */
+export const nodeTol = (ctx: ToolContext): number => (9 * anchorUi.scale) / ctx.view().zoom;
+
+/** Half the side of a point's square: smaller where the next point is so near on the screen that the squares would run together. */
+export const nodeSize = (gap: number): number => Math.max(2.5, Math.min(anchorUi.node, gap * 0.4)) * anchorUi.scale;
 
 export function dragRect(a: Pt, b: Pt, square: boolean, center: boolean): Rect {
   let dx = b.x - a.x, dy = b.y - a.y;
@@ -123,8 +129,13 @@ export function handleDot(g: CanvasRenderingContext2D, a: Pt, h: Pt, color: stri
   g.strokeStyle = color;
   g.lineWidth = 1;
   g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(h.x, h.y); g.stroke();
-  g.fillStyle = color;
-  g.beginPath(); g.arc(h.x, h.y, 2.5 * anchorUi.scale, 0, Math.PI * 2); g.fill();
+  handleRound(g, h.x, h.y, anchorUi.handle * anchorUi.scale, color);
+}
+
+/** A handle: a disc with a light edge, so it stands out on a line of its own color. */
+export function handleRound(g: CanvasRenderingContext2D, x: number, y: number, r: number, color: string): void {
+  g.beginPath(); g.arc(x, y, r + 1, 0, Math.PI * 2); g.fillStyle = '#fff'; g.fill();
+  g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fillStyle = color; g.fill();
 }
 
 export function stroke2(g: CanvasRenderingContext2D, pts: Pt[], color: string, closed = false): void {
