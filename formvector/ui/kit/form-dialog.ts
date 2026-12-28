@@ -1,6 +1,6 @@
 import { Dialog } from './dialog';
 import { el, q, setText } from './dom';
-import { enhanceSelect, t, t as tr } from './host';
+import { enhanceSelect, kit, t, t as tr, type KitHost } from './host';
 
 export type FieldValue = number | string | boolean;
 export type Field =
@@ -92,7 +92,7 @@ export class FormDialog extends Dialog {
     this.pictures = [];
     for (const d of this.disposers.splice(0)) d();
     this.body.textContent = '';
-    (this.scrim.querySelector('.cv-dialog') as HTMLElement).style.setProperty('--cv-dialog-w', `${opts.width ?? 380}px`);
+    (this.scrim.querySelector('.cv-dialog, .fv-dialog') as HTMLElement).style.setProperty('--cv-dialog-w', `${opts.width ?? 380}px`);
     for (const f of fields) {
       if (f.kind === 'note') { const p = el('<p class="cv-note"></p>'); setText(p, t(f.text)); this.body.appendChild(p); continue; }
       if (f.kind === 'picture') { const box = el('<div class="cv-form-picture" aria-hidden="true"></div>'), draw = f.draw; this.body.appendChild(box); this.pictures.push((v) => draw(box, v)); continue; }
@@ -155,8 +155,9 @@ export class FormDialog extends Dialog {
   }
 }
 
-let shared: FormDialog | null = null;
+const shared = new WeakMap<KitHost, FormDialog>();
 export function askForm(title: string, fields: Field[], opts: FormOpts = {}): Promise<Record<string, FieldValue> | null> {
-  shared ??= new FormDialog();
-  return shared.ask(title, fields, opts);
+  const host = kit(), d = shared.get(host) ?? new FormDialog();
+  shared.set(host, d);
+  return d.ask(title, fields, opts);
 }

@@ -4,10 +4,22 @@ Context log for what form3d added to `crates/frg-weights` (FormRig's weight-edit
 
 ## Table of contents
 
+- src/layers.rs · a stack survives a file that rounds the weights
 - the patent check (full-scope plan section 6)
 - src/shaped.rs · shape-dependent weights
 - src/reduce.rs · the four-influence reduction
 - src/garment.rs · garment weight transfer
+
+## src/layers.rs
+
+### a stack survives a file that rounds the weights
+- refers-to: src/layers.rs :: open, alike, ROUNDING
+- kind: fix
+- logged: v0.17.3 · 2026-12-25
+
+A stack trusts its stored base only while the mesh still carries the weights it composed, and that was asked of a bit-exact hash. A GLB writer makes each vertex sum to exactly 1 by moving its largest weight, so after saving and opening again the last bit of some weights differed, the layered weights were taken for a new base and every layer was applied a second time; the weights under the layers were lost with the next save. Seen with weights that came from 8-bit data. When the hash differs, `open` now composes the stored stack and compares it with the mesh: weights that agree within 1e-5 everywhere are the same weights and the stored base stays. The writer's step is under 1e-6; 1e-5 is far below anything a person paints and below one 8-bit step (0.004). Files saved before this open right too, as long as no layer was edited after the reopening. Weights that really changed (a new bind, an import) still become the base, with the warning.
+
+The compare is for the whole mesh, not per vertex: a bind can give some vertices the weight they had and must not leave a base put together from two skins.
 
 ## the patent check (full-scope plan section 6)
 - refers-to: src/shaped.rs, src/reduce.rs, src/garment.rs

@@ -1,8 +1,8 @@
 import { geomBounds, invalidateBounds, nodePath, selectionBounds, visualBounds } from './bounds';
 import { artGuides, bristleKind, defaultBrushes, TILE_KEYS } from './brushes';
-import { allNodes, ancestors, childrenOf, clip, cloneNode, findNode, inDocOrder, insertInto, isContainer, isLocked, isVisible, layerOf, makeLayer, newDoc, newId, nodeAt, nodeLabel, pathOf, removeNodes, topObjects, topSelectable, updateNodes, walk, type IndexPath } from './doc';
+import { allNodes, ancestors, childrenOf, clip, clipIndexOf, cloneNode, cloneNodes, findNode, freeName, inDocOrder, insertInto, isContainer, isLocked, isVisible, layerOf, makeLayer, newDoc, newId, nodeAt, nodeLabel, parentOf, pathOf, removeNodes, topObjects, topSelectable, updateNodes, walk, type IndexPath } from './doc';
 import { EFFECT_IDS, effectDef, effectDefaults, has3d, onTraceReady, setTraceDraft, flipProfile, normalizeWidthPoints, widthProfileNamed } from './effects';
-import { invalidateLayers } from './render';
+import { gradientGeom, invalidateLayers } from './render';
 import { Emitter } from './events';
 import { detachFrames, reflow, threadChains } from './flow';
 import { harmonyColors, isNeutral } from './harmony';
@@ -11,8 +11,9 @@ import { hitTest, nodeTouchesRect, type Hit } from './hit';
 import { penFor, type Pen } from './pen';
 import { liveChildren } from './live';
 import { buildMesh } from './mesh';
-import { getMesh, MESH_MIME, registerMesh, setMeshSource, type Mesh } from './modelmesh';
-import { align, arrange, duplicateNodes, fillRuleTargets, groupNodes, makeClip, makeCompound, moveRelative, moveToParent, releaseClip, releaseCompound, setFillRule, setProps, transformNodes, ungroupNodes, type AlignAction, type ArrangeOrder, type OpResult } from './ops/objects';
+import { MESH_MIME, registerMesh, setMeshSource, type Mesh } from './modelmesh';
+import { mapPaints, unlinked } from './ops/swatch-links';
+import { addInside, align, arrange, clipsInside, drawInside, duplicateNodes, fillRuleTargets, groupNodes, makeClip, makeCompound, moveRelative, moveToParent, releaseClip, releaseCompound, setFillRule, setProps, transformNodes, ungroupNodes, type AlignAction, type ArrangeOrder, type OpResult } from './ops/objects';
 import { expandAppearance, expandFx } from './ops/expand';
 import { duplicateLayers, flattenArtwork, hiddenArt, mergeLayers, releaseToLayers, reverseOrder } from './ops/layers';
 import { allTargets, expandCornersOp, setCornersOp, type CornerTargets } from './ops/corner-ops';
@@ -35,7 +36,7 @@ import { symbolPartHit } from './hit';
 import type { ImageLink, ImageNode, RGB, ShapeMode, SymbolDef } from './types';
 import { DEFAULT_CHAR, DEFAULT_PARA, layoutText, plainText, styleSpans, touchSpans } from './text';
 import { transformNode } from './transform';
-import type { Appearance, Artboard, ExportAsset, ExportAssetItem, BlendMode, BrushDef, BrushKind, CharStyle, CharTouch,Color, Doc, EngineEvents, FillRule, GraphicStyle, Mat, Notice, Paint, ParaStyle, PathData, PathNode, PatternDef, Pt, Rect, StrokeItem, SubPath, TextNode, TextWrap, ToolId, TraceView, Units, VNode, GroupNode } from './types';
+import type { Appearance, Artboard, ExportAsset, ExportAssetItem, BlendMode, BrushDef, BrushKind, CharStyle, CharTouch,Color, Doc, EngineEvents, FillRule, GraphicStyle, LayerNode, Mat, Notice, Paint, ParaStyle, PathData, PathNode, PatternDef, Pt, Rect, StrokeItem, SubPath, TextNode, TextWrap, ToolId, TraceView, Units, VNode, GroupNode } from './types';
 import { Viewport } from './viewport';
 import { styleLibrary } from './style-libraries';
 import type { SwatchLibrary } from './swatch-libraries';
@@ -45,7 +46,7 @@ import { envelopeFrame, envelopeMapper, envelopeOutline } from './live';
 import { quadDistort } from './ops/distort';
 import { puppetApply, puppetMesh, PuppetSolver } from './puppet';
 import { dimensionNode, dimensionSpec } from './dimension';
-import { expandedIntertwine, inArea, intertwineFlip as flipIntertwine, intertwineLasso, intertwineNode, intertwineOverlapping } from './intertwine';
+import { expandedIntertwine, inArea, intertwineFlip as flipIntertwine, intertwineLasso, intertwineNode, intertwineOverlapping, weaveZones } from './intertwine';
 import { shapePairs } from './shape-parts';
 import { expandedShaper, recognizeShape, samplePolyline, shaperFill, shaperNode, shaperRegionAt, shaperRegions, shaperScribble, type ShapeKind, type ShaperOp } from './shaper';
 import type { IntertwineSpec } from './types';
@@ -57,11 +58,11 @@ import { patchJoints, sharedJoint, type Joint } from './joints';
 import { keepPointIds } from './point-ids';
 import { pointCorrespondence, type PointMap } from './point-map';
 import { lockedChange } from './guard';
-import { collectClipboardExt, mergeClipboardExt } from './clipboard';
+import { collectClipboardExt, docUses, mergeClipboardExt } from './clipboard';
 import { vf, vt } from '../i18n/text';
 import { withDefaults } from './color-management';
 import type { ColorSettings } from './types';
-import type { DataSet, GraphColumnDesign, GraphData, GraphSeriesType, GraphSpec, GraphType, Variable, VariableKind } from './types';
+import type { DataSet, GraphColumnDesign, GraphData, GraphDesign, GraphSeriesType, GraphSpec, GraphType, Variable, VariableKind } from './types';
 import { cornerScale, rectCorners } from './geometry';
 import type { DimensionSpec, EnvelopeNode, EnvelopeOptions, EnvelopeSpec } from './types';
 import type { PerspGrid, PerspPlane, PerspView } from './types';
@@ -102,7 +103,9 @@ export interface ToolOptions {
   puppetExpand?: number; puppetMesh?: boolean; dim?: Partial<DimensionSpec>; dimPick?: 'center' | 'three';
   graph?: Partial<GraphSpec>;
 }
-export interface ClipboardData { stamp: string; nodes: VNode[]; symbols: Doc['symbols']; swatches: Doc['swatches']; patterns: Doc['patterns']; brushes: Doc['brushes']; images: Doc['images']; assets: Map<string, Blob>; bounds: Rect; ext?: Record<string, unknown> }
+export interface ClipboardData { stamp: string; nodes: VNode[]; symbols: Doc['symbols']; swatches: Doc['swatches']; patterns: Doc['patterns']; brushes: Doc['brushes']; images: Doc['images']; designs?: GraphDesign[]; assets: Map<string, Blob>; bounds: Rect; ext?: Record<string, unknown> }
+
+export interface OutlineRun { d: PathData; style: CharStyle }
 
 export type RecordedOp =
   | { op: 'transform'; m: Mat; c: Pt; copy: boolean; name: string }
@@ -174,8 +177,22 @@ export class Engine extends Emitter<EngineEvents> {
   private dragName = '';
   private bakes: ReadonlyMap<string, VNode> | null = null;
 
+  private static live: Engine | null = null;
+  /** The engine that traced pictures and 3D models report to: the newest one, until `attach` names another. */
+  static get attached(): Engine | null { return Engine.live; }
+  static detach(): void {
+    Engine.live = null;
+    onTraceReady(() => undefined);
+    setMeshSource(() => undefined, () => undefined);
+  }
+
   constructor() {
     super();
+    this.attach();
+  }
+
+  attach(): void {
+    Engine.live = this;
     onTraceReady(() => { invalidateLayers(); this.emit('render', null); });
     setMeshSource((key) => { for (const p of this.projects) { const b = p.assets.get(key); if (b) return b; } return undefined; }, () => { invalidateLayers(); this.emit('render', null); });
   }
@@ -238,7 +255,7 @@ export class Engine extends Emitter<EngineEvents> {
   }
   markSaved(p: Project, name: string, libraryName: string | null): void { p.name = name; p.libraryName = libraryName; p.history.markSaved(); this.emit('projects', null); this.emit('history', null); }
 
-  edit(name: string, fn: (doc: Doc, p: Project) => Doc | { doc: Doc; select?: string[] | null }, opts: { keepAnchors?: boolean; merge?: boolean } = {}): boolean {
+  edit(name: string, fn: (doc: Doc, p: Project) => Doc | { doc: Doc; select?: string[] | null }, opts: { keepAnchors?: boolean; merge?: boolean; mergeKey?: string } = {}): boolean {
     const p = this.current;
     if (!p) return false;
     if (this.dragBase) this.cancelDrag();
@@ -251,7 +268,8 @@ export class Engine extends Emitter<EngineEvents> {
       p.doc = next;
       if (sel) p.selection = new Set(sel);
       this.pruneSelection(p, opts.keepAnchors);
-      const pushed = p.history.push(name, next, [...p.selection], opts.merge || (this.gestureDepth > 0 && this.gestureEdits > 0));
+      const burst = this.gestureDepth > 0 && this.gestureEdits > 0;
+      const pushed = p.history.push(name, next, [...p.selection], opts.merge || burst, burst ? undefined : opts.mergeKey);
       if (pushed) this.gestureEdits++;
       this.refresh();
       if (pushed) this.committed(name, next, p.history.merged);
@@ -405,7 +423,7 @@ export class Engine extends Emitter<EngineEvents> {
       else if (!patch.separation && this.overprintBeforeSeparations !== null) { patch = { ...patch, overprintPreview: this.overprintBeforeSeparations }; this.overprintBeforeSeparations = null; }
     }
     this.view = { ...this.view, ...patch }; cornerScale.on = this.view.scaleCorners; this.emit('options', null); this.emit('render', null); this.emit('overlay', null); }
-  update(patch: Partial<ToolOptions>): void { this.options = { ...this.options, ...patch }; this.emit('options', null); }
+  update(patch: Partial<ToolOptions>): void { if (patch.shapeMode && patch.shapeMode !== this.options.shapeMode) this.insideOf = null; this.options = { ...this.options, ...patch }; this.emit('options', null); }
   setTool(id: ToolId): void { if (this.tool === id) return; this.tool = id; this.emit('tool', null); this.emit('overlay', null); }
   setOverlay(o: Partial<Engine['overlay']>): void { this.overlay = { ...this.overlay, ...o }; this.emit('overlay', null); }
   clearOverlay(): void { if (!this.overlay.lines.length && !this.overlay.label && !this.overlay.tags.length) return; this.overlay = { lines: [], label: null, at: null, tags: [] }; this.emit('overlay', null); }
@@ -575,22 +593,36 @@ export class Engine extends Emitter<EngineEvents> {
     if (this.options.shapeMode === 'behind' && !opts.layer) return { parent: lp, index: 0 };
     return { parent: lp, index: (childrenOf(l) ?? []).length };
   }
+  private insideOf: string | null = null;
+  /** What Draw Inside draws into: a clip group that is there (`made`), or a selected shape to make one of. Of a line picked with the fill inside it, the fill. */
+  private insideTarget(p: Project): { id: string; made: boolean } | null {
+    const all = this.options.shapeMode === 'inside' ? this.selected() : [], shape = all.length === 2 ? this.pickedShapes()[0] : undefined;
+    const sel = shape ? all.filter((s) => s.id === shape.fill) : all, n = sel[0];
+    if (!n) return null;
+    const home = parentOf(p.doc, n.id), clips = (g: VNode | null): g is GroupNode | LayerNode => (g?.kind === 'group' || g?.kind === 'layer') && !!g.clip && g.children.length > 1;
+    if (home?.id === this.insideOf && sel.every((s) => parentOf(p.doc, s.id)?.id === home?.id)) return { id: home.id, made: true };
+    if (sel.length > 1) return null;
+    if (home?.kind === 'group' && home.children.length === 2 && home.children[0] === n && home.children[1].id === this.insideOf) return { id: this.insideOf, made: true };
+    if (clips(n)) return { id: n.id, made: true };
+    if (clips(home) && home.children[clipIndexOf(home)].id === n.id) return { id: home.id, made: true };
+    return clipsInside(p.doc, n) ? { id: n.id, made: false } : null;
+  }
 
   /** `first` changes the document ahead of the nodes in the same undo step (a style they are drawn with). */
   addNodes(name: string, nodes: VNode[], opts: { layer?: string; above?: string; select?: boolean; first?: (d: Doc) => Doc } = {}): string[] {
     const p = this.current;
     if (!p || !nodes.length) return [];
     if (!p.doc.layers.length) this.edit('New Layer', (d) => ({ ...d, layers: [makeLayer(vf('Layer {n}', { n: 1 }), 0)] }));
-    if (this.options.shapeMode === 'inside' && p.selection.size === 1 && !opts.layer) {
-      const target = this.selected()[0];
-      if (target && (target.kind === 'path' || target.kind === 'compound')) {
-        const ok = this.edit(name, (d) => { const r = makeClip(d, [target.id]); void r; return d; });
-        void ok;
-      }
-    }
+    const target = opts.layer || opts.above ? null : this.insideTarget(p), select = opts.select !== false ? nodes.map((n) => n.id) : target && !target.made ? [target.id] : undefined;
     const ok = this.edit(name, (was) => {
-      const d = opts.first ? opts.first(was) : was, at = this.insertionPoint(d, p, opts);
-      return { doc: insertInto(d, at.parent, at.index, nodes), select: opts.select === false ? undefined : nodes.map((n) => n.id) };
+      const d = opts.first ? opts.first(was) : was;
+      if (target) {
+        const r = target.made ? addInside(d, target.id, nodes) : drawInside(d, target.id, nodes, this.clipStyle === 'under');
+        this.insideOf = r.ids[0];
+        return { doc: r.doc, select };
+      }
+      const at = this.insertionPoint(d, p, opts);
+      return { doc: insertInto(d, at.parent, at.index, nodes), select };
     });
     if (ok && !opts.layer && !opts.above) this.rec({ op: 'add', name, nodes });
     return nodes.map((n) => n.id);
@@ -739,6 +771,14 @@ export class Engine extends Emitter<EngineEvents> {
     const p = this.current; if (!p) return;
     const t = ids && ids.length ? ids : this.targetIds();
     if (!t.length) return;
+    if (patch.locked && ids?.length) {
+      const keep = [...p.selection];
+      this.edit('Object Options', (d) => {
+        const out = setProps(d, t, patch), shut = new Set(t);
+        return { doc: out, select: keep.filter((id) => !shut.has(id) && !ancestors(out, id).some((a) => shut.has(a.id))) };
+      });
+      return;
+    }
     if (this.edit(patch.opacity !== undefined ? 'Opacity' : patch.blend ? 'Blending Mode' : patch.name !== undefined ? 'Rename' : patch.knockout !== undefined || patch.knockoutShape !== undefined ? 'Knockout' : 'Object Options', (d) => setProps(d, t, patch)) && !(ids && ids.length) && patch.name === undefined) this.rec({ op: 'props', patch });
   }
 
@@ -1022,9 +1062,10 @@ export class Engine extends Emitter<EngineEvents> {
   hideSelection(): void { const t = this.targetIds(); if (t.length) this.edit('Hide', (d) => ({ doc: setProps(d, t, { hidden: true }), select: [] })); }
   showAll(): void { const p = this.current; if (!p) return; const ids = allNodes(p.doc).filter((n) => n.hidden && n.kind !== 'layer').map((n) => n.id); if (ids.length) this.edit('Show All', (d) => ({ doc: setProps(d, ids, { hidden: false }), select: ids })); }
 
+  private layerName(doc: Doc): string { const all = allNodes(doc).filter((n) => n.kind === 'layer'); return freeName((n) => vf('Layer {n}', { n }), all.length + 1, all.map((l) => l.name)); }
   addLayer(name?: string, opts: { above?: string; sublayerOf?: string } = {}): string {
     const p = this.current; if (!p) return '';
-    const l = makeLayer(name ?? vf('Layer {n}', { n: allNodes(p.doc).filter((n) => n.kind === 'layer').length + 1 }), p.doc.layers.length);
+    const l = makeLayer(name ?? this.layerName(p.doc), p.doc.layers.length);
     this.edit('New Layer', (d) => {
       if (opts.sublayerOf) { const lp = pathOf(d, opts.sublayerOf); if (lp) { const parent = nodeAt(d, lp) as VNode; return insertInto(d, lp, (childrenOf(parent) ?? []).length, [l]); } }
       if (opts.above) { const ap = pathOf(d, opts.above); if (ap) return insertInto(d, ap.slice(0, -1), ap[ap.length - 1] + 1, [l]); }
@@ -1057,7 +1098,7 @@ export class Engine extends Emitter<EngineEvents> {
     const p = this.current; if (!p) return;
     const t = this.targetIds(ids);
     if (!t.length) return;
-    const l = makeLayer(vf('Layer {n}', { n: p.doc.layers.length + 1 }), p.doc.layers.length);
+    const l = makeLayer(this.layerName(p.doc), p.doc.layers.length);
     this.edit('Collect in New Layer', (d) => { const withL = { ...d, layers: [...d.layers, l] }; const r = moveToParent(withL, t, l.id); return { doc: r.doc, select: r.ids }; });
   }
   get layerSelection(): string[] { const p = this.current; return p ? [...p.layerSel].filter((id) => findNode(p.doc, id)?.kind === 'layer') : []; }
@@ -1120,7 +1161,7 @@ export class Engine extends Emitter<EngineEvents> {
 
   addArtboard(r: Rect, name?: string): void {
     const p = this.current; if (!p) return;
-    const a: Artboard = { id: newId('a'), name: name ?? vf('Artboard {n}', { n: p.doc.artboards.length + 1 }), x: r.x, y: r.y, w: clampArtboardSide(r.w), h: clampArtboardSide(r.h), bg: null };
+    const a: Artboard = { id: newId('a'), name: name ?? freeName((n) => vf('Artboard {n}', { n }), p.doc.artboards.length + 1, p.doc.artboards.map((b) => b.name)), x: r.x, y: r.y, w: clampArtboardSide(r.w), h: clampArtboardSide(r.h), bg: null };
     this.edit('New Artboard', (d) => ({ ...d, artboards: [...d.artboards, a] }));
     p.activeArtboard = p.doc.artboards.length - 1;
   }
@@ -1165,7 +1206,7 @@ export class Engine extends Emitter<EngineEvents> {
     if (mode === 'path') { node.path = opts.path; node.pathStart = 0; node.xf = [1, 0, 0, 1, 0, 0]; }
     return this.addNodes('Type', [node], { layer: opts.layer })[0] ?? '';
   }
-  setTextSpans(id: string, spans: TextNode['spans'], name = 'Typing', merge = false): boolean { return this.edit(name, (d) => updateNodes(d, [id], (n) => (n.kind === 'text' ? { ...n, spans } : n)), { keepAnchors: true, merge }); }
+  setTextSpans(id: string, spans: TextNode['spans'], name = 'Typing', merge = false): boolean { return this.edit(name, (d) => updateNodes(d, [id], (n) => (n.kind === 'text' ? { ...n, spans } : n)), { keepAnchors: true, merge, mergeKey: id }); }
   setCharStyle(patch: Partial<CharStyle>, ids?: string[], range?: [number, number]): boolean {
     return this.applyToSelection('Character', (n) => (n.kind === 'text' ? { ...n, spans: range ? styleSpans(n.spans, range[0], range[1], patch) : n.spans.map((s) => ({ ...s, style: { ...s.style, ...patch } })) } : n), ids);
   }
@@ -1233,17 +1274,31 @@ export class Engine extends Emitter<EngineEvents> {
   deleteTextStyle(kind: TextStyleKind, id: string): boolean { return this.edit('Delete Style', (d) => deleteTextStyle(d, kind, id)); }
   renameTextStyle(kind: TextStyleKind, id: string, name: string): boolean { return this.edit('Style Options', (d) => renameTextStyle(d, kind, id, name)); }
   setTextWrap(wrap: TextWrap | null, ids?: string[]): boolean { return this.applyToSelection(wrap ? 'Text Wrap' : 'Release Text Wrap', (n) => (n.kind === 'layer' ? n : ({ ...n, wrap: wrap ?? undefined }) as VNode), ids); }
-  async createOutlines(provider: (n: TextNode) => Promise<PathData | null>, ids?: string[]): Promise<boolean> {
+  private outlined(t: TextNode, runs: OutlineRun[]): VNode {
+    const b = runs.length > 1 ? layoutText(t).bounds : null, m: Mat = t.mode === 'path' ? [1, 0, 0, 1, 0, 0] : t.xf;
+    const across = (q: Paint): Paint => {
+      if (!b || q.type !== 'gradient' || q.gradient.geom || q.gradient.kind === 'freeform') return q;
+      const g = gradientGeom(q.gradient, b), a = apply(m, g.x1, g.y1), z = apply(m, g.x2, g.y2);
+      return { ...q, gradient: { ...q.gradient, geom: { x1: a.x, y1: a.y, x2: z.x, y2: z.y } } };
+    };
+    const look = { opacity: t.opacity, blend: t.blend, name: t.name };
+    const parts = runs.map(({ d, style: st }): VNode => {
+      const items = [...(st.fill.type !== 'none' ? [fill(across(st.fill))] : []), ...(st.stroke.type !== 'none' ? [stroke(across(st.stroke), st.strokeWidth)] : []), ...t.ap.items.map((i) => ({ ...i, paint: across(i.paint) }))];
+      return { id: newId('c'), kind: 'compound', rule: 'nonzero', children: d.map((sp) => ({ id: newId(), kind: 'path', d: [sp], rule: 'nonzero', opacity: 1, blend: 'normal', ap: emptyAppearance() })), opacity: 1, blend: 'normal', ap: { items, effects: b ? [] : t.ap.effects }, ...(b ? {} : look) };
+    });
+    return b ? { id: newId('g'), kind: 'group', clip: false, children: parts, ap: { items: [], effects: t.ap.effects }, ...look } : parts[0];
+  }
+  /** `provider` gives the outlines of a text, whole or as runs of characters painted alike, each with its style. Runs keep every color: more than one becomes a group with a compound path for each. */
+  async createOutlines(provider: (n: TextNode) => Promise<PathData | OutlineRun[] | null>, ids?: string[]): Promise<boolean> {
     const p = this.current; if (!p) return false;
     const texts = this.targetIds(ids).map((id) => findNode(p.doc, id)).filter((n): n is TextNode => n?.kind === 'text');
     if (!texts.length) return false;
     const made = new Map<string, VNode>();
     for (const t of texts) {
-      const d = await provider(t);
-      if (!d || !d.length) { this.notice(vf('The outlines of “{text}” need its font, {font}, which formpath could not load.', { text: clip(plainText(t), 30), font: t.spans[0]?.style.font ?? '' }), 'error'); continue; }
-      const st = t.spans[0]?.style ?? DEFAULT_CHAR;
-      const items = [...(st.fill.type !== 'none' ? [fill(st.fill)] : []), ...(st.stroke.type !== 'none' ? [stroke(st.stroke, st.strokeWidth)] : []), ...t.ap.items];
-      made.set(t.id, { id: newId('c'), kind: 'compound', rule: 'nonzero', children: d.map((sp) => ({ id: newId(), kind: 'path', d: [sp], rule: 'nonzero', opacity: 1, blend: 'normal', ap: emptyAppearance() })), opacity: t.opacity, blend: t.blend, ap: { items, effects: t.ap.effects }, name: t.name });
+      const got = (await provider(t)) ?? [], st = t.spans[0]?.style ?? DEFAULT_CHAR;
+      const runs = got.length && 'style' in got[0] ? (got as OutlineRun[]).filter((r) => r.d.length) : got.length ? [{ d: got as PathData, style: st }] : [];
+      if (!runs.length) { this.notice(vf('The outlines of “{text}” need its font, {font}, which formpath could not load.', { text: clip(plainText(t), 30), font: t.spans[0]?.style.font ?? '' }), 'error'); continue; }
+      made.set(t.id, this.outlined(t, runs));
     }
     if (!made.size) return false;
     return this.edit('Create Outlines', (d) => ({ doc: updateNodes(d, [...made.keys()], (n) => made.get(n.id) ?? n), select: [...made.values()].map((n) => n.id) }));
@@ -1259,19 +1314,20 @@ export class Engine extends Emitter<EngineEvents> {
       const sw = d.swatches.find((s) => s.id === id);
       let out: Doc = { ...d, swatches: d.swatches.map((s) => (s.id === id ? { ...s, ...patch } : s)) };
       if (sw && (sw.global || sw.spot) && patch.paint && patch.paint.type === 'color' && sw.paint.type === 'color') {
-        const ids = allNodes(out).filter((n) => n.ap.items.some((i) => i.paint.type === 'color' && i.paint.swatch === id)).map((n) => n.id);
-        const newColor = patch.paint.color;
-        out = updateNodes(out, ids, (n) => ({ ...n, ap: { ...n.ap, items: n.ap.items.map((i) => (i.paint.type === 'color' && i.paint.swatch === id ? { ...i, paint: { ...i.paint, color: newColor } } : i)) } }) as VNode);
-        out = { ...out, swatches: out.swatches.map((s) => (s.paint.type === 'color' && s.paint.swatch === id ? { ...s, paint: { ...s.paint, color: newColor } } : s)) };
+        const newColor = patch.paint.color, relink = (p: Paint): Paint => (p.type === 'color' && p.swatch === id ? { ...p, color: newColor } : p);
+        out = mapPaints(out, relink);
+        out = { ...out, swatches: out.swatches.map((s) => { const paint = relink(s.paint); return paint === s.paint ? s : { ...s, paint }; }) };
+        this.fillPaint = relink(this.fillPaint); this.strokePaint = relink(this.strokePaint);
       }
       return out;
     });
+    this.emit('colors', null);
   }
   deleteSwatch(id: string): void { this.deleteSwatches([id]); }
   deleteSwatches(ids: string[]): void {
     const gone = new Set(ids.filter((id) => !this.doc?.swatches.find((s) => s.id === id)?.name.startsWith('[')));
     if (!gone.size) return;
-    this.edit(gone.size > 1 ? 'Delete Swatches' : 'Delete Swatch', (d) => ({ ...d, swatches: d.swatches.filter((s) => !gone.has(s.id)).map((s) => (s.paint.type === 'color' && s.paint.swatch && gone.has(s.paint.swatch) ? { ...s, paint: { type: 'color' as const, color: tinted(s.paint.color, s.paint.tint ?? 100) } } : s)) }));
+    this.edit(gone.size > 1 ? 'Delete Swatches' : 'Delete Swatch', (d) => ({ ...mapPaints(d, unlinked(d, gone)), swatches: d.swatches.filter((s) => !gone.has(s.id)).map((s) => (s.paint.type === 'color' && s.paint.swatch && gone.has(s.paint.swatch) ? { ...s, paint: { type: 'color' as const, color: tinted(s.paint.color, s.paint.tint ?? 100) } } : s)) }));
   }
   addTintSwatch(parent: string, tint: number): string {
     const sw = this.doc?.swatches.find((s) => s.id === parent);
@@ -1305,7 +1361,7 @@ export class Engine extends Emitter<EngineEvents> {
   }
   ungroupSwatches(group: string, remove = false): boolean {
     if (!this.doc?.swatches.some((s) => s.group === group)) return false;
-    return this.edit(remove ? 'Delete Color Group' : 'Ungroup Color Group', (d) => ({ ...d, swatches: remove ? d.swatches.filter((s) => s.group !== group) : d.swatches.map((s) => { if (s.group !== group) return s; const { group: _g, ...rest } = s; void _g; return rest; }) }));
+    return this.edit(remove ? 'Delete Color Group' : 'Ungroup Color Group', (d) => ({ ...(remove ? mapPaints(d, unlinked(d, new Set(d.swatches.filter((s) => s.group === group).map((s) => s.id)))) : d), swatches: remove ? d.swatches.filter((s) => s.group !== group) : d.swatches.map((s) => { if (s.group !== group) return s; const { group: _g, ...rest } = s; void _g; return rest; }) }));
   }
   addLibrarySwatches(lib: SwatchLibrary, only?: string[], opts: { group?: string | null } = {}): string[] {
     if (!this.current) return [];
@@ -1716,6 +1772,7 @@ export class Engine extends Emitter<EngineEvents> {
     if (nodes.length < 2 || !intertwineOverlapping(p.doc, nodes)) { this.notice('Select two or more overlapping objects to intertwine.'); return null; }
     const order = inDocOrder(p.doc, nodes.map((n) => n.id)), last = order[order.length - 1];
     const g = intertwineNode(order.map((id) => findNode(p.doc, id) as VNode));
+    try { g.intertwine = weaveZones(p.doc, g.children); } catch (err) { this.notice(message(err), 'error'); }
     this.edit('Make Interlace', (d) => ({ doc: updateNodes(removeNodes(d, order.filter((id) => id !== last)), [last], () => g), select: [g.id] }));
     return g.id;
   }
@@ -2239,7 +2296,7 @@ export class Engine extends Emitter<EngineEvents> {
     const nodes = inDocOrder(p.doc, new Set(t)).map((id) => findNode(p.doc, id)).filter((n): n is VNode => !!n);
     const art: VNode = nodes.length === 1 ? cloneNode(nodes[0]) : { id: newId('g'), kind: 'group', clip: false, children: nodes.map((n) => cloneNode(n)), opacity: 1, blend: 'normal', ap: emptyAppearance() };
     const id = newId('gd');
-    return this.edit('New Design', (d) => ({ ...d, graphDesigns: [...(d.graphDesigns ?? []), { id, name: name || vf('Design {n}', { n: (d.graphDesigns?.length ?? 0) + 1 }), art }] })) ? id : null;
+    return this.edit('New Design', (d) => ({ ...d, graphDesigns: [...(d.graphDesigns ?? []), { id, name: name || freeName((n) => vf('Design {n}', { n }), (d.graphDesigns?.length ?? 0) + 1, (d.graphDesigns ?? []).map((x) => x.name)), art }] })) ? id : null;
   }
   renameGraphDesign(id: string, name: string): boolean { return this.edit('Rename Design', (d) => ({ ...d, graphDesigns: (d.graphDesigns ?? []).map((x) => (x.id === id ? { ...x, name } : x)) })); }
   deleteGraphDesign(id: string): boolean {
@@ -2282,7 +2339,7 @@ export class Engine extends Emitter<EngineEvents> {
     const p = this.current;
     if (!p || !(p.doc.variables ?? []).length) return -1;
     const n = (p.doc.dataSets ?? []).length;
-    return this.edit('Capture Data Set', (d) => ({ ...d, dataSets: [...(d.dataSets ?? []), { id: newId('ds'), name: name?.trim() || vf('Data Set {n}', { n: n + 1 }), values: captureValues(d) }], dataSet: n })) ? n : -1;
+    return this.edit('Capture Data Set', (d) => ({ ...d, dataSets: [...(d.dataSets ?? []), { id: newId('ds'), name: name?.trim() || freeName((k) => vf('Data Set {n}', { n: k }), n + 1, (d.dataSets ?? []).map((x) => x.name)), values: captureValues(d) }], dataSet: n })) ? n : -1;
   }
   updateDataSet(index?: number): boolean {
     const p = this.current, i = index ?? p?.doc.dataSet ?? -1;
@@ -2407,7 +2464,7 @@ export class Engine extends Emitter<EngineEvents> {
     if (!ok) return false;
     const b = selectionBounds(p.doc, [g]), fit = !def || (Math.abs(def.tile.w - b.w) < 0.01 && Math.abs(def.tile.h - b.h) < 0.01);
     p.patternEdit = {
-      pattern: def?.id ?? null, group: g.id, name: def?.name ?? vf('New Pattern {n}', { n: p.doc.patterns.length + 1 }), type: def?.type ?? 'grid',
+      pattern: def?.id ?? null, group: g.id, name: def?.name ?? freeName((n) => vf('New Pattern {n}', { n }), p.doc.patterns.length + 1, p.doc.patterns.map((x) => x.name)), type: def?.type ?? 'grid',
       hs: fit ? def?.hs ?? 0 : 0, vs: fit ? def?.vs ?? 0 : 0, brick: def?.brick ?? 0.5, overlap: def?.overlap ?? ['left', 'top'],
       fit, w: def?.tile.w ?? b.w, h: def?.tile.h ?? b.h, copies: 3, dim: 0.7, edge: true, mark, start, before,
     };
@@ -2504,7 +2561,7 @@ export class Engine extends Emitter<EngineEvents> {
     const brush = this.brushFrom(kind, o, ids);
     if (!brush) return '';
     const id = newId('br');
-    this.edit('New Brush', (d) => ({ ...d, brushes: [...d.brushes, { id, name: name || vf('Brush {n}', { n: d.brushes.length + 1 }), brush, colorize }] }));
+    this.edit('New Brush', (d) => ({ ...d, brushes: [...d.brushes, { id, name: name || freeName((n) => vf('Brush {n}', { n }), d.brushes.length + 1, d.brushes.map((x) => x.name)), brush, colorize }] }));
     this.currentBrush = id;
     this.emit('options', null);
     return id;
@@ -2580,31 +2637,32 @@ export class Engine extends Emitter<EngineEvents> {
     const t = topObjects(p.doc, p.selection);
     if (!t.length) return;
     const nodes = t.map((id) => findNode(p.doc, id) as VNode);
-    const syms = new Set<string>(), imgs = new Set<string>(), pats = new Set<string>(), brs = new Set<string>(), sws = new Set<string>();
-    const swatchOf = (q: Paint): void => { if ((q.type === 'color' || q.type === 'gradient') && q.swatch) sws.add(q.swatch); };
-    walk(nodes, (n) => { if (n.kind === 'symbol') syms.add(n.symbol); if (n.kind === 'image') imgs.add(n.src); if (n.kind === 'group' && n.trace) imgs.add(n.trace.src.src); for (const e of n.ap.effects) if (e.id === '3d.model' && typeof e.params.model === 'string') { const m = p.doc.images[e.params.model] ? getMesh(e.params.model) : null; imgs.add(e.params.model); for (const g of m?.groups ?? []) if (g.tex) imgs.add(g.tex); } else if (e.id.startsWith('3d.') && typeof e.params.texture === 'string') { const t = e.params.texture, s = p.doc.symbols.find((x) => x.id === t || x.name === t); if (p.doc.images[t]) imgs.add(t); else if (s) syms.add(s.id); } for (const i of n.ap.items) { if (i.paint.type === 'pattern') pats.add(i.paint.pattern); if (i.kind === 'stroke' && i.brush) brs.add(i.brush); swatchOf(i.paint); } if (n.kind === 'text') for (const s of n.spans) { swatchOf(s.style.fill); swatchOf(s.style.stroke); } });
+    const u = docUses(p.doc, nodes);
     const assets = new Map<string, Blob>();
-    for (const k of imgs) { const b = p.assets.get(k); if (b) assets.set(k, b); }
+    for (const k of u.images) { const b = p.assets.get(k); if (b) assets.set(k, b); }
     this.clipboard = {
-      stamp: newId('cb'), nodes, symbols: p.doc.symbols.filter((s) => syms.has(s.id)), swatches: p.doc.swatches.filter((s) => sws.has(s.id)),
-      patterns: p.doc.patterns.filter((x) => pats.has(x.id)), brushes: p.doc.brushes.filter((b) => brs.has(b.id)),
-      images: Object.fromEntries([...imgs].map((k) => [k, p.doc.images[k]]).filter(([, v]) => v)), assets, bounds: selectionBounds(p.doc, nodes),
+      stamp: newId('cb'), nodes, symbols: p.doc.symbols.filter((s) => u.symbols.has(s.id)), swatches: p.doc.swatches.filter((s) => u.swatches.has(s.id)),
+      patterns: p.doc.patterns.filter((x) => u.patterns.has(x.id)), brushes: p.doc.brushes.filter((b) => u.brushes.has(b.id)),
+      images: Object.fromEntries([...u.images].map((k) => [k, p.doc.images[k]]).filter(([, v]) => v)), assets, bounds: selectionBounds(p.doc, nodes),
     };
-    const ext = collectClipboardExt(p.doc, nodes);
+    const designs = p.doc.graphDesigns?.filter((x) => u.designs.has(x.id));
+    if (designs?.length) this.clipboard.designs = designs;
+    const ext = collectClipboardExt(p.doc, u.art);
     if (ext) this.clipboard.ext = ext;
     this.emit('options', null);
   }
   paste(mode: 'center' | 'in_place' | 'front' | 'back' = 'center'): void {
     const p = this.current, c = this.clipboard;
     if (!p || !c) return;
-    let nodes = c.nodes.map((n) => cloneNode(n));
+    let nodes = cloneNodes(c.nodes);
     if (mode === 'center') {
       const v = p.viewport, ctr = v.toDoc(v.centerX, v.height / 2), b = c.bounds;
       nodes = nodes.map((n) => transformNode(n, translate(ctr.x - (b.x + b.w / 2), ctr.y - (b.y + b.h / 2))));
     }
     for (const [k, b] of c.assets) if (!p.assets.has(k)) p.assets.set(k, b);
     this.edit('Paste', (d) => {
-      const merged: Doc = mergeClipboardExt({ ...d, symbols: [...d.symbols, ...c.symbols.filter((s) => !d.symbols.some((x) => x.id === s.id))], swatches: [...d.swatches, ...c.swatches.filter((s) => !d.swatches.some((x) => x.id === s.id))], patterns: [...d.patterns, ...c.patterns.filter((s) => !d.patterns.some((x) => x.id === s.id))], brushes: [...d.brushes, ...c.brushes.filter((s) => !d.brushes.some((x) => x.id === s.id))], images: { ...c.images, ...d.images } }, c.ext);
+      const designs = c.designs?.filter((x) => !d.graphDesigns?.some((y) => y.id === x.id));
+      const merged: Doc = mergeClipboardExt({ ...d, ...(designs?.length ? { graphDesigns: [...(d.graphDesigns ?? []), ...designs] } : {}), symbols: [...d.symbols, ...c.symbols.filter((s) => !d.symbols.some((x) => x.id === s.id))], swatches: [...d.swatches, ...c.swatches.filter((s) => !d.swatches.some((x) => x.id === s.id))], patterns: [...d.patterns, ...c.patterns.filter((s) => !d.patterns.some((x) => x.id === s.id))], brushes: [...d.brushes, ...c.brushes.filter((s) => !d.brushes.some((x) => x.id === s.id))], images: { ...c.images, ...d.images } }, c.ext);
       const sel = topObjects(d, p.selection);
       if ((mode === 'front' || mode === 'back') && sel.length) {
         const ref = mode === 'front' ? sel[sel.length - 1] : sel[0];

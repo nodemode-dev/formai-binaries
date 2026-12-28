@@ -1,5 +1,32 @@
 # formvector changes
 
+## v0.8.0 · 2026-12-28
+
+No name or signature an app uses has changed; what is new is optional.
+
+- Undo after typing in two texts takes back only the last one; before, it emptied both. The same for the colors of two gradient mesh points, two settings of the Style Palette and two entries of the Linked Palette.
+- Art pasted into another document brings the pictures inside symbols and masks, the patterns of type, the textures and map art of 3D objects, graph designs and custom styles along. Before, they were missing, and FormPath could not save the document.
+- Simplify keeps arcs curved and corners sharp, and changes a path only when that takes anchors away. Before, an arc of two anchors became a straight line and a rectangle a blob.
+- Outline Stroke and Offset Path keep circles and other round shapes in place, within about a tenth of a point where the offset is no larger than the shape. Before, the outline of a circle could be more than a point off, and that of a very small one could vanish.
+- Clean Up removes stray points, unpainted objects and empty type, among the objects it is given. Clip shapes, parts of live objects, guides, text wrap shapes, threaded frames, objects that a variable or an export asset names, and hidden or locked art stay. Before, it did nothing and reported success.
+- The Inside drawing mode draws inside the selected shape, which keeps its look; everything drawn until the mode changes goes into the same clip group. A line picked with the fill inside it counts as one shape. Before, new art landed beside the shape.
+- New artboards and their copies, layers, patterns, brushes, brush styles, graph designs, data sets, linked palettes, width profiles and perspective presets are offered a name that is free. Before, it could be one that was taken after a delete, and Export for Screens then left an artboard out.
+- A copied Interlace keeps its weave, a copied Shaper Group its colors, and text frames that are threaded and copied together stay threaded.
+- 3D effects on type keep every color of the text, and so does Create Outlines when the app hands over its outlines in runs; before, every letter took the first color.
+- A Repeat Grid scales its gaps and turns, mirrors and shears in place; before, the gaps kept their size and a rotated block jumped away. A part-circle radial repeat keeps its arc when it is mirrored. Grids in saved documents draw as before.
+- A clip group with a stroked clip shape keeps the outer half of that stroke when it has opacity or an effect, and its preview bounds include it.
+- For hosts: `engine.createOutlines` also takes runs `{ d, style }` (`OutlineRun`, what `textOutlineRuns` gives), and more than one run becomes a group with a compound path for each. `engine.edit` takes a `mergeKey`, so an edit merges only into a step for the same thing. `cleanDoc(doc, ids?)`, `cloneNodes`, `relink`, `freeName`, `docUses` and `drawInside` are there to use. `ClipboardData` may hold `designs`, and `registerClipboardExt`'s `collect` gets the art the copied nodes use beside the nodes. A turned grid has an `xf` in its spec, which older versions ignore and draw straight.
+- **A whole editor in one call.** `openVectorEditor` opens the tools, the option bar, the Stage, Layers and color in a host's own element, with SVG in and out, so an app that is not a vector app can edit vector artwork. FormVis and FormDesign use it.
+- FormPath's SVG reader and writer are in the library, in `io/`. A gradient that mirrors or repeats keeps doing so when an SVG is opened, and a mesh in an SVG has no white lines in other readers.
+- **Gradient meshes are smooth** at any zoom and opacity. Round shapes stay round and corners stay sharp. The library's SVG includes meshes, and Add Mesh Line works anywhere on a large mesh.
+- The Gradient tool paints a stroke even over a freeform fill, reaches into groups, and has a hint of its own for strokes. A radial gradient's Aspect shows on the canvas, and dithered gradients no longer repeat on wide strokes.
+- Editing a global swatch reaches type, masks, symbols and patterns, and deleting one keeps the tints. Changing the stops of a linked gradient swatch takes effect.
+- Pattern swatches show the pattern's own layout and spacing.
+- Fresco, Glowing Edges, Plastic Wrap and other gallery effects look the same at every zoom and export size.
+- Make Interlace weaves at once where objects cross more than once.
+- Smooth reaches every corner of a closed path.
+- Alt with a click on a layer's row selects its art. Locking an object in Layers deselects it.
+
 ## v0.7.0 · 2026-12-27
 
 - **Handles that go together.** With points picked, the option bar of Direct Selection, the Lasso and the Anchor Point tool has **Handles**: **Straight** takes both handles off, **Mirrored** keeps them opposite and as long as each other, **Asymmetric** keeps them in one line with lengths of their own, and **Detached** lets each go where it likes. It works on several points at once, and a point that had no handles gets some to pull.

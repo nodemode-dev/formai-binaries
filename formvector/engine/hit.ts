@@ -8,6 +8,7 @@ import { editPath, nodeKind } from './kinds';
 import { liveChildren } from './live';
 import { liveFaceNodes } from './livepaint';
 import { intertwineHit } from './intertwine';
+import { meshCovers } from './mesh';
 import { shaperRegionAt } from './shaper';
 import { isLive, liveArt } from './pathfinder';
 import { penInside, penPath, type Pen } from './pen';
@@ -67,7 +68,7 @@ function leafHit(doc: Doc, n: VNode, p: Pt, o: HitOpts): Hit['part'] | null {
       const q = apply(invert(n.xf), p.x, p.y); return q.x >= 0 && q.y >= 0 && q.x <= n.w && q.y <= n.h ? 'image' : null;
     }
     case 'symbol': return symbolPartHit(doc, n, p, o) ? 'fill' : null;
-    case 'mesh': return rectContains(geomBounds(doc, n), p) ? 'fill' : null;
+    case 'mesh': return rectContains(inflate(geomBounds(doc, n), o.tol), p) && meshCovers(n, p, o.tol) ? 'fill' : null;
     default: {
       const k = nodeKind(n.kind);
       if (!k) return null;

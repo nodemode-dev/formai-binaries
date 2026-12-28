@@ -14,10 +14,25 @@ release tags:
 - **FormMark's ttfautohint**, the program that adds TrueType hinting to the
   fonts FormMark builds, under the FreeType License with LGPL gnulib code
   inside. It has its own folder and page: [`formmark/`](formmark/README.md).
-- **formvector**, the vector library FormPath and FormMorpheus share: the
-  document engine, the drawing and editing tools, their icons, settings and
+- **vectorimport**, the program that reads `.cdr` and `.cmx` drawings into SVG
+  for the drawing apps, over libcdr (MPL-2.0, unmodified). It has its own folder
+  and page: [`vectorimport/`](vectorimport/README.md).
+- **formvector**, the vector library FormPath, FormMorpheus, FormVis and
+  FormDesign share: the document engine, the drawing and editing tools, their icons, settings and
   strings, as TypeScript source under Apache-2.0. See [formvector](#formvector)
   below and its page, [`formvector/`](formvector/README.md).
+- **formsync**, the audio sync FormCut and FormWav share: separately recorded
+  clips lined up by their sound, with the drift of their clocks, as a Python
+  package under Apache-2.0. See [formsync](#formsync) below and its page,
+  [`formsync/`](formsync/README.md).
+- **formtranslate**, translation on the person's own computer: FormLingo's
+  engine and models, a translation memory, terms and exchange files, as Python
+  source under Apache-2.0, and a worker program per platform for apps that are
+  not Python. FormPDF and form.md use it. See its page, [`formtranslate/`](formtranslate/README.md).
+- **formlink**, how the Form apps on one computer see each other and send work
+  to each other: the contract, a JSON schema, and small Python, TypeScript and
+  Go packages, under Apache-2.0. See [formlink](#formlink) below and its page,
+  [`formlink/`](formlink/README.md).
 - **form3d**, the 3D Rust engine the 3D apps share: FormRig's document,
   skinning, weights, controls, face and morph crates, and the family's wgpu
   viewport `form3d-view`, as Rust source under Apache-2.0. See [form3d](#form3d) below and its page, [`form3d/`](form3d/README.md).
@@ -25,6 +40,16 @@ release tags:
   Human Rig (Apache-2.0) and the MPFB2 base mesh and targets (CC0), converted
   into F3BODY files at pack time from pinned upstream files. See
   [form3d-bodies](#form3d-bodies) below and its page, [`form3d-bodies/`](form3d-bodies/README.md).
+- **Nine more form3d data packs**, each with its own page:
+  [`form3d-anatomy/`](form3d-anatomy/README.md), [`form3d-basemeshes/`](form3d-basemeshes/README.md),
+  [`form3d-ellie/`](form3d-ellie/README.md), [`form3d-gnm/`](form3d-gnm/README.md),
+  [`form3d-groom/`](form3d-groom/README.md), [`form3d-looks/`](form3d-looks/README.md),
+  [`form3d-motion/`](form3d-motion/README.md), [`form3d-poses/`](form3d-poses/README.md) and
+  [`form3d-vision/`](form3d-vision/README.md).
+
+- **formremote**, the program FormTools starts when one person helps another
+  on the same private network, in Rust under Apache-2.0, one archive per
+  platform. It has its own folder and page: [`formremote/`](formremote/README.md).
 
 - **android-emulation-engine**, which runs a Form app's released Android APK on
   an emulated Android 14 device and reports what works, for formcompiler and for
@@ -46,8 +71,9 @@ This repository was called `formcut-binaries` before, because FormCut was the
 first app to use it. The old address, `https://github.com/nodemode-dev/formcut-binaries`,
 keeps working, and builds made before the rename download from it, so release
 tags, file names and archive layout have not changed and never will for a
-published release. The apps that use these builds today are FormCut, FormDAM,
-FormEncoder, FormLit, FormTools, FormVFX, FormVis and FormWav.
+published release. The apps that use these builds today are FormAvatar, FormCraft,
+FormCut, FormDAM, FormEncoder, FormLit, FormMorpheus, FormPromo, FormShot,
+FormTools, FormVFX, FormVis and FormWav.
 
 This repository holds text only. The binaries live on the
 [releases](https://github.com/nodemode-dev/formai-binaries/releases) page, never
@@ -182,7 +208,7 @@ workers (kernel, mesher, BIM and the DWG tools) are desktop only;
 
 `formvector/` holds `@formai/vector`, the vector library FormPath and
 FormMorpheus share: FormPath's document engine, its drawing and editing tools,
-their cursors, icons and option descriptors, and their strings in 25
+their cursors, icons and option descriptors, and their strings in 29
 languages, with a registry where every tool says which kinds of object it
 acts on. It is source, not a build, and it is published like the binaries:
 the tag `formvector-<version>` carries `formvector-<version>.tar`, uncompressed so its hash does not depend on a zlib (one top
@@ -205,6 +231,56 @@ the record; `--check` compares a fresh pack with the committed record. The
 request that touches it, and on the tag `formvector-<version>` it publishes
 the release, refusing a release that exists. How to cut a version is in
 [`formvector/README.md`](formvector/README.md#cutting-a-new-version).
+
+## formsync
+
+`formsync/` holds the Python package FormCut and FormWav line recordings up
+with: every clip is matched by its sound over its whole length to a fraction of
+a sample, its clock's drift is measured, and a clip that sounds like nothing
+else stays where it is. It is published like formvector: the tag
+`formsync-<version>` carries `formsync-<version>.tar`, uncompressed (one top
+folder `formsync-<version>/`, which is the package), the record
+`formsync-<version>.json` and `SHA256SUMS`. The record is also committed as
+`formsync/records/formsync-<version>.json`.
+
+An app carries a copy of the record as `backend/formsync.json` and of
+[`formsync/install/formsync.py`](formsync/install/formsync.py) as
+`setup/formsync.py`, which downloads
+`https://github.com/nodemode-dev/formai-binaries/releases/download/formsync-<version>/formsync-<version>.tar`,
+checks its SHA-256 against the record, and unpacks the top folder to
+`backend/vendor/formsync/`; if the hash differs, nothing is installed.
+`FORMSYNC_ARCHIVE=/path/to/formsync-<version>.tar` makes it use a local archive
+instead, still checked against the record.
+
+`python3 formsync/pack.py` packs the committed tree reproducibly and writes the
+record; `--check` compares a fresh pack with the committed record. The
+`formsync` workflow runs that check on every pull request that touches it, and
+on the tag it publishes the release, refusing a release that exists. How to cut
+a version is in [`formsync/README.md`](formsync/README.md#cutting-a-new-version).
+## formlink
+
+`formlink/` holds the way the Form apps on one computer hand work to each
+other: a drawing goes from one app to another and comes back into its place.
+A running app leaves a record in one private folder, a parcel is a folder of
+files with their SHA-256 in the receiver's inbox, and the receiver asks the
+person before it opens one. [`formlink/SPEC.md`](formlink/SPEC.md) is the
+contract. It is source, published like formvector: the tag
+`formlink-<version>` carries `formlink-<version>.tar`, uncompressed, the record
+`formlink-<version>.json` and `SHA256SUMS`, and the record is also committed as
+`formlink/records/formlink-<version>.json`.
+
+An app carries a copy of the record as `backend/formlink.json` and the script
+[`formlink/install/formlink.py`](formlink/install/formlink.py), which checks
+the archive's SHA-256 and unpacks the Python package to
+`backend/vendor/formlink/` and the TypeScript client to
+`frontend/vendor/formlink/`; if the hash differs, nothing is installed.
+`FORMLINK_ARCHIVE=/path/to/formlink-<version>.tar` makes it use a local archive
+instead, still checked against the record.
+
+`python3 formlink/pack.py` packs the committed tree reproducibly and writes the
+record; `--check` compares a fresh pack with the committed record. The
+`formlink` workflow does so on every pull request that touches it, and on the
+tag it publishes the release, refusing a release that exists.
 
 ## form3d
 
@@ -308,6 +384,8 @@ each target.
 The scripts and documents of this repository are Apache-2.0 ([`LICENSE`](LICENSE)).
 formvector is Apache-2.0 too ([`formvector/LICENSE`](formvector/LICENSE), FormPath's,
 the same owner); its one dependency, paper.js (MIT), is installed by each app
+and is not inside its archive. formsync is Apache-2.0 too ([`formsync/LICENSE`](formsync/LICENSE)),
+from FormCut's and FormWav's code, the same owner; NumPy (BSD-3-Clause) is installed by each app
 and is not inside its archive. form3d is Apache-2.0 too ([`form3d/LICENSE`](form3d/LICENSE),
 FormRig's code, the same owner); the face template inside `frg-facefit` is
 derived from ICT-FaceKit Light (MIT), whose notice and change list
@@ -357,7 +435,7 @@ the run's artifacts.
 
 | Workflow | Input | Tag it publishes | What it carries |
 | --- | --- | --- | --- |
-| `build-android` | none (or a name) | `ffmpeg-7.1.5-3`, the next free name after the record's `7.1.5-2` | the five ffmpeg archives (the four desktop builds of `ffmpeg-7.1.5-2`, unchanged, and Android), the source, `SHA256SUMS`, `ffmpeg-licence.json` with the Android target; `RELEASE_NOTES.md` as its text |
+| `build-android` | none (or a name) | the next free name after the release the record names | the five ffmpeg archives (the four desktop builds of the recorded release, unchanged, and Android), the source, `SHA256SUMS`, `ffmpeg-licence.json` with the Android target; `RELEASE_NOTES.md` as its text |
 | `formmark-ttfautohint` | none | `ttfautohint-1.8.4` | the first ttfautohint release, five triples, its source asset, record and `SHA256SUMS`; `RELEASE_NOTES.md` as its text |
 
 After each, the filled record goes into this repository and into the apps

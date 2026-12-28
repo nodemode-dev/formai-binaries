@@ -25,7 +25,7 @@ function load(): void {
 
 export const customProfileNames = (): string[] => { load(); return Object.keys(CUSTOM_WIDTH_PROFILES); };
 export const isCustomProfile = (name: string): boolean => { load(); return Object.prototype.hasOwnProperty.call(CUSTOM_WIDTH_PROFILES, name); };
-export const onWidthProfiles = (fn: () => void): void => { load(); listeners.add(fn); };
+export const onWidthProfiles = (fn: () => void): (() => void) => { load(); listeners.add(fn); return () => { listeners.delete(fn); }; };
 
 export function saveWidthProfile(name: string, pts: ReadonlyArray<Partial<WidthPoint>>): string | null {
   load();

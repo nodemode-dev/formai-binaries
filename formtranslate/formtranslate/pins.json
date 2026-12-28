@@ -1,0 +1,235 @@
+{
+  "m2m100-418m": {
+    "repo": "michaelfeil/ct2fast-m2m100_418M",
+    "revision": "06bd83294674f3737eb929e501aa5beafaa229d8",
+    "license": [
+      "license:mit"
+    ],
+    "files": [
+      {
+        "path": "config.json",
+        "size": 159,
+        "sha256": "0c2f6fa2057c7264d052fb4a62ba3476eeae70487acddfa8e779a53a00cbf44c"
+      },
+      {
+        "path": "model.bin",
+        "size": 969807284,
+        "sha256": "0b70f12bc9af78a921f2f4b2049aeae745c0a70613a0cd58d3d26bd4571177bd"
+      },
+      {
+        "path": "sentencepiece.bpe.model",
+        "size": 2423393,
+        "sha256": "d8f7c76ed2a5e0822be39f0a4f95a55eb19c78f4593ce609e2edbc2aea4d380a"
+      },
+      {
+        "path": "shared_vocabulary.txt",
+        "size": 1159903,
+        "sha256": "c1e7e97d9ced6091b49036d2c354dd55c6c90fa85175b0536d13305f9f96c919"
+      }
+    ]
+  },
+  "opus-es-en": {
+    "repo": "gaudi/opus-mt-es-en-ctranslate2",
+    "revision": "ef459fb7b0511ea2d1ec9279f8d6cf80661bf9f7",
+    "license": [
+      "license:apache-2.0"
+    ],
+    "files": [
+      {
+        "path": "config.json",
+        "size": 215,
+        "sha256": "ce02c0c0d02f285d2ff34c80b0867ccb5c4a3b250a275e6d1d2884f5499a6e46"
+      },
+      {
+        "path": "model.bin",
+        "size": 155502615,
+        "sha256": "7e3a7b3c8c8b6c6e3a14b154cd5733b3dc543d7acf12371d2f9f6498069701c3"
+      },
+      {
+        "path": "shared_vocabulary.json",
+        "size": 1276136,
+        "sha256": "040e48c9d00734f48506e052695837720bd1f6aa01c70636cde83038362baf19"
+      },
+      {
+        "path": "source.spm",
+        "size": 825924,
+        "sha256": "e236ee6d866b635c0142114f8647f39831f9d92534aa2aad75c942f6a78ad0e3"
+      },
+      {
+        "path": "target.spm",
+        "size": 801636,
+        "sha256": "4dd547c24816a335e7b0b2e63376a8f1b3cbfc671eda5ab808dd44fdadaa8791"
+      }
+    ]
+  },
+  "opus-fr-en": {
+    "repo": "gaudi/opus-mt-fr-en-ctranslate2",
+    "revision": "b88efd065a8720e0beeaba2efd53b1dc9a29cfc0",
+    "license": [
+      "license:apache-2.0"
+    ],
+    "files": [
+      {
+        "path": "config.json",
+        "size": 215,
+        "sha256": "ce02c0c0d02f285d2ff34c80b0867ccb5c4a3b250a275e6d1d2884f5499a6e46"
+      },
+      {
+        "path": "model.bin",
+        "size": 149872953,
+        "sha256": "0dbc6d68e18c1b502c920ff57c380d1f89a9a27cc76c32225934640642c99746"
+      },
+      {
+        "path": "shared_vocabulary.json",
+        "size": 1052697,
+        "sha256": "a157eb51a42817dd1ae4bc46cecf66e591ab32641df936da292bd09f2728631b"
+      },
+      {
+        "path": "source.spm",
+        "size": 802397,
+        "sha256": "78d0e717c77053f1c4b856d8661d9cb87c64f083a35418c087b9146300e4f585"
+      },
+      {
+        "path": "target.spm",
+        "size": 778395,
+        "sha256": "173e9f493a668fe396d599e28d414a201193094e6ffd7a4678e5aab0f6d3d838"
+      }
+    ]
+  },
+  "opus-de-en": {
+    "repo": "gaudi/opus-mt-de-en-ctranslate2",
+    "revision": "7134d80efb6dbc284567cbeb55a517dc2974f722",
+    "license": [
+      "license:apache-2.0"
+    ],
+    "files": [
+      {
+        "path": "config.json",
+        "size": 215,
+        "sha256": "ce02c0c0d02f285d2ff34c80b0867ccb5c4a3b250a275e6d1d2884f5499a6e46"
+      },
+      {
+        "path": "model.bin",
+        "size": 148423215,
+        "sha256": "3dbafb4ab375ba3a6e9057e0cec4910341e0b8aac57f5784508b474e7738d24a"
+      },
+      {
+        "path": "shared_vocabulary.json",
+        "size": 993828,
+        "sha256": "fa4c8d666c582ad39892a2ae5d4ded1b0ddde4b49dc784a7fcbd73940f9fa13e"
+      },
+      {
+        "path": "source.spm",
+        "size": 796845,
+        "sha256": "bbd1f495eea99c8e21ae086d9146e0fa7b096c3dfdd9ba07ab8b631889df5c9b"
+      },
+      {
+        "path": "target.spm",
+        "size": 768489,
+        "sha256": "678f2a1177d8389f67b66299762dcc4fc567e89b07e212ba91b0c56daecf47ce"
+      }
+    ]
+  },
+  "opus-en-de": {
+    "repo": "gaudi/opus-mt-en-de-ctranslate2",
+    "revision": "3998844c0d44ff2aa5aaf5a1cf8365b6eb4fd783",
+    "license": [
+      "license:apache-2.0"
+    ],
+    "files": [
+      {
+        "path": "config.json",
+        "size": 215,
+        "sha256": "ce02c0c0d02f285d2ff34c80b0867ccb5c4a3b250a275e6d1d2884f5499a6e46"
+      },
+      {
+        "path": "model.bin",
+        "size": 148423215,
+        "sha256": "ef19d4ddfd1d82f75b7469b33f754464c83f04ffb1691e33454561d7b816e8d3"
+      },
+      {
+        "path": "shared_vocabulary.json",
+        "size": 993828,
+        "sha256": "fa4c8d666c582ad39892a2ae5d4ded1b0ddde4b49dc784a7fcbd73940f9fa13e"
+      },
+      {
+        "path": "source.spm",
+        "size": 768489,
+        "sha256": "678f2a1177d8389f67b66299762dcc4fc567e89b07e212ba91b0c56daecf47ce"
+      },
+      {
+        "path": "target.spm",
+        "size": 796845,
+        "sha256": "bbd1f495eea99c8e21ae086d9146e0fa7b096c3dfdd9ba07ab8b631889df5c9b"
+      }
+    ]
+  },
+  "opus-it-en": {
+    "repo": "gaudi/opus-mt-it-en-ctranslate2",
+    "revision": "658294c1251f54407447d07479166671e80d9fda",
+    "license": [
+      "license:apache-2.0"
+    ],
+    "files": [
+      {
+        "path": "config.json",
+        "size": 215,
+        "sha256": "ce02c0c0d02f285d2ff34c80b0867ccb5c4a3b250a275e6d1d2884f5499a6e46"
+      },
+      {
+        "path": "model.bin",
+        "size": 171280443,
+        "sha256": "02f69ee0aa9534f2ad3f7b10cbc2ad5d6c7b824cb870b3b5d051b959af5e49e4"
+      },
+      {
+        "path": "shared_vocabulary.json",
+        "size": 1979039,
+        "sha256": "493ed8b6729325acf56272e0fd96fc2e5db6a098e85b5240e08b6288c5d1d1d4"
+      },
+      {
+        "path": "source.spm",
+        "size": 813709,
+        "sha256": "1bd307e2756991d470e4b40172147f7889b46a323b1a9a2150e66274825b1f21"
+      },
+      {
+        "path": "target.spm",
+        "size": 789549,
+        "sha256": "5d0ea845f1daa59c379e797de366607b75594935f7c6d476c933e527bf25e0a8"
+      }
+    ]
+  },
+  "opus-ja-en": {
+    "repo": "gaudi/opus-mt-ja-en-ctranslate2",
+    "revision": "599e1e01d8e539db0eb9270e329bc5969803c20e",
+    "license": [
+      "license:apache-2.0"
+    ],
+    "files": [
+      {
+        "path": "config.json",
+        "size": 215,
+        "sha256": "ce02c0c0d02f285d2ff34c80b0867ccb5c4a3b250a275e6d1d2884f5499a6e46"
+      },
+      {
+        "path": "model.bin",
+        "size": 151106205,
+        "sha256": "fcc505f9a24b43caf3514e5bc3fc1581bbe0b17cbf99d4eff136b7b5af4997e1"
+      },
+      {
+        "path": "shared_vocabulary.json",
+        "size": 1208862,
+        "sha256": "c6e7f9988e5fe15c59ed331ce2d7c3dd551e70add8efc09f839f5a48168da4d6"
+      },
+      {
+        "path": "source.spm",
+        "size": 781853,
+        "sha256": "d0b5c3b10b5959f056ff2c86e2f2356129242ff1fc72d3a4a34d6a8c0eee4e57"
+      },
+      {
+        "path": "target.spm",
+        "size": 801883,
+        "sha256": "35d89c704e270d441fade716a3931d49c43179400682edcca7f180694982a2f6"
+      }
+    ]
+  }
+}

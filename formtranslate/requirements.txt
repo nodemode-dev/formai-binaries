@@ -1,0 +1,5 @@
+ctranslate2==4.9.2   # runs the translation models on the CPU (int8); MIT
+sentencepiece==0.2.3; sys_platform != "darwin" or platform_machine != "x86_64"   # the models' tokenizers; Apache-2.0
+sentencepiece==0.2.2; sys_platform == "darwin" and platform_machine == "x86_64"   # Intel Macs: 0.2.3 has no macOS x86_64 wheel, 0.2.2 is the last that does; Apache-2.0
+numpy==2.5.5; python_version >= "3.12"   # ctranslate2 imports it; BSD-3-Clause
+PyYAML==6.0.3   # ctranslate2 imports it; MIT

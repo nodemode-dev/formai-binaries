@@ -1,0 +1,38 @@
+formtranslate worker {release} ({triple}): third-party notices
+
+The worker is Apache-2.0 (LICENSE), Copyright 2026 NodeAgentc, Inc. It is built
+with PyInstaller 6.22.3, whose starter program inside is under the GNU GPL 2.0
+or later with an exception that lets it start a program under any licence. It
+carries these parts, unchanged:
+
+Python 3.12, PSF-2.0
+  licences/PYTHON-LICENSE.txt, which also names the parts Python carries,
+  among them OpenSSL (Apache-2.0), zlib (Zlib), bzip2, XZ Utils (0BSD), expat
+  (MIT) and libffi (MIT)
+
+CTranslate2 4.9.2, MIT
+  licences/CTRANSLATE2-LICENSE.txt
+  Its library holds oneDNN 3.1.1 (Apache-2.0, licences/ONEDNN-LICENSE.txt and
+  licences/ONEDNN-THIRD-PARTY-PROGRAMS.txt), spdlog (MIT,
+  licences/SPDLOG-LICENSE.txt), cpu_features and ruy (Apache-2.0, the text of
+  licences/ONEDNN-LICENSE.txt), and on Linux Open MPI 4.1.6 (BSD-3-Clause,
+  licences/OPENMPI-LICENSE.txt).
+  On Linux and Windows it also holds Intel oneAPI Math Kernel Library 2025.3,
+  and on Windows Intel's OpenMP library, under the Intel End User License
+  Agreement for Developer Tools, and NVIDIA CUDA headers (Apache-2.0 with the
+  LLVM exception). NVIDIA's cuDNN is taken out: this program uses the CPU.
+
+SentencePiece, Apache-2.0
+  licences/SENTENCEPIECE-LICENSE.txt
+
+NumPy 2.5.5, BSD-3-Clause, with OpenBLAS (BSD-3-Clause), LAPACK (BSD-3-Clause)
+  and other parts
+  licences/NUMPY-LICENSE.txt
+
+PyYAML 6.0.3, MIT
+  licences/PYYAML-LICENSE.txt
+
+GCC's run-time libraries libgomp, libstdc++ and libgcc (Linux) and libgfortran
+  (in NumPy), GPL-3.0-or-later with the GCC Runtime Library Exception 3.1
+  the texts are in licences/NUMPY-LICENSE.txt, the source in
+  licences/GCC-OFFER.txt

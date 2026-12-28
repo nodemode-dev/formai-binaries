@@ -16,7 +16,7 @@ import type { Project } from '../../engine/project';
 import { getTool, type SnapAt, type Tool, type ToolContext, type ToolPointer, type ViewInfo } from '../../tools/registry';
 import { anchorUi, handleRound, nodeSize, unitLabel } from '../../tools/util';
 import { el, escapeHtml, isMac, q, setClass, setHidden, setStyleVar } from './dom';
-import { icon, newCanvas, t, type KitStageHost } from './host';
+import { icon, listen, newCanvas, observeSize, t, whenDone, type KitStageHost } from './host';
 import { paint, type StagePaint } from './palette';
 import { SampleChip, sampleAt, sampleLayer } from './color-sampler';
 import { docAwareOverlay } from './overlay-space';
@@ -141,8 +141,9 @@ export class Stage {
         return sampleAt(r.left + s.x, r.top + s.y);
       },
     };
-    new ResizeObserver(() => this.resize()).observe(host);
-    window.addEventListener('resize', () => this.resize());
+    observeSize(host, () => this.resize());
+    listen(window, 'resize', () => this.resize());
+    whenDone(() => { this.chip.enable(false); if (this.frame) cancelAnimationFrame(this.frame); });
     engine.on('render', () => this.queue(true, true));
     engine.on('viewport', () => this.forwardView());
     for (const k of ['viewport', 'active', 'projects'] as const) engine.on(k, () => { this.turn(); this.queue(true, true); });

@@ -1,0 +1,19 @@
+{
+  "name": "@formai/link",
+  "private": true,
+  "version": "0.1.0",
+  "description": "formlink · types and a client for an app's own send-to routes",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "index.ts",
+  "types": "index.ts",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2"
+  }
+}

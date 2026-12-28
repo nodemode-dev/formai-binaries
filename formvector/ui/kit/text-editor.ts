@@ -37,7 +37,7 @@ export class TextEditor {
     this.ta.addEventListener('copy', (e) => { const s = this.selectedText(); if (!s) return; e.preventDefault(); e.clipboardData?.setData('text/plain', s); });
     this.ta.addEventListener('cut', (e) => { const s = this.selectedText(); if (!s) return; e.preventDefault(); e.clipboardData?.setData('text/plain', s); this.replace(''); });
     this.ta.addEventListener('paste', (e) => { e.preventDefault(); const s = e.clipboardData?.getData('text/plain') ?? ''; if (s) this.replace(s.replace(/\r\n?/g, '\n').normalize('NFC')); });
-    this.ta.addEventListener('blur', () => { if (this.active) window.setTimeout(() => { if (this.active && document.activeElement !== this.ta && !document.activeElement?.closest('.cv-dock, .cv-props-col, .cv-options, .cv-layers, .cv-dialog, .cv-dd-pop')) this.end(); }, 0); });
+    this.ta.addEventListener('blur', () => { if (this.active) window.setTimeout(() => { if (this.active && document.activeElement !== this.ta && !document.activeElement?.closest('.cv-dock, .cv-props-col, .cv-options, .cv-layers, .cv-dialog, .cv-dd-pop, .fv-side, .fv-top, .fv-dialog')) this.end(); }, 0); });
     engine.on('tool', () => { if (this.active && !/^(type|areaType|typePath|typeVertical|areaTypeVertical|typePathVertical)$/.test(engine.tool)) this.end(); });
     engine.on('active', () => { if (this.active) this.end(); });
     engine.on('history', () => { if (this.id && !this.node()) this.end(); else this.clamp(); });
@@ -155,6 +155,7 @@ export class TextEditor {
       const style = this.style();
       const vertical = pd.vertical || undefined;
       if (pd.mode === 'path' || (pd.mode === 'area' && pd.replace)) {
+        if (pd.replace && e.options.shapeMode === 'inside' && e.selectedIds().includes(pd.replace)) e.select([]);
         e.beginStep();
         const id = e.addText(s, pd.x, pd.y, pd.mode === 'path' ? { mode: 'path', path: pd.path, style, vertical } : { mode: 'area', width: pd.box?.w, height: pd.box?.h, framePath: pd.path, style, vertical });
         if (pd.replace) e.deleteSelection([pd.replace]);

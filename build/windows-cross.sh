@@ -22,6 +22,8 @@ WORK=${WORK:-/tmp/xbuild}
 DEPS=$WORK/deps-win
 OUT=$WORK/install-win
 NVCODEC_TAG=n12.0.16.1   # oldest header set ffmpeg 7.1 accepts, for the widest range of drivers
+NVCODEC_COMMIT=451da99614412a7f9526ef301a5ee0c7a6f9ad76
+AMF_COMMIT=6277e353fd625121a8f627b1d0540323ef372a49
 JOBS=$(nproc)
 mkdir -p "$WORK" "$DEPS"
 cd "$WORK"
@@ -55,12 +57,16 @@ rm -rf libvpx-1.17.0 && tar xf "$HERE/dist/libvpx-1.17.0.tar.gz"
 
 echo "== nv-codec-headers $NVCODEC_TAG"
 rm -rf nv-codec-headers && git clone -q --depth 1 --branch "$NVCODEC_TAG" https://github.com/FFmpeg/nv-codec-headers.git
+[ "$(git -C nv-codec-headers rev-parse HEAD)" = "$NVCODEC_COMMIT" ] || { echo "nv-codec-headers $NVCODEC_TAG is not the pinned commit"; exit 1; }
 make -C nv-codec-headers install PREFIX="$DEPS" >/dev/null
 git -C nv-codec-headers rev-parse HEAD > "$WORK/nv-codec-headers.commit"
 
 echo "== AMF headers"
-rm -rf AMF && git clone -q --depth 1 --filter=blob:none --sparse https://github.com/GPUOpen-LibrariesAndSDKs/AMF.git
+rm -rf AMF && git init -q AMF && git -C AMF remote add origin https://github.com/GPUOpen-LibrariesAndSDKs/AMF.git
 git -C AMF sparse-checkout set amf/public/include
+git -C AMF fetch -q --depth 1 --filter=blob:none origin "$AMF_COMMIT"
+git -C AMF checkout -q FETCH_HEAD
+[ "$(git -C AMF rev-parse HEAD)" = "$AMF_COMMIT" ] || { echo "the AMF headers are not the pinned commit"; exit 1; }
 mkdir -p "$DEPS/include/AMF" && cp -r AMF/amf/public/include/* "$DEPS/include/AMF/"
 git -C AMF rev-parse HEAD > "$WORK/amf.commit"
 

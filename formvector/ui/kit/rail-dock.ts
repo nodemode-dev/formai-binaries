@@ -1,5 +1,5 @@
 import { el, isRtl, q, setClass, setHidden, setStyleVar, setText, setTitle } from './dom';
-import { kit, onLanguage, overlayRoot, readStore, t, writeStore } from './host';
+import { kit, listen, onLanguage, overlayRoot, readStore, t, writeStore } from './host';
 
 const COLS_KEY = 'toolColumns';
 const FLOAT_KEY = 'toolsFloat';
@@ -67,7 +67,7 @@ export class RailDock {
       ], e.clientX, e.clientY);
     });
     this.bindDrag();
-    window.addEventListener('resize', () => { if (this.float.on && this.shown) this.place(); });
+    listen(window, 'resize', () => { if (this.float.on && this.shown) this.place(); });
     onLanguage(() => this.relabel());
     this.relabel();
     this.apply();

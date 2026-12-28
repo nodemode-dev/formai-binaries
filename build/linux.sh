@@ -22,6 +22,7 @@ OUT=$WORK/install-linux
 STAGE=$WORK/stage
 TRIPLE=x86_64-unknown-linux-gnu
 NVCODEC_TAG=n12.0.16.1
+NVCODEC_COMMIT=451da99614412a7f9526ef301a5ee0c7a6f9ad76
 LIBDRM=libdrm-2.4.134
 LIBDRM_SHA256=ac5e74d157830eb8bee44c6a6bf3ad49774ef0dd2a72bdad74a8f20308b52a95
 LIBVA=libva-2.24.1
@@ -59,6 +60,7 @@ rm -rf libvpx-1.17.0 && tar xf "$HERE/dist/libvpx-1.17.0.tar.gz"
 
 echo "== nv-codec-headers $NVCODEC_TAG"
 rm -rf nv-codec-headers && git clone -q --depth 1 --branch "$NVCODEC_TAG" https://github.com/FFmpeg/nv-codec-headers.git
+[ "$(git -C nv-codec-headers rev-parse HEAD)" = "$NVCODEC_COMMIT" ] || { echo "nv-codec-headers $NVCODEC_TAG is not the pinned commit"; exit 1; }
 make -C nv-codec-headers install PREFIX="$DEPS" >/dev/null
 git -C nv-codec-headers rev-parse HEAD > "$WORK/nv-codec-headers.commit"
 
@@ -99,8 +101,9 @@ make install >/dev/null
 echo "== the shipped layout: programs beside lib-$TRIPLE/, found through RUNPATH"
 rm -rf "$STAGE" && mkdir -p "$STAGE/lib-$TRIPLE"
 cp "$OUT/bin/ffmpeg" "$STAGE/ffmpeg-$TRIPLE" && cp "$OUT/bin/ffprobe" "$STAGE/ffprobe-$TRIPLE"
-cp -P "$OUT"/lib/lib*.so* "$STAGE/lib-$TRIPLE/"
-cp -P "$DEPS"/lib/libva.so* "$DEPS"/lib/libva-drm.so* "$DEPS"/lib/libdrm.so* "$STAGE/lib-$TRIPLE/"
+for library in "$OUT"/lib/lib*.so.* "$DEPS"/lib/libva.so.* "$DEPS"/lib/libva-drm.so.* "$DEPS"/lib/libdrm.so.*; do
+  if [[ "${library##*/}" =~ \.so\.[0-9]+$ ]]; then cp -L "$library" "$STAGE/lib-$TRIPLE/"; fi
+done
 for program in "$STAGE/ffmpeg-$TRIPLE" "$STAGE/ffprobe-$TRIPLE"; do patchelf --set-rpath "\$ORIGIN/lib-$TRIPLE" "$program"; done
 for library in "$STAGE/lib-$TRIPLE"/*.so.*; do [ -L "$library" ] || patchelf --set-rpath '$ORIGIN' "$library"; done
 

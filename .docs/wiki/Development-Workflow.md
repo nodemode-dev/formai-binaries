@@ -6,7 +6,7 @@ How changes are made and checked here. The branch model is in `.docs/BRANCHING.m
 
 - **Text only in git.** Never commit a binary, an archive or the dist folder (`.gitignore` keeps it out).
 - **Records are written by the tools.** Never edit a hash, size or target entry by hand; re-record from the staged files.
-- **Reasons in the READMEs.** This repository has no HASHOUT logs: the READMEs (`README.md`, `formcad/README.md`, `formmark/README.md`), `formcad/records/SCHEMA.md` and the header comment of each build script carry the reasons. Keep them in step with the scripts in the same pull request.
+- **Reasons in the READMEs.** form3d, formvector, the data packs and the emulation engine each keep a `HASHOUT_LOG.md`. For the rest, the READMEs (`README.md`, `formcad/README.md`, `formmark/README.md`), `formcad/records/SCHEMA.md` and the header comment of each build script carry the reasons. Keep them in step with the scripts in the same pull request.
 - **Surgical edits.** Change one region at a time, by hand. No scripted rewrites of existing files.
 - **Versions with dots**, in release names and tags (`7.1.5-3`, `1.8.4`).
 - **Commits.** Conventional Commits naming the set (`fix(formmark): ...`, `ci(ffmpeg): ...`), by `nodemode-ai <mackin@nodemode.ai>`, no attribution lines.
@@ -26,6 +26,7 @@ Branch from main (`feat/<topic>`, `fix/<topic>`, `docs/<topic>`, `chore/<topic>`
 | `build.yml` | By hand | Builds FFmpeg for Linux and Windows and keeps them as artifacts |
 | `build-android.yml` | Pushes to main that touch it or `build/android.sh`, or by hand | Builds FFmpeg for Android and publishes the next release |
 | `formmark-ttfautohint.yml` | Pushes to main that touch it, `formmark/build/` or `formmark/tools/fmbin.py`, or by hand | Builds ttfautohint for five triples and publishes it |
+| `vectorimport.yml` | Pushes to main that touch it, `vectorimport/src/`, `vectorimport/build/`, `vectorimport/CMakeLists.txt` or `vectorimport/tools/vibin.py`, or by hand | Builds vectorimport for four triples, reads real drawings with it and publishes it |
 | `android-emulation-engine.yml` | Pull requests that touch `android-emulation-engine/`, or by hand for one app | Runs a Form app's released APK on an emulated Android 14 device and keeps the report. A fault in the app is a warning; the run is red only when the engine could not work |
 | `wiki.yml` | Pushes to main that touch `.docs/wiki/`, or by hand | Publishes this wiki |
 

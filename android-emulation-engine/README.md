@@ -20,7 +20,7 @@ The first run downloads the pinned emulator, tools and Android image from Google
 | `emulate.py check APP ... --attach SERIAL` | uses a device that already runs, a real phone over USB included |
 | `emulate.py list` | the apps with a profile, and the checks |
 
-`check` also takes `--device tablet` (1280 by 800, the default) or `phone`, `--only exports,settings` for some of the checks, `--keep` to leave the device running, and `--accel auto`, `kvm` or `software`.
+`check` also takes `--device tablet` (1280 by 800, the default) or `phone` (with `--attach` and no `--device`, the device's own screen decides), `--only exports,settings` for some of the checks, `--keep` to leave the device running, and `--accel auto`, `kvm` or `software`.
 
 | Exit code | Meaning |
 | --- | --- |

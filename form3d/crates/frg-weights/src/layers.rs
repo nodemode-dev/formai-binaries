@@ -2,11 +2,12 @@ use frg_core::{Document, Mesh, SkinSet};
 use frg_drive::dqmask;
 use serde_json::{json, Map, Value};
 
-use crate::infl::{read, sort_desc, trim, write, Infl, MAX};
+use crate::infl::{channel, read, sort_desc, trim, write, Infl, MAX};
 use crate::ops::{bad, fail, Fail};
 use crate::topo::Topo;
 
 const KEY: &str = "paint_layers";
+const ROUNDING: f32 = 1e-5;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Layer {
@@ -398,6 +399,11 @@ pub(crate) fn commit(doc: &mut Document, mi: usize, mut st: Stack) {
     save(doc, mi, &st);
 }
 
+fn alike(a: &[Infl], b: &[Infl]) -> bool {
+    let within = |x: &Infl, y: &Infl| x.iter().all(|e| (e.1 - channel(y, e.0)).abs() <= ROUNDING);
+    a.iter().zip(b).all(|(x, y)| within(x, y) && within(y, x))
+}
+
 fn open(doc: &Document, mi: usize, warnings: &mut Vec<String>) -> Result<Stack, Fail> {
     let mesh = doc.meshes.get(mi).ok_or_else(|| bad(format!("there is no mesh {mi}")))?;
     if !mesh.skinned() {
@@ -407,7 +413,7 @@ fn open(doc: &Document, mi: usize, warnings: &mut Vec<String>) -> Result<Stack, 
     let Some(mut st) = load(doc, mi) else {
         return Ok(Stack { vertices: n, active: -1, ..Stack::default() });
     };
-    if !st.layers.is_empty() && st.hash != hash_skin(mesh) {
+    if !st.layers.is_empty() && st.hash != hash_skin(mesh) && !alike(&compose(&st.base, &st.layers), &rows_of(mesh)) {
         st.base = rows_of(mesh);
         warnings.push(format!("the skin weights of mesh {mi} were changed outside the layers; the new weights are now the base and the layers sit on top"));
     }

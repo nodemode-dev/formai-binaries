@@ -10,6 +10,13 @@ let counter = 0;
 const salt = Math.random().toString(36).slice(2, 6);
 export function newId(prefix = 'n'): string { counter += 1; return `${prefix}${salt}${counter.toString(36)}`; }
 
+/** A numbered default name that none of `taken` has: the number goes up, `first` being the first tried, until the name is free. */
+export function freeName(name: (n: number) => string, first: number, taken: Iterable<string | undefined>): string {
+  const have = new Set(taken);
+  for (let n = first; n <= first + have.size; n++) { const s = name(n); if (!have.has(s)) return s; }
+  return name(first);
+}
+
 export function isContainer(n: VNode): n is ContainerNode {
   return n.kind === 'layer' || n.kind === 'group' || n.kind === 'compound' || n.kind === 'blend' || n.kind === 'envelope' || n.kind === 'repeat';
 }
@@ -146,13 +153,34 @@ export function walk(nodes: VNode[], fn: (n: VNode, parents: VNode[]) => void | 
 }
 export function allNodes(doc: Doc): VNode[] { const out: VNode[] = []; walk(doc.layers, (n) => { out.push(n); }); return out; }
 
-export function cloneNode<T extends VNode>(n: T): T {
-  const copy = { ...n, id: newId() } as T;
-  const ch = childrenOf(n);
-  if (ch) (copy as unknown as { children: VNode[] }).children = ch.map((c) => cloneNode(c));
-  if (n.mask) copy.mask = { ...n.mask, art: cloneNode(n.mask.art) };
-  return copy;
+/** Follows new ids (old to new) in what freshly made nodes say about other nodes: the weave of an Interlace, the merges of a
+ *  Shaper Group and the next frame of a text thread. Changes the given nodes in place; an id that is not in the map stays. */
+export function relink(fresh: VNode[], ids: ReadonlyMap<string, string>): void {
+  const now = (id: string): string => ids.get(id) ?? id;
+  for (const n of fresh) {
+    if (n.kind === 'text' && n.next) n.next = now(n.next);
+    if (n.kind !== 'group') continue;
+    if (n.intertwine) n.intertwine = { ...n.intertwine, zones: n.intertwine.zones.map((z) => ({ ...z, top: now(z.top) })) };
+    if (n.shaper) n.shaper = { ...n.shaper, merges: n.shaper.merges.map((m) => ({ ...m, src: now(m.src) })) };
+  }
 }
+
+/** Copies with ids of their own, linked among each other as the originals are. */
+export function cloneNodes<T extends VNode>(nodes: readonly T[]): T[] {
+  const ids = new Map<string, string>(), fresh: VNode[] = [];
+  const copy = <N extends VNode>(n: N): N => {
+    const out = { ...n, id: newId() } as N, ch = childrenOf(n);
+    ids.set(n.id, out.id);
+    fresh.push(out);
+    if (ch) (out as unknown as { children: VNode[] }).children = ch.map((c) => copy(c));
+    if (n.mask) out.mask = { ...n.mask, art: copy(n.mask.art) };
+    return out;
+  };
+  const made = nodes.map((n) => copy(n));
+  relink(fresh, ids);
+  return made;
+}
+export function cloneNode<T extends VNode>(n: T): T { return cloneNodes([n])[0]; }
 
 export function isVisible(doc: Doc, id: string): boolean {
   const n = findNode(doc, id);

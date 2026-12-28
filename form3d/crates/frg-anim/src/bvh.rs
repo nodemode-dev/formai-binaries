@@ -1,4 +1,4 @@
-use glam::Quat;
+use glam::{Quat, Vec3};
 
 use crate::motion::{Motion, SrcJoint};
 
@@ -10,6 +10,12 @@ enum Channel {
 
 struct Block {
     channels: Vec<Channel>,
+}
+
+impl Block {
+    fn positions(&self) -> impl Iterator<Item = usize> + '_ {
+        (0..3).filter(|a| self.channels.contains(&Channel::Pos(*a)))
+    }
 }
 
 fn axis_quat(axis: usize, degrees: f32) -> Quat {
@@ -146,5 +152,25 @@ pub fn parse(text: &str, name: &str, source: &str) -> Result<Motion, String> {
             }
         }
     }
+    if repeats_offsets(&motion, &blocks) {
+        for (j, b) in blocks.iter().enumerate() {
+            let rest = motion.joints[j].rest_t;
+            for a in b.positions() {
+                motion.translations[j].iter_mut().for_each(|t| t[a] -= rest[a]);
+            }
+        }
+    }
     Ok(motion)
+}
+
+fn repeats_offsets(motion: &Motion, blocks: &[Block]) -> bool {
+    let mut lean = 0.0f32;
+    for (j, b) in blocks.iter().enumerate().filter(|(j, _)| !motion.translations[*j].is_empty()) {
+        let rest = motion.joints[j].rest_t;
+        let mut offset = Vec3::ZERO;
+        b.positions().for_each(|a| offset[a] = rest[a]);
+        let nearest = |to: Vec3| motion.translations[j].iter().map(|t| (Vec3::from(*t) - Vec3::from(rest)).distance(to)).fold(f32::INFINITY, f32::min);
+        lean += nearest(Vec3::ZERO) - nearest(offset);
+    }
+    lean > 0.0
 }

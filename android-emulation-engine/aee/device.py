@@ -73,6 +73,13 @@ class Device:
     def emulated(self) -> bool:
         return self.prop("ro.hardware") == "ranchu"
 
+    def form(self) -> str:
+        sizes = re.findall(r"(\d+)x(\d+)", self.shell("wm size"))
+        densities = re.findall(r"density: (\d+)", self.shell("wm density"))
+        if not sizes or not densities:
+            raise Stop(f"{self.serial} does not say how large its screen is; add --device tablet or --device phone")
+        return "tablet" if min(map(int, sizes[-1])) * 160 / int(densities[-1]) >= 600 else "phone"
+
     def root(self) -> bool:
         if self.prop("ro.debuggable") != "1":
             return False
@@ -195,6 +202,9 @@ def boot(shape_name: str, api: str, accel: str, logs: Path, port: int = 5580, fr
         accel = "kvm" if has_kvm() else "software"
     if accel == "kvm" and not has_kvm():
         raise Stop("/dev/kvm cannot be opened here; use --accel software, which is about ten times slower")
+    serial = f"emulator-{port}"
+    if any(row.split()[:1] == [serial] for row in Device(serial).adb("devices").splitlines()):
+        raise Stop(f"{serial} is already running. Check on it with --attach {serial}, or shut it down first with: adb -s {serial} emu kill")
     cores = max(2, min(4, os.cpu_count() or 2))
     memory = 4096 if accel == "kvm" else 2560
     name = f"formai-{shape_name}-{api}"

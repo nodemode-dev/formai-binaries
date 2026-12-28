@@ -1,5 +1,17 @@
 # form3d changes
 
+## v0.17.3 · 2026-12-25
+
+Fixes only. Every public call of 0.17.2 stays valid; an app on 0.17.2 changes only the pack's version and hash.
+
+- `frg-weights`: paint layers and the weights under them stay as they were when a saved project is opened again. A file can move the last digit of a weight, and the next edit took the painted weights for new ones, put every layer on them a second time and lost the weights under the layers. Weights that agree within 0.00001 everywhere are now the same weights. A new bind or an import still becomes the base, with the warning.
+- `frg-analyze`: Fix Scale, Facing, Up and Origin take the clips, the placed rig markers and the face landmarks along. Before, on a skeleton whose first joint is at the top of the scene, playing a clip threw the character back to its old size, place or direction. An app must not convert them a second time.
+- `frg-rig`, `frg-skin`: two shoes, eyes or gloves that share one mesh both stay in place when a skeleton is built or a mesh is bound; before, one jumped onto the other. Each further node gets a copy of its own, named `shoe_2`, `shoe_3` and so on, which keeps moving with the morph tracks, expressions and drivers of the first. A mesh mirrored by a negative scale no longer comes out inside out.
+- What an app sees of that: `Document::meshes` can be longer after a build or a bind. Meshes that were there keep their numbers and the copies come last; an app that holds a list of meshes across such a call reads it again.
+- `frg-core`: `Document::separate_meshes`, which gives every further node that uses an unskinned mesh its own copy.
+- `frg-anim`: BVH files that store full positions in the position channels, as Blender writes them, no longer put the character in the air by the height of its hips, or make bones with position channels twice as long. The parser tells the two ways apart from the numbers; a file that stores changes reads as before. A clip with full positions whose hips stay below half their rest height in every frame can still be read the old way.
+- No new dependency; `pack.py` is unchanged and all data packs stay current. No crate version moves: the changed crates are FormRig's and keep its 0.17.1.
+
 ## v0.17.2 · 2026-12-22
 
 The version for apps. 0.16.0, 0.17.0 and 0.17.1 are steps on the way to it and no app should pin them. Every public call of 0.17.1 stays valid. One thing can stop an app from compiling: a `frg_core::Material` written with all its fields named needs the new ones, or `..Material::default()`.
