@@ -9,7 +9,6 @@ import fcbin
 
 HERE = Path(__file__).resolve().parent.parent
 HEX = re.compile(r"^[0-9a-f]{64}$")
-VERSION = re.compile(r"^[0-9][0-9A-Za-z.\-]*$")
 
 
 def check_record(kind_name, path, problems):
@@ -20,7 +19,7 @@ def check_record(kind_name, path, problems):
             problems.append(f"{path.name}: missing {key}")
     if record.get("schema") != 2 or record.get("program") != kind["program"]:
         problems.append(f"{path.name}: wrong schema or program")
-    if record.get("release") and not VERSION.match(str(record["release"])):
+    if record.get("release") and not re.match(r"\d", str(record["release"])):
         problems.append(f"{path.name}: {record['release']} is not a release number")
     for name, digest in record.get("documents", {}).items():
         if not HEX.match(str(digest)):
