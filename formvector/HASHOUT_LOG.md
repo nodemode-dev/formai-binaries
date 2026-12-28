@@ -45,6 +45,7 @@ formvector/
 - engine/guard.ts · what counts as a change to hidden or locked art
 - engine/canvas.ts · the canvas from a host seam
 - engine/point-ids.ts · ids that survive edits
+- engine/joints.ts · how a point's two handles go together; the size of points and handles
 - engine/pen.ts · a line as wide all round in a stretched view
 - engine/render.ts · clipping masks the Rive way; layers clipped to the one below, guides
 - engine/svg.ts · text in docSvg; docSvg
@@ -392,6 +393,27 @@ The engine made its own canvases with `OffscreenCanvas` or, without it, `documen
 - logged: v0.2.0 · 2026-12-19
 
 Keys on points need ids that survive edits, but dozens of path ops build anchors anew. Rather than touch each, the ids are carried after the fact: for each changed node, same point count means ids by index (moves, the Magnet, Direct Selection), a different count means ids by equal position (an added or deleted point leaves the others where they were), then new points get fresh ids and duplicates in a node are renamed. `transformAnchor` copies `id` because it builds a fresh anchor. Compound children are handled as the paths they are.
+
+## engine/joints.ts
+
+### engine/joints.ts · how a point's two handles go together
+- refers-to: engine/joints.ts (new) :: jointOf, pulled, withJoint, patchJoints, sharedJoint; engine/types.ts :: Anchor.mirror; engine/index.ts :: jointTargets, pickedJoint, setJoint; tools/joints.ts (new) :: jointOptions; tools/select.ts :: directMove, turnJoint; tools/pen.ts
+- kind: feature (a FormMorpheus tester's request, after Rive)
+- logged: v0.7.0 · 2026-12-27
+
+A joint is read from the point, not stored as a name: no handles is Straight, `smooth: false` or handles out of line is Detached, in line is Asymmetric, and in line with `mirror` and equal lengths is Mirrored. So a document from before has joints already, each one what a drag of its handles did until now, and a file edited by an older version, which moves one handle of a mirrored pair and leaves `mirror`, reads Asymmetric and not wrong.
+
+- A point the Pen pulls out reads Asymmetric although its handles are equal at first: a later drag of one never changed the length of the other, and that is kept for FormPath.
+- `transformAnchor`, `reversePath` and the live corners copied `smooth` only when true, so a detached point whose handles happened to lie in line became smooth when its object was moved. They copy false too.
+- Missing handles reach a third of the way to the next point. For Detached they lie on the straight sides, so the shape stays as it is until one is pulled.
+- A stroke has no handles of its own (its points are samples), so the row is not shown for it.
+
+### tools/util.ts · the size of points and handles
+- refers-to: tools/util.ts :: anchorUi, nodeTol, nodeSize, handleRound; ui/kit/stage.ts :: drawAnchors; engine/hit.ts :: anchorHit
+- kind: change
+- logged: v0.7.0 · 2026-12-27
+
+`tolDoc(ctx, 5)` serves lines and points alike, and a wider reach for lines would have the Pen add points to a path it is only drawn near. Points and handles have a reach of their own, `nodeTol`. The last point of a path that is being drawn keeps the short one, or small details could not be drawn at a low zoom. `anchorHit` returns the nearest hit, since with a wider reach the first in the list is often not the one meant.
 
 ## engine/pen.ts
 

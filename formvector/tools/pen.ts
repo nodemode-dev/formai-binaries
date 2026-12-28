@@ -6,7 +6,9 @@ import type { Anchor, Doc, Engine, PathData, PathNode, Pt, SubPath, VNode } from
 import { registerTool, type ToolContext, type ToolPointer } from './registry';
 import { CURSORS } from '../ui/cursors';
 import { replaceNode } from './select';
-import { anchorDot, layerColor, tolDoc } from './util';
+import { pulled } from '../engine/joints';
+import { jointOptions } from './joints';
+import { anchorDot, layerColor, nodeTol, tolDoc } from './util';
 
 function pathNode(doc: Doc, id: string): PathNode | null { const n = findNode(doc, id); return n?.kind === 'path' ? n : null; }
 
@@ -110,20 +112,20 @@ registerTool({
   cursor: () => P.cursor,
   activate: () => { P.id = null; },
   deactivate: (ctx) => finish(ctx),
-  continues: (ctx, p) => { const e = ctx.engine, t = tolDoc(ctx, 5); return !!(draft(e) ?? endpointUnder(e, p.doc, t) ?? segmentUnder(e, p.doc, t)) || anchorUnder(e, p.doc, t)?.part === 'anchor'; },
+  continues: (ctx, p) => { const e = ctx.engine, t = tolDoc(ctx, 5), far = nodeTol(ctx); return !!(draft(e) ?? endpointUnder(e, p.doc, far) ?? segmentUnder(e, p.doc, t)) || anchorUnder(e, p.doc, far)?.part === 'anchor'; },
   hover: (ctx, p) => {
     P.hover = p ? p.doc : null;
-    const e = ctx.engine, t = tolDoc(ctx, 5);
+    const e = ctx.engine, t = tolDoc(ctx, 5), far = nodeTol(ctx);
     let c: string = CURSORS.pen;
     if (p) {
       const sp = draft(e);
       if (sp) {
         const first = sp.pts[0];
-        c = sp.pts.length > 1 && Math.hypot(first.x - p.doc.x, first.y - p.doc.y) <= t ? CURSORS.penClose : CURSORS.penPlain;
+        c = sp.pts.length > 1 && Math.hypot(first.x - p.doc.x, first.y - p.doc.y) <= (sp.pts.length > 2 ? far : t) ? CURSORS.penClose : CURSORS.penPlain;
         const last = sp.pts[sp.pts.length - 1];
         if (Math.hypot(last.x - p.doc.x, last.y - p.doc.y) <= t) c = CURSORS.penConvert;
-      } else if (endpointUnder(e, p.doc, t)) c = CURSORS.penContinue;
-      else if (anchorUnder(e, p.doc, t)?.part === 'anchor') c = CURSORS.penDelete;
+      } else if (endpointUnder(e, p.doc, far)) c = CURSORS.penContinue;
+      else if (anchorUnder(e, p.doc, far)?.part === 'anchor') c = CURSORS.penDelete;
       else if (segmentUnder(e, p.doc, t)) c = CURSORS.penAdd;
       const last = sp?.pts[sp.pts.length - 1];
       if (!p.shift) P.hover = sp && P.id ? ctx.snap(p.doc, new Set([`${P.id}#`]), { from: last }).p : ctx.snap(p.doc).p;
@@ -135,11 +137,11 @@ registerTool({
   down: (ctx, p) => {
     const e = ctx.engine, pr = e.current;
     if (!pr) return;
-    const t = tolDoc(ctx, 5);
+    const t = tolDoc(ctx, 5), far = nodeTol(ctx);
     P.down = p.doc; P.moved = false;
     let sp = draft(e);
     if (!sp) {
-      const ep = endpointUnder(e, p.doc, t);
+      const ep = endpointUnder(e, p.doc, far);
       if (ep) {
         const n = pathNode(pr.doc, ep.id) as PathNode;
         if (ep.first) e.edit('Reverse Path Direction', (d) => setPath(d, ep.id, reversePath(n.d)));
@@ -148,7 +150,7 @@ registerTool({
         e.setAnchors(ep.id, new Set([n.d[0].pts.length - 1]));
         return;
       }
-      const ah = anchorUnder(e, p.doc, t);
+      const ah = anchorUnder(e, p.doc, far);
       if (ah && ah.part === 'anchor') { deleteAnchorAt(e, ah.id, ah.index); return; }
       const sg = segmentUnder(e, p.doc, t);
       const sn = ctx.snap(p.doc);
@@ -164,7 +166,7 @@ registerTool({
       return;
     }
     const id = P.id as string, pts = sp.pts, first = pts[0], last = pts[pts.length - 1];
-    if (pts.length > 1 && Math.hypot(first.x - p.doc.x, first.y - p.doc.y) <= t) {
+    if (pts.length > 1 && Math.hypot(first.x - p.doc.x, first.y - p.doc.y) <= (pts.length > 2 ? far : t)) {
       P.closing = true; P.dragging = true;
       e.edit('Close Path', (d) => setPath(d, id, [{ closed: true, pts }]));
       e.setAnchors(id, new Set([0]));
@@ -251,7 +253,7 @@ registerTool({
     if (!pr) return;
     const h = e.hit(p.doc, 5);
     if (h && !pr.selection.has(h.id)) { const n = findNode(pr.doc, h.id); if (n?.kind === 'path') e.select([h.id]); }
-    const ah = anchorUnder(e, p.doc, tolDoc(ctx, 5));
+    const ah = anchorUnder(e, p.doc, nodeTol(ctx));
     if (ah && ah.part === 'anchor') deleteAnchorAt(e, ah.id, ah.index);
   },
 });
@@ -260,6 +262,7 @@ const A = { id: '', index: -1, part: 'anchor' as 'anchor' | 'in' | 'out', down: 
 registerTool({
   id: 'anchorPoint', label: 'Anchor Point Tool', group: 'pen', order: 23, shortcut: 'Shift+C',
   icon: () => 'vAnchor',
+  options: (e) => [{ kind: 'title', text: 'Anchor Point Tool' }, ...jointOptions(e)],
   hint: () => 'Click a smooth point to make it a corner, drag from a corner to pull out smooth handles, drag a handle to move it on its own.',
   cursor: () => CURSORS.anchor,
   down: (ctx, p) => {
@@ -267,7 +270,7 @@ registerTool({
     if (!pr) return;
     const h = e.hit(p.doc, 5);
     if (h && !pr.selection.has(h.id)) { const n = findNode(pr.doc, h.id); if (n?.kind === 'path') { e.select([h.id]); e.setAnchors(h.id, new Set([-1])); } }
-    const ah = anchorUnder(e, p.doc, tolDoc(ctx, 5));
+    const ah = anchorUnder(e, p.doc, nodeTol(ctx));
     A.id = ''; A.moved = false; A.down = p.doc;
     if (!ah) return;
     A.id = ah.id; A.index = ah.index; A.part = ah.part;
@@ -284,8 +287,8 @@ registerTool({
     let k = 0;
     const d = n.d.map((sp) => ({ ...sp, pts: sp.pts.map((a) => {
       if (k++ !== A.index) return a;
-      if (A.part === 'out') return { ...a, ox: p.doc.x, oy: p.doc.y, smooth: false };
-      if (A.part === 'in') return { ...a, ix: p.doc.x, iy: p.doc.y, smooth: false };
+      if (A.part === 'out') return pulled(a, 'out', { x: a.ox + p.doc.x - A.down.x, y: a.oy + p.doc.y - A.down.y }, true);
+      if (A.part === 'in') return pulled(a, 'in', { x: a.ix + p.doc.x - A.down.x, y: a.iy + p.doc.y - A.down.y }, true);
       return pullHandles(a, p.doc, false);
     }) }));
     e.dragTo(setPath(origin, A.id, d));

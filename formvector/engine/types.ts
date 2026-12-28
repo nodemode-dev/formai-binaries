@@ -5,7 +5,8 @@ export interface RGB { r: number; g: number; b: number }
 
 export type CornerType = 'round' | 'inverted' | 'chamfer';
 export interface CornerSpec { type: CornerType; r: number; mode?: 'absolute' | 'relative' }
-export interface Anchor { x: number; y: number; ix: number; iy: number; ox: number; oy: number; smooth?: boolean; corner?: CornerSpec; id?: string }
+/** `smooth`: the handles keep in one line when one is dragged; false parts them. `mirror`, with it: they keep one length too (engine/joints.ts). */
+export interface Anchor { x: number; y: number; ix: number; iy: number; ox: number; oy: number; smooth?: boolean; mirror?: true; corner?: CornerSpec; id?: string }
 export interface SubPath { pts: Anchor[]; closed: boolean }
 export type PathData = SubPath[];
 export type FillRule = 'nonzero' | 'evenodd';
