@@ -12,6 +12,7 @@ import { meshEpoch, simplifyMesh } from './modelmesh';
 import { RAY_DRAFT_PX, RAY_QUALITY, rayDraftTaken, rayTrace, setRayDraft, type RayLight, type RayQuality, type RayResult, type RaySurf } from './raytrace';
 import { lighting, outline3d, rayTraced, scene3dWith, surfaceOf, surfaceResolver, surfaceSpecs, textureOf, VECTOR_3D, type Lighting, type RGB3, type Scene, type Solid, type SurfaceProps, type TextureRef, type TraceGeom } from './threed';
 import { transformNode } from './transform';
+import { widthOutline } from './width-outline';
 import type { Anchor, BlendMode, BrushDef, Doc, Effect, GroupNode, Mat, Paint, PathData, PathNode, Pt, Rect, StrokeItem, VNode, WidthPoint } from './types';
 
 export interface EffectParam { key: string; label: string; kind: 'number' | 'boolean' | 'select' | 'color' | 'text'; min?: number; max?: number; step?: number; unit?: string; choices?: string[]; def: number | boolean | string }
@@ -166,13 +167,6 @@ function quadMap(p0: Pt, p1: Pt, p2: Pt, p3: Pt): number[] | null {
   if (Math.abs(den) < 1e-12) return null;
   const g = (ex * by - bx * ey) / den, h = (ax * ey - ex * ay) / den;
   return [p1.x - p0.x + g * p1.x, p3.x - p0.x + h * p3.x, p0.x, p1.y - p0.y + g * p1.y, p3.y - p0.y + h * p3.y, p0.y, g, h];
-}
-
-function normalAt(sp: Pt[], i: number, closed: boolean): Pt {
-  const n = sp.length, a = sp[(i - 1 + n) % n], b = sp[(i + 1) % n];
-  const p = closed || (i > 0 && i < n - 1) ? { x: b.x - a.x, y: b.y - a.y } : i === 0 ? { x: sp[1].x - sp[0].x, y: sp[1].y - sp[0].y } : { x: sp[n - 1].x - sp[n - 2].x, y: sp[n - 1].y - sp[n - 2].y };
-  const l = Math.hypot(p.x, p.y) || 1;
-  return { x: -p.y / l, y: p.x / l };
 }
 
 function polyToSmooth(pts: Pt[], closed: boolean, smooth: boolean): PathData {
@@ -715,15 +709,8 @@ export function strokeOutline(d: PathData, s: StrokeItem): PathData {
     if (!ax) continue;
     const { pts, lens, total } = ax;
     if (s.profile && s.profile.length) addProfileSamples(pts, lens, total, s.profile);
-    const left: Pt[] = [], right: Pt[] = [];
-    pts.forEach((p, i) => {
-      const nrm = normalAt(pts, i, false), w = profileAt(prof, lens[i] / total);
-      left.push({ x: p.x + nrm.x * hw * w.l, y: p.y + nrm.y * hw * w.l });
-      right.push({ x: p.x - nrm.x * hw * w.r, y: p.y - nrm.y * hw * w.r });
-    });
-    if (sp.closed) {
-      out.push({ closed: true, pts: left.map((p) => anchor(p.x, p.y)) }, { closed: true, pts: right.reverse().map((p) => anchor(p.x, p.y)) });
-    } else out.push({ closed: true, pts: [...left, ...right.reverse()].map((p) => anchor(p.x, p.y)) });
+    const wide = lens.map((v) => profileAt(prof, v / total));
+    out.push(...widthOutline(sp, pts, wide.map((w) => hw * w.l), wide.map((w) => hw * w.r), s));
   }
   m.set(s, out);
   return out;
