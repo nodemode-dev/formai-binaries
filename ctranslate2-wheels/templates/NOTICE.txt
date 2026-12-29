@@ -1,0 +1,30 @@
+ctranslate2 {version} ({triple})
+
+This is CTranslate2 {upstream} by OpenNMT and its contributors, built for the
+Form apps from its unchanged source by NodeAgentc, Inc. It is not the project's
+own build, and the project does not support it. The part of the version after
+the plus sign is ours. The project's own wheels for this system hold Intel's
+Math Kernel Library, and on Windows and Intel Macs Intel's OpenMP library too.
+This one holds neither.
+
+The texts named here are beside this file.
+
+CTranslate2 {upstream}, MIT
+  LICENSE-CTRANSLATE2.txt
+
+Compiled into its library:
+  oneDNN 3.1.1, Apache-2.0
+    LICENSE-ONEDNN.txt, LICENSE-ONEDNN-THIRD-PARTY-PROGRAMS.txt
+  spdlog, MIT
+    LICENSE-SPDLOG.txt
+  cpu_features, Apache-2.0
+    the text of LICENSE-ONEDNN.txt
+  JSON for Modern C++ (MIT), half (MIT), avx_mathfun (MIT, Zlib) and
+  avx512_mathfun (BSD-2-Clause)
+    LICENSE-HEADER-LIBRARIES.txt
+
+Compiled into its Python module:
+  pybind11 2.13.6, BSD-3-Clause
+    LICENSE-PYBIND11.txt
+
+{runtime}

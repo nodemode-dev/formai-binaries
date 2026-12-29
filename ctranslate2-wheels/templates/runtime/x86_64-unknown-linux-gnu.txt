@@ -1,0 +1,5 @@
+Beside its library:
+  libgomp, GCC's OpenMP library, GPL-3.0-or-later with the GCC Runtime Library
+  Exception 3.1
+    LICENSE-GCC-GPL-3.0.txt, LICENSE-GCC-RUNTIME-EXCEPTION.txt, and the offer
+    of its source in NOTICE-GCC-OFFER.txt

@@ -1,0 +1,3 @@
+-r ../formtranslate/requirements.txt
+faster-whisper==1.2.1   # FormAT's and FormLingo's speech recognition, to try the wheel with; MIT
+av==18.1.1   # reads the recording; 19 takes away what faster-whisper 1.2.1 calls, 18.1.0 was withdrawn over a memory fault; BSD-3-Clause

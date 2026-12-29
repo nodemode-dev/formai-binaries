@@ -30,6 +30,7 @@ This is a pipeline repository with no user interface, so it has no user manual.
 | [[FormVector]] | formvector, the vector library FormPath and FormMorpheus share |
 | [[FormSync]] | formsync, which lines recordings up by their sound for FormCut and FormWav |
 | [[FormTranslate]] | formtranslate, translation on the person's own computer, for FormPDF and form.md |
+| [[CTranslate2-Wheels]] | The engine FormLingo, FormPDF and FormAT translate and recognise speech with, without Intel's libraries |
 | [[FormLink]] | formlink, how the Form apps on one computer hand work to each other |
 | [[Records-and-Archives]] | The record format (schema 2), archive layout, tags and names |
 | [[Using-the-Binaries]] | How the apps find, download, check and install a release, on the desktop and in an APK |

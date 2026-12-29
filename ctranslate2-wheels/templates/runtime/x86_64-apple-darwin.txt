@@ -1,0 +1,3 @@
+Compiled into its library as well:
+  LLVM's OpenMP library 19.1.7, Apache-2.0 with the LLVM exception
+    LICENSE-LLVM-OPENMP.txt

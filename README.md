@@ -29,6 +29,10 @@ release tags:
   engine and models, a translation memory, terms and exchange files, as Python
   source under Apache-2.0, and a worker program per platform for apps that are
   not Python. FormPDF and form.md use it. See its page, [`formtranslate/`](formtranslate/README.md).
+- **ctranslate2's wheels**, the engine FormLingo, FormPDF and FormAT translate
+  and recognise speech with, built from CTranslate2's unchanged source (MIT)
+  without Intel's libraries, for Linux, Windows and Intel Macs. See their page,
+  [`ctranslate2-wheels/`](ctranslate2-wheels/README.md).
 - **formlink**, how the Form apps on one computer see each other and send work
   to each other: the contract, a JSON schema, and small Python, TypeScript and
   Go packages, under Apache-2.0. See [formlink](#formlink) below and its page,

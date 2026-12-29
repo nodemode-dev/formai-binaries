@@ -1,0 +1,3 @@
+auditwheel==6.8.2; sys_platform == "linux"   # puts the shared libraries into the Linux wheel; MIT, build tool only
+patchelf==0.19.3.0; sys_platform == "linux"   # what auditwheel changes library paths with; GPL-3.0-or-later, build tool only
+delocate==0.13.0; sys_platform == "darwin"   # the same for macOS; BSD-2-Clause, build tool only
