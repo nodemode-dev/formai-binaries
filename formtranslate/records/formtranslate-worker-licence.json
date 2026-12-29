@@ -3,24 +3,2489 @@
   "program": "formtranslate-worker",
   "release": "0.1.0",
   "licence": "Apache-2.0",
-  "documents": {},
+  "documents": {
+    "licences/CTRANSLATE2-LICENSE.txt": "54aa79d9fe3c09e67a16dcd95b9e88676405a6ec174efda31036983cf7672ecb",
+    "licences/ONEDNN-LICENSE.txt": "dd12452e1ae11e3282271aa5895d8175296b83e936a027209f9399d26a407d0f",
+    "licences/ONEDNN-THIRD-PARTY-PROGRAMS.txt": "9117585dfc6b5cd0fafc063312f28a86ec82eb97bf68316dcefcaaa7fc11428e",
+    "licences/LLVM-OPENMP-LICENSE.txt": "fdad1758a9e1f9d5a81e18879b3406772115edc92c24bfa36b70c654f325e8e4",
+    "licences/SPDLOG-LICENSE.txt": "a7241a379cb98d37788f82c2fc2e484c3ae85dae881fd3406f0637644850926f",
+    "licences/SENTENCEPIECE-LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "licences/GCC-OFFER.txt": "32e9e5165fb2a038381b44c3790dcf885892ece85cd8f66ee1936c8a273693bf"
+  },
   "source": {
     "repository": "nodemode-dev/formai-binaries",
     "path": "formtranslate",
     "upstream": [
-      { "key": "python", "name": "Python", "version": "3.12", "licence": "PSF-2.0", "url": "https://www.python.org/" },
-      { "key": "ctranslate2", "name": "CTranslate2", "version": "4.9.2", "licence": "MIT", "url": "https://github.com/OpenNMT/CTranslate2", "commit": "270f605ba80d3c4dc5a73e6a40351420b3deab25" },
-      { "key": "onednn", "name": "oneDNN", "version": "3.1.1", "licence": "Apache-2.0", "url": "https://github.com/oneapi-src/oneDNN", "commit": "64f6bcbcbab628e96f33a62c3e975f8535a7bde4" },
-      { "key": "llvm-openmp", "name": "LLVM OpenMP", "version": "19.1.7", "licence": "Apache-2.0 WITH LLVM-exception", "url": "https://github.com/llvm/llvm-project/releases/download/llvmorg-19.1.7/openmp-19.1.7.src.tar.xz", "sha256": "bd7e6901ab086fd268750363017935fd4a717c153dad3c2aab86cb0140d9e3fe" },
-      { "key": "sentencepiece", "name": "SentencePiece", "version": "0.2.3", "licence": "Apache-2.0", "url": "https://github.com/google/sentencepiece" },
-      { "key": "numpy", "name": "NumPy", "version": "2.5.5", "licence": "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0", "url": "https://github.com/numpy/numpy" },
-      { "key": "PyYAML", "name": "PyYAML", "version": "6.0.3", "licence": "MIT", "url": "https://github.com/yaml/pyyaml" },
-      { "key": "pyinstaller", "name": "PyInstaller", "version": "6.22.3", "licence": "GPL-2.0-or-later WITH Bootloader-exception", "url": "https://github.com/pyinstaller/pyinstaller" }
+      {
+        "key": "python",
+        "name": "Python",
+        "version": "3.12",
+        "licence": "PSF-2.0",
+        "url": "https://www.python.org/"
+      },
+      {
+        "key": "ctranslate2",
+        "name": "CTranslate2",
+        "version": "4.9.2",
+        "licence": "MIT",
+        "url": "https://github.com/OpenNMT/CTranslate2",
+        "commit": "270f605ba80d3c4dc5a73e6a40351420b3deab25"
+      },
+      {
+        "key": "onednn",
+        "name": "oneDNN",
+        "version": "3.1.1",
+        "licence": "Apache-2.0",
+        "url": "https://github.com/oneapi-src/oneDNN",
+        "commit": "64f6bcbcbab628e96f33a62c3e975f8535a7bde4"
+      },
+      {
+        "key": "llvm-openmp",
+        "name": "LLVM OpenMP",
+        "version": "19.1.7",
+        "licence": "Apache-2.0 WITH LLVM-exception",
+        "url": "https://github.com/llvm/llvm-project/releases/download/llvmorg-19.1.7/openmp-19.1.7.src.tar.xz",
+        "sha256": "bd7e6901ab086fd268750363017935fd4a717c153dad3c2aab86cb0140d9e3fe"
+      },
+      {
+        "key": "sentencepiece",
+        "name": "SentencePiece",
+        "version": "0.2.3",
+        "licence": "Apache-2.0",
+        "url": "https://github.com/google/sentencepiece"
+      },
+      {
+        "key": "numpy",
+        "name": "NumPy",
+        "version": "2.5.5",
+        "licence": "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0",
+        "url": "https://github.com/numpy/numpy"
+      },
+      {
+        "key": "PyYAML",
+        "name": "PyYAML",
+        "version": "6.0.3",
+        "licence": "MIT",
+        "url": "https://github.com/yaml/pyyaml"
+      },
+      {
+        "key": "pyinstaller",
+        "name": "PyInstaller",
+        "version": "6.22.3",
+        "licence": "GPL-2.0-or-later WITH Bootloader-exception",
+        "url": "https://github.com/pyinstaller/pyinstaller"
+      }
     ]
   },
-  "targets": {},
+  "targets": {
+    "aarch64-apple-darwin": {
+      "archive": "formtranslate-worker-0.1.0-aarch64-apple-darwin.tar.gz",
+      "folder": "formtranslate-worker-0.1.0-aarch64-apple-darwin",
+      "programs": [
+        "formtranslate-worker"
+      ],
+      "minimum_os": "macOS 14",
+      "toolchain": "Python 3.12.10, pyinstaller 6.22.3, ctranslate2 4.9.2, sentencepiece 0.2.3, numpy 2.5.5, PyYAML 6.0.3",
+      "verification": "the frozen worker said its version, found its runtime and translated two sentences on its own runner",
+      "files": [
+        {
+          "path": "formtranslate-worker",
+          "sha256": "7d6190e729ec8261c7b0918396526b33fc4805de6c9c4f9a31a530ef99fe22ff",
+          "bytes": 4444448
+        },
+        {
+          "path": "LICENSE",
+          "sha256": "09f0164ed17629bd4af182c3d6bc7de6122396332347d95f0e727a6eb7b868c5",
+          "bytes": 11347
+        },
+        {
+          "path": "README.md",
+          "sha256": "1943a3218c89122943fb56d1e8af31461c1b6828079b2c01dc08083170b1c141",
+          "bytes": 965
+        },
+        {
+          "path": "THIRD-PARTY-NOTICES.txt",
+          "sha256": "99fff0c2b7908fb2533635bd27dda7aea54dd6c8d4b0c4f45b1069a9b216bc0d",
+          "bytes": 1870
+        },
+        {
+          "path": "_internal/Python",
+          "sha256": "523e4fc99e08c08c37bc536925db01bc2fff54a5205d62c0b2e75155526d6364",
+          "bytes": 7996912
+        },
+        {
+          "path": "_internal/Python.framework/Python",
+          "sha256": "523e4fc99e08c08c37bc536925db01bc2fff54a5205d62c0b2e75155526d6364",
+          "bytes": 7996912
+        },
+        {
+          "path": "_internal/Python.framework/Resources/Info.plist",
+          "sha256": "784678e83e6f3fbdd20db4c39c2e818d36ed91ada558487dace33fee7d37bfe4",
+          "bytes": 975
+        },
+        {
+          "path": "_internal/Python.framework/Versions/3.12/Python",
+          "sha256": "523e4fc99e08c08c37bc536925db01bc2fff54a5205d62c0b2e75155526d6364",
+          "bytes": 7996912
+        },
+        {
+          "path": "_internal/Python.framework/Versions/3.12/Resources/Info.plist",
+          "sha256": "784678e83e6f3fbdd20db4c39c2e818d36ed91ada558487dace33fee7d37bfe4",
+          "bytes": 975
+        },
+        {
+          "path": "_internal/Python.framework/Versions/Current/Python",
+          "sha256": "523e4fc99e08c08c37bc536925db01bc2fff54a5205d62c0b2e75155526d6364",
+          "bytes": 7996912
+        },
+        {
+          "path": "_internal/Python.framework/Versions/Current/Resources/Info.plist",
+          "sha256": "784678e83e6f3fbdd20db4c39c2e818d36ed91ada558487dace33fee7d37bfe4",
+          "bytes": 975
+        },
+        {
+          "path": "_internal/base_library.zip",
+          "sha256": "5e0adc19feb252b5c20b34a72ffcc27b7407adfdcc179d157df4499a4ae46e10",
+          "bytes": 1333717
+        },
+        {
+          "path": "_internal/ctranslate2/.dylibs/libctranslate2.4.9.2.dylib",
+          "sha256": "b986a853f81fe30010c4674a54fcdbd6974dd09dd17ace4dc1ed99adf6c2bedb",
+          "bytes": 3987456
+        },
+        {
+          "path": "_internal/ctranslate2/_ext.cpython-312-darwin.so",
+          "sha256": "8c93ae75480da6ac8719228aaec8ede85beb71f5d94172b68efe3c5bc2d3bab0",
+          "bytes": 1830992
+        },
+        {
+          "path": "_internal/formtranslate/pins.json",
+          "sha256": "2fe32e49ec9c7814543646e43d12193f5eb94491907f3eb10b761104ab2a8a7b",
+          "bytes": 6810
+        },
+        {
+          "path": "_internal/libcrypto.3.dylib",
+          "sha256": "3f6d6f8445c77518a5646a78e799003bf33330947c55e1495d13d5b0e1fc53ff",
+          "bytes": 3599904
+        },
+        {
+          "path": "_internal/libctranslate2.4.9.2.dylib",
+          "sha256": "b986a853f81fe30010c4674a54fcdbd6974dd09dd17ace4dc1ed99adf6c2bedb",
+          "bytes": 3987456
+        },
+        {
+          "path": "_internal/libssl.3.dylib",
+          "sha256": "92a1c5704bdd9365bc14f60a080f051109b6582dda159225feaa672ca44c965d",
+          "bytes": 633232
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/INSTALLER",
+          "sha256": "ceebae7b8927a3227e5303cf5e0f1f7b34bb542ad7250ac03fbcde36ec2f1508",
+          "bytes": 4
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/METADATA",
+          "sha256": "b184c8d5951f32a8b8b080ff80744e0b80523783061402446a5dcaf52dc40bff",
+          "bytes": 6635
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/RECORD",
+          "sha256": "9caaf28ec580c2be5adce980cc21875551c3ab8f06d459e52927616b41488bf0",
+          "bytes": 111092
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/REQUESTED",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/WHEEL",
+          "sha256": "26726246f91715a154e07973ca8a82029674ee3cba86914a77f2e47c1a566739",
+          "bytes": 122
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/entry_points.txt",
+          "sha256": "ec26fade0c8bdac211a6c1dd003a65eb16885b925395423e93fcaa115af4052c",
+          "bytes": 220
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/LICENSE.txt",
+          "sha256": "853f260937a63b0db91c5c9ea99a5c3bbe82e88834ada124a7415502403d1600",
+          "bytes": 45818
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/_core/include/numpy/libdivide/LICENSE.txt",
+          "sha256": "fbc539f47d0cf83bc61378080fb873d5c14630126cacbfe754035c3926daa5ec",
+          "bytes": 1018
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/_core/src/common/pythoncapi-compat/COPYING",
+          "sha256": "3f2c1ffa76383a55ae0aac01c9737cd70050dff63e1f026694fbe9d662573c98",
+          "bytes": 690
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/_core/src/highway/LICENSE",
+          "sha256": "e340270d4f64384569a91d546acb5b094d69ce47f0c015db77abb74dc6f815af",
+          "bytes": 20785
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/_core/src/multiarray/dragon4_LICENSE.txt",
+          "sha256": "f7b14309e5f54e5022b26448eefd419988ada2aec01d3c1162d84a0ea8f21f2c",
+          "bytes": 1414
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/_core/src/npysort/x86-simd-sort/LICENSE.md",
+          "sha256": "211e7d737d6179a08f791ebb0a99897ce7cd2457410c542876d125576edfe910",
+          "bytes": 1514
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/_core/src/umath/svml/LICENSE",
+          "sha256": "c17011467b4fe6e20fbfbeda4df09e58c2bca5480a063e55735a4000a379aad9",
+          "bytes": 1543
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/fft/pocketfft/LICENSE.md",
+          "sha256": "a85ca13fdf90160b64a0698215868c13b74d835ad0a4e2ba44713b8c5058a056",
+          "bytes": 1498
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/linalg/lapack_lite/LICENSE.txt",
+          "sha256": "a14cc25e10d40a3aa705b7de2fb764a6535d8ee9b2db4e1724900585457dfd55",
+          "bytes": 2266
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/ma/LICENSE",
+          "sha256": "05f3b88351988ecfad10abe92c0c50e5875c6452d5009a0084cc291551ffcca6",
+          "bytes": 1593
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/random/LICENSE.md",
+          "sha256": "103166b62b80443afb9eb3488e052ea06be0cff566b908f199e561fde49af19f",
+          "bytes": 3511
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/random/src/distributions/LICENSE.md",
+          "sha256": "469778be8f33d54e1bcaab28c281cc472916d2d273f835e55bc487d30503face",
+          "bytes": 2745
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/random/src/mt19937/LICENSE.md",
+          "sha256": "0e111337b25494a773106695f0e799f642b8567aaacca4f116a74a8177179156",
+          "bytes": 2926
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/random/src/pcg64/LICENSE.md",
+          "sha256": "e7d4f4fb20358f314210a892ae17351e04993813646f697ec387385ca2a36918",
+          "bytes": 1154
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/random/src/philox/LICENSE.md",
+          "sha256": "6f5828a57223d4cc7f8ea505a2623e7b978b242752c1515e355f46ba2cec1800",
+          "bytes": 1509
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/random/src/sfc64/LICENSE.md",
+          "sha256": "9d4098846018319cd68e228ee6220361787f73bccbf00237a85e4fc9621b998f",
+          "bytes": 1226
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/random/src/splitmix64/LICENSE.md",
+          "sha256": "268b0ca06759d31ea3ca68dd35f20e877916e927b1c2a835e4592a3c4354b1f9",
+          "bytes": 332
+        },
+        {
+          "path": "_internal/numpy/_core/_multiarray_tests.cpython-312-darwin.so",
+          "sha256": "2e9f1d0aff2ef17332b23e2f176ef67b6688fcdcb33896bd327821d24ad6c2ac",
+          "bytes": 139248
+        },
+        {
+          "path": "_internal/numpy/_core/_multiarray_umath.cpython-312-darwin.so",
+          "sha256": "577e6f557a575194fc2d5d63449194e428d114755d3d79eda6c0b56a4c4c8930",
+          "bytes": 3967264
+        },
+        {
+          "path": "_internal/numpy/fft/_pocketfft_umath.cpython-312-darwin.so",
+          "sha256": "a443e61a8b390e2f837b7acc5e2b160892f13d89e0b8b2e805cf38a301af3740",
+          "bytes": 331376
+        },
+        {
+          "path": "_internal/numpy/linalg/_umath_linalg.cpython-312-darwin.so",
+          "sha256": "c1364b6a7f4b2b3feca5d33dccdadd24b11d66a97e9d526f041a707671504867",
+          "bytes": 172992
+        },
+        {
+          "path": "_internal/numpy/random/_bounded_integers.cpython-312-darwin.so",
+          "sha256": "8b5e49906013495af75ad4aed61736216050786d0562ee79670e8a07273cff9c",
+          "bytes": 360832
+        },
+        {
+          "path": "_internal/numpy/random/_common.cpython-312-darwin.so",
+          "sha256": "a4f70c7206ea76ecc0058f25bcb9b994f67b670765dbf019dfb984550dc72058",
+          "bytes": 284128
+        },
+        {
+          "path": "_internal/numpy/random/_generator.cpython-312-darwin.so",
+          "sha256": "9654be7a2a6e96230ed724d4741294a8057bbd0bb6bd27714e2bde40c21a7a32",
+          "bytes": 775072
+        },
+        {
+          "path": "_internal/numpy/random/_mt19937.cpython-312-darwin.so",
+          "sha256": "38c02cfc76f1acce585d46e5efc1bffb055686b1f27338f3e72e49975cd6d999",
+          "bytes": 173744
+        },
+        {
+          "path": "_internal/numpy/random/_pcg64.cpython-312-darwin.so",
+          "sha256": "e0bde9476701bdb4116d952380d9cb5f10b4ca91f1b4b515253ec072af90ae5c",
+          "bytes": 177440
+        },
+        {
+          "path": "_internal/numpy/random/_philox.cpython-312-darwin.so",
+          "sha256": "083889221aae42e410df501436c944950f8a32e0f47bb9d4f9064962e2df8e2b",
+          "bytes": 157696
+        },
+        {
+          "path": "_internal/numpy/random/_sfc64.cpython-312-darwin.so",
+          "sha256": "f1b1329feebb92b95e0f3578f119a38ae2ba034a2d0ce828935963ed68882ed1",
+          "bytes": 120080
+        },
+        {
+          "path": "_internal/numpy/random/bit_generator.cpython-312-darwin.so",
+          "sha256": "48f93d4450dc1a9696eb65c0f284e8e0c1c4a678417283e10ff44661c95f8949",
+          "bytes": 259776
+        },
+        {
+          "path": "_internal/numpy/random/mtrand.cpython-312-darwin.so",
+          "sha256": "a4c2ed7bcd08d6485274ffebebfb2ae61d4efce9d39b2d42d423beab375c9cda",
+          "bytes": 638544
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_asyncio.cpython-312-darwin.so",
+          "sha256": "aac9e7cde8ba0fb05417eb434b1edb81e13ab848cbf167e352bde60334ea24ec",
+          "bytes": 134304
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_bisect.cpython-312-darwin.so",
+          "sha256": "cef6e540b2aa4aea034c0e0943f0a916dd24e5c9bab8c1c779f3886966e66b1a",
+          "bytes": 72800
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_blake2.cpython-312-darwin.so",
+          "sha256": "c051890b6b3a6166b77bcd7d59607148a6dddc542bab9f8f5d0e319149b3da5f",
+          "bytes": 94128
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_bz2.cpython-312-darwin.so",
+          "sha256": "34c2540559dcc8b065eb3e898681908400c77033cef720c2cc997010a4a34d86",
+          "bytes": 75968
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_codecs_cn.cpython-312-darwin.so",
+          "sha256": "7057fb3bb6989083f8c6f1c9e4887737fcdc81234b1a725e25e74f10112dd232",
+          "bytes": 188640
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_codecs_hk.cpython-312-darwin.so",
+          "sha256": "a4c4199c999675f6e022d8be6b70e3e7d2fa776227cc3caf6b8e59838e0d0c53",
+          "bytes": 188144
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_codecs_iso2022.cpython-312-darwin.so",
+          "sha256": "4cc92e0db7ccd0387b40f275e175319d629d9fc34c4be666c1aa0c3494a8c3b9",
+          "bytes": 77408
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_codecs_jp.cpython-312-darwin.so",
+          "sha256": "0c5f32439d12e3298bfe2a2d0cfd40713e082aa7e97acd4c98f76561ce8f8e08",
+          "bytes": 305680
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_codecs_kr.cpython-312-darwin.so",
+          "sha256": "177ce74caeb86316b4875c48cbf5630658b4dc4b07738d40ae8adda7f69e6d07",
+          "bytes": 172080
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_codecs_tw.cpython-312-darwin.so",
+          "sha256": "63a121fa6bed5f10fee089dbe08cb3e6f48b89277031f238d2f2d5ff58623926",
+          "bytes": 170928
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_contextvars.cpython-312-darwin.so",
+          "sha256": "fa0da5af9e8237e66cc8605b1e7a6e467ec9e91441ac2ae1a3c99773a6e8f308",
+          "bytes": 69328
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_csv.cpython-312-darwin.so",
+          "sha256": "e91da5d456c6257116f63d1ea0e45dc8f7f57d8c2a616d400b63ec428c1a119a",
+          "bytes": 95728
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_ctypes.cpython-312-darwin.so",
+          "sha256": "33eb028ca82d642dc14e7759ab1027c73f0857975fe71d1ccf1fe97fea4f06fe",
+          "bytes": 183824
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_datetime.cpython-312-darwin.so",
+          "sha256": "8af443c7238e5a60d0b7a334b45d394543a442ab42d463d3f2d586dd28c70d50",
+          "bytes": 165056
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_decimal.cpython-312-darwin.so",
+          "sha256": "15f4a862b2f49baa1918d799d3451adeeaff87d8e6f2373570b165c957d5401c",
+          "bytes": 404608
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_hashlib.cpython-312-darwin.so",
+          "sha256": "05aa1d71f233a841ef7951261052ae03e4a2c0d067a23903ba1c287142454e49",
+          "bytes": 108880
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_heapq.cpython-312-darwin.so",
+          "sha256": "774beee2c061499d4bb4c4797313130b80a37b40dc61edbe6878406fabb04749",
+          "bytes": 71744
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_json.cpython-312-darwin.so",
+          "sha256": "0d9c06f03b11a51a4ee36cb147057e79700baf969af2f262e45c62030c416069",
+          "bytes": 93056
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_lzma.cpython-312-darwin.so",
+          "sha256": "d42b9fd9d23d25f021efbff505967876e622b5cbc9d48ce4da147a0f5ca8c2b8",
+          "bytes": 276944
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_md5.cpython-312-darwin.so",
+          "sha256": "d244f11dc4357f71684b95de2f3c99c864c665126eb902869aed39b744f48ea7",
+          "bytes": 74736
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_multibytecodec.cpython-312-darwin.so",
+          "sha256": "ad986da3d1cb24f81518a83e031f85e8feeb0e1fc0baafbc8f395bbb6a755083",
+          "bytes": 105024
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_multiprocessing.cpython-312-darwin.so",
+          "sha256": "95b70e30ca59f5c339b62b29bb6984335f9e45bec736111424f456af0a0aa1c3",
+          "bytes": 77840
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_opcode.cpython-312-darwin.so",
+          "sha256": "afe51e328ba293f508ee83f9a8a69575f6c3b05070f9f31b653572acac7dde16",
+          "bytes": 70176
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_pickle.cpython-312-darwin.so",
+          "sha256": "dfd464ca371f913c14ec32aea62aeeb6b76a0776572ca6b925301ed810058734",
+          "bytes": 178080
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_posixshmem.cpython-312-darwin.so",
+          "sha256": "69a4ff2cc353068b836bfcf755fca017978b17c4faafb6cb448c438b5c166da4",
+          "bytes": 70976
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_posixsubprocess.cpython-312-darwin.so",
+          "sha256": "f5136085f1b04bef9c603689f419fc308fc39833cdcb89aa08fd45e83be44e5b",
+          "bytes": 73488
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_queue.cpython-312-darwin.so",
+          "sha256": "1a4370d939e325ed07950b294b6deb531f14d8c0370c680e4d6bd9b3e03c1c51",
+          "bytes": 75296
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_random.cpython-312-darwin.so",
+          "sha256": "d347470204b8500110ada143c6613d376746fa31321675c8d7ed61955a33ddc9",
+          "bytes": 73952
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_scproxy.cpython-312-darwin.so",
+          "sha256": "cb846bcec34f3542dccc550b3b04892fb8ca5b5d37c1985846494fd0ec76e7fb",
+          "bytes": 72096
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_sha1.cpython-312-darwin.so",
+          "sha256": "1c27eda337b9f80cc69d7342228bdefb13937e593b8fe4bab425015d170ab2d0",
+          "bytes": 74704
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_sha2.cpython-312-darwin.so",
+          "sha256": "63818f4f28be82766b0e95eaf410169342927112f8f9e15215da0dc8bf1599cb",
+          "bytes": 95488
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_sha3.cpython-312-darwin.so",
+          "sha256": "2f34b35797e1c72f63fe418995c6a867d32ed4f78e3e3ed3dfc65b696a3c968f",
+          "bytes": 94800
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_socket.cpython-312-darwin.so",
+          "sha256": "f25c07e987abec997a413558ae358d2d9f345355484218389ca00765eba87783",
+          "bytes": 143632
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_ssl.cpython-312-darwin.so",
+          "sha256": "eda3444c7b2d9d0a82248696be08f490a2526ff845f94cd54b2e99b4444cf387",
+          "bytes": 242320
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_statistics.cpython-312-darwin.so",
+          "sha256": "9c788b61d3750452a6896a51b06d7092e78a175516fca0b7da55e00a56fac017",
+          "bytes": 69568
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_struct.cpython-312-darwin.so",
+          "sha256": "6d8aec5b0ce66dcba5ca5843f21cbccc0aa93ff24c4374d1e81154eaf5a06ffb",
+          "bytes": 103712
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/array.cpython-312-darwin.so",
+          "sha256": "1660e44010904ca976d22b74f5404ecd9133c6343702169d553a249a6c363a67",
+          "bytes": 124176
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/binascii.cpython-312-darwin.so",
+          "sha256": "90c66574ba905b62ecbd5b1d85f558d80eefc4c270ecba616e14d33bdcafe346",
+          "bytes": 92080
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/fcntl.cpython-312-darwin.so",
+          "sha256": "a59c3b7eb66b9cc52f7c8b70c49a53cc0881c4f7764f69fb68b0475353d98d43",
+          "bytes": 71888
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/grp.cpython-312-darwin.so",
+          "sha256": "649bad669e0b2ec2cd8ab98675da249ca041fbe295eb2c9d7c5d66c0cd74796f",
+          "bytes": 72272
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/math.cpython-312-darwin.so",
+          "sha256": "acb89b9210bcc13edeb43763ebbe7dac0b0a7425aaa6416418f30fba696296fc",
+          "bytes": 120000
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/mmap.cpython-312-darwin.so",
+          "sha256": "e65cd68cb2cd6ecd0f30b2f26a9f37a5a2ec3c50f1955babd4de559a8b2f4c70",
+          "bytes": 76672
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/pyexpat.cpython-312-darwin.so",
+          "sha256": "31c78e97bb0ec5e38d989321cdaf7623cd149549141f6cea4557c38c30842ed4",
+          "bytes": 277824
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/resource.cpython-312-darwin.so",
+          "sha256": "0fa9eff93b404726a03b1b59de358ae0e53d18682d29d8278fdf627488378cfe",
+          "bytes": 72272
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/select.cpython-312-darwin.so",
+          "sha256": "56254db92d9d8acc4fcf27e133a2c27fa411257c5604bd11bc440d81cb70bbfc",
+          "bytes": 97344
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/termios.cpython-312-darwin.so",
+          "sha256": "27b00bedfff84a8ad832b8be6e7e776484c73bff2cafef1c5f65b4e154014e71",
+          "bytes": 73744
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/unicodedata.cpython-312-darwin.so",
+          "sha256": "a2633925b2091e9fa7957d4dc6e8925100d31e5b99c24c96e24c9c6555ad2544",
+          "bytes": 1186624
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/zlib.cpython-312-darwin.so",
+          "sha256": "263e837b8f85f82d25d7b235697f7983fe1aac92eb01ecce998df377ed6495a3",
+          "bytes": 101808
+        },
+        {
+          "path": "_internal/sentencepiece/_sentencepiece.cpython-312-darwin.so",
+          "sha256": "6c9405ceec341ff9659304d9f6c9103bd2d7aa1f9a169ccbd550349af2b76f88",
+          "bytes": 2318912
+        },
+        {
+          "path": "_internal/yaml/_yaml.cpython-312-darwin.so",
+          "sha256": "e47a32cca1d303294ac47013e2a0139dda60f940d91f321a20ce1e61704f3c0c",
+          "bytes": 399872
+        },
+        {
+          "path": "licences/CTRANSLATE2-LICENSE.txt",
+          "sha256": "54aa79d9fe3c09e67a16dcd95b9e88676405a6ec174efda31036983cf7672ecb",
+          "bytes": 1115
+        },
+        {
+          "path": "licences/GCC-OFFER.txt",
+          "sha256": "32e9e5165fb2a038381b44c3790dcf885892ece85cd8f66ee1936c8a273693bf",
+          "bytes": 985
+        },
+        {
+          "path": "licences/LLVM-OPENMP-LICENSE.txt",
+          "sha256": "fdad1758a9e1f9d5a81e18879b3406772115edc92c24bfa36b70c654f325e8e4",
+          "bytes": 19741
+        },
+        {
+          "path": "licences/NUMPY-LICENSE.txt",
+          "sha256": "80320612cd589cd9d68bce52c02dbc38502522f567f1b6eceb57f9ec4c9012e1",
+          "bytes": 92770
+        },
+        {
+          "path": "licences/ONEDNN-LICENSE.txt",
+          "sha256": "dd12452e1ae11e3282271aa5895d8175296b83e936a027209f9399d26a407d0f",
+          "bytes": 11521
+        },
+        {
+          "path": "licences/ONEDNN-THIRD-PARTY-PROGRAMS.txt",
+          "sha256": "9117585dfc6b5cd0fafc063312f28a86ec82eb97bf68316dcefcaaa7fc11428e",
+          "bytes": 29825
+        },
+        {
+          "path": "licences/PYTHON-LICENSE.txt",
+          "sha256": "3b2f81fe21d181c499c59a256c8e1968455d6689d269aa85373bfb6af41da3bf",
+          "bytes": 13936
+        },
+        {
+          "path": "licences/PYYAML-LICENSE.txt",
+          "sha256": "e0a72b17ffa414c250a7231a72d37b4c6861f401e9f1ba03edf05df6a4c44d0e",
+          "bytes": 1145
+        },
+        {
+          "path": "licences/SENTENCEPIECE-LICENSE.txt",
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "bytes": 11358
+        },
+        {
+          "path": "licences/SPDLOG-LICENSE.txt",
+          "sha256": "a7241a379cb98d37788f82c2fc2e484c3ae85dae881fd3406f0637644850926f",
+          "bytes": 1348
+        }
+      ]
+    },
+    "x86_64-apple-darwin": {
+      "archive": "formtranslate-worker-0.1.0-x86_64-apple-darwin.tar.gz",
+      "folder": "formtranslate-worker-0.1.0-x86_64-apple-darwin",
+      "programs": [
+        "formtranslate-worker"
+      ],
+      "minimum_os": "macOS 14",
+      "toolchain": "Python 3.12.10, pyinstaller 6.22.3, ctranslate2 4.9.2, sentencepiece 0.2.2, numpy 2.5.5, PyYAML 6.0.3",
+      "verification": "the frozen worker said its version, found its runtime and translated two sentences on its own runner",
+      "files": [
+        {
+          "path": "formtranslate-worker",
+          "sha256": "44e86b64cafb00b09c806f0c8c1f896bdd086f7e053c4f68db89991762c50b91",
+          "bytes": 4415904
+        },
+        {
+          "path": "LICENSE",
+          "sha256": "09f0164ed17629bd4af182c3d6bc7de6122396332347d95f0e727a6eb7b868c5",
+          "bytes": 11347
+        },
+        {
+          "path": "README.md",
+          "sha256": "7bf9129e5fb369bbde20cf0a39c44fef8cc938adabb6326b3665727f80ac9f66",
+          "bytes": 964
+        },
+        {
+          "path": "THIRD-PARTY-NOTICES.txt",
+          "sha256": "c4131c2162b74a88191234537fb20541d92bbd6396389201c08da876fe50f4da",
+          "bytes": 1869
+        },
+        {
+          "path": "_internal/Python",
+          "sha256": "3ef9e1a1c7650daafc87bdc1d0ecd1e961be5aab1be387f40f0679be9d22d42c",
+          "bytes": 8208448
+        },
+        {
+          "path": "_internal/Python.framework/Python",
+          "sha256": "3ef9e1a1c7650daafc87bdc1d0ecd1e961be5aab1be387f40f0679be9d22d42c",
+          "bytes": 8208448
+        },
+        {
+          "path": "_internal/Python.framework/Resources/Info.plist",
+          "sha256": "784678e83e6f3fbdd20db4c39c2e818d36ed91ada558487dace33fee7d37bfe4",
+          "bytes": 975
+        },
+        {
+          "path": "_internal/Python.framework/Versions/3.12/Python",
+          "sha256": "3ef9e1a1c7650daafc87bdc1d0ecd1e961be5aab1be387f40f0679be9d22d42c",
+          "bytes": 8208448
+        },
+        {
+          "path": "_internal/Python.framework/Versions/3.12/Resources/Info.plist",
+          "sha256": "784678e83e6f3fbdd20db4c39c2e818d36ed91ada558487dace33fee7d37bfe4",
+          "bytes": 975
+        },
+        {
+          "path": "_internal/Python.framework/Versions/Current/Python",
+          "sha256": "3ef9e1a1c7650daafc87bdc1d0ecd1e961be5aab1be387f40f0679be9d22d42c",
+          "bytes": 8208448
+        },
+        {
+          "path": "_internal/Python.framework/Versions/Current/Resources/Info.plist",
+          "sha256": "784678e83e6f3fbdd20db4c39c2e818d36ed91ada558487dace33fee7d37bfe4",
+          "bytes": 975
+        },
+        {
+          "path": "_internal/base_library.zip",
+          "sha256": "476c8fcc0c953b2cd8c45da41352202b653760f273b72bb4f4b77585b5851359",
+          "bytes": 1333717
+        },
+        {
+          "path": "_internal/ctranslate2/_ext.cpython-312-darwin.so",
+          "sha256": "76ad3b60a44bb97b66bcda2f4160fb346ef8030cdeff809dfa8c0dfec689647e",
+          "bytes": 1840176
+        },
+        {
+          "path": "_internal/formtranslate/pins.json",
+          "sha256": "2fe32e49ec9c7814543646e43d12193f5eb94491907f3eb10b761104ab2a8a7b",
+          "bytes": 6810
+        },
+        {
+          "path": "_internal/libcrypto.3.dylib",
+          "sha256": "060f5061b824216802ae4deb9eb59b6df00562430c8ea478be0e42a3630e6d67",
+          "bytes": 4248864
+        },
+        {
+          "path": "_internal/libctranslate2.4.dylib",
+          "sha256": "956126bdfc2f4982f941e647d41e12d3771fb78a4ba7f6effee204b49b66f456",
+          "bytes": 37887408
+        },
+        {
+          "path": "_internal/libssl.3.dylib",
+          "sha256": "1b141fc3559d4e8fecd8a73da1d81177d8d9e516183c151a161cafca69826c09",
+          "bytes": 667056
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/INSTALLER",
+          "sha256": "ceebae7b8927a3227e5303cf5e0f1f7b34bb542ad7250ac03fbcde36ec2f1508",
+          "bytes": 4
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/METADATA",
+          "sha256": "b184c8d5951f32a8b8b080ff80744e0b80523783061402446a5dcaf52dc40bff",
+          "bytes": 6635
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/RECORD",
+          "sha256": "13b43b9d73585a49c5cebfbb21ff3a158c533bba4072d435f6b2fbbc1cc4c8c3",
+          "bytes": 111092
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/REQUESTED",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/WHEEL",
+          "sha256": "378b2dca3e2dbd0466a382f23f44fddec81f65bf7c4e400fffcd73a4e49ee0ad",
+          "bytes": 123
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/entry_points.txt",
+          "sha256": "ec26fade0c8bdac211a6c1dd003a65eb16885b925395423e93fcaa115af4052c",
+          "bytes": 220
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/LICENSE.txt",
+          "sha256": "853f260937a63b0db91c5c9ea99a5c3bbe82e88834ada124a7415502403d1600",
+          "bytes": 45818
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/_core/include/numpy/libdivide/LICENSE.txt",
+          "sha256": "fbc539f47d0cf83bc61378080fb873d5c14630126cacbfe754035c3926daa5ec",
+          "bytes": 1018
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/_core/src/common/pythoncapi-compat/COPYING",
+          "sha256": "3f2c1ffa76383a55ae0aac01c9737cd70050dff63e1f026694fbe9d662573c98",
+          "bytes": 690
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/_core/src/highway/LICENSE",
+          "sha256": "e340270d4f64384569a91d546acb5b094d69ce47f0c015db77abb74dc6f815af",
+          "bytes": 20785
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/_core/src/multiarray/dragon4_LICENSE.txt",
+          "sha256": "f7b14309e5f54e5022b26448eefd419988ada2aec01d3c1162d84a0ea8f21f2c",
+          "bytes": 1414
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/_core/src/npysort/x86-simd-sort/LICENSE.md",
+          "sha256": "211e7d737d6179a08f791ebb0a99897ce7cd2457410c542876d125576edfe910",
+          "bytes": 1514
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/_core/src/umath/svml/LICENSE",
+          "sha256": "c17011467b4fe6e20fbfbeda4df09e58c2bca5480a063e55735a4000a379aad9",
+          "bytes": 1543
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/fft/pocketfft/LICENSE.md",
+          "sha256": "a85ca13fdf90160b64a0698215868c13b74d835ad0a4e2ba44713b8c5058a056",
+          "bytes": 1498
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/linalg/lapack_lite/LICENSE.txt",
+          "sha256": "a14cc25e10d40a3aa705b7de2fb764a6535d8ee9b2db4e1724900585457dfd55",
+          "bytes": 2266
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/ma/LICENSE",
+          "sha256": "05f3b88351988ecfad10abe92c0c50e5875c6452d5009a0084cc291551ffcca6",
+          "bytes": 1593
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/random/LICENSE.md",
+          "sha256": "103166b62b80443afb9eb3488e052ea06be0cff566b908f199e561fde49af19f",
+          "bytes": 3511
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/random/src/distributions/LICENSE.md",
+          "sha256": "469778be8f33d54e1bcaab28c281cc472916d2d273f835e55bc487d30503face",
+          "bytes": 2745
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/random/src/mt19937/LICENSE.md",
+          "sha256": "0e111337b25494a773106695f0e799f642b8567aaacca4f116a74a8177179156",
+          "bytes": 2926
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/random/src/pcg64/LICENSE.md",
+          "sha256": "e7d4f4fb20358f314210a892ae17351e04993813646f697ec387385ca2a36918",
+          "bytes": 1154
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/random/src/philox/LICENSE.md",
+          "sha256": "6f5828a57223d4cc7f8ea505a2623e7b978b242752c1515e355f46ba2cec1800",
+          "bytes": 1509
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/random/src/sfc64/LICENSE.md",
+          "sha256": "9d4098846018319cd68e228ee6220361787f73bccbf00237a85e4fc9621b998f",
+          "bytes": 1226
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/random/src/splitmix64/LICENSE.md",
+          "sha256": "268b0ca06759d31ea3ca68dd35f20e877916e927b1c2a835e4592a3c4354b1f9",
+          "bytes": 332
+        },
+        {
+          "path": "_internal/numpy/_core/_multiarray_tests.cpython-312-darwin.so",
+          "sha256": "75a14ca142cd1f98cb3a722df4904c310632998b1b1adc18e7f8767b401b63b1",
+          "bytes": 123568
+        },
+        {
+          "path": "_internal/numpy/_core/_multiarray_umath.cpython-312-darwin.so",
+          "sha256": "a153de40032377bcf70fa0a94395f72b34fbbf4330e0cfd742a520c075e2af05",
+          "bytes": 6903712
+        },
+        {
+          "path": "_internal/numpy/fft/_pocketfft_umath.cpython-312-darwin.so",
+          "sha256": "1d22f00765ccc8cf2ce92ef389d246036af3a032ae97c4a18cf7d09442d47967",
+          "bytes": 550064
+        },
+        {
+          "path": "_internal/numpy/linalg/_umath_linalg.cpython-312-darwin.so",
+          "sha256": "84daa6e9b1eacf3f4ec65212fffe5f61771c243a37d813e07bc67d03b5d62ccf",
+          "bytes": 198352
+        },
+        {
+          "path": "_internal/numpy/random/_bounded_integers.cpython-312-darwin.so",
+          "sha256": "0aae1a99293ca05579e56792b651b789e84616906bed6740e74de1d7d4c7ee11",
+          "bytes": 335088
+        },
+        {
+          "path": "_internal/numpy/random/_common.cpython-312-darwin.so",
+          "sha256": "7769e13ce57717fe1d7ff46270c05811152c0a8d803ae56611f484e29f6cc06d",
+          "bytes": 257520
+        },
+        {
+          "path": "_internal/numpy/random/_generator.cpython-312-darwin.so",
+          "sha256": "ed75d9adbf8f3ae1a8b6b6cfe215badc617d98cc7e04a94190cbe6b417e14ef9",
+          "bytes": 773408
+        },
+        {
+          "path": "_internal/numpy/random/_mt19937.cpython-312-darwin.so",
+          "sha256": "2946bf36b37637178aa9a65a8fff8e69261ee5425bf738e4a321d59b883f8777",
+          "bytes": 135936
+        },
+        {
+          "path": "_internal/numpy/random/_pcg64.cpython-312-darwin.so",
+          "sha256": "eeb9d344adbef49e360d9591b934f78e11bc5da78133b73717b244a250bde979",
+          "bytes": 152288
+        },
+        {
+          "path": "_internal/numpy/random/_philox.cpython-312-darwin.so",
+          "sha256": "4793aca13b99f715f8e420ff18346e11b30884db73942e271badb17ff55b7807",
+          "bytes": 128448
+        },
+        {
+          "path": "_internal/numpy/random/_sfc64.cpython-312-darwin.so",
+          "sha256": "4056b4656ee73570f12bafa423b5da38e0d4b54c932b8db5a321a34bead0d8de",
+          "bytes": 95088
+        },
+        {
+          "path": "_internal/numpy/random/bit_generator.cpython-312-darwin.so",
+          "sha256": "006441d11754fa1abdb0112609d02f55ccb6dad90dae8d9b2ce1fdccf75d4eff",
+          "bytes": 234576
+        },
+        {
+          "path": "_internal/numpy/random/mtrand.cpython-312-darwin.so",
+          "sha256": "42e9bb79c2ad3d6765e6e37aa09af16739eeb909e9479e7707247e004082e1a1",
+          "bytes": 632048
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_asyncio.cpython-312-darwin.so",
+          "sha256": "42281d0c33b6969f37272817fc450e49ea386604c5d44532496c4437c4015df6",
+          "bytes": 118000
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_bisect.cpython-312-darwin.so",
+          "sha256": "bbc194cd06dac665088b052b42bcae0a79cb7a82671e44feb0d80bf8557a43f7",
+          "bytes": 56272
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_blake2.cpython-312-darwin.so",
+          "sha256": "336985a0b6f9ca8e347a3c685a335d115d2638793ea987325271b1eb0f3a1884",
+          "bytes": 77472
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_bz2.cpython-312-darwin.so",
+          "sha256": "bfa7fa987971dfbd9cd31dea8558fef5d94373a1d8e18f58577ab1617888f0d2",
+          "bytes": 59584
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_codecs_cn.cpython-312-darwin.so",
+          "sha256": "b3ec4f0b6845a1edacc25cf07612ead56ae0d8dc991d5678e94fb67d3cab410c",
+          "bytes": 172128
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_codecs_hk.cpython-312-darwin.so",
+          "sha256": "8ccc78d3b94affc11eb36ac8b7a1a7165252ecdadcac34a730df7f4cf8badef8",
+          "bytes": 188112
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_codecs_iso2022.cpython-312-darwin.so",
+          "sha256": "c4700abbf8a5ec594d1dc104b2761cb182f0d0b1f95f17898aa9f7ca3f0760fa",
+          "bytes": 60976
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_codecs_jp.cpython-312-darwin.so",
+          "sha256": "1aeae9ea1d9369b928d39837a83036de14638f08b2bfc9e20288192e31d7e140",
+          "bytes": 289152
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_codecs_kr.cpython-312-darwin.so",
+          "sha256": "c67020be6e73684173135af037675e2556a05b219ceafec1eccbc806544f6c49",
+          "bytes": 155552
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_codecs_tw.cpython-312-darwin.so",
+          "sha256": "dadfc83a0f3a8b10e54ce7c83ca0e999cd5f3f412b7e923209471dd647eef0e7",
+          "bytes": 154400
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_contextvars.cpython-312-darwin.so",
+          "sha256": "5ad39f285230cf3ad259dd876b3d4431f62c07e2872c676e4ac9a404646a9f0a",
+          "bytes": 52784
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_csv.cpython-312-darwin.so",
+          "sha256": "7c2842097f611fcb617f13eb60f135a127e1ad11a692a0c42c4ec97247fea86b",
+          "bytes": 79552
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_ctypes.cpython-312-darwin.so",
+          "sha256": "cbe3ccf83bebdb8336af4b17338777f2d4a4404f34f71ad33b4510d901d81986",
+          "bytes": 168512
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_datetime.cpython-312-darwin.so",
+          "sha256": "789bb7d6b237f0413429f32e4c6d928d4bb5d6e5481b0264a997173a3d41bd74",
+          "bytes": 150272
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_decimal.cpython-312-darwin.so",
+          "sha256": "0537033076b4ac6e3c13902d826e3acc0598110b1b94f0035c61ffaae0df4fb0",
+          "bytes": 392560
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_hashlib.cpython-312-darwin.so",
+          "sha256": "d5b7cf37c8cff2e667ccb6dd20420e44579f624779822665ddfe9e490a720700",
+          "bytes": 92352
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_heapq.cpython-312-darwin.so",
+          "sha256": "2df58120d95ce960affca246c9ab4e197996bfa574a42ba78d1d50f3cec63fff",
+          "bytes": 55216
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_json.cpython-312-darwin.so",
+          "sha256": "ba30e56435fbcdfe45b3298fb78083a1254f097d8cf3acfc8741fc5cbb8a647d",
+          "bytes": 76656
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_lzma.cpython-312-darwin.so",
+          "sha256": "9b36227c72a4afd8f047d3cce88f3c10fe8e68e44b1aac073dd2588f97a70474",
+          "bytes": 260896
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_md5.cpython-312-darwin.so",
+          "sha256": "f87e5bcdb09932e109d1d9676f975b62ceffde89aa372805ff0c2d5aa876c37d",
+          "bytes": 58208
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_multibytecodec.cpython-312-darwin.so",
+          "sha256": "963717f27807f8d4053344f2892d40e37790f1c70dc6dc5fd99fe07e91d0e36d",
+          "bytes": 88960
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_multiprocessing.cpython-312-darwin.so",
+          "sha256": "219f1ca7d9741220e588f7fcdbe50801dbb69c518863a409be4149feb182c582",
+          "bytes": 61328
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_opcode.cpython-312-darwin.so",
+          "sha256": "869e573b673b36712e74246b6c52c8cfe1f55530a8d15eed91cc5620d66cd5b3",
+          "bytes": 53632
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_pickle.cpython-312-darwin.so",
+          "sha256": "61c742baa7ef24da66bfea3c21a2002429ddb927566b23d9d53b58f997f89e75",
+          "bytes": 178544
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_posixshmem.cpython-312-darwin.so",
+          "sha256": "6a1b328b2cf02da3e0fde0d445aa04369f1ed76a473b7210467a5967c11f8e86",
+          "bytes": 54432
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_posixsubprocess.cpython-312-darwin.so",
+          "sha256": "3fd211cc8b241f3904bcebab8693bf33fa1495d37d32ac60a1af68b035e77137",
+          "bytes": 56992
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_queue.cpython-312-darwin.so",
+          "sha256": "50434b7e0b8fc3c24c8931db66ad2f7df61ae11dd2abaf60d039ca051d1df35f",
+          "bytes": 58752
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_random.cpython-312-darwin.so",
+          "sha256": "de4514da2482a4d44d3c8977d01bc2ef664b35ac55fd18f5ddac269d1ef90496",
+          "bytes": 57312
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_scproxy.cpython-312-darwin.so",
+          "sha256": "1f73c2e5fb69d157c88b956f6eed896454d65c22a1c75b20b39597d3eb3dfd0b",
+          "bytes": 55568
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_sha1.cpython-312-darwin.so",
+          "sha256": "e2ba368a9a16dfd4280b57d95db301d8fd6a6b992d27506d44630c36edc162ac",
+          "bytes": 58176
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_sha2.cpython-312-darwin.so",
+          "sha256": "1dca353face9c1d50f27755c0b3d38fb4e48c4b667ce6cf6bee1c9fb3b59a5f7",
+          "bytes": 95680
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_sha3.cpython-312-darwin.so",
+          "sha256": "3195be362e912ad1a6167ef937ef326879bda44504b5cb579acd2deef94e9f01",
+          "bytes": 78608
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_socket.cpython-312-darwin.so",
+          "sha256": "1ff45547c7fce56c910cecf124f1d6bd6a625f9a3e315187ff1a2326a4171494",
+          "bytes": 127104
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_ssl.cpython-312-darwin.so",
+          "sha256": "02940baf026da94a6a7df6ea25c5959a5c0ca53d7dca6b23145c93ff9e2c7f69",
+          "bytes": 226176
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_statistics.cpython-312-darwin.so",
+          "sha256": "291cff5cd4f3ae1a5a49383676efdc10b34d34e050d2d522057edf2dbdeed72f",
+          "bytes": 53024
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_struct.cpython-312-darwin.so",
+          "sha256": "59ccb920fd9cafa49f3757ebc826c0f8f393c09f235af4c0dcaa5f885c01e33e",
+          "bytes": 87568
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/array.cpython-312-darwin.so",
+          "sha256": "cd3107bc609c83f2624f8b8fe469df0d9236a1abd2be194593f9060ed9824905",
+          "bytes": 107792
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/binascii.cpython-312-darwin.so",
+          "sha256": "d95688c596360230eb4acd2c23f20b387c4c6b7b9ae304dce6abc303d9123cf9",
+          "bytes": 75568
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/fcntl.cpython-312-darwin.so",
+          "sha256": "df48c790db3039667d432342fe0bf15e2f7b2dc66b6b9cc8eaa5c5024320f552",
+          "bytes": 55360
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/grp.cpython-312-darwin.so",
+          "sha256": "52f2d29b6e855f559bfb41a1df3335f0902d9ae0e0e0cf69809f3f53d4c44375",
+          "bytes": 55744
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/math.cpython-312-darwin.so",
+          "sha256": "82e0adec6b7fc12c6858ff8140bc4065ec62a1fb5c2dfc15790328cc40c2aa36",
+          "bytes": 103536
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/mmap.cpython-312-darwin.so",
+          "sha256": "7c3240099c05954a4f359709c03beb65f3c1bd9401ed49428d9315067786c1c3",
+          "bytes": 60144
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/pyexpat.cpython-312-darwin.so",
+          "sha256": "470f0ad8d28226e753b5c1bad8589f6b4b2edbcb6a85d50de074b8b15db6bafc",
+          "bytes": 278544
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/resource.cpython-312-darwin.so",
+          "sha256": "fb03a46a07ada0f72d93d7eecaece001d0e2ede8964fec1c63bdbac2f64116ea",
+          "bytes": 55760
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/select.cpython-312-darwin.so",
+          "sha256": "9e5d7d519ec6e0ae92b0c4c34c5e534763871e82ce90f69b01679e8855db6532",
+          "bytes": 80944
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/termios.cpython-312-darwin.so",
+          "sha256": "46bc4565db03c72b3a54cebee9c2260a73f1a093b8a313176e0fb9cf7e7fd7ae",
+          "bytes": 57200
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/unicodedata.cpython-312-darwin.so",
+          "sha256": "d0418798bd7f3c11380c324e7238e064e84ca27a985ed8502e9d2b3f6fe2e4c2",
+          "bytes": 1170096
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/zlib.cpython-312-darwin.so",
+          "sha256": "0c39d1866bea99651da52c5219633c6baa45f127da0eac8420c99bfe3ce42088",
+          "bytes": 85440
+        },
+        {
+          "path": "_internal/sentencepiece/_sentencepiece.cpython-312-darwin.so",
+          "sha256": "e27a8d3b7531cd0fdf6be261b49a515e675e492a675e50275b5bd82aeec41abf",
+          "bytes": 2482000
+        },
+        {
+          "path": "_internal/yaml/_yaml.cpython-312-darwin.so",
+          "sha256": "5e482ca8709e056f338781c5e0091e42d463a0f8c0a33b21d79259d2aa14d10a",
+          "bytes": 388480
+        },
+        {
+          "path": "licences/CTRANSLATE2-LICENSE.txt",
+          "sha256": "54aa79d9fe3c09e67a16dcd95b9e88676405a6ec174efda31036983cf7672ecb",
+          "bytes": 1115
+        },
+        {
+          "path": "licences/GCC-OFFER.txt",
+          "sha256": "32e9e5165fb2a038381b44c3790dcf885892ece85cd8f66ee1936c8a273693bf",
+          "bytes": 985
+        },
+        {
+          "path": "licences/LLVM-OPENMP-LICENSE.txt",
+          "sha256": "fdad1758a9e1f9d5a81e18879b3406772115edc92c24bfa36b70c654f325e8e4",
+          "bytes": 19741
+        },
+        {
+          "path": "licences/NUMPY-LICENSE.txt",
+          "sha256": "80320612cd589cd9d68bce52c02dbc38502522f567f1b6eceb57f9ec4c9012e1",
+          "bytes": 92770
+        },
+        {
+          "path": "licences/ONEDNN-LICENSE.txt",
+          "sha256": "dd12452e1ae11e3282271aa5895d8175296b83e936a027209f9399d26a407d0f",
+          "bytes": 11521
+        },
+        {
+          "path": "licences/ONEDNN-THIRD-PARTY-PROGRAMS.txt",
+          "sha256": "9117585dfc6b5cd0fafc063312f28a86ec82eb97bf68316dcefcaaa7fc11428e",
+          "bytes": 29825
+        },
+        {
+          "path": "licences/PYTHON-LICENSE.txt",
+          "sha256": "3b2f81fe21d181c499c59a256c8e1968455d6689d269aa85373bfb6af41da3bf",
+          "bytes": 13936
+        },
+        {
+          "path": "licences/PYYAML-LICENSE.txt",
+          "sha256": "e0a72b17ffa414c250a7231a72d37b4c6861f401e9f1ba03edf05df6a4c44d0e",
+          "bytes": 1145
+        },
+        {
+          "path": "licences/SENTENCEPIECE-LICENSE.txt",
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "bytes": 11358
+        },
+        {
+          "path": "licences/SPDLOG-LICENSE.txt",
+          "sha256": "a7241a379cb98d37788f82c2fc2e484c3ae85dae881fd3406f0637644850926f",
+          "bytes": 1348
+        }
+      ]
+    },
+    "x86_64-unknown-linux-gnu": {
+      "archive": "formtranslate-worker-0.1.0-x86_64-unknown-linux-gnu.tar.gz",
+      "folder": "formtranslate-worker-0.1.0-x86_64-unknown-linux-gnu",
+      "programs": [
+        "formtranslate-worker"
+      ],
+      "minimum_os": "glibc 2.35",
+      "toolchain": "Python 3.12.16, pyinstaller 6.22.3, ctranslate2 4.9.2, sentencepiece 0.2.3, numpy 2.5.5, PyYAML 6.0.3",
+      "verification": "the frozen worker said its version, found its runtime and translated two sentences on its own runner",
+      "files": [
+        {
+          "path": "formtranslate-worker",
+          "sha256": "92c22bd557d78e930d0c6c856bc16a5325405def528bf74f16816952046659d7",
+          "bytes": 4367000
+        },
+        {
+          "path": "LICENSE",
+          "sha256": "09f0164ed17629bd4af182c3d6bc7de6122396332347d95f0e727a6eb7b868c5",
+          "bytes": 11347
+        },
+        {
+          "path": "README.md",
+          "sha256": "16c190902b539137a74211656cfc31c109b8d5931b8d76368b0f7bb8e1412ba2",
+          "bytes": 969
+        },
+        {
+          "path": "THIRD-PARTY-NOTICES.txt",
+          "sha256": "eebbe01ea4a4dc49a4bd38ec98563e152879840fc5b076694bb0bacb5fabb646",
+          "bytes": 1874
+        },
+        {
+          "path": "_internal/base_library.zip",
+          "sha256": "48179ef90d1cdd3f0f0c59e63501d8831073e95bd42973e6fa206d0d484b64bf",
+          "bytes": 1333525
+        },
+        {
+          "path": "_internal/ctranslate2/_ext.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "184556b7302324fdb60e36afcf7a910a7cc23393c85d724f10b3701c164446d1",
+          "bytes": 1687016
+        },
+        {
+          "path": "_internal/formtranslate/pins.json",
+          "sha256": "2fe32e49ec9c7814543646e43d12193f5eb94491907f3eb10b761104ab2a8a7b",
+          "bytes": 6810
+        },
+        {
+          "path": "_internal/libbz2.so.1.0",
+          "sha256": "54d16979912ab62282350dd2dc5dceb5b73b13e27bb02792087aff752d16f6e9",
+          "bytes": 74848
+        },
+        {
+          "path": "_internal/libcrypto.so.3",
+          "sha256": "338c34b423a37327ae73cf312e77e8407b78c8e66f0bcdbf49a4c0e2d8986818",
+          "bytes": 4459824
+        },
+        {
+          "path": "_internal/libctranslate2.so.4",
+          "sha256": "53aa6560787a31b7e65dbe4d63a7ae125e26a86cdba9ab76e009cab184c06e41",
+          "bytes": 33680032
+        },
+        {
+          "path": "_internal/libffi.so.8",
+          "sha256": "247da4d5d34a91cadcdd6282be4c4644fcb8af001334d2b8a82ecda435418cbf",
+          "bytes": 47688
+        },
+        {
+          "path": "_internal/libgcc_s.so.1",
+          "sha256": "0a6525adbd6149e3a2f116cf4b97d340fec43d7dc8bbce7bb9432c29f4b43ebe",
+          "bytes": 125488
+        },
+        {
+          "path": "_internal/libgomp.so.1",
+          "sha256": "0fd65d1a3c8806db08bb1224550cb6f9b25b8bed10d70e9dbbeaf2cb07af0ac3",
+          "bytes": 298776
+        },
+        {
+          "path": "_internal/liblzma.so.5",
+          "sha256": "3147e2cb512d17a4064d34f61e69591b6473543db2ec63cd797f766cd3b09037",
+          "bytes": 170456
+        },
+        {
+          "path": "_internal/libpython3.12.so.1.0",
+          "sha256": "86dc65bfe4737b316d7a51db38efb9ca95d2bf5559aca634d4f8e2bae4603b8a",
+          "bytes": 30084752
+        },
+        {
+          "path": "_internal/libssl.so.3",
+          "sha256": "c0ff4ac5446ce2a1dda048803894cd9fcb342cb40429838bcbcb137768694a54",
+          "bytes": 671960
+        },
+        {
+          "path": "_internal/libstdc++.so.6",
+          "sha256": "a58559c8d461069e207ea5030e509512f85e8a31bd5a4fa3767180d356873b6d",
+          "bytes": 2260296
+        },
+        {
+          "path": "_internal/libz.so.1",
+          "sha256": "64c206f0146cc58bbddc4f22054436f4ff278f5a554aa3ce6921ddf7e9133370",
+          "bytes": 108936
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/INSTALLER",
+          "sha256": "ceebae7b8927a3227e5303cf5e0f1f7b34bb542ad7250ac03fbcde36ec2f1508",
+          "bytes": 4
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/METADATA",
+          "sha256": "b184c8d5951f32a8b8b080ff80744e0b80523783061402446a5dcaf52dc40bff",
+          "bytes": 6635
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/RECORD",
+          "sha256": "cef44b447229db69bb4282447f73bec5fea9cc92a401628f879f90a36fd5862d",
+          "bytes": 111388
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/REQUESTED",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/WHEEL",
+          "sha256": "ac90a994678616346852fc495a154e351832198199a0e921c9e8f4b372b28e82",
+          "bytes": 138
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/entry_points.txt",
+          "sha256": "ec26fade0c8bdac211a6c1dd003a65eb16885b925395423e93fcaa115af4052c",
+          "bytes": 220
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/LICENSE.txt",
+          "sha256": "8c3433f4b8b93e30a2b54a376ef8d0576a3e1e8d14b14eb288da0a75e0c99627",
+          "bytes": 45809
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/_core/include/numpy/libdivide/LICENSE.txt",
+          "sha256": "fbc539f47d0cf83bc61378080fb873d5c14630126cacbfe754035c3926daa5ec",
+          "bytes": 1018
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/_core/src/common/pythoncapi-compat/COPYING",
+          "sha256": "3f2c1ffa76383a55ae0aac01c9737cd70050dff63e1f026694fbe9d662573c98",
+          "bytes": 690
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/_core/src/highway/LICENSE",
+          "sha256": "e340270d4f64384569a91d546acb5b094d69ce47f0c015db77abb74dc6f815af",
+          "bytes": 20785
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/_core/src/multiarray/dragon4_LICENSE.txt",
+          "sha256": "f7b14309e5f54e5022b26448eefd419988ada2aec01d3c1162d84a0ea8f21f2c",
+          "bytes": 1414
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/_core/src/npysort/x86-simd-sort/LICENSE.md",
+          "sha256": "211e7d737d6179a08f791ebb0a99897ce7cd2457410c542876d125576edfe910",
+          "bytes": 1514
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/_core/src/umath/svml/LICENSE",
+          "sha256": "c17011467b4fe6e20fbfbeda4df09e58c2bca5480a063e55735a4000a379aad9",
+          "bytes": 1543
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/fft/pocketfft/LICENSE.md",
+          "sha256": "a85ca13fdf90160b64a0698215868c13b74d835ad0a4e2ba44713b8c5058a056",
+          "bytes": 1498
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/linalg/lapack_lite/LICENSE.txt",
+          "sha256": "a14cc25e10d40a3aa705b7de2fb764a6535d8ee9b2db4e1724900585457dfd55",
+          "bytes": 2266
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/ma/LICENSE",
+          "sha256": "05f3b88351988ecfad10abe92c0c50e5875c6452d5009a0084cc291551ffcca6",
+          "bytes": 1593
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/random/LICENSE.md",
+          "sha256": "103166b62b80443afb9eb3488e052ea06be0cff566b908f199e561fde49af19f",
+          "bytes": 3511
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/random/src/distributions/LICENSE.md",
+          "sha256": "469778be8f33d54e1bcaab28c281cc472916d2d273f835e55bc487d30503face",
+          "bytes": 2745
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/random/src/mt19937/LICENSE.md",
+          "sha256": "0e111337b25494a773106695f0e799f642b8567aaacca4f116a74a8177179156",
+          "bytes": 2926
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/random/src/pcg64/LICENSE.md",
+          "sha256": "e7d4f4fb20358f314210a892ae17351e04993813646f697ec387385ca2a36918",
+          "bytes": 1154
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/random/src/philox/LICENSE.md",
+          "sha256": "6f5828a57223d4cc7f8ea505a2623e7b978b242752c1515e355f46ba2cec1800",
+          "bytes": 1509
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/random/src/sfc64/LICENSE.md",
+          "sha256": "9d4098846018319cd68e228ee6220361787f73bccbf00237a85e4fc9621b998f",
+          "bytes": 1226
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/random/src/splitmix64/LICENSE.md",
+          "sha256": "268b0ca06759d31ea3ca68dd35f20e877916e927b1c2a835e4592a3c4354b1f9",
+          "bytes": 332
+        },
+        {
+          "path": "_internal/numpy.libs/libscipy_openblas64_-4b78795a.so",
+          "sha256": "ad494a874a8241624183202c0313c67605d648c3b3d6807d899bd6b350347472",
+          "bytes": 23848649
+        },
+        {
+          "path": "_internal/numpy/_core/_multiarray_tests.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "7040f354abb05ba34ad994169f12dd693ac68ada9ca2c4e1aedec5fe9257f149",
+          "bytes": 147056
+        },
+        {
+          "path": "_internal/numpy/_core/_multiarray_umath.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "1650f5b6a42b0022f9821b475725469237dbc77595f1d5c7ae7bbc0288002095",
+          "bytes": 10617201
+        },
+        {
+          "path": "_internal/numpy/fft/_pocketfft_umath.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "29a1547b480b7ddc1e45cdc772b3f4b614cccced70204181bf5d3ad138a04ebb",
+          "bytes": 539296
+        },
+        {
+          "path": "_internal/numpy/linalg/_umath_linalg.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "bbb371a2756b95b972eab4127f90f470a0e801bd88879e0555fde7537fb27b1e",
+          "bytes": 233137
+        },
+        {
+          "path": "_internal/numpy/random/_bounded_integers.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "4d17a888065bf4675783f42e6f7beacdff995709592af062c5dd776849af1e0e",
+          "bytes": 317000
+        },
+        {
+          "path": "_internal/numpy/random/_common.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "7969a217e480337bc762708cfbfb566705a108d3eb7761a2508affc6728797cb",
+          "bytes": 263144
+        },
+        {
+          "path": "_internal/numpy/random/_generator.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "7af52e74794208e080538ecec6594d12b1974e2aa9dbbb15e01ad31f565a7415",
+          "bytes": 845880
+        },
+        {
+          "path": "_internal/numpy/random/_mt19937.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "ea055eff7d6c606aa51f86b32a7320664a582cd06f313e2861c800fd22a5c107",
+          "bytes": 143568
+        },
+        {
+          "path": "_internal/numpy/random/_pcg64.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "7927e2b3321c24684ffe16e27071b55a305011fd7d88d9621ae8a53228556036",
+          "bytes": 151504
+        },
+        {
+          "path": "_internal/numpy/random/_philox.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "a68a2b2dbee86c182c16bf304466e9ea5ca9b9cca4cca4d49ad1dcccb2faef6f",
+          "bytes": 135712
+        },
+        {
+          "path": "_internal/numpy/random/_sfc64.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "95328b8d0ec76348378d4f7b31f18095ef2904092648637a5e8f5f4e3b2d2e07",
+          "bytes": 96336
+        },
+        {
+          "path": "_internal/numpy/random/bit_generator.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "af377c32375873d478cd707ff79c88cfaa316d06f0a4e35c5eed703389520389",
+          "bytes": 241328
+        },
+        {
+          "path": "_internal/numpy/random/mtrand.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "f65dc6d998db253c83c4acbc646bee7b4bf0feae73f5f685eb64d72cd37c0b38",
+          "bytes": 666552
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_asyncio.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "1395f38410eff6fe1cb82b9ec33f00c1ecbc2419f90ec7133c78bf4dddb4b70a",
+          "bytes": 360816
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_bisect.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "d5fdf6b26600478080077286c7810070ac9dda153b8ac2885efcfa73968c5c14",
+          "bytes": 95536
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_blake2.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "6079f9d5f56a4948d56c296a2277246be8b447313b8df0dde5ba672511951323",
+          "bytes": 289736
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_bz2.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "6c6eed14c5d87f766428d8df569b10015b27c0e3dcb3b33dcc0f393f6d7a75fb",
+          "bytes": 104672
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_codecs_cn.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "ba6a9abd672d959fdbb1ad947aec74ebc8667ff799f34ee09c8efb290ee6636a",
+          "bytes": 202944
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_codecs_hk.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "b363a23054d6a100b2caaaefcc1fec9c3f78944dd511492ce2754b3b33c6481b",
+          "bytes": 197592
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_codecs_iso2022.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "06949888a45a55a55a87d93585f9fe20739243390e3f14956a6dca7694fc7626",
+          "bytes": 105424
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_codecs_jp.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "c8f3ce3ecf3b526cc94f65383714e99d1ae46a416eef03defbe1837b1ba84f52",
+          "bytes": 331112
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_codecs_kr.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "be027560ccb9875a599c55ef36a2743727c86960c5fcf47e197c70eb9e1d746d",
+          "bytes": 182672
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_codecs_tw.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "957318f0ca2beafb9c2825f493ffa386214384f4cb53bbb083f33a5bc1e9f202",
+          "bytes": 149800
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_contextvars.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "aa0f00349bd7e83b12a8f808bb3dd9f39fab5e010654a029d1dfa6372c786872",
+          "bytes": 25816
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_csv.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "56f925249c2829738221a149a6992617b48eaf3803606989b99206626ef6128e",
+          "bytes": 119992
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_ctypes.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "6b11a5dae19774dce2681dd738fde2823e6832d90058e4775f5624bbd6befb52",
+          "bytes": 848696
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_datetime.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "216cd9db813ba0cf92e5aaf39d89f40a60086ec6c9a4fabb073f457b534886aa",
+          "bytes": 771408
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_decimal.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "5c0596141f421dd106926230e5625780ff4435003e3f5dd67cab7eb76825d70c",
+          "bytes": 1723440
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_hashlib.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "8e98e7a36fa9e0a8aaac0afbb6af15f6b07837fcfe5835faff136cf6289ae5a6",
+          "bytes": 209864
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_heapq.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "842e44e892ec1259d88380071cf8533a7c3f6e91d2aa3bc88939e4f29b8be950",
+          "bytes": 128776
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_json.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "87f8e9f9a34f132d2fecca6f2e5215106ae050c0fe2a1e2478911222d5a064cc",
+          "bytes": 304576
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_lzma.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "2c9ee5df83fe6a0dabc65b5df6f61a38d0b55beb6593bfcaa35fbfb750122f80",
+          "bytes": 169456
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_md5.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "343bec4217162bb2bb0b91da2d9105252a60d4ef4b789192341751264add02de",
+          "bytes": 116824
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_multibytecodec.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "06e1e4bd6f7a4fdb3f6036a8ed5205b023f3e9b8e2251868db10760f8b583461",
+          "bytes": 222632
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_multiprocessing.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "e8fa91d48996bf73ee134fcbd7c91b94c454eefe48ea5104b388f3b70ab114da",
+          "bytes": 70616
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_opcode.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "c394381ff4c2df5c0f314568ef118c29780b3da4c9358ec2b9d01e45c7a3a14c",
+          "bytes": 29760
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_pickle.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "e4a8546d936e5f0d7baef5618113bc82385f2cd4ae57a82fefdf64911deb3006",
+          "bytes": 763648
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_posixshmem.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "d3bbbf46a7e7c266e04be1a1aaea082b7d462766a3b8f310520099e13f549ca6",
+          "bytes": 34376
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_posixsubprocess.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "0096215fb871978c58a8f74cc7f412b6e23b86df23264026fa9b0caf64b16152",
+          "bytes": 175008
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_queue.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "fbf8bf2bfa44813193e8f6ab467602fec94156b0a16a847a4803276b6ac24905",
+          "bytes": 55848
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_random.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "d62fddf2d0bc7cafba21ef2dc46f4a03abb33a048e4262ddc95107972f33ae69",
+          "bytes": 67848
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_sha1.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "ec8cb0f607ff49adf7dec4d10e112a15f3b6d17fa4b368d5a210dafaee571627",
+          "bytes": 81256
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_sha2.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "71ce7156a0e6db792206dfe81fce74f02a0c04ace4b37fdf288c30406e9ed652",
+          "bytes": 1468944
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_sha3.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "da72b8335c5396f8b30c416d575a2329cc7807d8aa8910caf4ae84478a1795fd",
+          "bytes": 126624
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_socket.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "fa889370b378b553949943363e4644e3d7b9c199c01be0c731a8a6fa390e9d40",
+          "bytes": 297104
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_ssl.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "593e7ad29069a223ec7d080a857712233170db52938c9e5d3d8e557e54c55c11",
+          "bytes": 516744
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_statistics.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "22d01e672e66b1dd70d89f53f4cd7f987be67fa3012db83d34d7022258ead4ed",
+          "bytes": 30232
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/_struct.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "811f7d87c83ad0332fc02606832531253c10d619935b7b7105791074e6e90c37",
+          "bytes": 236816
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/array.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "cf5243380ab5b778f9a496c988cfde12ddded62c280bec779edfa85af60b592d",
+          "bytes": 287856
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/binascii.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "e5857e9d595b10473fcf93225ba3ed47a388443df46b07311bfa2f87b2258e05",
+          "bytes": 197608
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/fcntl.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "04d00a0bebdedd1f2526cabcfb8e1cd78c6996cf965e21da87bb88f512651968",
+          "bytes": 52016
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/grp.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "25441cf28ec1cb476e798d2f47c0b15acc5f416ccce95401cd036ff94bc7193a",
+          "bytes": 53520
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/math.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "e56ce7d77e32ade0618392fa72de899bc8b503a5e14092f0a48225af7702fec7",
+          "bytes": 420544
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/mmap.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "89dd92e97e34d286152f31f4671d7b35c39c9b78368077c41d2b01d0bc114a96",
+          "bytes": 83784
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/pyexpat.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "77b731f49f273ac92cc5ff6e45b88dcf6b3b5189a3462a6cba8f960679f0256a",
+          "bytes": 1190368
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/resource.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "fa5d66869a7ce682b816cce551b59ad5b1d58c1810f6332d47f37e1e16f7b76d",
+          "bytes": 51912
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/select.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "3ec15ef952e81a190013beb1e1993b651a860562002c0cb9f56efb8a24afa4da",
+          "bytes": 111368
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/termios.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "e67c58b3df9aba7740906c96d6159ca5ef5e8e9f8d0ae056291e00023b06e7f6",
+          "bytes": 72896
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/unicodedata.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "4055f98722d025356878d6b58222fdb08064fb95f206573f52f5c0aedf9738d8",
+          "bytes": 1268104
+        },
+        {
+          "path": "_internal/python3.12/lib-dynload/zlib.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "81e62cbc570818a2ff2b1b1ff40046deb22b13ec5c6185b9559f49f98fd078ac",
+          "bytes": 164608
+        },
+        {
+          "path": "_internal/sentencepiece.libs/libgomp-6a29c32d.so.1.0.0",
+          "sha256": "2aa037784caec5079de4f23a7d526a62bcc03a3fb98ac94031345daabe21c465",
+          "bytes": 2114857
+        },
+        {
+          "path": "_internal/sentencepiece/_sentencepiece.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "7de17e6d4869cb5d22c0a3758d3b3efb083dd27af0e45a8432ec64a83f457976",
+          "bytes": 2284705
+        },
+        {
+          "path": "_internal/yaml/_yaml.cpython-312-x86_64-linux-gnu.so",
+          "sha256": "957a099a4521c1f7669306fb6f79ca63fa4b9a0b4c463f7cac833a65a5c5c0cb",
+          "bytes": 2679264
+        },
+        {
+          "path": "licences/CTRANSLATE2-LICENSE.txt",
+          "sha256": "54aa79d9fe3c09e67a16dcd95b9e88676405a6ec174efda31036983cf7672ecb",
+          "bytes": 1115
+        },
+        {
+          "path": "licences/GCC-OFFER.txt",
+          "sha256": "32e9e5165fb2a038381b44c3790dcf885892ece85cd8f66ee1936c8a273693bf",
+          "bytes": 985
+        },
+        {
+          "path": "licences/LLVM-OPENMP-LICENSE.txt",
+          "sha256": "fdad1758a9e1f9d5a81e18879b3406772115edc92c24bfa36b70c654f325e8e4",
+          "bytes": 19741
+        },
+        {
+          "path": "licences/NUMPY-LICENSE.txt",
+          "sha256": "c30feaa6e6bd6b8c64699f5ad3c8ed6559688e88d1bff2740e5bd70f1fe71963",
+          "bytes": 92761
+        },
+        {
+          "path": "licences/ONEDNN-LICENSE.txt",
+          "sha256": "dd12452e1ae11e3282271aa5895d8175296b83e936a027209f9399d26a407d0f",
+          "bytes": 11521
+        },
+        {
+          "path": "licences/ONEDNN-THIRD-PARTY-PROGRAMS.txt",
+          "sha256": "9117585dfc6b5cd0fafc063312f28a86ec82eb97bf68316dcefcaaa7fc11428e",
+          "bytes": 29825
+        },
+        {
+          "path": "licences/PYTHON-LICENSE.txt",
+          "sha256": "3b2f81fe21d181c499c59a256c8e1968455d6689d269aa85373bfb6af41da3bf",
+          "bytes": 13936
+        },
+        {
+          "path": "licences/PYYAML-LICENSE.txt",
+          "sha256": "e0a72b17ffa414c250a7231a72d37b4c6861f401e9f1ba03edf05df6a4c44d0e",
+          "bytes": 1145
+        },
+        {
+          "path": "licences/SENTENCEPIECE-LICENSE.txt",
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "bytes": 11358
+        },
+        {
+          "path": "licences/SPDLOG-LICENSE.txt",
+          "sha256": "a7241a379cb98d37788f82c2fc2e484c3ae85dae881fd3406f0637644850926f",
+          "bytes": 1348
+        }
+      ]
+    },
+    "x86_64-pc-windows-msvc": {
+      "archive": "formtranslate-worker-0.1.0-x86_64-pc-windows-msvc.tar.gz",
+      "folder": "formtranslate-worker-0.1.0-x86_64-pc-windows-msvc",
+      "programs": [
+        "formtranslate-worker.exe"
+      ],
+      "minimum_os": "Windows 10",
+      "toolchain": "Python 3.12.10, pyinstaller 6.22.3, ctranslate2 4.9.2, sentencepiece 0.2.3, numpy 2.5.5, PyYAML 6.0.3",
+      "verification": "the frozen worker said its version, found its runtime and translated two sentences on its own runner",
+      "files": [
+        {
+          "path": "formtranslate-worker.exe",
+          "sha256": "3ab300905b0f08708d6088bc06b27bba49050245d220039cc79ef13b7bc864c6",
+          "bytes": 4632410
+        },
+        {
+          "path": "LICENSE",
+          "sha256": "8ba7d6ae33bbce856658b37494c39ee23413aa50d16668697f655e1c9a29a478",
+          "bytes": 11549
+        },
+        {
+          "path": "README.md",
+          "sha256": "4d83ce8fc0c3bce5cf08f6b96d082ea9eb5a407167bd86da5e0984d7912a0e5f",
+          "bytes": 975
+        },
+        {
+          "path": "THIRD-PARTY-NOTICES.txt",
+          "sha256": "32dc84bc3806438911e6aada7eacd5f720e601bd62df72c84110c87890f72e55",
+          "bytes": 1872
+        },
+        {
+          "path": "_internal/MSVCP140.dll",
+          "sha256": "a4c2229bdc2a2a630acdc095b4d86008e5c3e3bc7773174354f3da4f5beb9cde",
+          "bytes": 575056
+        },
+        {
+          "path": "_internal/VCOMP140.DLL",
+          "sha256": "f96f3a14d88d8846f31f3ab38a490304ce7d6e4f70fae4304c63e59c7aea2d30",
+          "bytes": 213072
+        },
+        {
+          "path": "_internal/VCRUNTIME140.dll",
+          "sha256": "052ad6a20d375957e82aa6a3c441ea548d89be0981516ca7eb306e063d5027f4",
+          "bytes": 120400
+        },
+        {
+          "path": "_internal/VCRUNTIME140_1.dll",
+          "sha256": "6a99bc0128e0c7d6cbbf615fcc26909565e17d4ca3451b97f8987f9c6acbc6c8",
+          "bytes": 49776
+        },
+        {
+          "path": "_internal/_asyncio.pyd",
+          "sha256": "c77de90cad749087a0c5dc5e19d78d24f6ef44e7e5ac19b8420cfc0cea62395d",
+          "bytes": 74096
+        },
+        {
+          "path": "_internal/_bz2.pyd",
+          "sha256": "65f610646d10d5babea080e060d244b546ec52c54012e5e937dc72dcc2e2e7bc",
+          "bytes": 86896
+        },
+        {
+          "path": "_internal/_ctypes.pyd",
+          "sha256": "0e56107a891100535f2da79d85a5ae65ff1227b4765bd108f8593ac1a1110d81",
+          "bytes": 127480
+        },
+        {
+          "path": "_internal/_decimal.pyd",
+          "sha256": "aeacfead2befcc0768063a037bb64bd32109ae09cb144e5f571b04dd7965db9d",
+          "bytes": 262000
+        },
+        {
+          "path": "_internal/_hashlib.pyd",
+          "sha256": "03d233dbace599168eaffec823de6ed7beec8c2a4ebfe9b8a3d8e042a59af3ba",
+          "bytes": 68976
+        },
+        {
+          "path": "_internal/_lzma.pyd",
+          "sha256": "e3deecc1f59a3b811c608861decd84de1e8df8bafd5e2b39188861318c5a38cf",
+          "bytes": 161136
+        },
+        {
+          "path": "_internal/_multiprocessing.pyd",
+          "sha256": "2c636df7059cb0dd7e978dd735c7c5c8ddb09cf94754cf9e232296b96c5c545a",
+          "bytes": 37368
+        },
+        {
+          "path": "_internal/_overlapped.pyd",
+          "sha256": "662126ff80c3a1b4cedf74074029c12ae4743e6d3b37376e39ac70aacb7d4d3c",
+          "bytes": 57336
+        },
+        {
+          "path": "_internal/_queue.pyd",
+          "sha256": "48e76e0ad63f6932b4a77b5819f41c1e7595636ca8d9e824f0943a14b8bb5035",
+          "bytes": 33784
+        },
+        {
+          "path": "_internal/_socket.pyd",
+          "sha256": "3efa4636cf9e350856f6927d67a4c2564bf9bd2758a00bbf17d3aece5b60016d",
+          "bytes": 85496
+        },
+        {
+          "path": "_internal/_ssl.pyd",
+          "sha256": "0bc527d2dbc50009f43b2ed5d5982c4f63f4b647647ffa9eda612dcda80f6040",
+          "bytes": 179432
+        },
+        {
+          "path": "_internal/_wmi.pyd",
+          "sha256": "a980f1e7a29842bd946863fc2693fbeb555a9dc0f9e1630dfed9a2fcdef3ece2",
+          "bytes": 40304
+        },
+        {
+          "path": "_internal/api-ms-win-core-console-l1-1-0.dll",
+          "sha256": "88ace577a9c51061cb7d1a36babbbefa48212fadc838ffde98fdfff60de18386",
+          "bytes": 22072
+        },
+        {
+          "path": "_internal/api-ms-win-core-datetime-l1-1-0.dll",
+          "sha256": "1bd81dfd19204b44662510d9054852fb77c9f25c1088d647881c9b976cc16818",
+          "bytes": 22056
+        },
+        {
+          "path": "_internal/api-ms-win-core-debug-l1-1-0.dll",
+          "sha256": "591358eb4d1531e9563ee0813e4301c552ce364c912ce684d16576eabf195dc3",
+          "bytes": 21944
+        },
+        {
+          "path": "_internal/api-ms-win-core-errorhandling-l1-1-0.dll",
+          "sha256": "d56ce7b1cd76108ad6c137326ec694a14c99d48c3d7b0ace8c3ff4d9bcee3ce8",
+          "bytes": 22096
+        },
+        {
+          "path": "_internal/api-ms-win-core-fibers-l1-1-0.dll",
+          "sha256": "91d249d7bc0e38ef6bcb17158b1fdc6dd8888dc086615c9b8b750b87e52a5fb3",
+          "bytes": 22072
+        },
+        {
+          "path": "_internal/api-ms-win-core-fibers-l1-1-1.dll",
+          "sha256": "fc9d86cec621383eab636ebc87ddd3f5c19a3cb2a33d97be112c051d0b275429",
+          "bytes": 22072
+        },
+        {
+          "path": "_internal/api-ms-win-core-file-l1-1-0.dll",
+          "sha256": "1ca895aba4e7435563a6b43e85eba67a0f8c74aa6a6a94d0fc48fa35535e2585",
+          "bytes": 26152
+        },
+        {
+          "path": "_internal/api-ms-win-core-file-l1-2-0.dll",
+          "sha256": "4cadbc0c39da7c6722206fdcebd670abe5b8d261e7b041dd94f9397a89d1990d",
+          "bytes": 22056
+        },
+        {
+          "path": "_internal/api-ms-win-core-file-l2-1-0.dll",
+          "sha256": "93c624b366ba16c643fc8933070a26f03b073ad0cf7f80173266d67536c61989",
+          "bytes": 21960
+        },
+        {
+          "path": "_internal/api-ms-win-core-handle-l1-1-0.dll",
+          "sha256": "39095f59c41d76ec81bb2723d646fde4c148e7cc3402f4980d2ade95cb9c84f9",
+          "bytes": 21944
+        },
+        {
+          "path": "_internal/api-ms-win-core-heap-l1-1-0.dll",
+          "sha256": "8f105771b236dbcb859de271f0a6822ce1cb79c36988dd42c9e3f6f55c5f7eb9",
+          "bytes": 22072
+        },
+        {
+          "path": "_internal/api-ms-win-core-interlocked-l1-1-0.dll",
+          "sha256": "53b25e753ca785bf8b695d89dde5818a318890211dc992a89146f16658f0b606",
+          "bytes": 22072
+        },
+        {
+          "path": "_internal/api-ms-win-core-kernel32-legacy-l1-1-1.dll",
+          "sha256": "a9b13a1cd1b8c19b0c6b4afcd5bb0dd29c0e2288231ac9e6db8510094ce68ba6",
+          "bytes": 22080
+        },
+        {
+          "path": "_internal/api-ms-win-core-libraryloader-l1-1-0.dll",
+          "sha256": "7f39ba298b41e4963047341288cab36b6a241835ee11ba4ad70f44dacd40906c",
+          "bytes": 22056
+        },
+        {
+          "path": "_internal/api-ms-win-core-localization-l1-2-0.dll",
+          "sha256": "6ee44dd0d8510dc024c9f7c79b1b9fa88c987b26b6beb6653ddd11751c34e5dc",
+          "bytes": 22080
+        },
+        {
+          "path": "_internal/api-ms-win-core-memory-l1-1-0.dll",
+          "sha256": "0512a35316ec9180437f86696a84c5c06a7e4e82e050055a656e5bf9fca206f9",
+          "bytes": 22056
+        },
+        {
+          "path": "_internal/api-ms-win-core-namedpipe-l1-1-0.dll",
+          "sha256": "c05f1fffe3b5a2738ea54ce9485cca026fb9635f982626fba1e1dcc531897273",
+          "bytes": 22096
+        },
+        {
+          "path": "_internal/api-ms-win-core-processenvironment-l1-1-0.dll",
+          "sha256": "c4eca98c3c67b6395d5b005b00ac1eb0318b86b23aa71035a44c2b1602befba9",
+          "bytes": 21968
+        },
+        {
+          "path": "_internal/api-ms-win-core-processthreads-l1-1-0.dll",
+          "sha256": "5ccb89e93d67bc3288d4e84649c5346e66e15e3d7cd65d989daf3f4cb584be9a",
+          "bytes": 22096
+        },
+        {
+          "path": "_internal/api-ms-win-core-processthreads-l1-1-1.dll",
+          "sha256": "4ad565a8ba3ef0ea8ab87221ad11f83ee0bc844ce236607958406663b407333e",
+          "bytes": 22072
+        },
+        {
+          "path": "_internal/api-ms-win-core-profile-l1-1-0.dll",
+          "sha256": "7809160932f44e59b021699f5bc68799eb7293ee1fa926d6fcca3c3445302e61",
+          "bytes": 22080
+        },
+        {
+          "path": "_internal/api-ms-win-core-rtlsupport-l1-1-0.dll",
+          "sha256": "9dc1e91e71c7c054854bd1487cb4e6946d82c9f463430f1c4e8d1471005172b1",
+          "bytes": 21960
+        },
+        {
+          "path": "_internal/api-ms-win-core-string-l1-1-0.dll",
+          "sha256": "60fc31d2a0c634412f529dba76af3b9bf991352877c6dae528186d3935704cfd",
+          "bytes": 22056
+        },
+        {
+          "path": "_internal/api-ms-win-core-synch-l1-1-0.dll",
+          "sha256": "3a72b4f29f39a265d32ad12f0ce15dbf60129c840e10d84d427829ede45e78ad",
+          "bytes": 22056
+        },
+        {
+          "path": "_internal/api-ms-win-core-synch-l1-2-0.dll",
+          "sha256": "efc1e4460984a73cf47a3def033af1c8f3b1dbc1a56cd27781d3aacf3e3330cb",
+          "bytes": 22080
+        },
+        {
+          "path": "_internal/api-ms-win-core-sysinfo-l1-1-0.dll",
+          "sha256": "b203d862ddef1dd62bf623fc866c7f7a9c317c1c2ae30d1f52cb41f955b5698e",
+          "bytes": 22072
+        },
+        {
+          "path": "_internal/api-ms-win-core-sysinfo-l1-2-0.dll",
+          "sha256": "2703635d835396afd0f138d7c73751afe7e33a24f4225d08c1690b0a371932c0",
+          "bytes": 22080
+        },
+        {
+          "path": "_internal/api-ms-win-core-timezone-l1-1-0.dll",
+          "sha256": "33f4fddc181066fce06b2227bded813f95e94ed1f3d785e982c6b6b56c510c57",
+          "bytes": 22056
+        },
+        {
+          "path": "_internal/api-ms-win-core-util-l1-1-0.dll",
+          "sha256": "6eda016742a6171205a387a14b3c0b331841567740376f56768f8c151724207d",
+          "bytes": 21944
+        },
+        {
+          "path": "_internal/api-ms-win-crt-conio-l1-1-0.dll",
+          "sha256": "b762061b688aae679afe788904d2c9970f74a7dac98f3b42463d08f25e483d3f",
+          "bytes": 22056
+        },
+        {
+          "path": "_internal/api-ms-win-crt-convert-l1-1-0.dll",
+          "sha256": "ebb2ae5535a64f65daeab8235585114fc9dd2cf1a49f5852d446250b998b6ae4",
+          "bytes": 26056
+        },
+        {
+          "path": "_internal/api-ms-win-crt-environment-l1-1-0.dll",
+          "sha256": "17d63275d00bdd8670422b95bd264c532998e0a1b041079e54fce4b6b7a55819",
+          "bytes": 22080
+        },
+        {
+          "path": "_internal/api-ms-win-crt-filesystem-l1-1-0.dll",
+          "sha256": "9a9e2a65a281644e368d0f272b95ba5f6b445d1c35910d06056c5ebeb77402db",
+          "bytes": 22056
+        },
+        {
+          "path": "_internal/api-ms-win-crt-heap-l1-1-0.dll",
+          "sha256": "bab9ac3ec83e380ae51e4295ef3bf2c738627812d3a49d1e713661abbc8dc57a",
+          "bytes": 22096
+        },
+        {
+          "path": "_internal/api-ms-win-crt-locale-l1-1-0.dll",
+          "sha256": "bd14c67ea28e21d6257ad780a37122c9b5773f69e693f5db6bffaee4d839526e",
+          "bytes": 22080
+        },
+        {
+          "path": "_internal/api-ms-win-crt-math-l1-1-0.dll",
+          "sha256": "606d66d82db562ea7979179d06486a0f94d079941d26b80a1e2c49d29959df6f",
+          "bytes": 30248
+        },
+        {
+          "path": "_internal/api-ms-win-crt-private-l1-1-0.dll",
+          "sha256": "1bc82bed6143d2bf1b6b08a7809f4a5e29317d6fddd338a7da3c0223522e4bbf",
+          "bytes": 75328
+        },
+        {
+          "path": "_internal/api-ms-win-crt-process-l1-1-0.dll",
+          "sha256": "f6156b1020380ec4f0e48577ebedaaef5fb1ab1f337d8b4e72e6a33a7567a9cc",
+          "bytes": 22096
+        },
+        {
+          "path": "_internal/api-ms-win-crt-runtime-l1-1-0.dll",
+          "sha256": "c5902934d026d7e15fbe9917d474f3322846a41a25e66f4b2b1f758801879f4b",
+          "bytes": 26152
+        },
+        {
+          "path": "_internal/api-ms-win-crt-stdio-l1-1-0.dll",
+          "sha256": "a9c5a153d8c0286f9b41a2b1c65854ad9e6471b8755b7de87bae4470e60bcab6",
+          "bytes": 26168
+        },
+        {
+          "path": "_internal/api-ms-win-crt-string-l1-1-0.dll",
+          "sha256": "25b8f83a7767211b11132775a0e27a45aa4ec8ab4e6572599f9c172ae3606b40",
+          "bytes": 26176
+        },
+        {
+          "path": "_internal/api-ms-win-crt-time-l1-1-0.dll",
+          "sha256": "7c7f6393f06de11750adb09cc5698ae55cd9fb27b2e51e207286feb1b5b2b156",
+          "bytes": 22096
+        },
+        {
+          "path": "_internal/api-ms-win-crt-utility-l1-1-0.dll",
+          "sha256": "d8ba5f17b9ffcbf3aeaf3fa1da226832d2fa90f81acce0cd669464e76ce434ac",
+          "bytes": 21952
+        },
+        {
+          "path": "_internal/base_library.zip",
+          "sha256": "519878a9813116f4f992921667dec756e3eee0a9e299dc7d906cc1d6d43d26a3",
+          "bytes": 1333717
+        },
+        {
+          "path": "_internal/ctranslate2/_ext.cp312-win_amd64.pyd",
+          "sha256": "b7ca7881f94672fd0ae627db20b1baee0d190f515acaa6dce30d296a25401f86",
+          "bytes": 814080
+        },
+        {
+          "path": "_internal/ctranslate2/ctranslate2.dll",
+          "sha256": "d7860df91d539c7b3184e910c2465b826856082e9a2e946ea615fc2ce02934fb",
+          "bytes": 18366464
+        },
+        {
+          "path": "_internal/formtranslate/pins.json",
+          "sha256": "c858dddee09c5ceaef65a7ef18f9e1b4bc75408db51f62ded54cd946499ca476",
+          "bytes": 7045
+        },
+        {
+          "path": "_internal/libcrypto-3.dll",
+          "sha256": "ccfffddcd3defb8d899026298af9af43bc186130f8483d77e97c93233d5f27d7",
+          "bytes": 5231472
+        },
+        {
+          "path": "_internal/libffi-8.dll",
+          "sha256": "eff52743773eb550fcc6ce3efc37c85724502233b6b002a35496d828bd7b280a",
+          "bytes": 39696
+        },
+        {
+          "path": "_internal/libssl-3.dll",
+          "sha256": "007142039f04d04e0ed607bda53de095e5bc6a8a10d26ecedde94ea7d2d7eefe",
+          "bytes": 794992
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/DELVEWHEEL",
+          "sha256": "cc37620df30a7d0a7b9b48d47bd91f589f42cf40fe69703a769d5df1f8576ea5",
+          "bytes": 462
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/INSTALLER",
+          "sha256": "ceebae7b8927a3227e5303cf5e0f1f7b34bb542ad7250ac03fbcde36ec2f1508",
+          "bytes": 4
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/METADATA",
+          "sha256": "b184c8d5951f32a8b8b080ff80744e0b80523783061402446a5dcaf52dc40bff",
+          "bytes": 6635
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/RECORD",
+          "sha256": "babb420bf3db4a17bc54955d7ea995032e4596da092342f27ae146be1bccb0d5",
+          "bytes": 113361
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/REQUESTED",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "bytes": 0
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/WHEEL",
+          "sha256": "e743de01ba6503a3e4234858398a1e69c07d512d51e8482ec9f3a7b1c707d165",
+          "bytes": 85
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/entry_points.txt",
+          "sha256": "ec26fade0c8bdac211a6c1dd003a65eb16885b925395423e93fcaa115af4052c",
+          "bytes": 220
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/LICENSE.txt",
+          "sha256": "a804dff0ead9fadc5293456410bcbfc32bf024be9c4513459663fb7b442d2341",
+          "bytes": 45831
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/_core/include/numpy/libdivide/LICENSE.txt",
+          "sha256": "d544761558b510866c21f7e8a2d5716fca76e0b98117e3b6b86314db7244d150",
+          "bytes": 1039
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/_core/src/common/pythoncapi-compat/COPYING",
+          "sha256": "aea41976c720f91bd19725c16916a1ace40eb1ea42620d340e587a5de4bbcea0",
+          "bytes": 704
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/_core/src/highway/LICENSE",
+          "sha256": "d208152e2777ffd0126eacc1bd21c0320d69e4e6b622d21a2a12a47e8ef73763",
+          "bytes": 21155
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/_core/src/multiarray/dragon4_LICENSE.txt",
+          "sha256": "b0fd592d4ead563148e3977e7b589169d46a5ef2ff133c755a81af880a3fc919",
+          "bytes": 1441
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/_core/src/npysort/x86-simd-sort/LICENSE.md",
+          "sha256": "a732977853530066790c42817087f4829b518dd98d340c916acbfd227e39d3cb",
+          "bytes": 1542
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/_core/src/umath/svml/LICENSE",
+          "sha256": "585483905b13d4b42f800c55ba99e89d6e2e33ccd5f503e201c07531d148ff41",
+          "bytes": 1573
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/fft/pocketfft/LICENSE.md",
+          "sha256": "8db000e158c162e7249787852d8c69764706502ccee725c06641b31c1e95c8af",
+          "bytes": 1523
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/linalg/lapack_lite/LICENSE.txt",
+          "sha256": "19060ef465e1797d682ee0fc3081bd25ab1395e995e43d25c9d13c95d9a3cd6b",
+          "bytes": 2314
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/ma/LICENSE",
+          "sha256": "d78dbb208b80d92b4d333e41a4baae50d12444f46e53199fa7726a91de6e2da7",
+          "bytes": 1616
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/random/LICENSE.md",
+          "sha256": "b4bc2f4fa1c95778f1ed3dd8f14706bece399475b978f9f34b5d3cd72521b48a",
+          "bytes": 3582
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/random/src/distributions/LICENSE.md",
+          "sha256": "cf5619f25b112d5ce7c896efffc8e610bcb345dfadcc19f2c1460aa48fff2c9e",
+          "bytes": 2805
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/random/src/mt19937/LICENSE.md",
+          "sha256": "92c10699884321f1c2947fe2a70ab23b0fbf1507f756d89dd08f38c61fc3d4fa",
+          "bytes": 2986
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/random/src/pcg64/LICENSE.md",
+          "sha256": "41190663b77bee5302386495a07b7eabfbfa571aa0ae2f11da6764162062fc4f",
+          "bytes": 1176
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/random/src/philox/LICENSE.md",
+          "sha256": "322ac46d870c8aeead6c53adcccc839296fb3c8e456eae155081297daf7f8013",
+          "bytes": 1540
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/random/src/sfc64/LICENSE.md",
+          "sha256": "28cad82ce1379dc529df30da78ec012d7d0d1d576b03ddcb93388aee53659f59",
+          "bytes": 1253
+        },
+        {
+          "path": "_internal/numpy-2.5.5.dist-info/licenses/numpy/random/src/splitmix64/LICENSE.md",
+          "sha256": "454ec7350e478e037061850b67395753b425b1cb0a34bbc26290b020bf89d763",
+          "bytes": 340
+        },
+        {
+          "path": "_internal/numpy.libs/libscipy_openblas64_-4e39871015dc1470c682dc512497ee22.dll",
+          "sha256": "4e39871015dc1470c682dc512497ee22cc0dd189fc35aac1d6767605843f2a7a",
+          "bytes": 20589568
+        },
+        {
+          "path": "_internal/numpy.libs/msvcp140-a4c2229bdc2a2a630acdc095b4d86008.dll",
+          "sha256": "a4c2229bdc2a2a630acdc095b4d86008e5c3e3bc7773174354f3da4f5beb9cde",
+          "bytes": 575056
+        },
+        {
+          "path": "_internal/numpy/_core/_multiarray_tests.cp312-win_amd64.pyd",
+          "sha256": "0493a4809f9c427ad266d3b9a2bc1208247757395329fc38baafeff6a2dc3352",
+          "bytes": 66048
+        },
+        {
+          "path": "_internal/numpy/_core/_multiarray_umath.cp312-win_amd64.pyd",
+          "sha256": "50fee2706de28b9bc1d10f8bdbd198668f5a0ddfa8830a4074e7638db8fcccd2",
+          "bytes": 3855872
+        },
+        {
+          "path": "_internal/numpy/fft/_pocketfft_umath.cp312-win_amd64.pyd",
+          "sha256": "940cdb765d44d03e2c6d590381cf74a9eb48fa30afb4474e09ea436d36268fae",
+          "bytes": 276480
+        },
+        {
+          "path": "_internal/numpy/linalg/_umath_linalg.cp312-win_amd64.pyd",
+          "sha256": "cae021d0778d9dfc900002916ed1284b252552b4139788098522a0abf4a15b82",
+          "bytes": 112640
+        },
+        {
+          "path": "_internal/numpy/random/_bounded_integers.cp312-win_amd64.pyd",
+          "sha256": "9dc80bbfba29388cac97134a15dac0511cc75b7c30a53ba802bd780cde3d20d6",
+          "bytes": 208896
+        },
+        {
+          "path": "_internal/numpy/random/_common.cp312-win_amd64.pyd",
+          "sha256": "8872db9eb8eb82368465293020d1467d1a345a4d963ecdb72262f1c3a4dea10a",
+          "bytes": 177152
+        },
+        {
+          "path": "_internal/numpy/random/_generator.cp312-win_amd64.pyd",
+          "sha256": "8513c2d0b08481365e4980f3dcb9cd8bbe8e8a153026d5f50eaae46476e9f35c",
+          "bytes": 624640
+        },
+        {
+          "path": "_internal/numpy/random/_mt19937.cp312-win_amd64.pyd",
+          "sha256": "fa73341778575309bd9634f96872ee4e266cd134ae7e241b42c82184f68739cb",
+          "bytes": 93184
+        },
+        {
+          "path": "_internal/numpy/random/_pcg64.cp312-win_amd64.pyd",
+          "sha256": "03c2c316438742c28d01897a186a8ecfeb939de40836c6392b58a2b16440eb08",
+          "bytes": 105984
+        },
+        {
+          "path": "_internal/numpy/random/_philox.cp312-win_amd64.pyd",
+          "sha256": "2c39a1ff19d02c696ac487f1d69d3aa690edaf071405d034a11d96ad2e63fe30",
+          "bytes": 92672
+        },
+        {
+          "path": "_internal/numpy/random/_sfc64.cp312-win_amd64.pyd",
+          "sha256": "b7ebb2f54e0b6f5aac932a047a8250d29d591bc313169c3a97afdfa726bec7d6",
+          "bytes": 64000
+        },
+        {
+          "path": "_internal/numpy/random/bit_generator.cp312-win_amd64.pyd",
+          "sha256": "79cad5a9390b7d946e70f67670abf302a1e9f2183f783fa92c8c90b8ec8b43cf",
+          "bytes": 173568
+        },
+        {
+          "path": "_internal/numpy/random/mtrand.cp312-win_amd64.pyd",
+          "sha256": "c19336d2cd2c57fc3a046f3e3dcbf3f30b5fbed9db5d725019f16dac15397b6a",
+          "bytes": 522752
+        },
+        {
+          "path": "_internal/pyexpat.pyd",
+          "sha256": "d615e193d1affcdbfe504e90d3621cbdcff94bf72b79d899126534507fd6d27a",
+          "bytes": 205304
+        },
+        {
+          "path": "_internal/python312.dll",
+          "sha256": "9a0e3435aaa680d868150f87ab3e388ad2eebc22f87e036155c7b4eda8cd2120",
+          "bytes": 6945272
+        },
+        {
+          "path": "_internal/select.pyd",
+          "sha256": "d4d7181b11db0bd22a6cd5cda6f8583d1f5c77615fd0a6ca33350619d6e0438a",
+          "bytes": 33136
+        },
+        {
+          "path": "_internal/sentencepiece.libs/msvcp140-a4c2229bdc2a2a630acdc095b4d86008.dll",
+          "sha256": "a4c2229bdc2a2a630acdc095b4d86008e5c3e3bc7773174354f3da4f5beb9cde",
+          "bytes": 575056
+        },
+        {
+          "path": "_internal/sentencepiece.libs/vcomp140-f96f3a14d88d8846f31f3ab38a490304.dll",
+          "sha256": "f96f3a14d88d8846f31f3ab38a490304ce7d6e4f70fae4304c63e59c7aea2d30",
+          "bytes": 213072
+        },
+        {
+          "path": "_internal/sentencepiece/_sentencepiece.cp312-win_amd64.pyd",
+          "sha256": "3faac6ace104814166177d05daa473d516b5208eb0b060a7cf0ad40d841088f7",
+          "bytes": 1722880
+        },
+        {
+          "path": "_internal/ucrtbase.dll",
+          "sha256": "2e5fb14b7bf8540278f3614a12f0226e56a7cc9e64b81cbd976c6fcf2f71cbfb",
+          "bytes": 1361448
+        },
+        {
+          "path": "_internal/unicodedata.pyd",
+          "sha256": "208ee1cd3cbad0828433ca7246b05be2b1ff5569983d27d296c0b38888585488",
+          "bytes": 1140592
+        },
+        {
+          "path": "_internal/yaml/_yaml.cp312-win_amd64.pyd",
+          "sha256": "4fd0e84f50261ed0886cffcdd8008b055af3352546e649c3d741b50eae1f9b5f",
+          "bytes": 253952
+        },
+        {
+          "path": "licences/CTRANSLATE2-LICENSE.txt",
+          "sha256": "9c508db56103485f3f4985cd7793acd19e40692008e30af5d5b3426a11ad55ef",
+          "bytes": 1137
+        },
+        {
+          "path": "licences/GCC-OFFER.txt",
+          "sha256": "ff9286fd15808c38d7839a38f18fa387c8088b462b8a68936c985d409a418e78",
+          "bytes": 1001
+        },
+        {
+          "path": "licences/LLVM-OPENMP-LICENSE.txt",
+          "sha256": "dfd74d5f1fd4b880fa1df0e07056f46cf6c0e47f93aa1596cbcb3b9ab23758c8",
+          "bytes": 20102
+        },
+        {
+          "path": "licences/NUMPY-LICENSE.txt",
+          "sha256": "e901549b7a04c5c719f4420291512caf9d864b9a0338c0012404f8d0ce1aec23",
+          "bytes": 94598
+        },
+        {
+          "path": "licences/ONEDNN-LICENSE.txt",
+          "sha256": "0b736cbaa6d21f06bf5877b6334897c93472125069da186e236dd9a3c185ea4d",
+          "bytes": 11726
+        },
+        {
+          "path": "licences/ONEDNN-THIRD-PARTY-PROGRAMS.txt",
+          "sha256": "2f9b5c38a068dfbf57715dac43f6500ccc8489e5fa56f34467293c7f2fa4c526",
+          "bytes": 30408
+        },
+        {
+          "path": "licences/PYTHON-LICENSE.txt",
+          "sha256": "e502c6b880ff58d614901495a9009c136539cd0b1e2a2abb8fc00b934c203419",
+          "bytes": 36874
+        },
+        {
+          "path": "licences/PYYAML-LICENSE.txt",
+          "sha256": "66c051b4d77f6b795e564ee42111c429bfbdd9b2feb37913765cb8ee77e262d7",
+          "bytes": 1167
+        },
+        {
+          "path": "licences/SENTENCEPIECE-LICENSE.txt",
+          "sha256": "3ddf9be5c28fe27dad143a5dc76eea25222ad1dd68934a047064e56ed2fa40c5",
+          "bytes": 11560
+        },
+        {
+          "path": "licences/SPDLOG-LICENSE.txt",
+          "sha256": "a7241a379cb98d37788f82c2fc2e484c3ae85dae881fd3406f0637644850926f",
+          "bytes": 1348
+        }
+      ]
+    }
+  },
   "licence_gates": {
-    "forbidden_names": ["cudnn", "cublas", "readline", "libiconv", "iomp5", "mkl"],
+    "forbidden_names": [
+      "cudnn",
+      "cublas",
+      "readline",
+      "libiconv",
+      "iomp5",
+      "mkl"
+    ],
     "needs_review": []
   }
 }
