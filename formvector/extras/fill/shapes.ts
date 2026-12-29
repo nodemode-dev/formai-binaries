@@ -3,7 +3,7 @@
 // Told anew each time, so copies, pasted drawings and movies from before this pair up too.
 import { visualBounds } from '../../engine/bounds';
 import { parentOf } from '../../engine/doc';
-import { flattenSub, signedArea } from '../../engine/geometry';
+import { flattenSub, pointInPolygon, signedArea } from '../../engine/geometry';
 import { registerShapeParts } from '../../engine/shape-parts';
 import { childrenOf, findNode, type Doc, type PathData, type PathNode, type Pt, type Rect, type VNode } from '../core';
 import { isPlainPath } from '../strokes/ops';
@@ -16,7 +16,13 @@ const WHOLE = 0.8, PART = 0.03;
 /** Marks a fill made inside lines, so that a plain shape drawn under a line of the same outline is not taken for one. */
 export const asArea = (n: PathNode): PathNode => ({ ...n, ext: { ...(n.ext ?? {}), [AREA]: 1 } });
 
-interface Line { runs: Array<{ pts: Pt[]; half: number }>; box: Rect; brush: boolean }
+const INK = 'formvector.ink';
+/** Marks the outline of a drawn line, which is a filled shape: what the Blob Brush paints, and a brush line drawn as a path. */
+export const asInk = <T extends VNode>(n: T): T => ({ ...n, ext: { ...(n.ext ?? {}), [INK]: 1 } });
+/** Whether a shape is a drawn line's outline. Those of the Blob Brush had only their name to tell them before 0.9.0. */
+export const isInk = (n: VNode): boolean => n.kind === 'path' && !n.guide && (!!n.ext?.[INK] || /^Blob$/.test(n.name ?? '')) && !brushIn(n) && paints(n, 'fill') && !paints(n, 'stroke');
+
+interface Line { runs: Array<{ pts: Pt[]; half: number }>; box: Rect; brush: boolean; ink: boolean }
 interface Edge { at: Pt[]; box: Rect; area: number; reach: number }
 
 function boxOf(pts: readonly Pt[]): Rect {
@@ -29,17 +35,17 @@ const usable = (n: VNode): boolean => !n.hidden && !n.locked;
 
 const lines = new WeakMap<object, { width: number; line: Line }>();
 
-/** The line an object draws: a brush stroke's centre, or a path with a stroke. */
+/** The line an object draws: a brush stroke's centre, a path with a stroke, or the outline of a drawn line. */
 function lineOf(n: VNode): Line | null {
-  const s = brushIn(n);
-  if (s ? s.guide || s.pts.length < 6 : !isPlainPath(n) || !paints(n, 'stroke')) return null;
-  const key: object = s ? s.pts : (n as PathNode).d, width = s ? s.size : Math.max(...n.ap.items.map((i) => (i.kind === 'stroke' && i.visible ? i.width : 0)));
+  const s = brushIn(n), ink = isInk(n);
+  if (s ? s.guide || s.pts.length < 6 : !isPlainPath(n) || !(ink || paints(n, 'stroke'))) return null;
+  const key: object = s ? s.pts : (n as PathNode).d, width = ink ? 0 : s ? s.size : Math.max(...n.ap.items.map((i) => (i.kind === 'stroke' && i.visible ? i.width : 0)));
   const hit = lines.get(key);
   if (hit?.width === width) return hit.line;
   const runs = s ? [Array.from({ length: Math.floor(s.pts.length / 3) }, (_, i): Pt => ({ x: s.pts[i * 3], y: s.pts[i * 3 + 1] }))] : (n as PathNode).d.map((sub) => flattenSub(sub, 0.5));
   if (s?.closed) runs[0].push(runs[0][0]);
   if (!s) (n as PathNode).d.forEach((sub, i) => { if (sub.closed && runs[i].length) runs[i].push(runs[i][0]); });
-  const line: Line = { runs: runs.filter((r) => r.length > 1).map((pts) => ({ pts, half: width / 2 })), box: boxOf(runs.flat()), brush: !!s };
+  const line: Line = { runs: runs.filter((r) => r.length > 1).map((pts) => ({ pts, half: width / 2 })), box: boxOf(runs.flat()), brush: !!s, ink };
   lines.set(key, { width, line });
   return line;
 }
@@ -67,6 +73,7 @@ export function edgeOf(d: PathData): Edge {
 
 /** How far `p` is from the line's ink, 0 on it. */
 function off(l: Line, p: Pt): number {
+  if (l.ink && l.runs.reduce((w, { pts }) => w + pointInPolygon(p, pts), 0) !== 0) return 0;
   let best = Infinity;
   for (const { pts, half } of l.runs) for (let i = 1; i < pts.length; i++) {
     const a = pts[i - 1], dx = pts[i].x - a.x, dy = pts[i].y - a.y, l2 = dx * dx + dy * dy;
@@ -112,7 +119,7 @@ export function ownerOf(doc: Doc, layer: VNode, d: PathData): PathNode | null {
   return among.slice(0, among.indexOf(n)).some((x) => !x.hidden && over(visualBounds(doc, x))) ? null : n;
 }
 
-const isFill = (n: VNode): n is PathNode => isPlainPath(n) && !brushIn(n) && usable(n) && paints(n, 'fill') && !paints(n, 'stroke');
+const isFill = (n: VNode): n is PathNode => isPlainPath(n) && !brushIn(n) && !isInk(n) && usable(n) && paints(n, 'fill') && !paints(n, 'stroke');
 const siblings = (doc: Doc, id: string): readonly VNode[] => { const p = parentOf(doc, id); return (p && childrenOf(p)) ?? []; };
 const lineFor = (n: PathNode, among: readonly VNode[]): VNode | null => outlineOf(n.d, among, !!n.ext?.[AREA]);
 
