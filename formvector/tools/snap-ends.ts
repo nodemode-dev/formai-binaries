@@ -1,5 +1,6 @@
 // Where a drawn line starts or ends on another line: one Snap setting for every drawing tool, the place itself, and
-// the small box that shows it. A Vector Brush stroke counts by its centre line, not by its outline.
+// the small box that shows it. A Vector Brush stroke counts by its centre line, not by its outline. The Blob Brush has a
+// setting of its own, off at first: it paints over the edges of its own shapes, and each of their points would pull at it.
 import { segments } from '../engine/geometry';
 import type { Doc, Engine, Pt, VNode } from '../engine';
 import type { StrokeNode } from '../engine/types';
@@ -9,13 +10,14 @@ import { SNAP_LEVELS, SNAP_REACH, type SnapLevel } from '../extras/vbrush/snap';
 import type { OptionSpec, ToolContext } from './registry';
 
 const KEY = 'formvector.drawSnap';
-export const drawSnap = loadSettings(KEY, { level: 'low' as string });
+export const drawSnap = loadSettings(KEY, { level: 'low' as string, blob: 'off' as string });
+const own = (e: Engine): 'level' | 'blob' => (e.tool === 'blob' ? 'blob' : 'level');
 
 export function snapOption(e: Engine): OptionSpec {
-  return { kind: 'select', label: 'Snap', choices: SNAP_LEVELS.map(([id, label]) => ({ id, label })), get: () => (drawSnap.level in SNAP_REACH ? drawSnap.level : 'low'), set: (v) => { drawSnap.level = v; saveSettings(KEY, drawSnap); e.emit('options', null); } };
+  return { kind: 'select', label: 'Snap', choices: SNAP_LEVELS.map(([id, label]) => ({ id, label })), get: () => (drawSnap[own(e)] in SNAP_REACH ? drawSnap[own(e)] : 'low'), set: (v) => { drawSnap[own(e)] = v; saveSettings(KEY, drawSnap); e.emit('options', null); } };
 }
 
-export const snapReach = (ctx: ToolContext): number => (SNAP_REACH[drawSnap.level as SnapLevel] ?? SNAP_REACH.low) / ctx.view().zoom;
+export const snapReach = (ctx: ToolContext): number => (SNAP_REACH[drawSnap[own(ctx.engine)] as SnapLevel] ?? SNAP_REACH.low) / ctx.view().zoom;
 
 interface Geo { box: [number, number, number, number]; spots: number[]; segs: Float64Array }
 const geos = new WeakMap<VNode, Geo | null>();

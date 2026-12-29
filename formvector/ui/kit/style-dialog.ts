@@ -7,7 +7,7 @@ import { keepMyStyle } from '../../extras/styles/mine';
 import { lineStyleFor } from '../../extras/styles/ready';
 import { styleLine } from '../../extras/styles/thumb';
 import { strokeMode } from '../../extras/vbrush/node';
-import { brushSettings, saveBrushSettings } from '../../extras/vbrush/tool';
+import { brushInHand } from '../../extras/vbrush/tool';
 import { setHtml } from './dom';
 import { askForm, type Field, type FieldValue } from './form-dialog';
 import { kit, t } from './host';
@@ -31,11 +31,11 @@ function settingsOf(k: StyleKind, v: Record<string, FieldValue>): Record<string,
   return out;
 }
 
-/** New Style for the Vector Brush: its kind, then its settings beside a picture of it, starting from the style in use.
+/** New Style for the Vector Brush or the Blob Brush: its kind, then its settings beside a picture of it, starting from the style in use.
  *  Selection stamp takes the selected artwork. The new style is the Brush Style from then on. */
 export async function newLineStyle(engine: Engine): Promise<string> {
   if (!engine.doc) return '';
-  const used = lineStyleFor(engine.doc, brushSettings.style)?.style, art = stampFromSelection(engine), parts = art && strokeMode.node ? partsFromSelection(engine) : null;
+  const brush = brushInHand(engine), used = lineStyleFor(engine.doc, brush.set.style)?.style, art = stampFromSelection(engine), parts = art && strokeMode.node ? partsFromSelection(engine) : null;
   const kinds = styleKinds().filter((k) => !k.tile && (k.id !== STAMP || art));
   const first = await askForm('New Style', [
     { kind: 'select', key: 'kind', label: 'Kind', value: used && kinds.some((k) => k.id === used.kind) ? used.kind : art ? STAMP : kinds[0].id, choices: kinds.map((k) => [k.id, k.label] as const) },
@@ -56,8 +56,8 @@ export async function newLineStyle(engine: Engine): Promise<string> {
   const style = styled(v, newId('bs'));
   if (v.keep === true && !keepMyStyle(style)) kit().notify(t('Not kept for other drawings: the storage is full.'), 'error');
   engine.edit('New Custom Style', (d) => withStyles(d, [...stylesOf(d), style]));
-  brushSettings.style = style.id;
-  saveBrushSettings();
+  brush.set.style = style.id;
+  brush.save();
   engine.emit('options', null);
   return style.id;
 }
