@@ -14,11 +14,12 @@ extras/
 │   ├── outline.ts      FormMorpheus's brush geometry: smoothing, outline, taper, finish, steadying
 │   ├── node.ts         the stroke node kind, its outline, centre line, migration from 0.1.0, Convert to Path
 │   ├── snap.ts         the levels of the drawing tools' Snap; tools/snap-ends.ts finds the place
-│   └── tool.ts         the Vector Brush tool
+│   └── tool.ts         the Vector Brush tool, and what the Blob Brush (tools/blob.ts) shares with it
 ├── strokes/
 │   ├── ops.ts          smooth, widen, weld, split, Convert to Stroke, gap lines, pure
 │   └── panel.ts        the Brush Strokes panel module
 ├── fill/
+│   ├── centre.ts       the paths the lines run along, and an area's edge moved onto them
 │   ├── fill.ts         the closed area under a click, gaps bridged, pure apart from a canvas
 │   ├── shapes.ts       which fill belongs to which line; the engine's shape-parts seam filled in
 │   └── tool.ts         the Fill and Close Gap tools
@@ -45,6 +46,18 @@ extras/
 ```
 
 ## vbrush
+
+### vbrush/tool.ts · one way to hold a brush, two tools
+- refers-to: vbrush/tool.ts :: LineBrush, Drawn, lineBrush, VECTOR, addStroke, areaIn, asSeen, paintedBase, linePaint, addLineBrush, brushInHand; ../tools/blob.ts :: BLOB; ../ui/kit/style-dialog.ts :: newLineStyle
+- kind: rationale
+- logged: v0.9.0 · 2026-12-29
+
+The Blob Brush got the Vector Brush's options, and with a copy of the handlers the two would drift. `lineBrush(b)` gives a tool its options, press, move, release, keys and overlay; a `LineBrush` says where the settings and the size are kept, what becomes of the finished line (`add`), which options follow the shared ones (`more`) and, if it has one, a preview of its own (`show`). `Drawn.raw` is the way the pointer went, which the Blob Brush outlines.
+
+- New Style works for the brush whose options show (`brushInHand`), so a style made with the Blob Brush in hand is the Blob Brush's.
+- Auto Fill ticks Auto Close and unticking Auto Close unticks Auto Fill: Auto Fill alone did nothing on a line that stayed open.
+- Draw as Paths and Convert to Path mark their path as ink (`asInk`), so it still pairs with its fill.
+- `saveBrushSettings` went; only the dialog used it.
 
 ### vbrush/node.ts · Convert to Path keeps holes and styles
 - refers-to: vbrush/node.ts :: ringsToAnchors, strokeToAnchors, styledOutline, vstrokeToPath, autoSmooth, coloredStamps; vbrush/tool.ts :: convertSelected
@@ -123,6 +136,28 @@ FormPath 0.74.0 calls `registerExtras(ICONS)` and builds its extra panel tabs fr
 - logged: v0.2.0 · 2026-12-19
 
 FormMorpheus 0.91.0's stroke actions (vector-xform.ts `smoothStrokes`, `scaleWidth`; vector-shape-ops.ts `weldStrokes`, `splitStroke`, `mergeShapes`) on stroke nodes, gathered in one panel because they act on a selection, not by dragging. Thicker is a quarter wider and Thinner a fifth narrower, as in FormMorpheus. Weld joins the two nearest ends. Split takes the sample picked with Direct Selection, the library's way to pick a point. Merge turns the selected strokes into their outlines and unites them with the selected fills in one history step. Convert to Stroke is new (M2 asked for a conversion both ways): the first subpath flattened at half a point, resampled every half stroke width so straight runs keep their corners through the outline's smoothing, with the stroke width as size and the stroke color as the fill. Alt+Mod+K is free in FormPath (Alt+Mod+B is Make Blend).
+
+### fill/centre.ts, fill/fill.ts · a fill ends on the path of its lines
+- refers-to: fill/centre.ts (new) :: centresOf, followLines, Centre; fill/fill.ts :: wallMask, spread, areaRings; fill/tool.ts :: regions, tries
+- kind: fix (a FormMorpheus tester's video)
+- logged: v0.9.0 · 2026-12-29
+
+A fill was the empty area grown by a pixel or two under the ink. Stretching the two moves a line's points and leaves its width alone, so the edge of the fill, which was half a line away from the path, came out from under the line. A fill has to end on the path.
+
+- **Spreading:** the area grows through the ink until it meets the path of a line or the front coming from the other side, so two areas that share a line meet on it. Ink that no path runs through (a blob) is shared half and half.
+- **Following:** the traced edge is a staircase of mask pixels. Each of its points goes to the nearest place on a line, and between two of them on one line all of that line's own points are taken over, so the edge has the line's bends exactly. Only edges beside no line are rounded as before.
+- Specks of less than 6 mask pixels, left where lines cross, are dropped.
+- **Walls** are also the shapes the Blob Brush paints and, for a stroke with width points, the outline it is drawn with.
+- **Over the page's edge:** the search was held to the artboard, so a shape that ran over it was never closed. Where the artboard gives nothing, the box of all artwork is searched, first with the setting's gap, then with the gap as large as it looks.
+
+A click takes 60 to 120 ms on a page of 3840 by 2160. Fills in saved documents keep their old edge: which of them came from a click and which were drawn that way cannot be told.
+
+### fill/shapes.ts · the outline of a drawn line is a line too
+- refers-to: fill/shapes.ts :: asInk, isInk, lineOf, isFill
+- kind: feature
+- logged: v0.9.0 · 2026-12-29
+
+What the Blob Brush paints, and a brush line drawn as a path, is a filled shape, so it was taken for a fill and never paired with the fill inside it. It carries the mark `formvector.ink`; a shape of the Blob Brush from before is known by its name, Blob, the only thing it has. An ink shape counts as the line; a point of a fill's edge lies on it when it is inside the shape or within reach of its edge.
 
 ### fill/shapes.ts · a line and the fill inside it are one shape to a person
 - refers-to: fill/shapes.ts (new) :: edgeOf, shareOf, outlineOf, ownerOf, whole, pairs, around, asArea; ../engine/shape-parts.ts (new); fill/tool.ts :: addFills; vbrush/tool.ts :: finish; ../tools/select.ts :: down, up, pickLoop, dblclick; ../engine/index.ts :: pickedShapes, pickedShape, setFill, setStroke, syncPaintFromSelection; ../ui/kit/panels/properties.ts :: sync

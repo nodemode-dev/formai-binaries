@@ -71,7 +71,7 @@ function buildArt(d: PathData, s: StrokeItem, g: Gradient, rule: FillRule): Grad
   const along = g.strokeMode === 'along', hw = s.width / 2, prof = s.profile && s.profile.length ? s.profile : null;
   const aligned = !prof && s.align !== 'center' && d.every((sp) => sp.closed);
   const translucent = g.stops.some((x) => x.opacity < 1);
-  const tol = Math.min(0.35, Math.max(0.05, hw / 30)), margin = 1 + hw * 0.1, ends = (prof || s.cap === 'butt' ? 0 : hw) + margin;
+  const tol = Math.min(0.35, Math.max(0.05, hw / 30)), margin = 1 + hw * 0.1, tips = prof ? [0, 1].map((t) => { const w = profileAt(prof, t); return (w.l + w.r) / 2; }) : [1], ends = (s.cap === 'butt' ? 0 : hw * Math.max(...tips)) + margin;
   const pieces: StrokePiece[] = [], alpha: StrokePiece[] = [], arrows: StrokePiece[] = [];
   const put = (pd: PathData, st: GradientStop[], mk: (x: GradientStop[]) => Paint): void => {
     pieces.push({ d: pd, paint: mk(translucent ? opaqueStops(st) : st) });

@@ -1,5 +1,15 @@
 # formvector changes
 
+## v0.9.0 · 2026-12-29
+
+- **A fill reaches the middle of its lines.** The Fill tool ends an area on the path each line runs along. Before, it ended just inside the ink, and a gap opened between line and fill when the two were stretched, squashed or drawn thinner. Two areas that share a line meet on it. Fills in saved documents keep the edge they have.
+- The Fill tool also fills a shape that runs over the edge of the artboard, counts the shapes the Blob Brush paints as lines, and takes a line with width points as wide as it is drawn.
+- **The Blob Brush has the options of the Vector Brush:** Preset, Brush Style, New Style, Steadying, Smoothing, Taper, Auto Close, Auto Fill and Snap. It keeps its own settings and starts as it always painted, with one width and the rest off. The fill of Auto Fill goes under the line, or becomes one with it when both have the same color.
+- Auto Fill turns Auto Close on, and turning Auto Close off turns Auto Fill off, since only a closed line has an inside.
+- A line that is a painted shape (the Blob Brush, Draw as Paths, Convert to Path) and the fill inside it are picked together by the Selection tool, as a brush stroke and its fill are.
+- **A stroke with width points keeps its Cap and Corner.** Round, Square and Butt caps and Miter, Round and Bevel corners hold wherever the Width tool adds a point, in exports, with a gradient on the stroke, and with Outline Stroke. Before, every cap became flat and every corner narrow. A sharp turn no longer cuts a hole in the line.
+- For hosts: `lineBrush` and `addLineBrush` in `extras/vbrush/tool.ts` make a tool with the Vector Brush's options, and `brushInHand(engine)` is the one whose options show. A painted line is marked with `ext['formvector.ink']`, which older versions ignore. `saveBrushSettings` is gone; no app used it.
+
 ## v0.8.0 · 2026-12-28
 
 No name or signature an app uses has changed; what is new is optional.

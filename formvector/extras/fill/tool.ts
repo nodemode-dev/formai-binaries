@@ -1,6 +1,6 @@
 import { insertInto, pathOf } from '../../engine/doc';
 import { docArtBounds } from '../../engine/render';
-import { polyToPath } from '../../engine/geometry';
+import { polyToPath, unionRect } from '../../engine/geometry';
 import { withFirstFill } from '../../engine/paint';
 import { CURSORS } from '../../ui/cursors';
 import { allNodes, fill, findNode, newId, updateNodes, type Doc, type Engine, type ExtraTool, type OptionSpec, type PathNode, type Pt, type Rect, type ToolContext, type VNode } from '../core';
@@ -21,11 +21,14 @@ function gapOption(e: Engine): OptionSpec {
   return { kind: 'select', label: 'Fill gaps', choices: FILL_GAPS.map(([v, l]) => ({ id: String(v), label: l })), get: () => String(fillSettings.gap), set: (v) => { fillSettings.gap = Number(v) || 0; saveSettings(KEY, fillSettings); e.emit('options', null); } };
 }
 
-function region(doc: Doc, p: Pt): Rect {
-  const ab = doc.artboards.find((a) => p.x >= a.x && p.y >= a.y && p.x <= a.x + a.w && p.y <= a.y + a.h);
-  if (ab) return { x: ab.x - 8, y: ab.y - 8, w: ab.w + 16, h: ab.h + 16 };
-  const b = docArtBounds(doc);
-  return { x: b.x - 40, y: b.y - 40, w: b.w + 80, h: b.h + 80 };
+/** Where to look for closed areas: on the page under the point and, for one that runs over the page's edge, around all
+ *  that is drawn. */
+function regions(doc: Doc, p: Pt): Rect[] {
+  const ab = doc.artboards.find((a) => p.x >= a.x && p.y >= a.y && p.x <= a.x + a.w && p.y <= a.y + a.h), b = docArtBounds(doc);
+  const art = { x: b.x - 40, y: b.y - 40, w: b.w + 80, h: b.h + 80 };
+  if (!ab) return [art];
+  const page = { x: ab.x - 8, y: ab.y - 8, w: ab.w + 16, h: ab.h + 16 };
+  return b.x >= ab.x && b.y >= ab.y && b.x + b.w <= ab.x + ab.w && b.y + b.h <= ab.y + ab.h ? [page] : [page, unionRect(page, art)];
 }
 
 const ringsPath = (rings: Ring[]): PathNode['d'] => rings.flatMap((r) => polyToPath(r.map(([x, y]) => ({ x, y })), true));
@@ -48,6 +51,12 @@ function addFills(e: Engine, name: string, areas: Ring[][]): boolean {
  *  the drawing. Tried where the setting's own size closes nothing, so an area that is closed keeps its corners. */
 const gapOnScreen = (ctx: ToolContext): number => fillSettings.gap / Math.min(1, ctx.view().zoom);
 
+/** What to try one after the other: the setting's own size in every region, then the wider opening. */
+function tries(ctx: ToolContext, doc: Doc, at: Pt): Array<[Rect, number]> {
+  const wide = gapOnScreen(ctx), all = regions(doc, at);
+  return (wide > fillSettings.gap ? [fillSettings.gap, wide] : [fillSettings.gap]).flatMap((gap) => all.map((r): [Rect, number] => [r, gap]));
+}
+
 function fillClick(ctx: ToolContext, at: Pt): void {
   const e = ctx.engine, doc = e.doc;
   if (!doc) return;
@@ -58,9 +67,8 @@ function fillClick(ctx: ToolContext, at: Pt): void {
     e.edit('Fill', (d) => updateNodes(d, [target.id], (n) => ({ ...n, ap: { ...n.ap, items: n.ap.items.map((i) => (i.kind === 'fill' ? { ...i, paint } : i)) } })));
     return;
   }
-  const rect = region(doc, at), wide = gapOnScreen(ctx);
-  let r = fillAt(doc, rect, at.x, at.y, fillSettings.gap);
-  if ('error' in r && r.error === 'leak' && wide > fillSettings.gap) r = fillAt(doc, rect, at.x, at.y, wide);
+  let r: ReturnType<typeof fillAt> = { error: 'leak' };
+  for (const [rect, gap] of tries(ctx, doc, at)) if ('error' in r && r.error === 'leak') r = fillAt(doc, rect, at.x, at.y, gap);
   if ('rings' in r) { if (e.fillPaint.type === 'none') e.notice('Choose a fill color first.', 'info'); else addFills(e, 'Fill', [r.rings]); return; }
   if (r.error === 'line' && target && isVStroke(target)) {
     const paint = e.fillPaint.type !== 'none' ? e.fillPaint : e.strokePaint;
@@ -104,9 +112,8 @@ export const fillTool: ExtraTool = {
     const e = ctx.engine, doc = e.doc;
     if (d?.kind === 'lasso' && doc && d.pts.length > 2) {
       const ring: Ring = d.pts.map((q) => [q.x, q.y]);
-      const rect = region(doc, d.pts[0]), wide = gapOnScreen(ctx);
-      let areas = fillAllIn(doc, rect, ring, fillSettings.gap);
-      if (!areas.length && wide > fillSettings.gap) areas = fillAllIn(doc, rect, ring, wide);
+      let areas: Ring[][] = [];
+      for (const [rect, gap] of tries(ctx, doc, d.pts[0])) if (!areas.length) areas = fillAllIn(doc, rect, ring, gap);
       if (areas.length && e.fillPaint.type === 'none') e.notice('Choose a fill color first.', 'info');
       else if (!addFills(e, 'Fill', areas)) e.notice('No closed area in the lasso. Close the lines, or choose a larger gap.', 'info');
     }

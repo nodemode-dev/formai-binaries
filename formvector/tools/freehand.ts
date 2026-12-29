@@ -1,8 +1,6 @@
 import { allNodes, childrenOf, findNode, isLocked, isVisible } from '../engine/doc';
-import { applyPt, ellipsePath, nearestOnPath, pathBounds, polyToPath, rectPath, rectsTouch, reversePath, transformPath } from '../engine/geometry';
-import type { Pen } from '../engine/pen';
-import { strokeToPath, uniteAll } from '../engine/kernel';
-import { eraseSegments, geometryOf, joinPaths, knifeCut, scissorsCut, smoothRegion } from '../engine/ops/paths';
+import { ellipsePath, nearestOnPath, pathBounds, polyToPath, rectPath, rectsTouch, reversePath } from '../engine/geometry';
+import { eraseSegments, joinPaths, knifeCut, scissorsCut, smoothRegion } from '../engine/ops/paths';
 import { fill, NONE, stroke } from '../engine/paint';
 import type { Doc, Engine, Paint, PathData, PathNode, Pt, VNode } from '../engine';
 import type { SubPath, WidthPoint } from '../engine/types';
@@ -13,7 +11,8 @@ import { replaceNode } from './select';
 import { layerColor, stroke2, tolDoc } from './util';
 import { eraseStart, LiveErase } from '../extras/erase/live';
 import { brushIn } from '../extras/vbrush/node';
-import { brushSpan, drawLive, drawLiveBlob, endLive, liveFit, sizeRing } from './live-stroke';
+import { blobOutline, blobTool } from './blob';
+import { brushSpan, drawLive, endLive, liveFit, sizeRing } from './live-stroke';
 import { drawSnapMark, nearestEnd, snapAt, snapOption, snapReach } from './snap-ends';
 
 interface F { on: boolean; pts: Pt[]; pr: number[]; last: Pt; ids: string[]; changed: boolean; alt: boolean; shift: boolean }
@@ -351,58 +350,7 @@ registerTool({
   cancel: cancelLine,
 });
 
-/** `pen`: as wide all round as it looks where the document is shown stretched (engine/pen.ts). */
-function blobOutline(pts: Pt[], size: number, pen: Pen | null): PathData {
-  if (pen) return transformPath(blobOutline(pts.map((p) => applyPt(pen.s, p)), size, null), pen.l);
-  if (pts.length === 1) return ellipsePath(pts[0].x - size / 2, pts[0].y - size / 2, size, size);
-  return strokeToPath(polyToPath(pts, false), size, 'round', 'round', 4);
-}
-
-registerTool({
-  id: 'blob', label: 'Blob Brush Tool', group: 'brush', order: 45, shortcut: 'Shift+B',
-  icon: () => 'vBlob',
-  hint: () => 'Paint filled shapes that merge with touching shapes of the same color. [ and ] change the size.',
-  cursor: () => 'none',
-  options: (e) => [{ kind: 'title', text: 'Blob Brush' }, { kind: 'range', label: 'Size', min: 1, max: 500, unit: 'pt', get: () => e.options.blobSize, set: (v) => e.update({ blobSize: v }) }],
-  hover: (ctx, p) => { hoverAt = p?.doc ?? null; ctx.redraw(); },
-  keydown: (ctx, ev) => { if (ev.key !== '[' && ev.key !== ']') return false; const e = ctx.engine; e.update({ blobSize: Math.max(1, e.options.blobSize + (ev.key === ']' ? 2 : -2)) }); ctx.redraw(); return true; },
-  down: (_ctx, p) => begin(p),
-  move: (ctx, p) => { hoverAt = p.doc; if (F.on) collect(ctx, p); },
-  up: (ctx) => {
-    if (!F.on) return;
-    F.on = false;
-    const e = ctx.engine, pr = e.current;
-    if (!pr) return;
-    const size = e.options.blobSize / Math.max(1e-6, 1), region = blobOutline(F.pts, size, e.pen);
-    if (!region.length) return;
-    const paint = e.strokePaint.type === 'none' ? e.fillPaint : e.strokePaint, key = JSON.stringify(paint), rb = pathBounds(region);
-    const merge = allNodes(pr.doc).filter((n): n is PathNode | VNode => (n.kind === 'path' || n.kind === 'compound') && isVisible(pr.doc, n.id) && !isLocked(pr.doc, n.id) && n.ap.items.length === 1 && n.ap.items[0].kind === 'fill' && JSON.stringify(n.ap.items[0].paint) === key && rectsTouch(pathBounds(geometryOf(n)?.d ?? []), rb));
-    const all = [{ d: region, rule: 'nonzero' as const }, ...merge.map((n) => geometryOf(n)).filter((g): g is NonNullable<typeof g> => !!g)];
-    const united = uniteAll(all);
-    const node = e.makePath(united, { name: 'Blob' });
-    node.ap = { items: [fill(paint)], effects: [] };
-    if (merge.length) e.edit('Blob Brush', (doc) => {
-      let out = doc;
-      const last = merge[merge.length - 1].id;
-      for (const m of merge) if (m.id !== last) out = replaceNodeOrRemove(out, m.id, null);
-      return { doc: replaceNodeOrRemove(out, last, node), select: [node.id] };
-    });
-    else e.addNodes('Blob Brush', [node]);
-    ctx.redraw();
-  },
-  overlay: (ctx, g) => {
-    const e = ctx.engine, paint = linePaint(e), size = e.options.blobSize;
-    if (F.on && paint.type !== 'none') drawLiveBlob(ctx, g, F.pts, size, paint); else trail(ctx, g);
-    sizeRing(ctx, g, hoverAt, size);
-  },
-  cancel,
-});
-
-function replaceNodeOrRemove(doc: Doc, id: string, n: VNode | null): Doc {
-  if (n) return replaceNode(doc, id, n);
-  const strip = (nodes: VNode[]): VNode[] => nodes.filter((x) => x.id !== id).map((x) => ('children' in x ? ({ ...x, children: strip(x.children as VNode[]) } as VNode) : x));
-  return { ...doc, layers: strip(doc.layers) as Doc['layers'] };
-}
+registerTool(blobTool);
 
 let erasing: LiveErase | null = null;
 const erasable = (e: Engine, doc: Doc): VNode[] => leaves(doc, e.hasSelection ? e.targetIds() : null, true).map((id) => findNode(doc, id)).filter((n): n is VNode => !!n);
