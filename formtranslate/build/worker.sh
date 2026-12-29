@@ -35,6 +35,10 @@ echo "== installing the pinned packages"
 VPY=$WORK/venv/bin/python
 [ -x "$VPY" ] || VPY=$WORK/venv/Scripts/python.exe
 "$VPY" -m pip install --quiet --disable-pip-version-check --only-binary :all: -r "$HERE/requirements-build.txt"
+case "$TRIPLE" in x86_64-*)
+  "$HERE/build/engine.sh" "$TRIPLE" "$VPY" "$WORK/engine"
+  "$VPY" -m pip install --quiet --disable-pip-version-check --no-deps --force-reinstall "$WORK"/engine/wheel/ctranslate2-*.whl ;;
+esac
 
 echo "== freezing"
 SEP=$("$VPY" -c 'import os; print(os.pathsep)')
@@ -49,8 +53,12 @@ SEP=$("$VPY" -c 'import os; print(os.pathsep)')
 
 BUILT=$WORK/stage/formtranslate-worker
 find "$BUILT" \( -iname '*cudnn*' -o -iname '*cublas*' \) -type f -print -delete
-if find "$BUILT" \( -iname '*readline*' -o -iname '*cudnn*' \) | grep -q .; then
+if find "$BUILT" \( -iname '*readline*' -o -iname '*cudnn*' -o -iname '*iomp5*' -o -iname '*mkl*' \) | grep .; then
   echo "the worker holds a library it may not carry" >&2
+  exit 1
+fi
+if grep -r -l -a 'Math Kernel Library' "$BUILT"; then
+  echo "the worker holds Intel's Math Kernel Library, which it may not carry" >&2
   exit 1
 fi
 
@@ -67,6 +75,47 @@ lines = [json.loads(line) for line in sys.stdin]
 result = lines[0]["result"]
 assert len(lines) == 1 and result["missing"] == [], lines
 print("the runtime is inside:", result["message"])'
+
+echo "== asking it to translate"
+env -u PYTHONPATH "$VPY" - "$BIN" "$WORK/data" <<'PY'
+import json, subprocess, sys, time
+
+worker = subprocess.Popen([sys.argv[1], "--data", sys.argv[2]], stdin=subprocess.PIPE, stdout=subprocess.PIPE, encoding="utf-8")
+
+
+def ask(number, method, **params):
+    worker.stdin.write(json.dumps({"id": number, "method": method, "params": params}) + "\n")
+    worker.stdin.flush()
+    for line in worker.stdout:
+        answer = json.loads(line)
+        if answer.get("id") == number and "event" not in answer:
+            return answer
+    sys.exit("the worker ended without an answer")
+
+
+for attempt in range(1, 6):
+    got = ask(attempt, "install", model="opus-es-en")
+    if "result" in got:
+        break
+    print("the model did not arrive:", got["error"]["message"])
+    time.sleep(30)
+else:
+    sys.exit("the model could not be installed, so nothing was translated")
+texts = ["La reunión se ha aplazado hasta el próximo martes por la mañana.", "Guarda el archivo antes de cerrar la ventana, o perderás los cambios."]
+ask(10, "translate", segments=texts, source="es", target="en")
+start = time.time()
+answer = ask(11, "translate", segments=texts, source="es", target="en")
+took = time.time() - start
+if "error" in answer:
+    sys.exit(answer["error"]["message"])
+said = [part["target"] for part in answer["result"]]
+print(*said, f"{took:.2f} s", sep="\n")
+if any(word not in " ".join(said).lower() for word in ("meeting", "tuesday", "file", "window", "changes")):
+    sys.exit("that is not a translation of the two sentences")
+worker.stdin.close()
+if worker.wait(30):
+    sys.exit(f"the worker ended with {worker.returncode}")
+PY
 
 "$VPY" -c '
 import platform, sys

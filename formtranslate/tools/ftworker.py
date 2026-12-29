@@ -21,8 +21,9 @@ FOLDER = "formtranslate-worker-{release}-{triple}"
 RECORD = HERE / "records" / "formtranslate-worker-licence.json"
 SHIPPED_RECORD = "formtranslate-worker-licence.json"
 APP_RECORD = "formtranslate-worker.json"
-TEXTS = ("CTRANSLATE2-LICENSE.txt", "ONEDNN-LICENSE.txt", "ONEDNN-THIRD-PARTY-PROGRAMS.txt", "OPENMPI-LICENSE.txt", "SPDLOG-LICENSE.txt", "SENTENCEPIECE-LICENSE.txt", "GCC-OFFER.txt")
+TEXTS = ("CTRANSLATE2-LICENSE.txt", "ONEDNN-LICENSE.txt", "ONEDNN-THIRD-PARTY-PROGRAMS.txt", "LLVM-OPENMP-LICENSE.txt", "SPDLOG-LICENSE.txt", "SENTENCEPIECE-LICENSE.txt", "GCC-OFFER.txt")
 BUILT_TEXTS = ("PYTHON-LICENSE.txt", "NUMPY-LICENSE.txt", "PYYAML-LICENSE.txt")
+FROM_SOURCE = ("onednn", "llvm-openmp")
 DOCUMENTS = ("LICENSE", "README.md", "THIRD-PARTY-NOTICES.txt")
 MINIMUM_OS = {
     "aarch64-apple-darwin": "macOS 14",
@@ -245,9 +246,12 @@ def check(args):
     if record.get("release") != version():
         problems.append(f"the record is of {record.get('release')}, the source is {version()}")
     pins = (HERE / "requirements.txt").read_text(encoding="utf-8") + (HERE / "requirements-build.txt").read_text(encoding="utf-8")
+    engine = (HERE / "build" / "engine.sh").read_text(encoding="utf-8")
     for part in record["source"]["upstream"]:
-        if part["key"] != "python" and f"{part['key']}=={part['version']}" not in pins:
+        if part["key"] not in ("python", *FROM_SOURCE) and f"{part['key']}=={part['version']}" not in pins:
             problems.append(f"{part['name']} {part['version']} is not what the requirements pin")
+        if part["key"] in ("ctranslate2", *FROM_SOURCE) and (part["version"] not in engine or part.get("commit", part.get("sha256", "no pin")) not in engine):
+            problems.append(f"{part['name']} {part['version']} is not what build/engine.sh pins")
     problems += [f"{name} is missing" for name in TEXTS if not (HERE / "licences" / name).is_file()]
     problems += [f"{triple} is not a known triple" for triple in record["targets"] if triple not in TRIPLES]
     print("\n".join(problems) if problems else "record and documents are in order")

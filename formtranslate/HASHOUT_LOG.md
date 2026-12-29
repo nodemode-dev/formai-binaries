@@ -134,9 +134,27 @@ PyInstaller's one-file mode unpacks 200 MB to a temporary folder at every start,
 A Linux worker built on 26 December 2026 with Ubuntu 24.04's Python answered over its pipes, kept placeholders, stopped in 0.03 s, installed a model over HTTPS, held no socket, and ended 0.3 s after stdin closed, 0.2 s to start. The macOS and Windows ones have not been built yet.
 
 - `readline` is excluded (GPL), as in FormCAD's workers. cuDNN comes in ctranslate2's Windows wheel under NVIDIA's own terms and only a graphics card needs it, so the build deletes it.
-- ctranslate2's x86_64 wheels are linked with Intel's Math Kernel Library, whose licence has terms for passing it on. That is a person's decision, so the record names it under `needs_review` and the workflow publishes only when told to. The way around it, if the answer is no, is a build of CTranslate2 with OpenBLAS.
 - The tags are `formtranslate-worker-<version>`, so the library's workflow listens to `formtranslate-[0-9]*`.
 - 2026-12-28 · The workflow looks for `formtranslate-worker` and `formtranslate-worker.exe` with one `ls`, which fails when either is missing, and one always is. GitHub runs `shell: bash` with `pipefail`, so the check stopped there on a worker that was in order. The `ls` may fail now; when neither file is there, the next line stops.
+
+## build/engine.sh
+
+### the worker's engine · built here for x86_64, without Intel's libraries
+- refers-to: build/engine.sh; build/worker.sh; tools/ftworker.py :: FROM_SOURCE, check; records/formtranslate-worker-licence.json; .github/workflows/formtranslate-worker.yml
+- kind: decision
+- logged: v0.1.0 · 2026-12-29
+
+ctranslate2's x86_64 wheels hold Intel's Math Kernel Library (Linux, Windows and Intel Macs; the record had left Intel Macs out), and on Windows and Intel Macs Intel's OpenMP library too. The first is under the Intel Simplified Software License, not the Developer Tools agreement the record named; the second is under that agreement, which asks for a ban on reverse engineering and for cover of Intel's costs. The owner chose a build without either.
+
+- oneDNN 3.1.1 (Apache-2.0) does the arithmetic. It is the version those wheels hold, and what they use on AMD processors. OpenBLAS is not needed: it has no 8-bit path in ctranslate2, and oneDNN has both.
+- Measured on 29 December 2026 on two Xeon cores, `int8`, eight sentences, tokens a second, one thread: es-en 263 with Intel's library, 274 with this build, 82 with ruy; en-de 312, 249 and 82. Two threads: es-en 285, 251 and 119; en-de 267, 235 and 112. Thirteen of the sixteen translations were the same as with Intel's library, the other three worded differently.
+- OpenMP is GCC's on Linux, Microsoft's `vcomp140.dll` on Windows, and on Intel Macs LLVM's 19.1.7, built here and linked in. Homebrew's is made for the macOS it is installed on.
+- Sources are pinned by commit, LLVM's two archives by SHA-256. `ftworker.py check` compares the pins with the record.
+- The build stops when a file name has `iomp5` or `mkl` in it or a file holds the words "Math Kernel Library", which each of the three wheels with Intel's library does.
+- Apple silicon keeps the project's own wheel: Accelerate and ruy, nothing of Intel's.
+- The worker now translates two sentences before it is staged. `split` and `--check` pass with an engine that calculates wrongly. A pull request builds all four systems, because each compiles its own engine.
+- It publishes on the tag, with `--verify-tag`, as the other sets do. `vectorimport` made its tag with `gh release create --target`, and that step failed on 28 December.
+- The Linux worker was built and tried here. Intel Mac and Windows first run on GitHub; the Mac's settings were only configured with clang on Linux.
 
 ## formtranslate/memory.py, terms.py
 
