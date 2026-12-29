@@ -1,0 +1,15 @@
+Written offer for the GCC run-time library
+
+The Linux wheel holds libgomp, in ctranslate2.libs, from Ubuntu 22.04's package
+libgomp1. It is a part of GCC, under the GNU General Public License version 3
+with the GCC Runtime Library Exception 3.1. Both texts are beside this one, in
+LICENSE-GCC-GPL-3.0.txt and LICENSE-GCC-RUNTIME-EXCEPTION.txt. The library is a
+file of its own and can be replaced. Its code is unchanged; only its file name
+and the name it carries inside have a hash added.
+
+Its source is Ubuntu 22.04's package gcc-12 at
+https://launchpad.net/ubuntu/+source/gcc-12. For three years from the date of
+the release you got this wheel from, NodeAgentc, Inc. will also send a copy of
+that source to anyone who asks at
+https://github.com/nodemode-dev/formai-binaries/issues, for no more than the
+cost of sending it.

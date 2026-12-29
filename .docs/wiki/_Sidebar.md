@@ -12,6 +12,7 @@
 - [[FormVector]]
 - [[FormSync]]
 - [[FormTranslate]]
+- [[CTranslate2-Wheels]]
 - [[FormLink]]
 - [[Records-and-Archives]]
 - [[Using-the-Binaries]]

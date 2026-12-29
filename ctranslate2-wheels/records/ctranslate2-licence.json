@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "program": "ctranslate2",
+  "release": "4.9.2-1",
+  "licence": "MIT",
+  "source": {
+    "repository": "nodemode-dev/formai-binaries",
+    "path": "ctranslate2-wheels",
+    "upstream": [
+      {
+        "key": "ctranslate2",
+        "name": "CTranslate2",
+        "version": "4.9.2",
+        "licence": "MIT",
+        "url": "https://github.com/OpenNMT/CTranslate2",
+        "commit": "270f605ba80d3c4dc5a73e6a40351420b3deab25"
+      },
+      {
+        "key": "onednn",
+        "name": "oneDNN",
+        "version": "3.1.1",
+        "licence": "Apache-2.0",
+        "url": "https://github.com/oneapi-src/oneDNN",
+        "commit": "64f6bcbcbab628e96f33a62c3e975f8535a7bde4"
+      },
+      {
+        "key": "llvm-openmp",
+        "name": "LLVM OpenMP",
+        "version": "19.1.7",
+        "licence": "Apache-2.0 WITH LLVM-exception",
+        "url": "https://github.com/llvm/llvm-project/releases/download/llvmorg-19.1.7/openmp-19.1.7.src.tar.xz",
+        "sha256": "bd7e6901ab086fd268750363017935fd4a717c153dad3c2aab86cb0140d9e3fe"
+      }
+    ]
+  },
+  "targets": {},
+  "licence_gates": {
+    "forbidden_names": [
+      "iomp5",
+      "mkl",
+      "cudnn",
+      "cublas"
+    ],
+    "forbidden_words": [
+      "Math Kernel Library"
+    ]
+  }
+}

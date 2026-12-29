@@ -1,6 +1,6 @@
 # Architecture
 
-formai-binaries is a pipeline from pinned upstream sources to release archives that the Form apps download and verify. Nothing here is linked into an app: every program runs as a separate process, which is what lets Apache-2.0 apps use LGPL and GPL programs.
+formai-binaries is a pipeline from pinned upstream sources to release archives that the Form apps download and verify. No program here is linked into an app: each runs as a separate process, which is what lets Apache-2.0 apps use LGPL and GPL programs. The shared libraries (formvector, formsync, formtranslate, formlink, form3d) and ctranslate2's wheels are under licences that let an app carry them.
 
 ## Top-level folders
 
@@ -13,6 +13,7 @@ formai-binaries is a pipeline from pinned upstream sources to release archives t
 | `formcad/` | FormCAD's sets: `formcad/records/`, `formcad/tools/`, `formcad/templates/`, `formcad/licences/`, `formcad/energyplus/` ([[FormCAD-Workers]]) |
 | `formmark/` | FormMark's ttfautohint: `formmark/build/ttfautohint.sh`, `formmark/tools/fmbin.py`, `formmark/records/` ([[FormMark-ttfautohint]]) |
 | `vectorimport/` | The `.cdr` and `.cmx` reader of the drawing apps: `vectorimport/src/`, `vectorimport/build/vectorimport.sh`, `vectorimport/tools/vibin.py`, `vectorimport/client/`, `vectorimport/records/`; `vectorimport/README.md` is the full reference |
+| `ctranslate2-wheels/` | CTranslate2 as Python wheels without Intel's libraries: `ctranslate2-wheels/build/wheel.sh`, `ctranslate2-wheels/pack.py`, `ctranslate2-wheels/records/` ([[CTranslate2-Wheels]]) |
 | `tests/` | The pytest suite for the tools, the build scripts and the records |
 | `.github/workflows/` | `build.yml`, `build-android.yml`, `formmark-ttfautohint.yml`, `formcad-preflight.yml`, `tests.yml`, `wiki.yml` |
 
@@ -35,6 +36,7 @@ formai-binaries is a pipeline from pinned upstream sources to release archives t
 | ttfautohint, five triples | The `formmark-ttfautohint` workflow (`formmark/build/ttfautohint.sh`) |
 | FormCAD's workers | formcompiler's binaries workflow (binaries.yml in that repository), from FormCAD's own source, which drafts the release here |
 | EnergyPlus | Unmodified official archives, recorded here |
+| ctranslate2's wheels, three triples | The `ctranslate2-wheels` workflow (`ctranslate2-wheels/build/wheel.sh`), which publishes on the tag |
 
 ## The contract
 

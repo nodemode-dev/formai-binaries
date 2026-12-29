@@ -21,6 +21,10 @@ The `formmark-ttfautohint` workflow runs by itself when it, `formmark/build/` or
 
 formcompiler's binaries workflow (binaries.yml in that repository) builds, signs and records the workers from FormCAD's source and creates a draft release here; the owner reviews and publishes it.
 
+## ctranslate2's wheels (workflow)
+
+A pull request that touches `ctranslate2-wheels/` or `formtranslate/build/engine.sh` builds and tries all three wheels. After it merges, push the tag `ctranslate2-<release>` the record names (`git tag -m "ctranslate2 4.9.2-1" ctranslate2-4.9.2-1`, then `git push origin ctranslate2-4.9.2-1`). The workflow builds again and publishes.
+
 ## After every release
 
 1. Put the filled record into this repository through a pull request, so the record in git is the one the release carries.
