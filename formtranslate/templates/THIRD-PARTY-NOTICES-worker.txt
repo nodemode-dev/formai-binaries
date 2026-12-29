@@ -14,13 +14,13 @@ CTranslate2 4.9.2, MIT
   licences/CTRANSLATE2-LICENSE.txt
   Its library holds oneDNN 3.1.1 (Apache-2.0, licences/ONEDNN-LICENSE.txt and
   licences/ONEDNN-THIRD-PARTY-PROGRAMS.txt), spdlog (MIT,
-  licences/SPDLOG-LICENSE.txt), cpu_features and ruy (Apache-2.0, the text of
-  licences/ONEDNN-LICENSE.txt), and on Linux Open MPI 4.1.6 (BSD-3-Clause,
-  licences/OPENMPI-LICENSE.txt).
-  On Linux and Windows it also holds Intel oneAPI Math Kernel Library 2025.3,
-  and on Windows Intel's OpenMP library, under the Intel End User License
-  Agreement for Developer Tools, and NVIDIA CUDA headers (Apache-2.0 with the
-  LLVM exception). NVIDIA's cuDNN is taken out: this program uses the CPU.
+  licences/SPDLOG-LICENSE.txt), cpu_features (Apache-2.0, the text of
+  licences/ONEDNN-LICENSE.txt), on Apple silicon ruy (Apache-2.0, the same
+  text) in place of oneDNN, and on Intel Macs LLVM's OpenMP library 19.1.7
+  (Apache-2.0 with the LLVM exception, licences/LLVM-OPENMP-LICENSE.txt).
+  Except on Apple silicon the library is built for this worker from its
+  unchanged source, without Intel's Math Kernel Library and Intel's OpenMP
+  library, which the project's own builds carry.
 
 SentencePiece, Apache-2.0
   licences/SENTENCEPIECE-LICENSE.txt
@@ -36,3 +36,7 @@ GCC's run-time libraries libgomp, libstdc++ and libgcc (Linux) and libgfortran
   (in NumPy), GPL-3.0-or-later with the GCC Runtime Library Exception 3.1
   the texts are in licences/NUMPY-LICENSE.txt, the source in
   licences/GCC-OFFER.txt
+
+Microsoft's Visual C++ run-time libraries (Windows), among them its OpenMP
+  library vcomp140.dll, unchanged, from the files Visual Studio lists as
+  distributable

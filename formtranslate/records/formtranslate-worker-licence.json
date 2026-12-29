@@ -9,7 +9,9 @@
     "path": "formtranslate",
     "upstream": [
       { "key": "python", "name": "Python", "version": "3.12", "licence": "PSF-2.0", "url": "https://www.python.org/" },
-      { "key": "ctranslate2", "name": "CTranslate2", "version": "4.9.2", "licence": "MIT", "url": "https://github.com/OpenNMT/CTranslate2" },
+      { "key": "ctranslate2", "name": "CTranslate2", "version": "4.9.2", "licence": "MIT", "url": "https://github.com/OpenNMT/CTranslate2", "commit": "270f605ba80d3c4dc5a73e6a40351420b3deab25" },
+      { "key": "onednn", "name": "oneDNN", "version": "3.1.1", "licence": "Apache-2.0", "url": "https://github.com/oneapi-src/oneDNN", "commit": "64f6bcbcbab628e96f33a62c3e975f8535a7bde4" },
+      { "key": "llvm-openmp", "name": "LLVM OpenMP", "version": "19.1.7", "licence": "Apache-2.0 WITH LLVM-exception", "url": "https://github.com/llvm/llvm-project/releases/download/llvmorg-19.1.7/openmp-19.1.7.src.tar.xz", "sha256": "bd7e6901ab086fd268750363017935fd4a717c153dad3c2aab86cb0140d9e3fe" },
       { "key": "sentencepiece", "name": "SentencePiece", "version": "0.2.3", "licence": "Apache-2.0", "url": "https://github.com/google/sentencepiece" },
       { "key": "numpy", "name": "NumPy", "version": "2.5.5", "licence": "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0", "url": "https://github.com/numpy/numpy" },
       { "key": "PyYAML", "name": "PyYAML", "version": "6.0.3", "licence": "MIT", "url": "https://github.com/yaml/pyyaml" },
@@ -18,9 +20,7 @@
   },
   "targets": {},
   "licence_gates": {
-    "forbidden_names": ["cudnn", "cublas", "readline", "libiconv"],
-    "needs_review": [
-      "CTranslate2's x86_64 wheels for Linux and Windows hold Intel oneAPI Math Kernel Library 2025.3 (and on Windows libiomp5md.dll), under the Intel End User License Agreement for Developer Tools, which has terms for passing its redistributable parts on. A person must agree to them before the first publication for those two triples."
-    ]
+    "forbidden_names": ["cudnn", "cublas", "readline", "libiconv", "iomp5", "mkl"],
+    "needs_review": []
   }
 }

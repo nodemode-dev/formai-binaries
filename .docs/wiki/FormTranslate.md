@@ -11,9 +11,10 @@ Translation on the person's own computer, for the Form apps: FormLingo's engine 
 | `formtranslate/SPEC.md`, `formtranslate/vectors/` | The rules the Python and Go sides both follow, and their cases as data |
 | `formtranslate/install/formtranslate.py` | The setup script an app copies |
 | `formtranslate/pack.py`, `formtranslate/records/` | The source archive and the records |
+| `formtranslate/build/engine.sh` | Builds CTranslate2 from its pinned source for x86_64, without Intel's libraries |
 | `formtranslate/build/worker.sh`, `formtranslate/tools/ftworker.py` | Freeze the worker, and stage, record and pack it |
 | `.github/workflows/formtranslate.yml` | Checks on pull requests; publishes the source on the tag |
-| `.github/workflows/formtranslate-worker.yml` | Builds the worker for four platforms, by hand; publishes when told to |
+| `.github/workflows/formtranslate-worker.yml` | Builds the worker for four platforms on pull requests and by hand; publishes on the tag |
 
 ## How a translation goes
 
@@ -28,13 +29,13 @@ Translation on the person's own computer, for the Form apps: FormLingo's engine 
 | Tag | What it carries | Made by |
 | --- | --- | --- |
 | `formtranslate-<version>` | The source, uncompressed and reproducible | The `formtranslate` workflow, on the tag |
-| `formtranslate-worker-<version>` | One archive a platform, the record of every file, and the short record an app ships | The `formtranslate-worker` workflow, by hand on main |
+| `formtranslate-worker-<version>` | One archive a platform, the record of every file, and the short record an app ships | The `formtranslate-worker` workflow, on the tag |
 
 No release carries a model. The app downloads one when a person asks, and shows its licence first.
 
-## Before the first worker release
+## Why the engine is built here
 
-CTranslate2's x86_64 wheels for Linux and Windows hold Intel's Math Kernel Library, under Intel's own licence. The record's `licence_gates.needs_review` says so. A person must read and accept those terms before `publish` is ticked. NVIDIA's cuDNN, which the Windows wheel carries, is taken out by the build.
+CTranslate2's own x86_64 wheels hold Intel's Math Kernel Library, and on Windows and Intel Macs Intel's OpenMP library, both under licences of Intel's own. The worker carries neither. `build/engine.sh` builds CTranslate2 with oneDNN (Apache-2.0), the part those wheels use on AMD processors, and the build stops when a file with one of Intel's two libraries is in the result. On Apple silicon the project's own wheel holds neither and is used as it is.
 
 ## Problems
 
