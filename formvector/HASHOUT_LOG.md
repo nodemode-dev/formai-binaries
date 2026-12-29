@@ -10,7 +10,7 @@ formvector/
 ├── package.json          @formai/vector, version, paper 0.12.18, TypeScript 7.0.2 for the typecheck
 ├── tsconfig.json         strict, bundler resolution, the library and extras only
 ├── engine/               FormPath's document engine
-├── tools/                FormPath's tools, registry.ts, acts.ts, host.ts; live-stroke.ts, snap-ends.ts and loop.ts, which several tools share
+├── tools/                FormPath's tools, registry.ts, acts.ts, host.ts; blob.ts, the Blob Brush; live-stroke.ts, snap-ends.ts and loop.ts, which several tools share
 ├── ui/                   cursors.ts, icons-vector.ts, platform.ts
 ├── ui/kit/               the UI kit both apps use; its own HASHOUT_LOG.md
 ├── i18n/                 keys.json, locales/<lang>.json (29), own.json, hand/<lang>.json, composed.json, ignore.json, index.ts, text.ts
@@ -37,11 +37,13 @@ formvector/
 - tools/host.ts · the app seams
 - tools/paint.ts · the Gradient tool on a stroke, a group and a linked swatch
 - tools/freehand.ts · the Pencil starts where it is pressed
+- tools/blob.ts · the Blob Brush is a Vector Brush line that becomes a shape
 - tools/select.ts · a line is picked with its fill; Direct Selection on a stroke's centre line; the Falloff a host turns on
 - tools/pivot.ts · the turning point is a place in the drawing's own box
 - engine/geometry.ts · a fitted curve never leaves the line it follows
 - engine/starter-brushes.ts · the brushes a new document starts with, apart from the brush code
 - engine/ops/swatch-links.ts · every use of a swatch, and what is left when it goes
+- engine/width-outline.ts · a line with width points keeps its caps and corners
 - engine/effects.ts · the warp styles' names written out
 - engine/filters.ts · an effect looks the same at every zoom
 - engine/kinds.ts · Convert to Path may give a group; render and lowerings; the node-kind registry
@@ -255,6 +257,23 @@ With the stroke active, a fill that held a freeform gradient still took the pres
 
 The press went through `ctx.snap` when smart guides were on, so the first point could jump to the edge or the middle of another object, and the pink guides that said so were never cleared: they stood across the canvas for the whole stroke. A freehand line has Snap (its ends on other lines) and the grid; alignment to other objects is for placing things, so the Pencil no longer asks for it. `clearOverlay` at the press takes away guides a hover or an earlier tool left.
 
+## tools/blob.ts
+
+### tools/blob.ts · the Blob Brush is a Vector Brush line that becomes a shape
+- refers-to: tools/blob.ts (new) :: blobTool, blobOutline, loopOf, inkOf, addBlob, BLOB; extras/vbrush/tool.ts :: LineBrush, lineBrush, addLineBrush, brushInHand; tools/snap-ends.ts :: drawSnap.blob; tools/freehand.ts :: registerTool(blobTool)
+- kind: feature (asked for by a FormMorpheus tester)
+- logged: v0.9.0 · 2026-12-29
+
+A tester asked for the Vector Brush's options, Auto Close and Auto Fill first of all, on the Blob Brush. The tool in `freehand.ts` had only a size. It now hands the drawing to the code of the Vector Brush (see `extras/HASHOUT_LOG.md`) and keeps what is its own: the finished line becomes a shape and joins the shapes of its color it touches.
+
+- **It starts as it was:** preset Marker (one width), Steadying off, no taper, Auto Close and Auto Fill off, Snap off. Its size stays in `engine.options.blobSize`, the rest is under `formvector.blobBrush`. Snap has a value of its own because the edges of the shapes being painted over would pull at every line.
+- **Every point of the way counts.** A plain line is outlined from the pointer's own points, not from the thinned samples a stroke keeps, so the shape is as exact as before.
+- **A closed line is one smooth curve** through its start (`loopOf`), outlined on both sides. From the smoothed samples a ring had 1,600 points, with thinned ones it had corners.
+- **The fill** goes under the shape, on the same curve, or into it when both have one color. It is not merged with other shapes: only the line is.
+- The strings were left where they are, so the file is in `tools/`, whose rows FormPath and FormMorpheus have.
+
+Removed from `freehand.ts`: `replaceNodeOrRemove`, which `updateNodes` does.
+
 ## tools/pivot.ts
 
 ### tools/pivot.ts · the turning point is a place in the drawing's own box
@@ -314,6 +333,32 @@ Editing a global swatch wrote the new color into the objects' appearance only, n
 - logged: v0.3.3 · 2026-12-20
 
 FormMorpheus 0.90.0 had four generated fills of its own, Checker, Stripes, Dots and Noise (`engine/vector-style-fills.ts`), which left with the old vector engine in 0.92.0. A tester asked for them back under Patterns, beside Dots and Grids and Basic Lines, as Form Patterns. They are pattern swatches now, at 0.90.0's defaults: the style's color (black) as the ground and the second color (white) as the marks. Checker is 16-unit squares (a 32 tile); Stripes are 45° bands half the period wide, drawn as the two diagonal pieces of a 34 tile, 24 across the stripes as before; Dots are 0.90.0's 45° grid (spacing 14, dot 45%) as a brick-by-row tile of 20 by 10 with one dot of radius 3.15; Noise is the same 8 by 8 cells of 4 with 0.90.0's hash and seed 1, each cell white at one of three strengths of 70%. A 0.90.0 fill's own parameters (scale, angle, thickness, seed) are not swatch settings; the pattern's own transform does that now.
+
+## engine/width-outline.ts
+
+### engine/width-outline.ts · a line with width points keeps its caps and corners
+- refers-to: engine/width-outline.ts (new) :: widthOutline, side, cap, cornerPoints; engine/effects.ts :: strokeOutline; engine/stroke-gradient.ts :: buildArt `ends`
+- kind: fix (a FormMorpheus tester's video)
+- logged: v0.9.0 · 2026-12-29
+
+The first width point on a stroke turned its Round caps flat, and choosing Round again did nothing: `strokeOutline` joined two offset polylines and knew neither Cap nor Corner. The outline is now built side by side with the stroke's own look.
+
+- **Caps** are as wide as the line is at that end, so a point near the middle leaves them as they were and one at the end makes the cap larger or smaller. They stand straight across the line, also where its width changes steeply.
+- **Corners** are only where the path has one (`cornerPoints`); the steps of a flattened curve are not joined. On the outer side Miter is where the two edges really meet, within the miter limit, Round an arc of the width at the corner, Bevel a straight cut. On the inner side the edges meet when both stretches are long enough, else the edge goes by way of the corner.
+- **A bend tighter than the line is wide** made the inner edge run backwards, which showed as a white hole or speck under the nonzero rule. The edge goes by way of the line there.
+- A closed line whose first and last width differ gets a step at its start, as the profile says.
+- **A gradient on the stroke** is painted in pieces that reached the end of the line only; they reach over the caps now.
+
+Removed from `effects.ts`, no longer used:
+
+```ts
+function normalAt(sp: Pt[], i: number, closed: boolean): Pt {
+  const n = sp.length, a = sp[(i - 1 + n) % n], b = sp[(i + 1) % n];
+  const p = closed || (i > 0 && i < n - 1) ? { x: b.x - a.x, y: b.y - a.y } : i === 0 ? { x: sp[1].x - sp[0].x, y: sp[1].y - sp[0].y } : { x: sp[n - 1].x - sp[n - 2].x, y: sp[n - 1].y - sp[n - 2].y };
+  const l = Math.hypot(p.x, p.y) || 1;
+  return { x: -p.y / l, y: p.x / l };
+}
+```
 
 ## engine/effects.ts
 
