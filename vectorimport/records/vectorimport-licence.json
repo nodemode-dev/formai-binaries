@@ -4,7 +4,16 @@
   "release": "0.1.0",
   "licence": "Apache-2.0 AND MPL-2.0 AND MIT AND Zlib AND BSL-1.0",
   "licence_choice": "librevenge is offered under the Mozilla Public License 2.0 or the GNU LGPL 2.1 or later; these builds are distributed under the Mozilla Public License 2.0",
-  "documents": {},
+  "documents": {
+    "BOOST-LICENSE_1_0.txt": "c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566",
+    "LCMS2-LICENSE.txt": "6dbd60437f8ef91d8de1f08ad75882547fd4931bfcc3566a0735f28db1484d31",
+    "LICENSE.txt": "123732b7c5f9970392cb3e0f8aaafb7fd449a0e208c96a3624313448b0783fb0",
+    "MINGW-W64-RUNTIME.txt": "1db8da07b436c68833c0673ffee3d9fcb2526047f3820b81661865dfedc79a1f",
+    "MPL-2.0.txt": "fab3dd6bdab226f1c08630b1dd917e11fcb4ec5e1e020e2c16f83a0a13863e85",
+    "SOURCE-OFFER.txt": "f350950452b05b178a45aa1f76e48e550c5000574fe6cb817b2e8ffdb987eab4",
+    "WINPTHREADS-COPYING.txt": "63263614cdd29f2f93cba85e992f041b31f9fc7b4033692f31269489a8a1b177",
+    "ZLIB-LICENSE.txt": "e32ff4e00d9d94930537635291da39e7e612703334bf6fde8c7f1686fe8a45a2"
+  },
   "source": {
     "upstream": [
       {
@@ -50,9 +59,302 @@
     ],
     "asset": "vectorimport-source-0.1.0.tar.gz"
   },
-  "targets": {},
+  "targets": {
+    "aarch64-apple-darwin": {
+      "archive": "vectorimport-0.1.0-aarch64-apple-darwin.tar.gz",
+      "folder": "vectorimport-0.1.0-aarch64-apple-darwin",
+      "programs": [
+        "vectorimport"
+      ],
+      "library_dir": "lib",
+      "minimum_os": "macOS 11",
+      "toolchain": "Apple clang version 17.0.0 (clang-1700.0.13.5)",
+      "verification": "build script: pinned sources verified; shared libraries checked against the system's; run on its own system by the workflow",
+      "files": [
+        {
+          "path": "vectorimport",
+          "sha256": "e8b7cbdebc276f1b88c7a27ed9571827637fdee3e2d0e9f94dde854b208e3e9c",
+          "bytes": 152416
+        },
+        {
+          "path": "BOOST-LICENSE_1_0.txt",
+          "sha256": "c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566",
+          "bytes": 1338
+        },
+        {
+          "path": "LCMS2-LICENSE.txt",
+          "sha256": "6dbd60437f8ef91d8de1f08ad75882547fd4931bfcc3566a0735f28db1484d31",
+          "bytes": 1080
+        },
+        {
+          "path": "LICENSE.txt",
+          "sha256": "123732b7c5f9970392cb3e0f8aaafb7fd449a0e208c96a3624313448b0783fb0",
+          "bytes": 11379
+        },
+        {
+          "path": "MPL-2.0.txt",
+          "sha256": "fab3dd6bdab226f1c08630b1dd917e11fcb4ec5e1e020e2c16f83a0a13863e85",
+          "bytes": 16726
+        },
+        {
+          "path": "README.md",
+          "sha256": "b839af980161ad81d29c99324598f7aae70d6ee53051c223f20d4a5c50a1187e",
+          "bytes": 1028
+        },
+        {
+          "path": "SOURCE-OFFER.txt",
+          "sha256": "f350950452b05b178a45aa1f76e48e550c5000574fe6cb817b2e8ffdb987eab4",
+          "bytes": 1072
+        },
+        {
+          "path": "THIRD-PARTY-NOTICES.txt",
+          "sha256": "0aed2573df5e3f93e4b7a86bcabadd84c0f10c5ac305931e94b9c0048d74600b",
+          "bytes": 1559
+        },
+        {
+          "path": "ZLIB-LICENSE.txt",
+          "sha256": "e32ff4e00d9d94930537635291da39e7e612703334bf6fde8c7f1686fe8a45a2",
+          "bytes": 1002
+        },
+        {
+          "path": "lib/libcdr-0.1.1.dylib",
+          "sha256": "dd53c882db6712e0997a7df285393e98c37af7d8f209b995e868a798a21c7031",
+          "bytes": 986160
+        },
+        {
+          "path": "lib/librevenge-0.0.0.dylib",
+          "sha256": "8304fd548a341a1f19a819dac055104ff6f67dcfb77c30dae51a9881158f7536",
+          "bytes": 233792
+        },
+        {
+          "path": "lib/librevenge-stream-0.0.0.dylib",
+          "sha256": "13a30f7fe57a01aae7501e36907b384b772cafff6d1060440884eed09e7a14c7",
+          "bytes": 177312
+        }
+      ]
+    },
+    "x86_64-apple-darwin": {
+      "archive": "vectorimport-0.1.0-x86_64-apple-darwin.tar.gz",
+      "folder": "vectorimport-0.1.0-x86_64-apple-darwin",
+      "programs": [
+        "vectorimport"
+      ],
+      "library_dir": "lib",
+      "minimum_os": "macOS 10.15",
+      "toolchain": "Apple clang version 17.0.0 (clang-1700.0.13.5)",
+      "verification": "build script: pinned sources verified; shared libraries checked against the system's; run on its own system by the workflow",
+      "files": [
+        {
+          "path": "vectorimport",
+          "sha256": "e53ae094a4dbaf9800bb1d5af0dc2c86704433a9cf0aba08f4524b9ad9840248",
+          "bytes": 132400
+        },
+        {
+          "path": "BOOST-LICENSE_1_0.txt",
+          "sha256": "c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566",
+          "bytes": 1338
+        },
+        {
+          "path": "LCMS2-LICENSE.txt",
+          "sha256": "6dbd60437f8ef91d8de1f08ad75882547fd4931bfcc3566a0735f28db1484d31",
+          "bytes": 1080
+        },
+        {
+          "path": "LICENSE.txt",
+          "sha256": "123732b7c5f9970392cb3e0f8aaafb7fd449a0e208c96a3624313448b0783fb0",
+          "bytes": 11379
+        },
+        {
+          "path": "MPL-2.0.txt",
+          "sha256": "fab3dd6bdab226f1c08630b1dd917e11fcb4ec5e1e020e2c16f83a0a13863e85",
+          "bytes": 16726
+        },
+        {
+          "path": "README.md",
+          "sha256": "1020f5625a1dd4407ca74d03e2397af6fcf908c61c220f8f0bec26184a3c3109",
+          "bytes": 1027
+        },
+        {
+          "path": "SOURCE-OFFER.txt",
+          "sha256": "f350950452b05b178a45aa1f76e48e550c5000574fe6cb817b2e8ffdb987eab4",
+          "bytes": 1072
+        },
+        {
+          "path": "THIRD-PARTY-NOTICES.txt",
+          "sha256": "8333853662e334253f8ad2dbe88338fa0eab8be1afcee74690c75cf57a8fdf94",
+          "bytes": 1558
+        },
+        {
+          "path": "ZLIB-LICENSE.txt",
+          "sha256": "e32ff4e00d9d94930537635291da39e7e612703334bf6fde8c7f1686fe8a45a2",
+          "bytes": 1002
+        },
+        {
+          "path": "lib/libcdr-0.1.1.dylib",
+          "sha256": "60b239c9cf74b643595f6d35238aefa0b1f745372ed70e61238ec8f6514e16d0",
+          "bytes": 1067424
+        },
+        {
+          "path": "lib/librevenge-0.0.0.dylib",
+          "sha256": "44236952eddeda98efb53c6d15b160afa8b7723d1e9142fe7298fcc741053943",
+          "bytes": 202496
+        },
+        {
+          "path": "lib/librevenge-stream-0.0.0.dylib",
+          "sha256": "69a8ff1ddc0ff42be3473b4c1d1b5f20b979265c34cca6b79e0dad3ca6ea1f12",
+          "bytes": 169056
+        }
+      ]
+    },
+    "x86_64-unknown-linux-gnu": {
+      "archive": "vectorimport-0.1.0-x86_64-unknown-linux-gnu.tar.gz",
+      "folder": "vectorimport-0.1.0-x86_64-unknown-linux-gnu",
+      "programs": [
+        "vectorimport"
+      ],
+      "library_dir": "lib",
+      "minimum_os": "glibc 2.35 and the libstdc++ of GCC 12",
+      "toolchain": "c++ (Ubuntu 11.4.0-1ubuntu1~22.04.4) 11.4.0",
+      "verification": "build script: pinned sources verified; shared libraries checked against the system's; run on its own system by the workflow",
+      "files": [
+        {
+          "path": "vectorimport",
+          "sha256": "32a6b996fc406c9f34fbd1a1b8f817772c03652e1245af22df07a7a96af839b2",
+          "bytes": 145720
+        },
+        {
+          "path": "BOOST-LICENSE_1_0.txt",
+          "sha256": "c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566",
+          "bytes": 1338
+        },
+        {
+          "path": "LCMS2-LICENSE.txt",
+          "sha256": "6dbd60437f8ef91d8de1f08ad75882547fd4931bfcc3566a0735f28db1484d31",
+          "bytes": 1080
+        },
+        {
+          "path": "LICENSE.txt",
+          "sha256": "123732b7c5f9970392cb3e0f8aaafb7fd449a0e208c96a3624313448b0783fb0",
+          "bytes": 11379
+        },
+        {
+          "path": "MPL-2.0.txt",
+          "sha256": "fab3dd6bdab226f1c08630b1dd917e11fcb4ec5e1e020e2c16f83a0a13863e85",
+          "bytes": 16726
+        },
+        {
+          "path": "README.md",
+          "sha256": "72b4ae2dac4e49cf0b8aa36621368b06df132bae42a2c1a4bedd80a896933ae6",
+          "bytes": 1032
+        },
+        {
+          "path": "SOURCE-OFFER.txt",
+          "sha256": "f350950452b05b178a45aa1f76e48e550c5000574fe6cb817b2e8ffdb987eab4",
+          "bytes": 1072
+        },
+        {
+          "path": "THIRD-PARTY-NOTICES.txt",
+          "sha256": "dd0c0e7212722b23f1c9cac2cf70d117c7112d04374ea8caded1697f77f42e92",
+          "bytes": 1563
+        },
+        {
+          "path": "ZLIB-LICENSE.txt",
+          "sha256": "e32ff4e00d9d94930537635291da39e7e612703334bf6fde8c7f1686fe8a45a2",
+          "bytes": 1002
+        },
+        {
+          "path": "lib/libcdr-0.1.so.1",
+          "sha256": "7c2e9eb6a2fbe9ed6db57dd396c10fb2757b60ca652a5d595167b97dc99e0af2",
+          "bytes": 1336624
+        },
+        {
+          "path": "lib/librevenge-0.0.so.0",
+          "sha256": "1d626ed45cc52bb00a75381c614d098469708abd5fc922cde7fac81c80f20a6b",
+          "bytes": 207008
+        },
+        {
+          "path": "lib/librevenge-stream-0.0.so.0",
+          "sha256": "27c237b995c943d4d31051b9f9c4846de34788c209de24cd3729c4ef0c97113b",
+          "bytes": 190608
+        }
+      ]
+    },
+    "x86_64-pc-windows-msvc": {
+      "archive": "vectorimport-0.1.0-x86_64-pc-windows-msvc.tar.gz",
+      "folder": "vectorimport-0.1.0-x86_64-pc-windows-msvc",
+      "programs": [
+        "vectorimport.exe"
+      ],
+      "library_dir": "",
+      "minimum_os": "Windows 10",
+      "toolchain": "x86_64-w64-mingw32-g++ (GCC) 13-win32",
+      "verification": "build script: pinned sources verified; shared libraries checked against the system's; run on its own system by the workflow",
+      "files": [
+        {
+          "path": "vectorimport.exe",
+          "sha256": "0a23e202b1192d6d8264e0756c310f8612ca910119e7fc0b9229dd1d250e064f",
+          "bytes": 2456064
+        },
+        {
+          "path": "BOOST-LICENSE_1_0.txt",
+          "sha256": "c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566",
+          "bytes": 1338
+        },
+        {
+          "path": "LCMS2-LICENSE.txt",
+          "sha256": "6dbd60437f8ef91d8de1f08ad75882547fd4931bfcc3566a0735f28db1484d31",
+          "bytes": 1080
+        },
+        {
+          "path": "LICENSE.txt",
+          "sha256": "123732b7c5f9970392cb3e0f8aaafb7fd449a0e208c96a3624313448b0783fb0",
+          "bytes": 11379
+        },
+        {
+          "path": "MINGW-W64-RUNTIME.txt",
+          "sha256": "1db8da07b436c68833c0673ffee3d9fcb2526047f3820b81661865dfedc79a1f",
+          "bytes": 12155
+        },
+        {
+          "path": "MPL-2.0.txt",
+          "sha256": "fab3dd6bdab226f1c08630b1dd917e11fcb4ec5e1e020e2c16f83a0a13863e85",
+          "bytes": 16726
+        },
+        {
+          "path": "README.md",
+          "sha256": "2ac5a702e9909944bc1ab8d355a390d686d7730329d66c20ce731cffd5539d06",
+          "bytes": 1030
+        },
+        {
+          "path": "SOURCE-OFFER.txt",
+          "sha256": "f350950452b05b178a45aa1f76e48e550c5000574fe6cb817b2e8ffdb987eab4",
+          "bytes": 1072
+        },
+        {
+          "path": "THIRD-PARTY-NOTICES.txt",
+          "sha256": "c21e396df1fa2d37d0f81e3d4562b96ab453edf43886d34cc87f7cce0e435715",
+          "bytes": 1561
+        },
+        {
+          "path": "WINPTHREADS-COPYING.txt",
+          "sha256": "63263614cdd29f2f93cba85e992f041b31f9fc7b4033692f31269489a8a1b177",
+          "bytes": 2883
+        },
+        {
+          "path": "ZLIB-LICENSE.txt",
+          "sha256": "e32ff4e00d9d94930537635291da39e7e612703334bf6fde8c7f1686fe8a45a2",
+          "bytes": 1002
+        }
+      ]
+    }
+  },
   "licence_gates": {
-    "forbidden_names": ["icudt", "cppunit", "fast_float", "threaded"],
+    "forbidden_names": [
+      "icudt",
+      "cppunit",
+      "fast_float",
+      "threaded"
+    ],
     "needs_review": []
   }
 }

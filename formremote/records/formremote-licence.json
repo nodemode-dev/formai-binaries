@@ -3,7 +3,184 @@
   "program": "formremote",
   "release": "0.1.0",
   "licence": "Apache-2.0",
-  "documents": {},
-  "source": {},
-  "targets": {}
+  "documents": {
+    "README.md": "52b05f15805480f97f9c5a28a7393731ac1aa069b722010eb125f3f38fe97f9b",
+    "THREAT_MODEL.md": "1078c5825e8e1da716b07ad585df84634906966a8cf5df7c635037772b515c18",
+    "LICENSE": "09f0164ed17629bd4af182c3d6bc7de6122396332347d95f0e727a6eb7b868c5",
+    "NOTICE.md": "8fd85ef086a9dc722ae503ed927b5524892c6ec4076fd7fe728ff0ea2cc57de9"
+  },
+  "source": {
+    "commit": "503af92f1f1828f6108bb6d6cb1058d1cc2b8674",
+    "cargo_lock_sha256": "49525799bd33d054d9899c5227b73cf5b4815d1068feceea8920d6382b383f72"
+  },
+  "targets": {
+    "aarch64-apple-darwin": {
+      "archive": "formremote-0.1.0-aarch64-apple-darwin.tar.gz",
+      "folder": "formremote-0.1.0-aarch64-apple-darwin",
+      "programs": [
+        "formremote"
+      ],
+      "minimum_os": "macOS 11",
+      "toolchain": "Rust 1.100.1",
+      "verification": "built from the locked versions; --version and check run on the build machine",
+      "files": [
+        {
+          "path": "LICENSE",
+          "sha256": "09f0164ed17629bd4af182c3d6bc7de6122396332347d95f0e727a6eb7b868c5",
+          "bytes": 11347
+        },
+        {
+          "path": "NOTICE.md",
+          "sha256": "8fd85ef086a9dc722ae503ed927b5524892c6ec4076fd7fe728ff0ea2cc57de9",
+          "bytes": 1507
+        },
+        {
+          "path": "README.md",
+          "sha256": "52b05f15805480f97f9c5a28a7393731ac1aa069b722010eb125f3f38fe97f9b",
+          "bytes": 9355
+        },
+        {
+          "path": "THIRD-PARTY-NOTICES.txt",
+          "sha256": "277d176dacfbd29a973d24edbce33321bf2d9b1c74de8a0acda9c3d2e43e85b3",
+          "bytes": 384371
+        },
+        {
+          "path": "THREAT_MODEL.md",
+          "sha256": "1078c5825e8e1da716b07ad585df84634906966a8cf5df7c635037772b515c18",
+          "bytes": 7522
+        },
+        {
+          "path": "formremote",
+          "sha256": "8fd4b00a31d016549604fdaef60299be992a4c93becde0c4ca98c9381270f9f4",
+          "bytes": 3059360
+        }
+      ]
+    },
+    "x86_64-apple-darwin": {
+      "archive": "formremote-0.1.0-x86_64-apple-darwin.tar.gz",
+      "folder": "formremote-0.1.0-x86_64-apple-darwin",
+      "programs": [
+        "formremote"
+      ],
+      "minimum_os": "macOS 10.15",
+      "toolchain": "Rust 1.100.1",
+      "verification": "built from the locked versions; --version and check run on the build machine",
+      "files": [
+        {
+          "path": "LICENSE",
+          "sha256": "09f0164ed17629bd4af182c3d6bc7de6122396332347d95f0e727a6eb7b868c5",
+          "bytes": 11347
+        },
+        {
+          "path": "NOTICE.md",
+          "sha256": "8fd85ef086a9dc722ae503ed927b5524892c6ec4076fd7fe728ff0ea2cc57de9",
+          "bytes": 1507
+        },
+        {
+          "path": "README.md",
+          "sha256": "52b05f15805480f97f9c5a28a7393731ac1aa069b722010eb125f3f38fe97f9b",
+          "bytes": 9355
+        },
+        {
+          "path": "THIRD-PARTY-NOTICES.txt",
+          "sha256": "50a6540c4af0c7b717fb977762344edd9b9ff9282fdad94c2957d5eac65ab98a",
+          "bytes": 384541
+        },
+        {
+          "path": "THREAT_MODEL.md",
+          "sha256": "1078c5825e8e1da716b07ad585df84634906966a8cf5df7c635037772b515c18",
+          "bytes": 7522
+        },
+        {
+          "path": "formremote",
+          "sha256": "51fcb584de5f0441cd48015ed0b051c14eb840da53e4a812113cf0ba4cbf8d1d",
+          "bytes": 3372488
+        }
+      ]
+    },
+    "x86_64-unknown-linux-gnu": {
+      "archive": "formremote-0.1.0-x86_64-unknown-linux-gnu.tar.gz",
+      "folder": "formremote-0.1.0-x86_64-unknown-linux-gnu",
+      "programs": [
+        "formremote"
+      ],
+      "minimum_os": "glibc 2.35",
+      "toolchain": "Rust 1.100.1",
+      "verification": "built from the locked versions; --version and check run on the build machine",
+      "files": [
+        {
+          "path": "LICENSE",
+          "sha256": "09f0164ed17629bd4af182c3d6bc7de6122396332347d95f0e727a6eb7b868c5",
+          "bytes": 11347
+        },
+        {
+          "path": "NOTICE.md",
+          "sha256": "8fd85ef086a9dc722ae503ed927b5524892c6ec4076fd7fe728ff0ea2cc57de9",
+          "bytes": 1507
+        },
+        {
+          "path": "README.md",
+          "sha256": "52b05f15805480f97f9c5a28a7393731ac1aa069b722010eb125f3f38fe97f9b",
+          "bytes": 9355
+        },
+        {
+          "path": "THIRD-PARTY-NOTICES.txt",
+          "sha256": "1cd41677db7467118044d01b3b60a56c85edb4d19435c70b0acd478ac81483b3",
+          "bytes": 409435
+        },
+        {
+          "path": "THREAT_MODEL.md",
+          "sha256": "1078c5825e8e1da716b07ad585df84634906966a8cf5df7c635037772b515c18",
+          "bytes": 7522
+        },
+        {
+          "path": "formremote",
+          "sha256": "89948aa33d280e0dc24c5bda15f336ce0caf4a68f6f47474fc9480540777cafb",
+          "bytes": 4072176
+        }
+      ]
+    },
+    "x86_64-pc-windows-msvc": {
+      "archive": "formremote-0.1.0-x86_64-pc-windows-msvc.tar.gz",
+      "folder": "formremote-0.1.0-x86_64-pc-windows-msvc",
+      "programs": [
+        "formremote.exe"
+      ],
+      "minimum_os": "Windows 10",
+      "toolchain": "Rust 1.100.1",
+      "verification": "built from the locked versions; --version and check run on the build machine",
+      "files": [
+        {
+          "path": "LICENSE",
+          "sha256": "8ba7d6ae33bbce856658b37494c39ee23413aa50d16668697f655e1c9a29a478",
+          "bytes": 11549
+        },
+        {
+          "path": "NOTICE.md",
+          "sha256": "7785281faaa6c9bbf756beb9c70277d8deff8e83e861d8570e8fb58749f94012",
+          "bytes": 1530
+        },
+        {
+          "path": "README.md",
+          "sha256": "0d63b9c9bb6d8d8f8bc67807f9f78c1e0656917eaa2d40fc05b9c0b6535aa1c6",
+          "bytes": 9491
+        },
+        {
+          "path": "THIRD-PARTY-NOTICES.txt",
+          "sha256": "0072aa128d4d7d0f55f1737cd14901c32d126a5b9c21aeed89f37f85f0447f1a",
+          "bytes": 383508
+        },
+        {
+          "path": "THREAT_MODEL.md",
+          "sha256": "8f3ef3c9d075290b8cabbada4a5ccf93cf5d309edcb1d7dcdeb8f0faadf9c5d4",
+          "bytes": 7581
+        },
+        {
+          "path": "formremote.exe",
+          "sha256": "42fffe762cd8559e0eea3337e04eeda0d635028927b306fb20b05028e4ab6272",
+          "bytes": 3881984
+        }
+      ]
+    }
+  }
 }
