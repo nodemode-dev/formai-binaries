@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::sync::mpsc;
+use std::sync::{mpsc, Arc};
 
 use glam::{Mat4, Vec3, Vec4};
 
@@ -140,8 +140,9 @@ pub struct Viewport {
     object_layout: wgpu::BindGroupLayout,
     look_layout: wgpu::BindGroupLayout,
     look_sampler: wgpu::Sampler,
+    tiled_sampler: wgpu::Sampler,
     look_default: wgpu::BindGroup,
-    looks: HashMap<ObjectId, (u64, wgpu::BindGroup)>,
+    looks: HashMap<ObjectId, (Vec<Arc<Image>>, wgpu::BindGroup)>,
     mesh_layout: wgpu::PipelineLayout,
     flat_layout: wgpu::PipelineLayout,
     mesh_module: wgpu::ShaderModule,
@@ -292,17 +293,80 @@ fn image_view(gpu: &Gpu, image: &Image) -> wgpu::TextureView {
     t.create_view(&Default::default())
 }
 
+fn halved(from: &[u8], (w, h): (u32, u32), srgb: bool) -> (Vec<u8>, (u32, u32)) {
+    let to = ((w / 2).max(1), (h / 2).max(1));
+    let linear = |v: u8| { let c = f32::from(v) / 255.0; c * c };
+    let mut out = Vec::with_capacity((to.0 * to.1 * 4) as usize);
+    for y in 0..to.1 {
+        for x in 0..to.0 {
+            let at = [(0, 0), (1, 0), (0, 1), (1, 1)].map(|(i, j)| (((y * 2 + j).min(h - 1) * w + (x * 2 + i).min(w - 1)) * 4) as usize);
+            for c in 0..4 {
+                let v = if srgb && c < 3 {
+                    (at.iter().map(|k| linear(from[k + c])).sum::<f32>() / 4.0).sqrt() * 255.0
+                } else {
+                    at.iter().map(|k| f32::from(from[k + c])).sum::<f32>() / 4.0
+                };
+                out.push((v + 0.5) as u8);
+            }
+        }
+    }
+    (out, to)
+}
+
+/// A picture that repeats, with its smaller copies, so a fine pattern does not shimmer at a distance.
+fn tiled_view(gpu: &Gpu, image: &Image) -> wgpu::TextureView {
+    let most = gpu.device().limits().max_texture_dimension_2d;
+    let mut size = (image.width.max(1), image.height.max(1));
+    let mut bytes = image.rgba.clone();
+    bytes.resize((size.0 * size.1 * 4) as usize, 255);
+    while size.0 > most || size.1 > most {
+        (bytes, size) = halved(&bytes, size, image.srgb);
+    }
+    let levels = size.0.max(size.1).ilog2() + 1;
+    let format = if image.srgb { wgpu::TextureFormat::Rgba8UnormSrgb } else { wgpu::TextureFormat::Rgba8Unorm };
+    let t = gpu.device().create_texture(&wgpu::TextureDescriptor {
+        label: Some("form3d-view tiled image"),
+        size: wgpu::Extent3d { width: size.0, height: size.1, depth_or_array_layers: 1 },
+        mip_level_count: levels,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+    for level in 0..levels {
+        gpu.queue().write_texture(
+            wgpu::TexelCopyTextureInfo { texture: &t, mip_level: level, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
+            &bytes,
+            wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(size.0 * 4), rows_per_image: Some(size.1) },
+            wgpu::Extent3d { width: size.0, height: size.1, depth_or_array_layers: 1 },
+        );
+        if level + 1 < levels {
+            (bytes, size) = halved(&bytes, size, image.srgb);
+        }
+    }
+    t.create_view(&Default::default())
+}
+
 fn look_bind(gpu: &Gpu, layout: &wgpu::BindGroupLayout, sampler: &wgpu::Sampler, lut: &Image, tex: &Image) -> wgpu::BindGroup {
     let (a, b) = (image_view(gpu, lut), image_view(gpu, tex));
+    views_bind(gpu, layout, sampler, &a, &b)
+}
+
+fn views_bind(gpu: &Gpu, layout: &wgpu::BindGroupLayout, sampler: &wgpu::Sampler, a: &wgpu::TextureView, b: &wgpu::TextureView) -> wgpu::BindGroup {
     gpu.device().create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("form3d-view look"),
         layout,
         entries: &[
-            wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&a) },
-            wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&b) },
+            wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(a) },
+            wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(b) },
             wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::Sampler(sampler) },
         ],
     })
+}
+
+fn same_images(a: &[Arc<Image>], b: &[Arc<Image>]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).all(|(a, b)| Arc::ptr_eq(a, b))
 }
 
 /// The shading mode and its three parameter rows for the object uniform.
@@ -315,6 +379,7 @@ fn look_rows(shading: &Shading) -> (u32, [Vec4; 3]) {
             let s = t.shadow.linear();
             (3, [Vec4::new(t.bands.max(1) as f32, t.rim, 0.0, 0.0), Vec4::new(s[0], s[1], s[2], 1.0), Vec4::ZERO])
         }
+        Shading::Maps(m) => (4, [Vec4::new(1.0 / m.size[0].max(1e-4), 1.0 / m.size[1].max(1e-4), m.relief, m.reflectance), Vec4::ZERO, Vec4::ZERO]),
     }
 }
 
@@ -367,6 +432,16 @@ impl Viewport {
             address_mode_v: wgpu::AddressMode::ClampToEdge,
             ..Default::default()
         });
+        let tiled_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("form3d-view tiled"),
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            mipmap_filter: wgpu::MipmapFilterMode::Linear,
+            address_mode_u: wgpu::AddressMode::Repeat,
+            address_mode_v: wgpu::AddressMode::Repeat,
+            anisotropy_clamp: 8,
+            ..Default::default()
+        });
         let white = Image { width: 1, height: 1, rgba: vec![255, 255, 255, 255], srgb: false };
         let look_default = look_bind(gpu, &look_layout, &look_sampler, &white, &white);
         let mesh_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("form3d-view mesh"), bind_group_layouts: &[Some(&frame_layout), Some(&object_layout), Some(&look_layout)], immediate_size: 0 });
@@ -412,6 +487,7 @@ impl Viewport {
             object_layout,
             look_layout,
             look_sampler,
+            tiled_sampler,
             look_default,
             looks: HashMap::new(),
             mesh_layout,
@@ -536,8 +612,8 @@ impl Viewport {
         self.targets = Some(Targets { key, color, depth });
     }
 
-    fn upload_mesh(gpu: &Gpu, mesh: &MeshData, colors: Option<&[[f32; 4]]>, params: Option<&[[f32; 4]]>, revision: u64, old: Option<GpuMesh>) -> GpuMesh {
-        let uvs: Vec<[f32; 2]> = if mesh.uvs.len() == mesh.positions.len() { mesh.uvs.clone() } else { vec![[0.0; 2]; mesh.positions.len()] };
+    fn upload_mesh(gpu: &Gpu, mesh: &MeshData, colors: Option<&[[f32; 4]]>, params: Option<&[[f32; 4]]>, shares: Option<&[[f32; 2]]>, revision: u64, old: Option<GpuMesh>) -> GpuMesh {
+        let uvs: Vec<[f32; 2]> = if let Some(s) = shares.filter(|s| s.len() == mesh.positions.len()) { s.to_vec() } else if mesh.uvs.len() == mesh.positions.len() { mesh.uvs.clone() } else { vec![[0.0; 2]; mesh.positions.len()] };
         let colors: Vec<[f32; 4]> = match colors {
             Some(c) if c.len() == mesh.positions.len() => c.to_vec(),
             _ => vec![[1.0; 4]; mesh.positions.len()],
@@ -590,11 +666,20 @@ impl Viewport {
                 continue;
             }
             let old = self.meshes.remove(&id);
-            let params = match &object.shading {
-                Shading::Skin(s) => s.params.as_ref().map(|p| p.as_slice()),
-                _ => None,
+            let (params, shares) = match &object.shading {
+                Shading::Skin(s) => (s.params.as_ref().map(|p| p.as_slice()), None),
+                Shading::Maps(m) => (Some(m.rest.as_slice()), Some(m.shares.as_slice())),
+                _ => (None, None),
             };
-            self.meshes.insert(id, Viewport::upload_mesh(gpu, &object.mesh, object.colors.as_ref().map(|c| c.as_slice()), params, object.revision, old));
+            self.meshes.insert(id, Viewport::upload_mesh(gpu, &object.mesh, object.colors.as_ref().map(|c| c.as_slice()), params, shares, object.revision, old));
+            if let Shading::Maps(m) = &object.shading {
+                let shown = vec![m.color.clone(), m.surface.clone()];
+                if self.looks.get(&id).is_none_or(|(k, _)| !same_images(k, &shown)) {
+                    let (color, surface) = (tiled_view(gpu, &m.color), tiled_view(gpu, &m.surface));
+                    self.looks.insert(id, (shown, views_bind(gpu, &self.look_layout, &self.tiled_sampler, &surface, &color)));
+                }
+                continue;
+            }
             let image = match &object.shading {
                 Shading::Skin(s) => Some((s.lut.clone(), true)),
                 Shading::Eye(e) => Some((e.texture.clone(), false)),
@@ -602,13 +687,13 @@ impl Viewport {
             };
             match image {
                 Some((img, lut)) => {
-                    let key = std::sync::Arc::as_ptr(&img) as usize as u64;
-                    if self.looks.get(&id).is_some_and(|(k, _)| *k == key) {
+                    let shown = vec![img.clone()];
+                    if self.looks.get(&id).is_some_and(|(k, _)| same_images(k, &shown)) {
                         continue;
                     }
                     let white = Image { width: 1, height: 1, rgba: vec![255; 4], srgb: false };
                     let b = if lut { look_bind(gpu, &self.look_layout, &self.look_sampler, &img, &white) } else { look_bind(gpu, &self.look_layout, &self.look_sampler, &white, &img) };
-                    self.looks.insert(id, (key, b));
+                    self.looks.insert(id, (shown, b));
                 }
                 None => {
                     self.looks.remove(&id);

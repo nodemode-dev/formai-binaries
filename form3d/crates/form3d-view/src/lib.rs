@@ -18,7 +18,7 @@ mod surface;
 pub use camera::{Camera, CameraMode, Ray};
 pub use color::Rgb;
 pub use device::{block_on, AdapterSummary, Gpu, GpuOptions};
-pub use look::{skin_vertices, EyeShading, Image, Shading, SkinShading, ToonShading};
+pub use look::{skin_vertices, EyeShading, Image, MapShading, Shading, SkinShading, ToonShading};
 pub use mesh::{Bounds, MeshData};
 pub use pick::Pick;
 pub use render::{Frame, Viewport, ViewportOptions};
