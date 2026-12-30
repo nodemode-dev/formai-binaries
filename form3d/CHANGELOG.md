@@ -1,5 +1,13 @@
 # form3d changes
 
+## v0.18.0 · 2026-12-30
+
+`form3d-view` only. Every public call of 0.17.3 stays valid. One thing can stop an app from compiling: `Shading` has a new variant, so a `match` on it that names every variant needs one more arm.
+
+- `form3d-view`: `Shading::Maps` draws an object with a tiled material from its pictures: a colour map, and one packed map with the normal, the roughness and the metalness. The pictures are projected from three sides in the mesh's rest frame, which the app gives per vertex (`MapShading::frame` makes it from the rest positions and normals), so clothes without texture coordinates can wear a material and its pattern stays put when the character moves. The pictures repeat, and are drawn with their smaller copies and anisotropic filtering, so a fine weave does not shimmer.
+- `form3d-view`: an object whose picture is swapped for another always shows the new one. The old picture was recognised by its address in memory, which a new picture could be given again; the viewport now keeps hold of the picture it drew. This also covers the skin's lookup and the eye's texture.
+- No new dependency; `pack.py` is unchanged and all data packs stay current. Crate versions: `form3d-view` moves to 0.18.0.
+
 ## v0.17.3 · 2026-12-25
 
 Fixes only. Every public call of 0.17.2 stays valid; an app on 0.17.2 changes only the pack's version and hash.
