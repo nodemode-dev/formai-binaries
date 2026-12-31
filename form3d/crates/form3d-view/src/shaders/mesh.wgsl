@@ -217,6 +217,70 @@ fn eye_uv(d: vec3<f32>) -> vec2<f32> {
     return vec2<f32>(0.5, 0.5) + vec2<f32>(xy.x, -xy.y) / len * min(theta / PI, 0.5);
 }
 
+struct Tiled {
+    color: vec3<f32>,
+    roughness: f32,
+    metallic: f32,
+    normal: vec3<f32>,
+};
+
+fn tiled_side(n: vec3<f32>, wx: vec3<f32>, wy: vec3<f32>, side: vec2<f32>, sx: vec2<f32>, sy: vec2<f32>) -> Tiled {
+    let k = object.look0.xy;
+    let uv = side * k;
+    let ux = sx * k;
+    let uy = sy * k;
+    var out: Tiled;
+    out.color = textureSampleGrad(look_tex, look_sampler, uv, ux, uy).rgb;
+    let s = textureSampleGrad(look_lut, look_sampler, uv, ux, uy);
+    out.roughness = s.b;
+    out.metallic = s.a;
+    let bump = (s.rg * 2.0 - vec2<f32>(1.0)) * object.look0.z;
+    let a = cross(wy, n);
+    let b = cross(n, wx);
+    let t = a * ux.x + b * uy.x;
+    let w = a * ux.y + b * uy.y;
+    let scale = inverseSqrt(max(max(dot(t, t), dot(w, w)), 1e-24));
+    let up = sqrt(max(1.0 - dot(bump, bump), 0.04));
+    let bent = t * scale * bump.x - w * scale * bump.y + n * up * sign(dot(cross(wx, wy), n) + 1e-20);
+    out.normal = bent * sign(dot(bent, n) + 1e-20);
+    return out;
+}
+
+fn tiled(n: vec3<f32>, world: vec3<f32>, q: vec3<f32>, wx: vec3<f32>, wy: vec3<f32>, qx: vec3<f32>, qy: vec3<f32>, shares: vec2<f32>) -> Tiled {
+    let w = vec3<f32>(shares, max(1.0 - shares.x - shares.y, 0.0));
+    var out: Tiled;
+    out.color = vec3<f32>(0.0);
+    out.roughness = 0.0;
+    out.metallic = 0.0;
+    out.normal = vec3<f32>(0.0);
+    var sum = 0.0;
+    for (var i = 0; i < 3; i = i + 1) {
+        let share = w[i];
+        if (share < 0.02) {
+            continue;
+        }
+        var m: Tiled;
+        if (i == 0) {
+            m = tiled_side(n, wx, wy, vec2<f32>(q.z, -q.y), vec2<f32>(qx.z, -qx.y), vec2<f32>(qy.z, -qy.y));
+        } else if (i == 1) {
+            m = tiled_side(n, wx, wy, q.xz, qx.xz, qy.xz);
+        } else {
+            m = tiled_side(n, wx, wy, vec2<f32>(q.x, -q.y), vec2<f32>(qx.x, -qx.y), vec2<f32>(qy.x, -qy.y));
+        }
+        out.color += m.color * share;
+        out.roughness += m.roughness * share;
+        out.metallic += m.metallic * share;
+        out.normal += m.normal * share;
+        sum += share;
+    }
+    let k = 1.0 / max(sum, 1e-4);
+    out.color *= k;
+    out.roughness *= k;
+    out.metallic *= k;
+    out.normal = normalize(out.normal + n * 1e-4);
+    return out;
+}
+
 @fragment
 fn fs_mesh(in: MeshOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     var n = normalize(in.normal);
@@ -231,7 +295,7 @@ fn fs_mesh(in: MeshOut, @builtin(front_facing) front: bool) -> @location(0) vec4
     if (check > 0.0) {
         base = base * mix(1.0, mix(0.35, 1.0, checker(in.uv)), check);
     }
-    let metallic = clamp(object.base.w, 0.0, 1.0);
+    var metallic = clamp(object.base.w, 0.0, 1.0);
     let gloss = clamp(in.color.a, 0.0, 1.0);
     var roughness = clamp(mix(1.0, object.surface.x, gloss), 0.045, 1.0);
     var reflectance = object.surface.y * gloss;
@@ -261,6 +325,16 @@ fn fs_mesh(in: MeshOut, @builtin(front_facing) front: bool) -> @location(0) vec4
         base = albedo;
         roughness = mix(0.25, 0.04, inside);
         reflectance = 0.45;
+    }
+    if (mode == 4u) {
+        let q = in.params.xyz;
+        let m = tiled(n, in.world, q, dpdx(in.world), dpdy(in.world), dpdx(q), dpdy(q), in.uv);
+        base = base * m.color;
+        roughness = clamp(m.roughness, 0.045, 1.0);
+        metallic = clamp(m.metallic, 0.0, 1.0);
+        reflectance = object.look0.w;
+        n = m.normal;
+        spec_n = n;
     }
     let a = roughness * roughness;
     let a2 = a * a;

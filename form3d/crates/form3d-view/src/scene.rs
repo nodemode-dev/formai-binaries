@@ -165,13 +165,19 @@ impl Scene {
         Ok(())
     }
 
-    /// Sets how an object is shaded (a skin's per-vertex parameters must match its vertex count).
+    /// Sets how an object is shaded (a skin's or a tiled material's per-vertex values must match its vertex count).
     pub fn set_shading(&mut self, id: ObjectId, shading: Shading) -> Result<()> {
         let revision = self.tick();
         let object = self.objects.get_mut(&id).ok_or_else(|| Error::Scene(format!("there is no object {id}")))?;
         if let Shading::Skin(s) = &shading {
             if s.params.as_ref().is_some_and(|p| p.len() != object.mesh.positions.len()) {
                 return Err(Error::Scene(format!("skin parameters for {} vertices on an object of {}", s.params.as_ref().map_or(0, |p| p.len()), object.mesh.positions.len())));
+            }
+        }
+        if let Shading::Maps(m) = &shading {
+            let n = object.mesh.positions.len();
+            if m.rest.len() != n || m.shares.len() != n {
+                return Err(Error::Scene(format!("a material's rest frame for {} vertices on an object of {n}", m.rest.len().min(m.shares.len()))));
             }
         }
         object.shading = shading;

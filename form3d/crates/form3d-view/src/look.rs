@@ -16,7 +16,7 @@ pub struct Image {
 }
 
 /// How an object is shaded. `Standard` is the physically based studio look; the others are previews of frg-look's
-/// skin and eye and frg-toon's stylised look.
+/// skin and eye, frg-toon's stylised look, and a tiled material from its maps.
 #[derive(Clone, Debug, PartialEq, Default)]
 pub enum Shading {
     #[default]
@@ -24,6 +24,43 @@ pub enum Shading {
     Skin(SkinShading),
     Eye(EyeShading),
     Toon(ToonShading),
+    Maps(MapShading),
+}
+
+/// A tiled material from pictures, under the standard look: the colour map times the object's own colour, and one
+/// packed map with the tangent-space normal's x and y (0.5 is flat, +y toward the top row) in red and green, the
+/// roughness in blue and the metalness in alpha. The pictures are projected from three sides in the object's rest
+/// frame, so the mesh needs no texture coordinates and the pattern stays on the surface as it is posed.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MapShading {
+    pub color: Arc<Image>,
+    pub surface: Arc<Image>,
+    /// Metres one tile spans across and up.
+    pub size: [f32; 2],
+    /// The strength of the normal map: 1 as drawn, 0 flat.
+    pub relief: f32,
+    /// The reflectance of what is not metal (0.5 is 4 percent).
+    pub reflectance: f32,
+    /// Per vertex: the rest position in metres (the fourth value is unused).
+    pub rest: Arc<Vec<[f32; 4]>>,
+    /// Per vertex: the shares of the projections along x and y; the one along z has what is left.
+    pub shares: Arc<Vec<[f32; 2]>>,
+}
+
+impl MapShading {
+    /// The rest frame of a mesh whose rest positions and normals are given, as `rest` and `shares`.
+    pub fn frame(positions: &[[f32; 3]], normals: &[[f32; 3]]) -> (Vec<[f32; 4]>, Vec<[f32; 2]>) {
+        let rest = positions.iter().map(|p| [p[0], p[1], p[2], 0.0]).collect();
+        let shares = normals
+            .iter()
+            .map(|n| {
+                let w = n.map(|v| v.abs().powi(6));
+                let sum = w[0] + w[1] + w[2];
+                if sum > 1e-12 { [w[0] / sum, w[1] / sum] } else { [0.0, 0.0] }
+            })
+            .collect();
+        (rest, shares)
+    }
 }
 
 /// Skin: frg-look's pre-integrated curvature lookup (the signed change from Lambert by normal-light angle and

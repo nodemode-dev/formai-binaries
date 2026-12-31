@@ -4,9 +4,25 @@ Context log for what form3d 0.14.0 and later add to `crates/form3d-view`. The re
 
 ## Table of contents
 
+- src/look.rs, src/render.rs, src/shaders/mesh.wgsl · tiled materials from maps (form3d 0.18.0)
 - src/hair.rs, src/shaders/hair.wgsl · the hair pass (form3d 0.16.0); its patent check
 - src/scene.rs, src/render.rs · per-vertex colour and one viewport across scenes
 - Cargo.toml, README.md · the crate's version and what it now does
+
+## src/look.rs, src/render.rs, src/shaders/mesh.wgsl · tiled materials from maps
+- refers-to: src/look.rs :: MapShading, MapShading::frame; src/scene.rs :: Scene::set_shading; src/render.rs :: tiled_view, halved, views_bind, same_images, look_rows, Viewport::upload_mesh, sync; src/shaders/mesh.wgsl :: tiled, tiled_side, fs_mesh mode 4
+- kind: decision
+- logged: v0.18.0 · 2026-12-30
+
+FormCharacter's garments, drapes and accessories have no texture coordinates (its clothes are grown from the body's surface), and FormMaterials gives tiled maps with a size in metres. So the material is projected: three axis projections in the rest frame, weighted by the sixth power of the rest normal's parts, which keeps the blend band narrow (about 15 degrees each side of the diagonal). The rest frame goes to the shader per vertex and not per object, because the mesh that is drawn is already posed: `rest` uses the vertex slot skin uses for its oil and wetness, the two shares use the texture coordinate slot, so no vertex layout, pipeline or bind group layout changed and the standard path is the same code. Picture coordinates: u along x (z on the sides), v down along y; on faces that look back the picture is mirrored, which a repeating cloth does not show.
+
+The normal map has no tangents to work with, so the tangent frame comes from the screen derivatives of the world position and of the projected coordinates, per projection (the cotangent frame, a published method: Mikkelsen 2010, "Bump mapping unparametrized surfaces on the GPU", and Schuler's version in GPU Pro). It follows the pose without any skinning of tangents. Green is up (the OpenGL way), as FormMaterials writes it; checked on a studded tile under the top light, where the studs stand out.
+
+Two pictures per material: colour (sRGB), and one packed picture (normal x and y, roughness, metalness), which fits the two texture slots the look bind group already has; the normal's z is rebuilt. Ambient occlusion and height are not drawn; at the size of a weave they do not read. Pictures get their mip chain on the CPU (box filter; colour averaged after squaring, close enough to linear) and a repeat sampler with 8x anisotropy. A picture larger than the adapter allows is halved until it fits.
+
+The look cache compared the address of the picture an object showed. A dropped picture's address can be handed to the next one of the same size, and then the old texture stayed. The cache now holds the `Arc`s themselves and compares them with `Arc::ptr_eq`.
+
+Checked on llvmpipe with FormMaterials' tartan blanket and studded tile on a sphere, a cuboid and an open tube.
 
 ## src/hair.rs, src/shaders/hair.wgsl, src/shaders/mesh.wgsl · far hair behind near hair; the back of long hair; a matte scalp
 - refers-to: src/hair.rs :: Patch, Piece, gather, HairPass::draw, LAYERS, SECTORS, ROOT_HEIGHT; src/shaders/hair.wgsl :: light, fs_hair; src/shaders/mesh.wgsl :: fs_mesh; src/scene.rs :: Scene::set_colors
