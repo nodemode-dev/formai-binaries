@@ -3,7 +3,8 @@ use glam::Vec3A;
 use crate::piece::Piece;
 
 const HAND_SPEED: f32 = 4.0;
-const HOLD_ON: f32 = 0.5;
+const HOLD_ON: f32 = 0.25;
+const HOLD_NEAR: f32 = 0.07;
 const HOLD_REACH: f32 = 0.15;
 
 pub(crate) struct Grab {
@@ -87,8 +88,9 @@ impl Grab {
     }
 
     pub fn slips(&mut self, p: &Piece, dt: f32) -> bool {
-        self.strain = if self.over { self.strain + dt } else { (self.strain - 2.0 * dt).max(0.0) };
-        self.pinned.is_none() && self.over && (self.strain > HOLD_ON || self.place(p).distance(self.hand) > HOLD_REACH)
+        let off = self.place(p).distance(self.hand);
+        self.strain = if self.over && off > HOLD_NEAR { self.strain + dt } else { (self.strain - 2.0 * dt).max(0.0) };
+        self.pinned.is_none() && self.over && (self.strain > HOLD_ON || off > HOLD_REACH)
     }
 
     pub fn gather(&mut self, p: &Piece) {

@@ -456,7 +456,29 @@ impl Surface {
         for &t in self.ring_of(v) {
             self.test(t, p, &mut best);
         }
-        (best.tri != u32::MAX).then_some(best)
+        if best.tri == u32::MAX {
+            return None;
+        }
+        let mut been = [v, u32::MAX, u32::MAX, u32::MAX, u32::MAX, u32::MAX];
+        for k in 1..been.len() {
+            let t = self.tris[best.tri as usize];
+            let to = match best.feature {
+                Feature::Face => break,
+                Feature::Corner(c) => t[c as usize],
+                Feature::Side(c) => {
+                    let (a, b) = (t[c as usize], t[(c as usize + 1) % 3]);
+                    if been.contains(&a) { b } else { a }
+                }
+            };
+            if been.contains(&to) {
+                break;
+            }
+            been[k] = to;
+            for &r in self.ring_of(to) {
+                self.test(r, p, &mut best);
+            }
+        }
+        Some(best)
     }
 
     pub fn face(&self, tri: u32) -> Vec3A {

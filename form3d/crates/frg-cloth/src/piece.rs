@@ -13,6 +13,7 @@ const OVER: f32 = 0.012;
 const OVER_GAP: f32 = 0.0003;
 const FAR: f32 = 0.3;
 const EASY: f32 = 0.0025;
+const NEXT: f32 = 0.005;
 
 pub(crate) struct Piece {
     pub sheet: Sheet,
@@ -273,6 +274,7 @@ impl Piece {
         let hint = self.hint[i];
         crate::bench::tally(0);
         let mut tri = u32::MAX;
+        let mut known = None;
         if (hint as usize) < body.pos.len() {
             let bind = self.drawn.bind[i];
             let t = &solver.touch[bind[0] as usize];
@@ -297,9 +299,11 @@ impl Piece {
                 self.slack[i] = high - 0.5 * EASY;
                 return 0.0;
             }
-            tri = body.ring_near(p, v).map_or(u32::MAX, |near| near.tri);
+            let near = body.ring_near(p, v);
+            tri = near.map_or(u32::MAX, |near| near.tri);
+            known = near.filter(|near| alone && near.dist2 < NEXT * NEXT);
         }
-        let Some(near) = body.nearest(p, REACH, tri).or_else(|| body.nearest(p, FAR, tri)) else {
+        let Some(near) = known.or_else(|| body.nearest(p, REACH, tri)).or_else(|| body.nearest(p, FAR, tri)) else {
             self.slack[i] = 0.0;
             return 0.0;
         };
