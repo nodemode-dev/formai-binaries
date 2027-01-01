@@ -14,6 +14,7 @@ import { BLACK, cssColor, freeformPixels, gray, gradientAt, perceptualStops, res
 import { liveFaceNodes } from './livepaint';
 import { derivedArt } from './shaper';
 import { isLive } from './pathfinder';
+import { ownArt } from './own-paint';
 import { penInside, penPath, type Pen } from './pen';
 import { transformNode, xfAppearance } from './transform';
 import { latticeCopies, patternLattice } from './pattern';
@@ -812,10 +813,9 @@ function drawTraceView(ctx: CanvasRenderingContext2D, n: GroupNode, view: TraceV
 }
 
 function drawGroupItems(ctx: CanvasRenderingContext2D, n: VNode, rc: RenderContext): void {
-  const geo: PathData = [];
-  const collect = (x: VNode): void => { if (x.kind === 'path') geo.push(...x.d); else if (x.kind === 'compound') x.children.forEach((c) => geo.push(...c.d)); else childrenOf(x)?.forEach(collect); };
-  collect(n);
-  if (geo.length) drawShapeItems(ctx, rc, n, geo, 'nonzero');
+  const own = ownArt(n);
+  if (own.d.length) drawShapeItems(ctx, rc, n, own.d, 'nonzero');
+  for (const t of own.type) renderNode(ctx, t, rc);
 }
 
 /** Rive's clipping: the bottom child is the clip shape and keeps its paint, so its fill is drawn first, the other

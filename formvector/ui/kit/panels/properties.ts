@@ -1,7 +1,7 @@
 import type { Engine, PathNode, Pt, Rect, Units } from '../../../engine';
 import { nodeLabel, ownLabel } from '../../../engine/doc';
 import { CONVERT_KINDS, liveParams, type ConvertKind, type LivePatch } from '../../../engine/ops/live-shapes';
-import { firstFill, firstStroke } from '../../../engine/paint';
+import { fillOf, strokeOf } from '../../../engine/own-paint';
 import { UNIT_PT } from '../../../engine/types';
 import { pivotIsSet, pivotOf, setPivot, setPivotFraction } from '../../../tools/pivot';
 import { el, q, setClass, setDisabled, setHidden, setHtml, setOwnText, setStyleVar, setText } from '../dom';
@@ -305,11 +305,10 @@ export class PropertiesPanel {
     if (has) {
       this.xform.sync();
       setHidden(this.shapeHead, !this.shape.sync());
-      const f = shape ? shape.fill : n.kind === 'text' ? n.spans[0]?.style.fill : firstFill(n.ap)?.paint, s = shape ? shape.stroke : n.kind === 'text' ? n.spans[0]?.style.stroke : firstStroke(n.ap)?.paint;
+      const look = e.appearanceTarget() ?? n, st = shape ? null : strokeOf(look), f = shape ? shape.fill : fillOf(look), s = shape ? shape.stroke : st?.paint;
       setStyleVar(this.fillChip, '--paint', paintCss(f ?? { type: 'none' }, e));
       setStyleVar(this.strokeChip, '--paint', paintCss(s ?? { type: 'none' }, e));
-      const st = n.kind === 'text' ? null : firstStroke(n.ap);
-      this.weight.set(shape ? Math.round(shape.width * 100) / 100 : n.kind === 'text' ? n.spans[0]?.style.strokeWidth ?? 0 : st?.width ?? 0);
+      this.weight.set(shape ? Math.round(shape.width * 100) / 100 : st?.width ?? 0);
       this.opacity.set(Math.round(n.opacity * 100));
       this.fillQuick(this.actionsFor());
     } else {

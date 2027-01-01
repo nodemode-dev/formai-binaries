@@ -26,6 +26,7 @@ import { expandGradients } from './ops/gradient-expand';
 import { expandCompoundShape, geometryOf, pathOperation, pathfinder, releaseCompoundShape, setShapeMode, shapeBuild, shapeCrafterCut, shapeCrafterEdge, shapeCrafterLineFaces, shapeCrafterMerged, shapeCrafterPieces, type CrafterOpts, type PathOp, type PathOpArgs, type PathfinderOp } from './ops/paths';
 import { isLive, liveExpanded, pathfinderOptions, setPathfinderOptions, type PathfinderOptions } from './pathfinder';
 import { basicAppearance, BLACK, effect, emptyAppearance, fill, firstFill, firstStroke, freeformGradient, hex, NONE, resolvePaint, sameColor, solid, stroke, toRgb, WHITE, withFirstFill, withFirstStroke } from './paint';
+import { fillOf, hasOwn, strokeOf } from './own-paint';
 import { intersections, splitAtOffsets } from './kernel';
 import { edgePaths, faceContains, interiorOf, liveFaceNodes, liveFaces, type LiveFace } from './livepaint';
 import { artChildren, sessionGeometry, type PatternGeometry, type PatternSession } from './pattern';
@@ -86,6 +87,7 @@ export { lockedChange } from './guard';
 export { clipIndexOf, clipParts } from './doc';
 export { registerClipboardExt, type ClipboardExt } from './clipboard';
 export { docSvg, type DocSvgOptions } from './svg';
+export { drawsOwn, fillOf, hasOwn, onlyType, ownArt, strokeOf } from './own-paint';
 
 export interface ViewFlags {
   outline: boolean; rulers: boolean; guides: boolean; guidesLocked: boolean; grid: boolean; smartGuides: boolean; smartLabels: boolean; smartMeasure: boolean; smartHighlight: boolean; smartSpacing: boolean; snapGrid: boolean; snapPoint: boolean;
@@ -680,8 +682,9 @@ export class Engine extends Emitter<EngineEvents> {
     if (!targets.length) return false;
     return this.edit(name, (d) => updateNodes(d, targets, fn));
   }
-  private paintDeep(n: VNode, fn: (ap: Appearance, n: VNode) => Appearance): VNode {
-    if (n.kind === 'group' || n.kind === 'blend' || n.kind === 'repeat' || n.kind === 'envelope') return { ...n, children: n.children.map((c) => this.paintDeep(c, fn)) } as VNode;
+  private paintDeep(n: VNode, kinds: ReadonlyArray<'fill' | 'stroke'>, fn: (ap: Appearance, n: VNode) => Appearance): VNode {
+    if (kinds.some((k) => hasOwn(n, k))) return { ...n, ap: fn(n.ap, n) };
+    if (n.kind === 'group' || n.kind === 'blend' || n.kind === 'repeat' || n.kind === 'envelope') return { ...n, children: n.children.map((c) => this.paintDeep(c, kinds, fn)) } as VNode;
     if (n.kind === 'text') {
       const ap0 = fn({ items: [fill(n.spans[0]?.style.fill ?? NONE), stroke(n.spans[0]?.style.stroke ?? NONE, n.spans[0]?.style.strokeWidth ?? 1)], effects: [] }, n);
       const f = firstFill(ap0), s = firstStroke(ap0);
@@ -703,7 +706,7 @@ export class Engine extends Emitter<EngineEvents> {
     if (sf) { this.shaperFill(sf.group, sf.at, paint); return; }
     // a line picked with the fill inside it keeps its own color
     const lines = new Set(ids ? [] : this.pickedShapes().map((x) => x.line));
-    if (!this.applyToSelection('Fill', (n) => (lines.has(n.id) ? n : n.kind === 'group' && n.livePaint ? { ...n, livePaint: { ...n.livePaint, fills: liveFaces(n).map((f) => ({ at: interiorOf(f), paint })) } } : this.paintDeep(n, (ap) => withFirstFill(ap, paint))), ids)) this.emit('options', null);
+    if (!this.applyToSelection('Fill', (n) => (lines.has(n.id) ? n : n.kind === 'group' && n.livePaint ? { ...n, livePaint: { ...n.livePaint, fills: liveFaces(n).map((f) => ({ at: interiorOf(f), paint })) } } : this.paintDeep(n, ['fill'], (ap) => withFirstFill(ap, paint))), ids ?? this.ownLayer('fill'))) this.emit('options', null);
     else if (!ids) this.rec({ op: 'fill', paint });
   }
   editLiveShape(patch: LivePatch, ids?: string[], name = 'Shape'): boolean {
@@ -735,17 +738,19 @@ export class Engine extends Emitter<EngineEvents> {
     if (lps) { if (lps.edges.length) this.livePaintEdges(lps, patch); return; }
     const shapes = ids ? [] : this.pickedShapes(), fills = new Set(shapes.map((x) => x.fill)), lines = new Set(shapes.map((x) => x.line));
     // of a line picked with its fill the line alone changes; a brush stroke's color is its fill
-    const one = (n: VNode): VNode => (fills.has(n.id) ? n : lines.has(n.id) && n.kind === 'stroke' ? { ...n, ...(patch.width !== undefined ? { size: Math.max(0.2, patch.width) } : {}), ap: patch.paint ? withFirstFill(n.ap, patch.paint) : n.ap } : this.paintDeep(n, (ap) => withFirstStroke(ap, patch)));
-    if (!this.applyToSelection('Stroke', one, ids)) this.emit('options', null);
+    const one = (n: VNode): VNode => (fills.has(n.id) ? n : lines.has(n.id) && n.kind === 'stroke' ? { ...n, ...(patch.width !== undefined ? { size: Math.max(0.2, patch.width) } : {}), ap: patch.paint ? withFirstFill(n.ap, patch.paint) : n.ap } : this.paintDeep(n, ['stroke'], (ap) => withFirstStroke(ap, patch)));
+    if (!this.applyToSelection('Stroke', one, ids ?? this.ownLayer('stroke'))) this.emit('options', null);
     else if (!ids) this.rec({ op: 'stroke', patch });
   }
+  /** The targeted layer, as the ids of an edit, when it has a fill or stroke of its own. */
+  private ownLayer(kind: 'fill' | 'stroke'): string[] | undefined { const n = this.appearanceTarget(); return n?.kind === 'layer' && hasOwn(n, kind) ? [n.id] : undefined; }
   swapFillStroke(): void {
     const f = this.fillPaint, s = this.strokePaint;
     this.fillPaint = s; this.strokePaint = f;
     this.emit('colors', null);
-    this.applyToSelection('Swap Fill and Stroke', (n) => this.paintDeep(n, (ap) => { const a = firstFill(ap), b = firstStroke(ap); return withFirstStroke(withFirstFill(ap, b ? b.paint : NONE), { paint: a ? a.paint : NONE }); }));
+    this.applyToSelection('Swap Fill and Stroke', (n) => this.paintDeep(n, ['fill', 'stroke'], (ap) => { const a = firstFill(ap), b = firstStroke(ap); return withFirstStroke(withFirstFill(ap, b ? b.paint : NONE), { paint: a ? a.paint : NONE }); }));
   }
-  defaultFillStroke(): void { this.fillPicked = false; this.fillPaint = solid(WHITE); this.strokePaint = solid(BLACK); this.strokeWidth = 1; this.emit('colors', null); this.applyToSelection('Default Fill and Stroke', (n) => this.paintDeep(n, () => basicAppearance(solid(WHITE), solid(BLACK), 1))); }
+  defaultFillStroke(): void { this.fillPicked = false; this.fillPaint = solid(WHITE); this.strokePaint = solid(BLACK); this.strokeWidth = 1; this.emit('colors', null); this.applyToSelection('Default Fill and Stroke', (n) => this.paintDeep(n, ['fill', 'stroke'], () => basicAppearance(solid(WHITE), solid(BLACK), 1))); }
   setActiveSlot(s: 'fill' | 'stroke'): void { this.activeSlot = s; this.emit('colors', null); }
   setActivePaint(paint: Paint): void { if (this.activeSlot === 'fill') this.setFill(paint); else this.setStroke({ paint }); }
   /** The lines that are selected together with the fill inside them. */
@@ -758,11 +763,11 @@ export class Engine extends Emitter<EngineEvents> {
     return { fill: firstFill(area.ap)?.paint ?? NONE, stroke: (line.kind === 'stroke' ? firstFill(line.ap) : s)?.paint ?? NONE, width: line.kind === 'stroke' ? line.size : s?.width ?? 0 };
   }
   syncPaintFromSelection(): void {
-    const n = this.selected()[0], shape = this.pickedShape();
+    const n = this.appearanceTarget(), shape = this.pickedShape();
     if (!n || (n.kind === 'group' && (n.livePaint || n.trace))) return;
     if (shape) { this.fillPaint = shape.fill; this.strokePaint = shape.stroke; this.strokeWidth = shape.width; this.emit('colors', null); return; }
-    if (n.kind === 'text') { const st = n.spans[0]?.style; if (st) { this.fillPaint = st.fill; this.strokePaint = st.stroke; this.strokeWidth = st.strokeWidth; } }
-    else { const f = firstFill(n.ap), s = firstStroke(n.ap); this.fillPaint = f ? f.paint : NONE; this.strokePaint = s ? s.paint : NONE; if (s) this.strokeWidth = s.width; }
+    const s = strokeOf(n);
+    this.fillPaint = fillOf(n) ?? NONE; this.strokePaint = s ? s.paint : NONE; if (s) this.strokeWidth = s.width;
     this.emit('colors', null);
   }
   setAppearance(ap: Appearance, ids?: string[], name = 'Appearance'): void { this.applyToSelection(name, (n) => ({ ...n, ap }), ids); }
@@ -787,7 +792,7 @@ export class Engine extends Emitter<EngineEvents> {
     const has = (n: VNode): boolean => (n.kind === 'text' ? graded(n.spans[0]?.style.stroke) : graded(firstStroke(n.ap)?.paint)) || (childrenOf(n) ?? []).some(has);
     if (graded(this.strokePaint)) { this.strokePaint = { ...this.strokePaint, gradient: { ...this.strokePaint.gradient, strokeMode: mode } }; this.emit('colors', null); }
     if (!this.targetIds(ids).some((id) => { const n = this.nodeById(id); return !!n && has(n); })) return false;
-    return this.applyToSelection('Gradient Stroke', (n) => this.paintDeep(n, (ap) => { const s = firstStroke(ap); return s && graded(s.paint) ? withFirstStroke(ap, { paint: { ...s.paint, gradient: { ...s.paint.gradient, strokeMode: mode } } }) : ap; }), ids);
+    return this.applyToSelection('Gradient Stroke', (n) => this.paintDeep(n, ['stroke'], (ap) => { const s = firstStroke(ap); return s && graded(s.paint) ? withFirstStroke(ap, { paint: { ...s.paint, gradient: { ...s.paint.gradient, strokeMode: mode } } }) : ap; }), ids);
   }
 
   makeOpacityMask(ids?: string[]): boolean {
@@ -947,7 +952,7 @@ export class Engine extends Emitter<EngineEvents> {
   setOverprint(kind: 'fill' | 'stroke', on: boolean, ids?: string[]): boolean {
     if (this.overprintOf(kind, ids) === null) return false;
     const label = kind === 'fill' ? 'Overprint Fill' : 'Overprint Stroke';
-    return this.applyToSelection(label, (n) => this.paintDeep(n, (ap) => {
+    return this.applyToSelection(label, (n) => this.paintDeep(n, [], (ap) => {
       const i = ap.items.findIndex((x) => x.kind === kind);
       if (i < 0) return ap;
       const items = ap.items.slice();
@@ -2621,14 +2626,14 @@ export class Engine extends Emitter<EngineEvents> {
     this.currentBrush = def?.id ?? null;
     return this.applyToSelection('Apply Brush', (n) => ({ ...n, ap: withFirstStroke(n.ap, { brush: def?.id ?? null, ...(def?.brush.type === 'calligraphic' ? {} : {}) }) }), ids);
   }
-  setWidthProfile(name: string | null, ids?: string[]): boolean { const prof = name && name !== 'uniform' ? widthProfileNamed(name) : null; return this.applyToSelection('Width Profile', (n) => ({ ...n, ap: withFirstStroke(n.ap, { profile: prof ? prof.map((q) => ({ ...q })) : null }) }), ids); }
+  setWidthProfile(name: string | null, ids?: string[]): boolean { const prof = name && name !== 'uniform' ? widthProfileNamed(name) : null; return this.applyToSelection('Width Profile', (n) => this.paintDeep(n, ['stroke'], (ap) => withFirstStroke(ap, { profile: prof ? prof.map((q) => ({ ...q })) : null })), ids ?? this.ownLayer('stroke')); }
   widthSel: { id: string; idx: number[] } = { id: '', idx: [] };
   setWidthPoints(pts: ReadonlyArray<{ t?: number; l?: number; r?: number }> | null, ids?: string[], label = 'Width Points'): boolean {
     const prof = pts && pts.length ? normalizeWidthPoints(pts) : null;
     return this.applyToSelection(label, (n) => ({ ...n, ap: withFirstStroke(n.ap, { profile: prof ? prof.map((q) => ({ ...q })) : null }) }), ids);
   }
   flipWidthProfile(along: boolean, across: boolean, ids?: string[]): boolean {
-    return this.applyToSelection('Flip Width Profile', (n) => { const s = n.kind === 'text' ? null : firstStroke(n.ap); return s?.profile?.length ? { ...n, ap: withFirstStroke(n.ap, { profile: flipProfile(s.profile, along, across) }) } : n; }, ids);
+    return this.applyToSelection('Flip Width Profile', (n) => this.paintDeep(n, ['stroke'], (ap) => { const s = firstStroke(ap); return s?.profile?.length ? withFirstStroke(ap, { profile: flipProfile(s.profile, along, across) }) : ap; }), ids ?? this.ownLayer('stroke'));
   }
 
   cut(): void { this.copy(); this.deleteSelection(); }
