@@ -162,7 +162,7 @@ pub(crate) fn read(bytes: &[u8], side: &dyn Fn(&str) -> Option<Vec<u8>>) -> Resu
         return Err("There is no surface in this OBJ file, so there is no character to open.".into());
     }
     if bad > 0 {
-        figure.note(format!("{bad} faces in the file are damaged and were left out."));
+        figure.note(format!("{} damaged and left out.", crate::health::many(bad, "face in the file was", "faces in the file were")));
     }
     let single = parts.len() == 1;
     for (i, p) in parts.into_iter().enumerate() {
@@ -192,6 +192,7 @@ pub(crate) fn read(bytes: &[u8], side: &dyn Fn(&str) -> Option<Vec<u8>>) -> Resu
         tidy(&mut m, &mut figure);
         figure.meshes.push(m);
     }
+    crate::material::bake_transforms(&mut figure);
     Ok(figure)
 }
 

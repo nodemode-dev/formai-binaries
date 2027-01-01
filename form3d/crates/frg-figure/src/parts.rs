@@ -349,7 +349,7 @@ pub fn guess_parts_with_pictures(figure: &Figure, pictures: &dyn Fn(usize) -> Op
         out.push(Guess { mesh: i, part, sure, why: why.iter().take(2).map(|w| w.1).collect::<Vec<_>>().join(" ") });
     }
     if !out.iter().any(|g| matches!(g.part, Part::Body | Part::Head)) {
-        if let Some((i, s)) = body_score.iter().enumerate().max_by(|a, b| a.1.total_cmp(b.1)).filter(|b| *b.1 > 0.4) {
+        if let Some((i, s)) = body_score.iter().enumerate().filter(|b| *b.1 > 0.4 && out[b.0].sure < 0.6).max_by(|a, b| a.1.total_cmp(b.1)) {
             out[i] = Guess { mesh: i, part: Part::Body, sure: (s * 0.5).min(0.5), why: "No mesh is clearly the body. This one is the closest.".into() };
         }
     }

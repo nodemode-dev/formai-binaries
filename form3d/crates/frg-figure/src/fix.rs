@@ -268,7 +268,8 @@ fn lighten(figure: &mut Figure, budget: usize) -> Result<String, String> {
     let mut stuck: Vec<Option<usize>> = vec![None; counts.len()];
     for _ in 0..4 {
         let (mut low, mut high) = (0.0f64, 1e7f64);
-        let wish = |k: f64, i: usize| stuck[i].unwrap_or(counts[i].min((k * share[i]) as usize));
+        let least = |i: usize| if matches!(part_of(&parts, i), Part::Body | Part::Head | Part::Garment) { budget / 100 } else { 12 };
+        let wish = |k: f64, i: usize| stuck[i].unwrap_or(counts[i].min(((k * share[i]) as usize).max(least(i))));
         for _ in 0..80 {
             let k = (low + high) * 0.5;
             if (0..counts.len()).map(|i| wish(k, i)).sum::<usize>() > budget {
@@ -277,7 +278,7 @@ fn lighten(figure: &mut Figure, budget: usize) -> Result<String, String> {
                 low = k;
             }
         }
-        let target: Vec<usize> = (0..counts.len()).map(|i| wish(low, i).max(12)).collect();
+        let target: Vec<usize> = (0..counts.len()).map(|i| wish(low, i)).collect();
         for (i, m) in figure.meshes.iter_mut().enumerate() {
             if stuck[i].is_none() && m.triangles.len() > target[i] {
                 let now = reduce(m, target[i]);

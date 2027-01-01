@@ -305,7 +305,7 @@ fn surface(r: &mut Report, frame: &Frame, i: usize, part: Part) {
             r.mesh("holes", i, Level::Warn, edges, false, format!("the surface is open along {} in {}: {place}.", many(edges, "edge", "edges"), many(loops, "place", "places")));
         }
     }
-    if !shell.crowded.is_empty() && shell.crowded.len() > 3 * shell.twins.len() {
+    if shell.crowded.len() > 3 * shell.twins.len() + 2 {
         let (edges, _, place) = places(&shell.crowded, &at, frame, &|_| true);
         let level = if edges * 1000 > m.triangles.len() { Level::Warn } else { Level::Note };
         r.mesh("crowded", i, level, edges, false, format!("{} more than two faces, at {place}.", many(edges, "edge joins", "edges join")));
@@ -563,7 +563,7 @@ fn clothes(r: &mut Report, frame: &Frame, parts: &[Guess]) {
         let share = n as f32 / list.len() as f32;
         if share > 0.1 {
             let count = (share * m.triangles.len() as f32) as usize;
-            r.mesh("hidden-skin", i, Level::Note, count, true, format!("about {:.0} percent of the skin is always covered by clothes. Leaving it out makes it lighter and stops it poking through.", share * 100.0));
+            r.mesh("hidden-skin", i, Level::Note, count, true, format!("about {:.0} percent of the skin is always covered by clothes. Leaving it out makes it lighter and stops it poking through, but then the clothes cannot be taken off.", share * 100.0));
         }
     }
 }

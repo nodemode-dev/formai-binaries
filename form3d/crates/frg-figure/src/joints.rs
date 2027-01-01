@@ -518,6 +518,13 @@ fn fill_fingers(figure: &Figure, tree: &Tree, slots: &mut Slots, sure: f32) {
         }
         let tip = |r: &Vec<usize>| tree.at[r[r.len() - 1]] - tree.at[hand];
         rows.sort_by(|a, b| tree.at[b[0]].z.total_cmp(&tree.at[a[0]].z));
+        let base = |r: &Vec<usize>| (tree.at[r[0]] - tree.at[hand]).length();
+        let mut by_base: Vec<usize> = (0..rows.len()).collect();
+        by_base.sort_by(|a, b| base(&rows[*a]).total_cmp(&base(&rows[*b])));
+        if by_base.len() > 1 && base(&rows[by_base[0]]) < 0.75 * base(&rows[by_base[1]]) {
+            let thumb = rows.remove(by_base[0]);
+            rows.insert(0, thumb);
+        }
         let long = rows.iter().map(|r| tip(r).length()).fold(0.0, f32::max);
         let has_thumb = rows.len() == 5 || tip(&rows[0]).length() < 0.8 * long;
         for (k, r) in rows.iter().enumerate() {

@@ -481,7 +481,7 @@ pub(crate) fn tidy(m: &mut FigMesh, figure: &mut Figure) {
             lost += usize::from(!ok);
             ok
         });
-        figure.note(format!("{lost} triangles of \"{}\" had broken numbers and were left out.", m.name));
+        figure.note(format!("Left out {} of \"{}\" with broken numbers.", crate::health::many(lost, "triangle", "triangles"), m.name));
     }
     for v in &mut m.normals {
         if !v.iter().all(|x| x.is_finite()) {
