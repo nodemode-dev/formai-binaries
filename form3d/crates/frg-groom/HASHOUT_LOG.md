@@ -13,7 +13,6 @@ frg-groom/
     ├── curve.rs      arc length, resampling, centripetal Catmull-Rom, rotation-minimising frames, softening
     ├── scalp.rs      bindings, density-weighted blue-noise roots, nearest point, chart, Horn's rigid fit
     ├── distance.rs   signed distance fields measured where they are asked, capsules
-    ├── near.rs       the closest triangle of a skin, by a tree of boxes
     ├── pigment.rs    melanin, redness and dye to absorption and a preview colour
     ├── groom.rs      guides, followers settings, lock groups, sweeps, selections, the screen view
     ├── head.rs       the grooming head of a frg-body body: anchors, hairline, scalp, fields, capsules
@@ -47,15 +46,16 @@ frg-groom/
 ## form3d 0.19.0, hair made from a mesh
 
 ### a field measures what is asked of it
-- refers-to: src/distance.rs (was src/field.rs) :: Field::split, value, no_nearer_than, distance_within; src/near.rs :: Nearest; src/head.rs :: Head::from_body_on; src/headmesh.rs; src/recipe.rs :: push_out; src/edit.rs :: refit
-- why: the four fields of a head are 3.6 million grid points and hair asks for a few in a hundred of them, yet filling them was half of every slider release. A grid point is now measured when it is first read and kept, in blocks of 8 by 8 by 8 that copies share; the closest triangle comes from a box tree of the skin, started from what a neighbouring point already knows. `split` gives the field of a part and of the whole from one tree, which is what a head needs twice. `values` is gone, because there is no array to hand out; `value(i, j, k)` reads one point.
+- refers-to: src/distance.rs (was src/field.rs) :: Field::split, value, no_nearer_than, distance_within, distance_far; ../frg-body/src/tree.rs :: Tree; src/head.rs :: Head::from_body_on; src/headmesh.rs; src/recipe.rs :: push_out; src/edit.rs :: refit
+- why: the four fields of a head are 3.6 million grid points and hair asks for a few in a hundred of them, yet filling them was half of every slider release. A grid point is now measured when it is first read and kept, in blocks of 8 by 8 by 8 that copies share; the closest triangle comes from frg-body's tree of boxes, started from the triangle a neighbouring point was closest to. `split` gives the field of a part and of the whole from one tree, which is what a head needs twice. `values` is gone, because there is no array to hand out; `value(i, j, k)` reads one point.
 - why: `distance_within` answers "surely farther than this" from one point in each four cells, which is most of what pushing out and refitting ask.
+- why: `distance_far` reads every second grid point, for a caller that asks far from the skin and can take a tenth of a millimetre. Guides were grown with it once and it was taken out again: one strand in some thousands then chose the other side of a shoulder.
 - what may differ: the sweeps carried a neighbour's closest triangle and were at most a hundredth of a millimetre off in places; the tree is exact. Hair points moved by 0.01 to 0.03 mm in the mean, a handful of strands that stood on a knife edge between two ways round by up to 5 mm.
 - where: `Head::from_body_on` now hands over two jobs and not four.
 
 ### followers without a sort or a map
-- refers-to: src/follow.rs :: Grid, interpolate, grow; src/rider.rs; src/shade.rs :: UNFELT; src/brow.rs :: Frontal
-- why: the neighbours of a root were gathered from a tree of cells and sorted whole to keep a few. The cells lie in one array and the few nearest are kept as they are met, in the same order as the sort gave. Clumps without a follower are not curled, turns that have run out are not computed, and the shade of a far strand that could not change an eight-bit colour is not summed. The ray at a brow or lash asks a 32 by 32 picture of the face which triangles lie behind it.
+- refers-to: src/follow.rs :: Grid, interpolate, grow; src/coil.rs :: curl_path; src/rider.rs; src/shade.rs :: UNFELT; src/brow.rs :: Frontal
+- why: the neighbours of a root were gathered from a tree of cells and sorted whole to keep a few. The cells lie in one array and the few nearest are kept as they are met, in the same order as the sort gave. Clumps without a follower are not curled, a curl's step starts from the frame the last one ended on, turns that have run out are not computed, and the shade of a far strand that could not change an eight-bit colour is not summed. The ray at a brow or lash asks a 32 by 32 picture of the face which triangles lie behind it.
 
 ### the same fields, sooner
 - refers-to: src/field.rs :: Field::in_box_closed; src/head.rs :: Head::from_body_on, Jobs

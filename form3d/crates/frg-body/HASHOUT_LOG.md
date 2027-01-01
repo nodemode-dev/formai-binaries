@@ -4,6 +4,7 @@ The crate's own context log from form3d 0.5.0 on. Earlier entries (0.3.0, 0.4.0)
 
 ## Table of contents
 
+- one tree of boxes for every crate that looks for a triangle (0.19.0)
 - an old record never turns the correctives on (review)
 - MHR pose correctives are off by default (patents)
 - a digest of the body file (0.16.0)
@@ -16,6 +17,17 @@ The crate's own context log from form3d 0.5.0 on. Earlier entries (0.3.0, 0.4.0)
 - the blend
 - patents
 - what is not there yet
+
+## one tree of boxes for every crate that looks for a triangle (0.19.0)
+- refers-to: src/tree.rs :: Tree, Tree::ray, Tree::ray_by, Tree::closest
+- kind: performance
+- logged: v0.19.0 · 2027-01-01
+
+The distance fields of frg-groom, the crown shadow of frg-mouth and the light in the folds of an app each had a tree of their own. This is one for all three, in the crate they all depend on. Four boxes or four triangles are measured at once with glam's four-wide vectors, and the halves are chosen by what a ray would pay for them (surface times fours, sixteen bins an axis) and not by the median.
+
+Measured on 165,000 triangles of a dressed body: 1,007 ns a ray with median halves, 813 with the chosen ones, 700 with `ray_by`, which starts from what the last ray the same way met. A closest point on a head went from 1,290 to 1,070 ns. Sorting the four children without branches gave a few percent. Following the light between a quarter of the vertices was tried and left out: it saved 40 percent and was wrong by a quarter of full scale at the edge of a garment.
+
+A tag on each triangle lets one tree answer for a part (the head without the body) and leave a part out (a tooth that does not shade itself).
 
 ## an old record never turns the correctives on (review)
 - refers-to: src/eval.rs :: Options

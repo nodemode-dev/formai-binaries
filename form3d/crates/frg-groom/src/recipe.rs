@@ -489,6 +489,9 @@ impl<'a> Grower<'a> {
     /// below faces up, gone once the hair hangs down the chest or back.
     fn over_shoulder(&self, p: Vec3, to: f32) -> Vec3 {
         let near = 1.0 - smoothstep(0.03, 0.15, self.head.body.distance(p));
+        if near <= 0.0 {
+            return Vec3::ZERO;
+        }
         let flat = smoothstep(0.1, 0.6, self.head.body.gradient(p).y);
         let wide = smoothstep(0.9, 1.5, p.x.abs() / self.half_width);
         Vec3::new(-p.x.signum() * 1.1 * wide, 0.0, 1.7 * to) * (near * flat)

@@ -1,10 +1,10 @@
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock};
 
+use frg_body::Tree;
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
-use crate::near::Nearest;
 use crate::scalp::{closest_on_triangle, vertex_normals};
 
 const SIDE: usize = 8;
@@ -12,6 +12,8 @@ const BLOCK: usize = SIDE * SIDE * SIDE;
 const SPARE: f32 = 1.0001;
 /// From the middle of four cells to their farthest corner, in cells.
 const AROUND: f32 = 3.4642;
+/// How many times as coarse the grid is that `distance_far` reads.
+const WIDE: usize = 2;
 
 /// A signed distance field on a regular grid (metres, negative inside), sampled trilinearly. A grid point is measured
 /// when it is first asked for and kept: hair lies near the skin, so a few points in a hundred are ever needed, and a
@@ -32,11 +34,11 @@ struct Held {
     part: bool,
     over: Option<Field>,
     wide: [usize; 2],
-    blocks: Vec<OnceLock<Box<[AtomicU32]>>>,
+    blocks: Vec<OnceLock<Box<[AtomicU64; BLOCK]>>>,
 }
 
 struct Solid {
-    tree: Nearest,
+    tree: Tree,
     points: Vec<Vec3>,
     triangles: Vec<[u32; 3]>,
     closed: Vec<[u32; 3]>,
@@ -116,7 +118,8 @@ impl Field {
             return Err(format!("a field of {count} cells is too large; use a larger cell"));
         }
         let own: Vec<bool> = triangles.iter().map(part).collect();
-        let solid = Arc::new(Solid { tree: Nearest::new(positions, triangles, |t| own[t]), points: positions.to_vec(), triangles: triangles.to_vec(), closed: closed.to_vec(), normals: OnceLock::new(), rows: OnceLock::new() });
+        let corners: Vec<[Vec3; 3]> = triangles.iter().map(|t| t.map(|v| positions[v as usize])).collect();
+        let solid = Arc::new(Solid { tree: Tree::new(&corners, |t| u32::from(own[t])), points: positions.to_vec(), triangles: triangles.to_vec(), closed: closed.to_vec(), normals: OnceLock::new(), rows: OnceLock::new() });
         let made = |part: bool| Field { origin: lo, cell, dims, held: Arc::new(Held::new(solid.clone(), part, None, dims)) };
         let whole = made(false);
         let part = if own.contains(&true) && own.contains(&false) { made(true) } else { whole.clone() };
@@ -137,97 +140,122 @@ impl Field {
 
     /// The signed distance at a grid point.
     pub fn value(&self, i: usize, j: usize, k: usize) -> f32 {
-        let held = &self.held;
-        let block = held.blocks[(k / SIDE * held.wide[1] + j / SIDE) * held.wide[0] + i / SIDE].get_or_init(|| (0..BLOCK).map(|_| AtomicU32::new(0)).collect());
-        let slot = &block[(k % SIDE * SIDE + j % SIDE) * SIDE + i % SIDE];
-        let bits = slot.load(Ordering::Relaxed);
-        if bits != 0 {
-            return f32::from_bits(bits);
+        let (block, slot) = self.held.place([i, j, k]);
+        self.at(self.held.block(block), slot, [i, j, k])
+    }
+
+    #[inline(always)]
+    fn at(&self, block: &[AtomicU64; BLOCK], slot: usize, at: [usize; 3]) -> f32 {
+        let held = block[slot % BLOCK].load(Ordering::Relaxed);
+        if held != 0 {
+            return f32::from_bits(held as u32);
         }
-        let v = self.measure([i, j, k]);
-        slot.store(if v == 0.0 { (-0.0f32).to_bits() } else { v.to_bits() }, Ordering::Relaxed);
+        let (v, t) = self.measure(at);
+        let bits = if v == 0.0 { (-0.0f32).to_bits() } else { v.to_bits() };
+        block[slot % BLOCK].store(u64::from(t) << 32 | u64::from(bits), Ordering::Relaxed);
         v
     }
 
-    fn known(&self, at: [usize; 3]) -> Option<f32> {
+    /// The closest triangle of a grid point, where it has been measured.
+    fn known(&self, at: [usize; 3]) -> Option<u32> {
         if (0..3).any(|k| at[k] >= self.dims[k]) {
             return None;
         }
-        let block = self.held.blocks[(at[2] / SIDE * self.held.wide[1] + at[1] / SIDE) * self.held.wide[0] + at[0] / SIDE].get()?;
-        let bits = block[(at[2] % SIDE * SIDE + at[1] % SIDE) * SIDE + at[0] % SIDE].load(Ordering::Relaxed);
-        (bits != 0).then(|| f32::from_bits(bits).abs())
+        let (block, slot) = self.held.place(at);
+        let held = self.held.blocks[block].get()?[slot % BLOCK].load(Ordering::Relaxed);
+        (held != 0).then_some((held >> 32) as u32)
     }
 
-    fn measure(&self, at: [usize; 3]) -> f32 {
+    #[inline(never)]
+    fn measure(&self, at: [usize; 3]) -> (f32, u32) {
         let (held, solid) = (&*self.held, &*self.held.solid);
         let p = self.origin + Vec3::new(at[0] as f32, at[1] as f32, at[2] as f32) * self.cell;
         let mut within = f32::INFINITY;
-        if held.over.is_none() {
-            for k in 0..3 {
-                for by in [usize::MAX, 1] {
-                    let mut next = at;
-                    next[k] = next[k].wrapping_add(by);
-                    if let Some(d) = self.known(next) {
-                        within = within.min((d + self.cell) * SPARE);
-                    }
+        let mut tried = u32::MAX;
+        for k in 0..3 {
+            for by in [usize::MAX, 1] {
+                let mut next = at;
+                next[k] = next[k].wrapping_add(by);
+                if let Some(t) = self.known(next).filter(|t| *t != tried) {
+                    tried = t;
+                    within = within.min(solid.to(p, t));
                 }
             }
         }
-        let find = |part: bool| solid.tree.closest(p, within * within, part).or_else(|| solid.tree.closest(p, f32::INFINITY, part));
-        let Some((near, t, own)) = find(false) else { return (self.dims[0] + self.dims[1] + self.dims[2]) as f32 * self.cell };
-        let d = near.sqrt();
-        let (d, t, apart) = match held.part && !own {
-            true => find(true).map_or((d, t, false), |(far, t, _)| (far.sqrt(), t, d + 1e-6 < far.sqrt())),
+        let within = within * SPARE + f32::MIN_POSITIVE;
+        let find = |part: Option<u32>| solid.tree.closest(p, within, part).or_else(|| solid.tree.closest(p, f32::INFINITY, part));
+        let Some(near) = find(None) else { return ((self.dims[0] + self.dims[1] + self.dims[2]) as f32 * self.cell, 0) };
+        let (d, t) = (near.squared.sqrt(), near.triangle);
+        let (d, t, apart) = match held.part && near.tag == 0 {
+            true => find(Some(1)).map_or((d, t, false), |own| (own.squared.sqrt(), own.triangle, d + 1e-6 < own.squared.sqrt())),
             false => (d, t, false),
         };
         let inside = solid.rows.get_or_init(|| Rows::new(&solid.points, &solid.closed, self.cell, self.origin, self.dims)).inside(at[2] * self.dims[1] + at[1], p.x).unwrap_or_else(|| solid.behind(p, t));
         let v = if inside && !apart { -d } else { d };
-        match &held.over {
+        let v = match &held.over {
             Some(other) if other.contains(p) => v.max(other.distance(p)),
             _ => v,
-        }
+        };
+        (v, t)
     }
 
     /// The signed distance at `p` where it may be under `within`; nothing where it surely is not, which is known from one
     /// grid point instead of eight.
     pub fn distance_within(&self, p: Vec3, within: f32) -> Option<f32> {
         let g = (p - self.origin) / self.cell;
-        if g.min_element() >= 0.0 {
-            let middle = [g.x, g.y, g.z].map(|x| (x as usize & !3) + 2);
-            if (0..3).all(|k| middle[k] < self.dims[k]) && self.value(middle[0], middle[1], middle[2]) - AROUND * self.cell > within {
-                return None;
-            }
-        }
-        Some(self.distance(p))
+        let middle = [g.x, g.y, g.z].map(|x| (x as usize & !3) + 2);
+        let past = g.min_element() >= 0.0 && (0..3).all(|k| middle[k] < self.dims[k]) && self.value(middle[0], middle[1], middle[2]) - AROUND * self.cell > within;
+        (!past).then(|| self.distance(p))
     }
 
     /// The signed distance at `p`; outside the grid, the distance to the grid plus the nearest border value.
     pub fn distance(&self, p: Vec3) -> f32 {
-        let g = (p - self.origin) / self.cell;
-        let max = Vec3::new((self.dims[0] - 1) as f32, (self.dims[1] - 1) as f32, (self.dims[2] - 1) as f32);
-        let c = g.clamp(Vec3::ZERO, max);
-        let outside = (g - c).length() * self.cell;
-        let (i, j, k) = ((c.x as usize).min(self.dims[0] - 2), (c.y as usize).min(self.dims[1] - 2), (c.z as usize).min(self.dims[2] - 2));
+        self.sampled(p, 1)
+    }
+
+    /// `distance` from a grid `WIDE` times as coarse: as good well away from the surface, where a field bends little, and
+    /// far fewer points are measured for it.
+    pub fn distance_far(&self, p: Vec3) -> f32 {
+        self.sampled(p, WIDE)
+    }
+
+    fn sampled(&self, p: Vec3, step: usize) -> f32 {
+        let g = (p - self.origin) / (self.cell * step as f32);
+        let last = self.dims.map(|d| ((d - 1) / step).max(1));
+        let c = g.clamp(Vec3::ZERO, Vec3::new(last[0] as f32, last[1] as f32, last[2] as f32));
+        let outside = (g - c).length() * self.cell * step as f32;
+        let [i, j, k] = [0, 1, 2].map(|n| (c[n] as usize).min(last[n] - 1));
         let f = c - Vec3::new(i as f32, j as f32, k as f32);
-        let lerp = |a: f32, b: f32, t: f32| a + (b - a) * t;
-        let x00 = lerp(self.value(i, j, k), self.value(i + 1, j, k), f.x);
-        let x10 = lerp(self.value(i, j + 1, k), self.value(i + 1, j + 1, k), f.x);
-        let x01 = lerp(self.value(i, j, k + 1), self.value(i + 1, j, k + 1), f.x);
-        let x11 = lerp(self.value(i, j + 1, k + 1), self.value(i + 1, j + 1, k + 1), f.x);
-        let v = lerp(lerp(x00, x10, f.y), lerp(x01, x11, f.y), f.z);
-        v + outside
+        if step > 1 {
+            let v: [f32; 8] = std::array::from_fn(|n| {
+                let at = [i + (n & 1), j + (n >> 1 & 1), k + (n >> 2)];
+                self.value((at[0] * step).min(self.dims[0] - 1), (at[1] * step).min(self.dims[1] - 1), (at[2] * step).min(self.dims[2] - 1))
+            });
+            return blend(v, f) + outside;
+        }
+        let corners: [[usize; 3]; 8] = std::array::from_fn(|n| [i + (n & 1), j + (n >> 1 & 1), k + (n >> 2)]);
+        let c: [f32; 8] = if [i, j, k].iter().all(|x| x % SIDE != SIDE - 1) {
+            let (block, slot) = self.held.place([i, j, k]);
+            let block = self.held.block(block);
+            std::array::from_fn(|n| self.at(block, slot + (n & 1) + (n >> 1 & 1) * SIDE + (n >> 2) * SIDE * SIDE, corners[n]))
+        } else {
+            corners.map(|[i, j, k]| self.value(i, j, k))
+        };
+        blend(c, f) + outside
     }
 
     /// The outward direction at `p` (the normalised gradient by central differences).
     pub fn gradient(&self, p: Vec3) -> Vec3 {
         let h = 0.5 * self.cell;
-        let g = Vec3::new(
-            self.distance(p + Vec3::X * h) - self.distance(p - Vec3::X * h),
-            self.distance(p + Vec3::Y * h) - self.distance(p - Vec3::Y * h),
-            self.distance(p + Vec3::Z * h) - self.distance(p - Vec3::Z * h),
-        );
-        g.try_normalize().unwrap_or(Vec3::Y)
+        let along = |way: Vec3| self.distance(p + way * h) - self.distance(p - way * h);
+        Vec3::new(along(Vec3::X), along(Vec3::Y), along(Vec3::Z)).try_normalize().unwrap_or(Vec3::Y)
     }
+}
+
+fn blend(c: [f32; 8], f: Vec3) -> f32 {
+    let lerp = |a: f32, b: f32, t: f32| a + (b - a) * t;
+    let (x00, x10, x01, x11) = (lerp(c[0], c[1], f.x), lerp(c[2], c[3], f.x), lerp(c[4], c[5], f.x), lerp(c[6], c[7], f.x));
+    lerp(lerp(x00, x10, f.y), lerp(x01, x11, f.y), f.z)
 }
 
 impl Held {
@@ -235,9 +263,25 @@ impl Held {
         let n = dims.map(|d| d.div_ceil(SIDE));
         Held { solid, part, over, wide: [n[0], n[1]], blocks: (0..n[0] * n[1] * n[2]).map(|_| OnceLock::new()).collect() }
     }
+
+    /// The block of a grid point and its place in it.
+    fn place(&self, [i, j, k]: [usize; 3]) -> (usize, usize) {
+        ((k / SIDE * self.wide[1] + j / SIDE) * self.wide[0] + i / SIDE, (k % SIDE * SIDE + j % SIDE) * SIDE + i % SIDE)
+    }
+
+    fn block(&self, at: usize) -> &[AtomicU64; BLOCK] {
+        self.blocks[at].get_or_init(|| Box::new([const { AtomicU64::new(0) }; BLOCK]))
+    }
 }
 
 impl Solid {
+    /// The squared distance from `p` to triangle `t`.
+    fn to(&self, p: Vec3, t: u32) -> f32 {
+        let [a, b, c] = self.triangles[t as usize].map(|v| self.points[v as usize]);
+        let w = closest_on_triangle(p, a, b, c);
+        (a * w[0] + b * w[1] + c * w[2]).distance_squared(p)
+    }
+
     fn behind(&self, p: Vec3, t: u32) -> bool {
         let normals = self.normals.get_or_init(|| vertex_normals(&self.points, &self.triangles));
         let t = self.triangles[t as usize].map(|v| v as usize);

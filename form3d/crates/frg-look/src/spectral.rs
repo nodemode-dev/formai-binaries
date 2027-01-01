@@ -56,6 +56,21 @@ impl Spectrum {
     }
 }
 
+/// e to the `x`, to within two units in the last place, in steps a compiler takes for several samples at once.
+#[inline(always)]
+pub(crate) fn exp(x: f32) -> f32 {
+    const WHOLE: f32 = 12_582_912.0;
+    const HIGH: f32 = 355.0 / 512.0;
+    const LOW: f32 = (std::f64::consts::LN_2 - 355.0 / 512.0) as f32;
+    let x = x.clamp(-87.0, 88.0);
+    let held = x * std::f32::consts::LOG2_E + WHOLE;
+    let n = held - WHOLE;
+    let r = (x - n * HIGH) - n * LOW;
+    let rest = 1.0 / 2.0 + r * (1.0 / 6.0 + r * (1.0 / 24.0 + r * (1.0 / 120.0 + r * (1.0 / 720.0 + r * (1.0 / 5040.0)))));
+    let scale = f32::from_bits(held.to_bits().wrapping_sub(WHOLE.to_bits()).wrapping_add(127) << 23);
+    (r * r * rest + r + 1.0) * scale
+}
+
 pub fn wavelength(i: usize) -> f32 {
     LAMBDA_MIN + LAMBDA_STEP * i as f32
 }
@@ -133,6 +148,12 @@ pub fn bradford(from: [f32; 2], to: [f32; 2]) -> Mat3 {
 
 static TO_SRGB: LazyLock<Mat3> = LazyLock::new(|| SRGB.from_xyz_e());
 static TO_ACESCG: LazyLock<Mat3> = LazyLock::new(|| ACESCG.from_xyz_e());
+
+/// `linear_srgb` and `acescg` of one reflectance.
+pub(crate) fn both(reflectance: &Spectrum) -> ([f32; 3], [f32; 3]) {
+    let all = xyz(reflectance);
+    ((*TO_SRGB * all).to_array(), (*TO_ACESCG * all).to_array())
+}
 
 /// Linear sRGB (D65 primaries) of a reflectance under E.
 pub fn linear_srgb(reflectance: &Spectrum) -> [f32; 3] {

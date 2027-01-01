@@ -8,6 +8,7 @@ Living context log for `form3d/crates/frg-mouth`. In-code comments stay near zer
 frg-mouth/
 ├── Cargo.toml          the crate, form3d's own, version 0.9.0
 ├── data/crowns.json    our crown templates, read with include_str!
+├── data/shadow.bin     the crown shadow of the default teeth, written by examples/bake_shadow.rs
 ├── README.md           what the crate does and how an app uses it
 ├── HASHOUT_LOG.md      this log
 └── src/
@@ -18,8 +19,7 @@ frg-mouth/
     ├── gum.rs          the gingival cuff of each arch
     ├── occlusion.rs    the exact contact, by translation and on a hinge
     ├── tongue.rs       the lingual support lines, the corridor and the fitted tongue
-    ├── rays.rs         a flat tree of boxes for the shadow rays
-    ├── shadow.rs       the per-vertex crown shadow from neighbouring teeth
+    ├── shadow.rs       the per-vertex crown shadow from neighbouring teeth, stored for the default ones
     ├── tint.rs         tooth, gum and tongue vertex colours
     ├── rng.rs          SplitMix64, lattice hash, value noise, its fractal sum, cell distance
     ├── lips.rs         the two lip strips as RGBA8
@@ -51,9 +51,9 @@ frg-mouth/
 ## form3d 0.19.0
 
 ### the same mouth, sooner
-- refers-to: src/place.rs :: seat_inside; src/follow.rs :: Front; src/rays.rs :: Rays (was src/bvh.rs); src/shadow.rs :: CrownShadow; src/occlusion.rs
-- why: seating the teeth inside the skin searched every face triangle for every crown point and took 620 ms of each slider release; it now asks the same dense picture of the face's front that `seat_depth` uses. The shadow rays walk a flat tree in order instead of a stack. `CrownShadow::new` and `tooth` let an app with threads do one tooth at a time; `shadow` does them one after another as before. Contact clipping reuses its buffers.
-- checked: teeth, gums, tongue and their colours came out the same to the bit on five bodies.
+- refers-to: src/place.rs :: seat_inside; src/follow.rs :: Front; src/shadow.rs :: CrownShadow, stored, BAKED; examples/bake_shadow.rs; ../frg-body/src/tree.rs (in place of src/bvh.rs); src/occlusion.rs
+- why: seating the teeth inside the skin searched every face triangle for every crown point and took 620 ms of each slider release; it now asks the same dense picture of the face's front that `seat_depth` uses. The shadow rays ask frg-body's tree. Nearly every character wears the default teeth, and their shadow, 1.2 million rays, was the largest part of opening one: it now comes with the crate as 52 KB. It is used only when the number, the count of points, the middle and the spread of every tooth and the shadow's own settings are those it was made for, to a thousandth of a millimetre, so changed teeth or a changed builder are worked out as before and never wrong; run the example again after such a change. `CrownShadow::new` and `tooth` let an app with threads do one tooth at a time; `shadow` does them one after another as before. Contact clipping reuses its buffers.
+- checked: teeth, gums and tongue came out the same to the bit on five bodies; their colours too but for a few points in ten thousand, where a ray that grazes an edge differs by up to 0.007 of full scale.
 
 ## the crate as a whole
 

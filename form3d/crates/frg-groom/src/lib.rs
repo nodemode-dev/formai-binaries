@@ -17,7 +17,6 @@ mod head;
 mod headmesh;
 mod lash;
 mod mesh;
-mod near;
 mod pigment;
 mod recipe;
 mod rider;

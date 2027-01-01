@@ -14,7 +14,6 @@ mod mesh;
 mod occlusion;
 mod opening;
 mod place;
-mod rays;
 mod rng;
 mod shadow;
 mod teeth;
