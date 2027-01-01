@@ -2,13 +2,16 @@ use glam::{Mat3A, Vec3A};
 
 use crate::grab::{fall, flood};
 use crate::sheet::{Drawn, Sheet};
-use crate::solve::Touch;
+use crate::solve::Solver;
 use crate::surface::{closest_on_triangle, Surface};
 use crate::Fabric;
 
 pub(crate) const CLEAR: f32 = 0.0005;
 const LEAN: f32 = 0.02;
 const REACH: f32 = 0.03;
+const OVER: f32 = 0.012;
+const OVER_GAP: f32 = 0.0003;
+const FAR: f32 = 0.3;
 const EASY: f32 = 0.0025;
 
 pub(crate) struct Piece {
@@ -213,11 +216,28 @@ impl Piece {
         }
     }
 
-    pub fn clear(&mut self, body: &Surface, touch: &[Touch], ground: Option<f32>) -> (u32, f32) {
+    pub fn clear(&mut self, body: &Surface, solver: &Solver, under: &[&Surface], ground: Option<f32>) -> (u32, f32) {
         self.lift.fill(Vec3A::ZERO);
+        if !under.is_empty() {
+            for &i in &self.drawn.tested {
+                let i = i as usize;
+                let b = self.drawn.bind[i][0] as usize;
+                if solver.close[b] {
+                    let (p, out) = (self.full[i], self.normal[b]);
+                    let mut far = 0.0f32;
+                    for s in under {
+                        s.ray(p, out, OVER, |_, d, _| far = far.max(d));
+                    }
+                    if far > 0.0 {
+                        self.lift[i] = out * (far + OVER_GAP);
+                        self.full[i] += self.lift[i];
+                    }
+                }
+            }
+        }
         let (mut left, mut deepest) = (0, 0.0f32);
         let mut check = |p: &mut Piece, i: usize| {
-            let under = p.clear_point(i, body, touch);
+            let under = p.clear_point(i, body, solver);
             if under > 0.0 {
                 left += 1;
                 deepest = deepest.max(under);
@@ -230,7 +250,7 @@ impl Piece {
             let (i, c, w) = self.drawn.riders[k];
             let i = i as usize;
             let l = self.lift[c[0] as usize] * w[0] + self.lift[c[1] as usize] * w[1] + self.lift[c[2] as usize] * w[2];
-            if l == Vec3A::ZERO && c.iter().all(|&j| self.slack[j as usize] > EASY) {
+            if l == Vec3A::ZERO && !self.drawn.bind[i].iter().any(|&b| solver.mixed[b as usize]) && c.iter().all(|&j| self.slack[j as usize] > EASY) {
                 self.slack[i] = 0.0;
                 continue;
             }
@@ -246,15 +266,17 @@ impl Piece {
         (left, deepest)
     }
 
-    fn clear_point(&mut self, i: usize, body: &Surface, touch: &[Touch]) -> f32 {
+    fn clear_point(&mut self, i: usize, body: &Surface, solver: &Solver) -> f32 {
         let p = self.full[i];
         let moved = p - self.last[i];
         self.last[i] = p;
         let hint = self.hint[i];
         let mut tri = u32::MAX;
         if (hint as usize) < body.pos.len() {
-            let t = &touch[self.drawn.bind[i][0] as usize];
-            let alone = |tri: u32| t.tri == u32::MAX || body.face(tri).dot(t.n) > 0.0;
+            let bind = self.drawn.bind[i];
+            let t = &solver.touch[bind[0] as usize];
+            let mixed = bind.iter().any(|&b| solver.mixed[b as usize]);
+            let alone = |tri: u32| !mixed && (t.tri == u32::MAX || body.face(tri).dot(t.n) > 0.0);
             tri = body.ring_of(hint)[0];
             if self.slack[i] > 0.0 {
                 self.slack[i] -= 1.3 * (moved - (body.to[hint as usize] - body.from[hint as usize])).length();
@@ -265,13 +287,13 @@ impl Piece {
             let (v, _) = body.climb(p, hint);
             self.hint[i] = v;
             tri = body.ring_of(v)[0];
-            let high = (p - body.pos[v as usize]).dot(body.face(tri).normalize_or_zero());
+            let high = body.above(v, p);
             if high > EASY && alone(tri) {
                 self.slack[i] = high - 0.5 * EASY;
                 return 0.0;
             }
         }
-        let Some(near) = body.nearest(p, REACH, tri) else {
+        let Some(near) = body.nearest(p, REACH, tri).or_else(|| body.nearest(p, FAR, tri)) else {
             self.slack[i] = 0.0;
             return 0.0;
         };
@@ -293,7 +315,7 @@ impl Piece {
             under = -sd;
             q += n * (CLEAR - sd);
         }
-        self.lift[i] = q - p;
+        self.lift[i] += q - p;
         self.full[i] = q;
         under
     }

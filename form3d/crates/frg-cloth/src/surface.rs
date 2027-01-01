@@ -408,6 +408,19 @@ impl Surface {
         (at, best)
     }
 
+    pub fn above(&self, v: u32, p: Vec3A) -> f32 {
+        let d = p - self.pos[v as usize];
+        let mut least = f32::INFINITY;
+        for &t in self.ring_of(v) {
+            let n = self.face(t);
+            let l = n.length();
+            if l > 1e-12 {
+                least = least.min(d.dot(n) / l);
+            }
+        }
+        least
+    }
+
     pub fn walk(&self, p: Vec3A, from: u32) -> Option<Near> {
         let (v, _) = self.climb(p, from);
         let mut best = Near { tri: u32::MAX, point: p, bary: [1.0, 0.0, 0.0], dist2: f32::INFINITY, feature: Feature::Face };

@@ -14,20 +14,26 @@ const LAPLACE: f32 = 0.577 * 6.0;
 const HOME: f32 = 5.0;
 const HOME_HELD: f32 = 60.0;
 const SETTLED: f32 = 0.85;
-const DRAG: f32 = 1.5;
+const DRAG: f32 = 6.0;
 const LOOK: f32 = 0.03;
 const SLACK: f32 = 0.006;
 const CONTACT: f32 = 30.0;
 const CONTACT_STIFF: f32 = 4000.0;
 const CUT: f32 = 0.9;
 const LONG: f32 = 0.004;
+const STRANGE: f32 = 0.15;
+const THROUGH: f32 = 0.008;
+const THROUGH_LOOK: f32 = 0.06;
+const MEET: f32 = 0.03;
+const MEET_NEAR: f32 = 0.018;
+const OTHER: f32 = 0.10;
 const LAYER_CUT: f32 = 0.4;
 const LAYER_LOOK: f32 = 0.02;
 const LAYER_GAP: f32 = 0.0003;
 const FOLD_LOOK: f32 = 0.01;
 const PUSH_MAX: f32 = 0.004;
 const GRIP: f32 = 150.0;
-pub(crate) const GRIP_MAX: f32 = 15.0;
+const GRIP_MAX: f32 = 40.0;
 const STILL: f32 = 0.001;
 use crate::tune;
 
@@ -60,6 +66,9 @@ pub(crate) struct Solver {
     pub gap: Vec<f32>,
     pub pinned: Vec<bool>,
     pub touch: Vec<Touch>,
+    pub close: Vec<bool>,
+    pub mixed: Vec<bool>,
+    own: Vec<u32>,
     bend: Vec<f32>,
     lap: Vec<f32>,
     lap0: Vec<Vec3A>,
@@ -93,6 +102,7 @@ pub(crate) struct Step<'a> {
     pub ground: Option<f32>,
     pub self_contact: bool,
     pub first: bool,
+    pub rest: &'a [Vec3A],
 }
 
 pub(crate) struct Other {
@@ -152,6 +162,9 @@ impl Solver {
             home: s.hold.iter().map(|h| tune(2, 9.0) + HOME_HELD * h / (1.02 - h)).collect(),
             t0: (0..n).map(|i| Mat3A::from_cols(warp[i], p.n0[i].cross(warp[i]), p.n0[i])).collect(),
             touch: vec![AWAY; n],
+            close: vec![false; n],
+            mixed: vec![false; n],
+            own: s.rest.iter().map(|q| body.nearest(*q, 1.0, 0).map_or(0, |near| body.corner_near(&near))).collect(),
             load: vec![0.0; n],
             skip: vec![0.0; n],
             hints: vec![u32::MAX; n],
@@ -189,17 +202,86 @@ impl Solver {
         }
     }
 
-    fn look(&mut self, x: &[Vec3A], st: &Step) {
-        let rate = 1.0 / st.frame;
-        for (i, x) in x.iter().enumerate() {
-            self.skip[i] -= st.travel;
-            let t = &mut self.touch[i];
-            t.on = false;
-            if self.skip[i] > 0.0 {
-                t.seen = false;
+    pub fn slide(&self, p: &Piece, body: &Surface) -> f32 {
+        let mut far = 0.0f32;
+        for (i, t) in self.touch.iter().enumerate() {
+            if t.tri != u32::MAX {
+                let c = t.corner as usize;
+                far = far.max((body.to[c] - body.from[c]).distance_squared(p.target[i] - p.target_from[i]));
+            }
+        }
+        far.sqrt()
+    }
+
+    pub fn meet(&mut self, p: &Piece, body: &Surface, rest: &[Vec3A]) {
+        self.mixed.fill(false);
+        let (mut lo, mut hi) = (Vec3A::splat(f32::MAX), Vec3A::splat(f32::MIN));
+        for q in &p.x {
+            lo = lo.min(*q);
+            hi = hi.max(*q);
+        }
+        lo -= MEET;
+        hi += MEET;
+        let size = ((hi - lo) / MEET).floor().min(Vec3A::splat(127.0));
+        let (nx, ny, nz) = (size.x as usize + 1, size.y as usize + 1, size.z as usize + 1);
+        let cell = |q: Vec3A| {
+            let c = ((q - lo) / MEET).floor().clamp(Vec3A::ZERO, size);
+            (c.x as usize, c.y as usize, c.z as usize)
+        };
+        let mut head = vec![u32::MAX; nx * ny * nz];
+        let mut next = vec![u32::MAX; p.x.len()];
+        for (i, q) in p.x.iter().enumerate() {
+            let (x, y, z) = cell(*q);
+            let c = x + nx * (y + ny * z);
+            next[i] = head[c];
+            head[c] = i as u32;
+        }
+        for v in (0..body.to.len()).step_by(3) {
+            let q = body.to[v];
+            if !(q.cmpge(lo).all() && q.cmple(hi).all()) {
                 continue;
             }
-            let near = if st.first || t.tri == u32::MAX { st.body.nearest(*x, LOOK, t.tri) } else { st.body.walk(*x, t.corner) };
+            let (cx, cy, cz) = cell(q);
+            for z in cz.saturating_sub(1)..=(cz + 1).min(nz - 1) {
+                for y in cy.saturating_sub(1)..=(cy + 1).min(ny - 1) {
+                    for x in cx.saturating_sub(1)..=(cx + 1).min(nx - 1) {
+                        let mut i = head[x + nx * (y + ny * z)];
+                        while i != u32::MAX {
+                            let k = i as usize;
+                            i = next[k];
+                            if !self.mixed[k] && rest[v].distance_squared(rest[self.own[k] as usize]) > OTHER * OTHER && p.x[k].distance_squared(q) < MEET_NEAR * MEET_NEAR {
+                                self.mixed[k] = true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fn strange(&self, i: usize, corner: u32, rest: &[Vec3A]) -> bool {
+        rest[corner as usize].distance_squared(rest[self.own[i] as usize]) > STRANGE * STRANGE
+    }
+
+    fn look(&mut self, p: &Piece, st: &Step) {
+        let rate = 1.0 / st.frame;
+        for (i, x) in p.x.iter().enumerate() {
+            self.skip[i] -= st.travel;
+            self.touch[i].on = false;
+            if self.skip[i] > 0.0 {
+                self.touch[i].seen = false;
+                continue;
+            }
+            let t = self.touch[i];
+            let mut near = if st.first || self.mixed[i] || t.tri == u32::MAX { st.body.nearest(*x, LOOK, t.tri) } else { st.body.walk(*x, t.corner) };
+            if let Some(hit) = near.filter(|hit| self.strange(i, st.body.corner_near(hit), st.rest)) {
+                let goal = p.target_from[i].lerp(p.target[i], st.to);
+                let through = st.body.nearest(goal, THROUGH_LOOK, hit.tri).is_some_and(|g| self.strange(i, st.body.corner_near(&g), st.rest) && st.body.signed(goal, &g).0 < -THROUGH);
+                if through {
+                    near = st.body.walk(*x, self.own[i]);
+                }
+            }
+            let t = &mut self.touch[i];
             match near {
                 Some(near) => {
                     let (sd, n) = st.body.signed(*x, &near);
@@ -247,7 +329,7 @@ impl Solver {
         let h = st.h;
         let h2 = h * h;
         tick!(1);
-        self.look(&p.x, st);
+        self.look(p, st);
         tick!(3);
         p.frames();
         for (d, (m, r)) in self.diag.iter_mut().zip(self.mass.iter().zip(&mut self.r)) {
@@ -255,7 +337,7 @@ impl Solver {
             *r = Vec3A::ZERO;
         }
         let rate = 1.0 / st.frame;
-        let drag = DRAG + 6.0 * p.fabric.damping;
+        let drag = tune(9, DRAG) + 6.0 * p.fabric.damping;
         for i in 0..n {
             let goal = p.target_from[i].lerp(p.target[i], st.to);
             let speed = (p.target[i] - p.target_from[i]) * rate;
@@ -533,6 +615,7 @@ impl Solver {
 
     fn layers(&mut self, p: &Piece, st: &Step, others: &[Other], me: usize) {
         self.room.fill((LAYER_LOOK, Vec3A::ZERO));
+        self.close.fill(false);
         let h = st.h;
         for (k, o) in others.iter().enumerate() {
             if k == me || o.layer == p.layer {
@@ -540,10 +623,11 @@ impl Solver {
             }
             let above = p.layer > o.layer;
             for i in 0..p.x.len() {
+                let Some(near) = o.surface.nearest(p.x[i], LAYER_LOOK, self.hints[i]) else { continue };
+                self.close[i] |= above;
                 if self.pinned[i] {
                     continue;
                 }
-                let Some(near) = o.surface.nearest(p.x[i], LAYER_LOOK, self.hints[i]) else { continue };
                 if o.surface.at_border(&near) {
                     continue;
                 }

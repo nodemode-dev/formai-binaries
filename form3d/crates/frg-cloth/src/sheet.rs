@@ -174,6 +174,20 @@ fn mesh_edges(tris: &[[u32; 3]]) -> Vec<(u32, u32, u32)> {
     out
 }
 
+fn along_curve(p: Vec3A) -> u64 {
+    let q = ((p + 8.0) * 128.0).clamp(Vec3A::ZERO, Vec3A::splat(65535.0));
+    let spread = |v: f32| {
+        let mut x = v as u64;
+        let mut out = 0u64;
+        for b in 0..16 {
+            out |= (x & 1) << (3 * b);
+            x >>= 1;
+        }
+        out
+    };
+    spread(q.x) | spread(q.y) << 1 | spread(q.z) << 2
+}
+
 pub(crate) fn drawn_area(g: &Garment) -> f32 {
     let p = |i: u32| g.positions.get(i as usize).map_or(Vec3A::ZERO, |q| Vec3A::from_array(*q));
     let hold = |i: u32| g.hold.get(i as usize).copied().unwrap_or(0.0).clamp(0.0, 1.0);
@@ -467,6 +481,19 @@ pub(crate) fn build(g: &Garment, body: &Surface, count: usize) -> Result<(Sheet,
     }
 
     let k = seeds.len();
+    let order = {
+        let mut order: Vec<u32> = (0..k as u32).collect();
+        order.sort_by_key(|&c| (along_curve(rest[seeds[c as usize] as usize]), c));
+        order
+    };
+    let mut place = vec![0u32; k];
+    for (new, &old) in order.iter().enumerate() {
+        place[old as usize] = new as u32;
+    }
+    seeds = order.iter().map(|&c| seeds[c as usize]).collect();
+    for o in owner.iter_mut().filter(|o| **o != NONE) {
+        *o = place[*o as usize];
+    }
     let mut sheet_tris: Vec<[u32; 3]> = Vec::new();
     let mut seen: HashSet<[u32; 3]> = HashSet::new();
     let mut used: HashMap<(u32, u32), u32> = HashMap::new();
@@ -642,12 +669,28 @@ pub(crate) fn build(g: &Garment, body: &Surface, count: usize) -> Result<(Sheet,
             (_, Some((c, w))) => riders.push((i as u32, c, w)),
         }
     }
-    riders.sort_by_key(|r| (level[r.0 as usize], r.0));
-    let heart = |i: u32| [bind[i as usize][0], bind[i as usize][1]];
-    tested.sort_by_key(|&i| (heart(i), i));
+    let heart = |i: u32| (bind[i as usize], along_curve(rest[i as usize]), i);
+    tested.sort_by_key(|&i| heart(i));
+    riders.sort_by_key(|r| (level[r.0 as usize], heart(r.0)));
+    let order: Vec<u32> = tested.iter().copied().chain(riders.iter().map(|r| r.0)).collect();
+    let mut place = vec![0u32; n];
+    for (new, &old) in order.iter().enumerate() {
+        place[old as usize] = new as u32;
+    }
+    let at = |i: u32| place[i as usize];
+    let tested: Vec<u32> = tested.iter().map(|&i| at(i)).collect();
+    let riders: Vec<(u32, [u32; 3], [f32; 3])> = riders.iter().map(|(i, c, w)| (at(*i), c.map(at), *w)).collect();
+    let probe: Vec<[u32; 3]> = probe.iter().map(|p| p.map(|i| first[i as usize])).collect();
+    let to_weld: Vec<u32> = to_weld.iter().map(|&i| at(i)).collect();
+    fn sorted<T: Copy>(order: &[u32], v: &[T]) -> Vec<T> {
+        order.iter().map(|&i| v[i as usize]).collect()
+    }
+    let normals: Vec<Vec3A> = normals.iter().enumerate().map(|(i, v)| *v * flip[part.of[i] as usize]).collect();
+    let (first, rest, normals, hold) = (sorted(&order, &first), sorted(&order, &rest), sorted(&order, &normals), sorted(&order, &hold));
+    let (bind, share) = (sorted(&order, &bind), sorted(&order, &share));
 
     let sheet = Sheet {
-        probe: probe.iter().map(|p| p.map(|i| first[i as usize])).collect(),
+        probe,
         rest: points,
         tris: sheet_tris,
         edges: sheet_edges,
@@ -656,6 +699,6 @@ pub(crate) fn build(g: &Garment, body: &Surface, count: usize) -> Result<(Sheet,
         area: sheet_area.iter().map(|a| a.max(mean * 0.35)).collect(),
     };
     let corners = g.triangles.iter().map(|t| t.map(|i| to_weld[i as usize])).collect();
-    let drawn = Drawn { to_weld, first, corners, rest, rest_n: normals.iter().enumerate().map(|(i, v)| *v * flip[part.of[i] as usize]).collect(), bind, share, tested, riders, hold };
+    let drawn = Drawn { to_weld, first, corners, rest, rest_n: normals, bind, share, tested, riders, hold };
     Ok((sheet, drawn))
 }

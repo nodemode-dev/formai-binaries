@@ -3,7 +3,7 @@ use glam::Vec3A;
 use crate::piece::Piece;
 
 const HAND_SPEED: f32 = 4.0;
-const HOLD_ON: f32 = 0.3;
+const HOLD_ON: f32 = 0.5;
 const HOLD_REACH: f32 = 0.15;
 
 pub(crate) struct Grab {

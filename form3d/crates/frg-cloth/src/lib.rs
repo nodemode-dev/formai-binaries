@@ -75,7 +75,9 @@ pub struct Report {
 
 const JUMP: f32 = 0.15;
 const JUMP_SPEED: f32 = 9.0;
-const TRAVEL: f32 = 0.012;
+const TRAVEL: f32 = 0.018;
+const SLIDE: f32 = 0.010;
+const SETTLE_STEPS: u32 = 4;
 const NEARBY: f32 = 0.03;
 
 /// Simulates a light, decimated copy of each garment's own surface and carries the drawn points on it.
@@ -83,6 +85,9 @@ pub struct Cloth {
     pieces: Vec<Piece>,
     solvers: Vec<Solver>,
     others: Vec<Other>,
+    covers: Vec<(u8, Surface, usize)>,
+    order: Vec<usize>,
+    rest: Vec<Vec3A>,
     body: Surface,
     body_shape: (usize, usize),
     settings: Settings,
@@ -125,7 +130,20 @@ impl Cloth {
                 Other { layer: p.layer, sheet: surface.source.clone(), surface, depth: p.sheet.depth.clone(), held: s.pinned.clone(), v: p.v.clone(), friction: p.fabric.friction }
             })
             .collect();
-        Ok(Cloth { pieces, solvers, others, body: surface, body_shape: (body.positions.len(), body.triangles.len()), settings, grabs: Vec::new(), next: 1, started: false })
+        let top = pieces.iter().map(|p| p.layer).max().unwrap_or(0);
+        let covers = pieces
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| p.layer < top)
+            .map(|(k, p)| {
+                let points: Vec<[f32; 3]> = p.drawn.rest.iter().map(|q| q.to_array()).collect();
+                (p.layer, Surface::new(&points, &p.drawn.corners), k)
+            })
+            .collect();
+        let mut order: Vec<usize> = (0..pieces.len()).collect();
+        order.sort_by_key(|&k| (pieces[k].layer, k));
+        let rest = surface.pos.clone();
+        Ok(Cloth { pieces, solvers, others, covers, order, rest, body: surface, body_shape: (body.positions.len(), body.triangles.len()), settings, grabs: Vec::new(), next: 1, started: false })
     }
 
     pub fn settings(&self) -> &Settings {
@@ -184,7 +202,12 @@ impl Cloth {
         tick!(0);
         let good: Vec<Vec<Vec3A>> = self.pieces.iter().map(|p| p.x.clone()).collect();
         if dt > 1e-5 {
-            report.iterations = self.simulate(dt);
+            if leap {
+                for _ in 0..SETTLE_STEPS {
+                    report.iterations += self.simulate(1.0 / 60.0);
+                }
+            }
+            report.iterations += self.simulate(dt);
         } else {
             self.body.sweep(1.0);
         }
@@ -197,11 +220,18 @@ impl Cloth {
                 }
             }
         }
-        for (k, p) in self.pieces.iter_mut().enumerate() {
+        for k in self.order.iter().copied() {
+            let p = &mut self.pieces[k];
             p.frames();
             p.embed(goals[k]);
             tick!(7);
-            let (left, deep) = p.clear(&self.body, &self.solvers[k].touch, self.settings.ground);
+            let s = &self.solvers[k];
+            let under: Vec<&Surface> = self.covers.iter().filter(|c| c.0 < p.layer && s.close.contains(&true)).map(|c| &c.1).collect();
+            let (left, deep) = p.clear(&self.body, s, &under, self.settings.ground);
+            drop(under);
+            if let Some(c) = self.covers.iter_mut().find(|c| c.2 == k) {
+                c.1.place(&p.full);
+            }
             tick!(8);
             report.crossings += left;
             report.deepest_mm = report.deepest_mm.max(deep * 1000.0);
@@ -231,10 +261,14 @@ impl Cloth {
         }
         let travel = self.body.travel_in(lo - NEARBY, hi + NEARBY);
         let base = (st.substeps.clamp(1, 16) as f32 * (dt * 60.0).ceil().max(1.0)) as u32;
-        let count = base.max((travel / TRAVEL).ceil() as u32).min(base * 4);
+        let slide = self.solvers.iter().zip(&self.pieces).map(|(s, p)| s.slide(p, &self.body)).fold(0.0, f32::max);
+        let count = base.max((travel / tune(7, TRAVEL)).ceil() as u32).max((slide / tune(8, SLIDE)).ceil() as u32).min(base * 4);
         let h = dt / count as f32;
         let finite = |v: [f32; 3]| if v.iter().all(|a| a.is_finite()) { Vec3A::from_array(v) } else { Vec3A::ZERO };
         let layered = self.pieces.iter().any(|p| p.layer != self.pieces[0].layer);
+        for (p, s) in self.pieces.iter().zip(&mut self.solvers) {
+            s.meet(p, &self.body, &self.rest);
+        }
         let mut used = 0;
         for k in 1..=count {
             let t = k as f32 / count as f32;
@@ -259,6 +293,7 @@ impl Cloth {
                 ground: st.ground.filter(|y| y.is_finite()),
                 self_contact: st.self_contact,
                 first: k == 1,
+                rest: &self.rest,
             };
             for (i, (p, s)) in self.pieces.iter_mut().zip(&mut self.solvers).enumerate() {
                 let mut mine: Vec<&mut Grab> = self.grabs.iter_mut().filter(|g| g.piece == i).collect();
@@ -342,7 +377,7 @@ impl Cloth {
             p.restore(s);
             v.forget();
             p.slack.fill(0.0);
-            p.clear(&self.body, &v.touch, self.settings.ground);
+            p.clear(&self.body, v, &[], self.settings.ground);
             p.publish();
         }
         self.grabs.clear();
