@@ -271,7 +271,7 @@ pub(crate) fn read(mesh: &Mesh, head: &Head, params: &Params) -> Result<Read, St
             let w = place(head, zone, *p);
             if w > 0.5 && head.whole.distance(*p + *m * (0.01 * s)) > 0.005 * s {
                 all += w;
-                on += w * hair_index.nearest(&hair_places, *p, 0.0055 * s).is_some() as u8 as f32;
+                on += w * hair_index.nearest(&hair_places, *p, if fused { 0.013 } else { 0.0055 } * s).is_some() as u8 as f32;
             }
         }
         if on > 0.3 * all && all > 0.0 {

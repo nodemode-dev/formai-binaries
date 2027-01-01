@@ -13,3 +13,6 @@ frg-core.workspace = true
 frg-groom.workspace = true
 glam.workspace = true
 serde.workspace = true
+
+[dev-dependencies]
+form3d-view.workspace = true

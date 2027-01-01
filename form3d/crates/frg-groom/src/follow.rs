@@ -18,7 +18,8 @@ const BABY_LENGTH: f32 = 0.02;
 const TURN_OVER: f32 = 0.04;
 const MAX_TURN: f32 = 0.25;
 const KEPT_IN: f32 = 0.65;
-const KEPT_BY: f32 = 0.55;
+const KEPT_FROM: f32 = 0.2;
+const KEPT_BY: f32 = 0.65;
 const APART_BY: f32 = 0.4;
 
 fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {
@@ -132,7 +133,7 @@ fn interpolate(sources: &[Source], roots: &[Vec3], grid: &Grid, root: Vec3, norm
     let path = acc.iter().zip(&nearest.arc).map(|((a, w, roots), arc)| {
         let w = w.max(1e-12);
         let stray = (root - *roots / w) * (keep * KEPT_IN);
-        root + *a / w - stray * smoothstep(0.0, long * KEPT_BY, *arc)
+        root + *a / w - stray * smoothstep(long * KEPT_FROM, long * KEPT_BY, *arc)
     });
     (path.collect(), first as usize)
 }

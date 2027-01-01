@@ -11,7 +11,8 @@ use crate::top::{caps, dome};
 use crate::types::{Params, Part, Quality, Zone};
 
 const MOST: usize = 480;
-const DRAWN: f32 = 30_000.0;
+const USUAL: f32 = 50.0;
+const WIDER: f32 = 1.15;
 
 pub(crate) struct Made {
     pub part: Part,
@@ -108,7 +109,7 @@ pub(crate) fn grow(zone: Zone, mesh: &Mesh, head: &Head, scalp: &Scalp, params: 
         clump_noise: 0.0,
         spread: 0.8,
         keep: 1.0,
-        radius_scale: ((DRAWN / strands.max(1) as f32).sqrt() * scale).clamp(0.3, 3.0),
+        radius_scale: (WIDER * (USUAL * area * 1.0e4 / strands.max(1) as f32).sqrt()).clamp(0.3, 3.0),
         ..Default::default()
     };
     groom.pigment = mesh.mean_colour(&[]).map_or_else(Pigment::default, pigment);

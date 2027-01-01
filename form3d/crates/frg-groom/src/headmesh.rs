@@ -311,6 +311,13 @@ fn joined_by_place(p: &[Vec3], triangles: &[[u32; 3]], density: &mut [f32]) {
         to[v as usize] = first;
     }
     let welded: Vec<[u32; 3]> = triangles.iter().map(|t| t.map(|v| to[v as usize])).collect();
+    for v in 0..p.len() {
+        let t = to[v] as usize;
+        if t != v {
+            density[t] = density[t].max(density[v]);
+            density[v] = 0.0;
+        }
+    }
     connected_to_top(p, &welded, density);
     for v in 0..p.len() {
         density[v] = density[to[v] as usize];
