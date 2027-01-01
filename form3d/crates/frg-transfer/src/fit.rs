@@ -441,7 +441,9 @@ impl Fit {
     /// Where a place in or near the source's head lies in the target's: a tooth, a hinge, the middle of an eye.
     pub fn in_head(&self, p: Vec3) -> Vec3 {
         let Some(m) = self.bones[bone("head").unwrap_or(0)] else { return p };
-        let at = m.target + (p - m.source) * m.around;
+        let d = p - m.source;
+        let up = m.axis * d.dot(m.axis);
+        let at = m.target + m.turn * (up * m.along + (d - up) * m.around);
         at + self.pull.as_ref().map_or(Vec3::ZERO, |f| f.of(at))
     }
 

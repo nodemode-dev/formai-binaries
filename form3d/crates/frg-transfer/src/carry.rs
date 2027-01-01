@@ -124,6 +124,7 @@ impl Fit {
         let mut out = target.joints.clone();
         let mut done = vec![false; out.len()];
         let order = self.order(target);
+        let collar = ["leftShoulder", "rightShoulder"].map(|n| BONES.iter().position(|b| *b == n).unwrap_or(COUNT));
         for j in order {
             let b = self.target_above[j];
             let own = target.human.get(BONES[b]) == Some(&j) && self.shared[b];
@@ -142,7 +143,12 @@ impl Fit {
                     let k = (v.length() / s.length().max(1e-6)).clamp(LONG[0], LONG[1]);
                     let turn = if v.length() > 1e-5 && s.length() > 1e-5 { glam::Quat::from_rotation_arc(s.normalize(), v.normalize()) } else { glam::Quat::IDENTITY };
                     let trunk = matches!(BONES[p], "hips" | "spine" | "chest" | "upperChest" | "neck");
-                    to + v + if trunk { d * k } else { turn * d * k }
+                    if p == collar[0] || p == collar[1] {
+                        let wide = (v.x / s.x.abs().max(1e-6)).abs().clamp(LONG[0], LONG[1]);
+                        to + v + Vec3::new(d.x * wide, d.y * k, d.z * k)
+                    } else {
+                        to + v + if trunk { d * k } else { turn * d * k }
+                    }
                 }
                 None => {
                     let size = self.bones[b].map_or(1.0, |m| m.around);
