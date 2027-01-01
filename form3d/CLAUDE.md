@@ -9,7 +9,9 @@ The shared 3D Rust engine of the Form family, by NodeMode: FormRig's document, s
 | `Cargo.toml` | the workspace: members `crates/*`, the package fields every crate inherits, the dependency table, `[workspace.metadata.form3d] version` (the pack's version) |
 | `Cargo.lock` | the locked crates.io versions, the same as FormRig's at the extraction |
 | `rust-toolchain.toml` | Rust 1.99.1, FormRig's |
-| `crates/frg-*` | the crates, under FormRig's names |
+| `crates/frg-*` | the crates: FormRig's under its names, and form3d's own, the newest of them `frg-cloth`, `frg-regroom`, `frg-figure` and `frg-transfer` (0.19.0) |
+| `crates/form3d-view`, `crates/form3d-export` | the viewport and every export |
+| `crates/<name>/HASHOUT_LOG.md` | why that crate is the way it is, with its patent record where it has one; read it before changing the crate |
 | `pack.py`, `records/` | the archive, the record, `SHA256SUMS` and the release notes |
 | `NOTICE.md`, `THIRD-PARTY-NOTICES.txt`, `LICENSE` | the notices that travel with the archive |
 | `HASHOUT_LOG.md`, `CHANGELOG.md` | why things are the way they are, and what each version changed |
