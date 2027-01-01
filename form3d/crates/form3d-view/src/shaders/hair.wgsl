@@ -197,7 +197,7 @@ fn fs_hair(in: HairOut) -> @location(0) vec4<f32> {
     let tilt = hair.shade.w;
     var open = 1.0;
     if (light_set.casts.x > 0.5) {
-        open = key_shadow(in.world, light_set.key.xyz, in.clip.xy, false);
+        open = key_shadow(in.world, light_set.key.xyz, in.clip.xy, false, SOFT, 0.9);
     }
     var c = light(t, v, frame.key_dir.xyz, frame.key_col.rgb, in.built, albedo, sigma, rough, tilt) * open;
     c += light(t, v, frame.fill_dir.xyz, frame.fill_col.rgb, in.built, albedo, sigma, rough, tilt);

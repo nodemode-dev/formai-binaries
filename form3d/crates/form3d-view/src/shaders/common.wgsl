@@ -37,7 +37,7 @@ fn present(c: vec3<f32>) -> vec3<f32> {
     return c;
 }
 
-const FILM_LIFT: f32 = 1.4;
+const FILM_LIFT: f32 = 1.5;
 const FILM_TOE: f32 = 0.22;
 const FILM_KNEE: f32 = 0.532;
 const FILM_SOFT: f32 = 1.33;

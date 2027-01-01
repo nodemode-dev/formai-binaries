@@ -1,6 +1,7 @@
 //! Renders textured things under the key light with every `Quality` part on, and once with all of them off:
-//! `cargo run -p form3d-view --release --example textured [folder]` writes `textured-full.png`, `textured-plain.png`
-//! and `textured-eye.png`, and prints what the frames cost.
+//! `cargo run -p form3d-view --release --example textured [folder]` writes `textured-full.png`, `textured-plain.png`,
+//! `textured-eye.png` and, under one studio softbox in place of the rig, `textured-softbox.png`, and prints what the
+//! frames cost.
 //! In the picture: a striped cloth hung over a ball, a tiled floor with a normal map, a leaf card cut out by its
 //! alpha, a sheet of tinted glass, a lacquered and a metal ball, a wet eye with its line of tears, and a tuft of hair
 //! that casts and receives shadow.
@@ -10,7 +11,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Instant;
 
-use form3d_view::{Camera, Fibres, Gpu, GpuOptions, Material, MeshData, Quality, Rgb, Scene, Style, TextureData, TextureId, TextureSet, Viewport, ViewportOptions};
+use form3d_view::{AreaLight, AreaShape, StudioLights, Camera, Fibres, Gpu, GpuOptions, Material, MeshData, Quality, Rgb, Scene, Style, TextureData, TextureId, TextureSet, Viewport, ViewportOptions};
 use glam::{Mat4, Quat, Vec3};
 
 const WIDTH: u32 = 1280;
@@ -153,7 +154,7 @@ fn build(scene: &mut Scene) -> Result<(), Error> {
     let floor = scene.add_mesh("floor", floor, Material { base_color: Rgb::bytes(178, 168, 156), roughness: 1.0, ..Default::default() })?;
     scene.set_textures(floor, TextureSet { normal: Some(normal), metal_rough: Some(rough), ..Default::default() })?;
 
-    let under = scene.add_mesh("ball under the cloth", MeshData::uv_sphere(0.315, 48, 32), Material { base_color: Rgb::bytes(150, 90, 70), ..Default::default() })?;
+    let under = scene.add_mesh("ball under the cloth", MeshData::uv_sphere(0.24, 48, 32), Material { base_color: Rgb::bytes(150, 90, 70), ..Default::default() })?;
     let over = scene.add_mesh("cloth", sheet(160, 160, cloth), Material { base_color: Rgb::new(1.0, 1.0, 1.0), roughness: 0.9, ..Default::default() })?;
     scene.set_textures(over, TextureSet { base: Some(striped), double_sided: true, ..Default::default() })?;
     for id in [under, over] {
@@ -182,7 +183,7 @@ fn build(scene: &mut Scene) -> Result<(), Error> {
     scene.set_textures(skin, TextureSet { clearcoat: 0.05, double_sided: true, ..Default::default() })?;
     scene.add_tear_line("tears", MeshData::tear_line(&rim(), EYE.to_array(), EYE_RADIUS, EYE_RADIUS * 0.06))?;
 
-    scene.add_fibres(tuft(Vec3::new(0.62, 0.0, -0.1)), 0)?;
+    scene.add_fibres(tuft(Vec3::new(0.02, 0.0, -0.3)), 0)?;
     Ok(())
 }
 
@@ -231,8 +232,10 @@ fn main() -> Result<(), Error> {
     let close = Camera { target: EYE + Vec3::Z * EYE_RADIUS, yaw: 0.2, pitch: 0.05, distance: 0.55, ..Default::default() };
     let style = Style { background: Rgb::bytes(64, 66, 72), ..Default::default() };
     let mut viewport = Viewport::new(&gpu, style, ViewportOptions::default());
-    for (name, camera, quality) in [("plain", wide, Quality::default()), ("full", wide, Quality::full()), ("eye", close, Quality::full())] {
+    let softbox = AreaLight { shape: AreaShape::Softbox { width: 0.9, height: 0.9 }, position: [1.9, 1.7, 1.2], target: [0.1, 0.2, 0.0], color: Rgb::bytes(255, 240, 222), intensity: 26.0 };
+    for (name, camera, quality) in [("plain", wide, Quality::default()), ("full", wide, Quality::full()), ("eye", close, Quality::full()), ("softbox", wide, Quality::full())] {
         viewport.set_quality(quality);
+        viewport.studio = (name == "softbox").then(|| StudioLights { lights: vec![softbox], ..Default::default() });
         let mut camera = camera;
         for turn in 0..4 {
             camera.yaw += if turn < 2 { 0.01 } else { 0.0 };

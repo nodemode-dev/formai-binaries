@@ -9,7 +9,7 @@ use crate::mesh::Bounds;
 const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 const TOUCH: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;
 const TOUCH_SIZE: u32 = 256;
-const AROUND_VIEW: f32 = 1.25;
+const AROUND_VIEW: f32 = 1.8;
 const FRAME_AREA: usize = 64 + 17 * 16;
 
 /// Where the shadow map looks from and what it covers: the visible things, narrowed to what the camera is turned to,
@@ -60,7 +60,9 @@ pub(crate) fn fit(bounds: &Bounds, camera: &Camera, aspect: f32, key: Vec3, size
         let (m, h) = (centre.dot(d), half.dot(d.abs()));
         (m - h, m + h)
     };
-    let seen = camera.distance * (camera.fov_y * 0.5).tan() * aspect.max(1.0) * AROUND_VIEW;
+    let tall = camera.distance * (camera.fov_y * 0.5).tan();
+    let floor = 1.0 - ((camera.target.y - tall) / (0.5 * tall)).clamp(0.0, 1.0);
+    let seen = (tall * aspect.max(1.0) * AROUND_VIEW).max(bounds.max.y * 1.1 * floor);
     let (at, reach) = square(span(r), span(u), Vec2::new(camera.target.dot(r), camera.target.dot(u)), seen);
     let reach = reach * 1.04;
     let texel = 2.0 * reach / size as f32;

@@ -19,7 +19,8 @@ struct Light {
 @group(3) @binding(6) var contact_sampler: sampler;
 
 const TAPS: i32 = 16;
-const SOFT_TEXELS: f32 = 7.0;
+const SOFT: f32 = 7.0;
+const SOFT_FLOOR: f32 = 16.0;
 const HAIR_COVER: f32 = 0.8;
 
 fn speckle(at: vec2<f32>) -> f32 {
@@ -44,7 +45,7 @@ fn spiral(i: i32, count: i32, turn: f32) -> vec2<f32> {
     return vec2<f32>(cos(a), sin(a)) * r;
 }
 
-fn key_shadow(world: vec3<f32>, n: vec3<f32>, at: vec2<f32>, strands: bool) -> f32 {
+fn key_shadow(world: vec3<f32>, n: vec3<f32>, at: vec2<f32>, strands: bool, soft: f32, inner: f32) -> f32 {
     let texel = light_set.casts.z;
     let m = light_set.shadow;
     let lift = world + n * texel * 1.5 + light_set.key.xyz * texel;
@@ -58,8 +59,8 @@ fn key_shadow(world: vec3<f32>, n: vec3<f32>, at: vec2<f32>, strands: bool) -> f
     let upward = normalize(vec3<f32>(m[0][1], m[1][1], m[2][1]));
     let facing = max(dot(n, light_set.key.xyz), 0.25);
     let slope = -vec2<f32>(dot(n, across), dot(n, upward)) / facing;
-    let step_uv = SOFT_TEXELS / f32(textureDimensions(shadow_map).x);
-    let step_m = SOFT_TEXELS * texel;
+    let step_uv = soft / f32(textureDimensions(shadow_map).x);
+    let step_m = soft * texel;
     let turn = speckle(at) * 6.2831853;
     var lit = 0.0;
     var through = 0.0;
@@ -72,8 +73,9 @@ fn key_shadow(world: vec3<f32>, n: vec3<f32>, at: vec2<f32>, strands: bool) -> f
         if (strands) {
             through += textureSampleCompareLevel(hair_map, shadow_sampler, tap, z);
         }
-        if (i == 4 && !strands && (lit < 0.01 || lit > 4.99)) {
+        if (i == 4 && (lit < 0.01 || (lit > 4.99 && (!strands || through > 4.99)))) {
             lit = lit * f32(TAPS) / 5.0;
+            through = through * f32(TAPS) / 5.0;
             break;
         }
     }
@@ -81,7 +83,7 @@ fn key_shadow(world: vec3<f32>, n: vec3<f32>, at: vec2<f32>, strands: bool) -> f
     if (strands) {
         lit = lit * mix(1.0, through / f32(TAPS), HAIR_COVER);
     }
-    return mix(lit, 1.0, smoothstep(0.9, 1.0, edge));
+    return mix(lit, 1.0, smoothstep(inner, 1.0, edge));
 }
 
 fn near_occlusion(at: vec2<f32>, depth: f32) -> f32 {
@@ -129,9 +131,10 @@ struct Room {
 fn room(d: vec3<f32>, n: vec3<f32>, a: f32) -> Room {
     var out: Room;
     let blur = 0.02 + 1.6 * a;
+    let clear = 1.0 - smoothstep(0.06, 0.4, a);
     out.sky = mix(environment(d), dome(n.y), clamp(a * 1.4, 0.0, 1.0));
-    out.key = frame.key_col.rgb * panel(d, normalize(frame.key_dir.xyz), vec2<f32>(0.34, 0.46), blur);
-    out.others = frame.fill_col.rgb * panel(d, normalize(frame.fill_dir.xyz), vec2<f32>(0.2, 0.7), blur);
-    out.others += frame.rim_col.rgb * panel(d, normalize(frame.rim_dir.xyz), vec2<f32>(0.5, 0.3), blur);
+    out.key = frame.key_col.rgb * panel(d, normalize(frame.key_dir.xyz), vec2<f32>(0.22, 0.3), blur) * clear;
+    out.others = frame.fill_col.rgb * panel(d, normalize(frame.fill_dir.xyz), vec2<f32>(0.13, 0.5), blur) * clear;
+    out.others += frame.rim_col.rgb * panel(d, normalize(frame.rim_dir.xyz), vec2<f32>(0.45, 0.25), blur) * clear;
     return out;
 }

@@ -11,6 +11,9 @@ The Form family's real-time 3D viewport as a library: pure Rust over wgpu 30 (Vu
 | `Scene`, `MeshData`, `Material` | meshes with positions, normals, UVs and indices, a transform, a physically based material (base colour, metallic, roughness, reflectance, emission, a UV checker); visibility, pickability, selection and hover |
 | `Scene::add_skinned`, `Scene::pose` | a mesh of a form3d `frg_core::Document`, deformed by `frg_drive::preview::evaluate` (linear, dual quaternion, the painted blend, direct delta mush) with joint locals and morph weights, or with the weights the document's drivers give through `frg_drive::apply`. No skinning code lives here (CLAUDE.md law 9, FormRig's law 13) |
 | `RigMesh`, `MorphTarget`, `Scene::add_rigged`, `Scene::set_rig` | a mesh that joints and sparse morph targets move on the GPU: linear or dual quaternion, 4 or 8 joints a vertex. A frame sends only joint matrices (world times inverse bind) and morph weights. `Scene::rigged_positions` gives the same pose from the CPU, for picking and cloth; without compute the whole pose is worked out there |
+| `TextureData`, `TextureSet`, `Scene::add_texture`, `remove_texture`, `set_textures` | pictures through the mesh's own texture coordinates, with the meaning glTF 2.0 gives them (each multiplies the `Material`): base colour, normal, metalness and roughness, occlusion, emission, alpha cutoff or blend, hidden back faces, a clear coat. Smaller copies are made on the GPU and read with 8x anisotropy. With cutoff or blend, a vertex colour's alpha is opacity |
+| `Quality`, `Viewport::set_quality` | shadows from the key light (or the first studio light when the rig is off) cast by meshes and hair, also on the floor; occlusion in creases at half the picture's size; reflections of a studio made from the rig, with a film curve. All off by default; `Quality::full()` is all on |
+| `MeshData::tear_line`, `Scene::add_tear_line` | the line of tears along an eyelid's rim; with `clearcoat: 1.0` on the eye it reads as wet |
 | `Scene::set_strands_rig`, `StrandsRig` | hair that follows a rigged object's joint, or a transform of the app's, without being built again |
 | `Viewport::timings`, `FrameTimings` | what the last frame cost: CPU and GPU milliseconds, triangles, draw calls |
 | `Scene::add_strands` | hair guides or any polylines, drawn as line strips shaded from root to tip |
@@ -63,6 +66,12 @@ cd form3d && cargo run -p form3d-view --release --example rigged -- out.png
 ```
 
 Poses a creature of 100,000 triangles, 60 joints and 20 morph targets on the GPU, prints how far it is from the CPU's answer and what a frame costs beside `Scene::pose`, and writes a picture.
+
+```
+cd form3d && cargo run -p form3d-view --release --example textured -- folder
+```
+
+Writes four pictures of textured cloth, tiles, cut-out leaves, glass, lacquer, metal, hair and a wet eye: with every `Quality` part off, with all on, close to the eye, and under one studio softbox.
 
 ## Using it
 

@@ -380,7 +380,7 @@ struct Coat {
 };
 
 const COAT_ROUGH: f32 = 0.16;
-const COAT_ROOM: f32 = 2.2;
+const COAT_ROOM: f32 = 2.6;
 
 fn coated(n: vec3<f32>, v: vec3<f32>, amount: f32, key: f32, open: f32) -> Coat {
     var out: Coat;
@@ -503,7 +503,7 @@ fn shade(in: MeshOut, front: bool) -> vec4<f32> {
     if (light_set.casts.x + light_set.casts.y > 0.5) {
         let toward = dot(plain, light_set.key.xyz);
         if (toward > -0.15) {
-            shadow = key_shadow(in.world, plain, in.clip.xy, light_set.casts.w > 0.5);
+            shadow = key_shadow(in.world, plain, in.clip.xy, light_set.casts.w > 0.5, SOFT, 0.9);
         } else {
             shadow = 0.0;
         }

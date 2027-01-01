@@ -33,7 +33,7 @@ fn fs_ground(in: GroundOut) -> @location(0) vec4<f32> {
             touch += near * near / 12.0;
         }
     }
-    let lit = key_shadow(in.world, vec3<f32>(0.0, 1.0, 0.0), in.clip.xy, light_set.casts.w > 0.5);
+    let lit = key_shadow(in.world, vec3<f32>(0.0, 1.0, 0.0), in.clip.xy, light_set.casts.w > 0.5, SOFT_FLOOR, 0.6);
     let high = smoothstep(0.02, 0.3, light_set.key.y);
     let dark = 1.0 - (1.0 - (1.0 - lit) * CAST * high) * (1.0 - touch * TOUCH);
     return vec4<f32>(0.0, 0.0, 0.0, dark * fade);

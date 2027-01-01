@@ -5,11 +5,33 @@ Context log for what form3d 0.14.0 and later add to `crates/form3d-view`. The re
 ## Table of contents
 
 - src/rig.rs, src/shaders/rig.wgsl, src/timing.rs, src/device.rs · rigged meshes posed on the GPU; frame timings (form3d 0.19.0)
+- src/shadow.rs, src/occlusion.rs, src/light.rs, src/environment.rs · shadows, occlusion, the reflected studio, the film curve, wet eyes (form3d 0.19.0)
 - src/texture.rs, src/scene.rs, src/render.rs · pictures through the model's own coordinates (form3d 0.19.0)
 - src/look.rs, src/render.rs, src/shaders/mesh.wgsl · tiled materials from maps (form3d 0.18.0)
 - src/hair.rs, src/shaders/hair.wgsl · the hair pass (form3d 0.16.0); its patent check
 - src/scene.rs, src/render.rs · per-vertex colour and one viewport across scenes
 - Cargo.toml, README.md · the crate's version and what it now does
+
+## src/shadow.rs, src/occlusion.rs, src/light.rs, src/environment.rs · shadows, occlusion, the reflected studio, the film curve, wet eyes
+- refers-to: src/light.rs :: Quality, LightSet, LightRows, Mark, send; src/shadow.rs :: fit, ShadowPass; src/occlusion.rs :: Occlusion; src/environment.rs :: dome; src/render.rs :: Viewport::set_quality, lighting, caster, things; src/hair.rs :: HairPass::cast; src/mesh.rs :: MeshData::tear_line; src/scene.rs :: Scene::add_tear_line; src/shaders/light.wgsl, occlusion.wgsl, ground.wgsl, common.wgsl :: filmic; src/shaders/mesh.wgsl :: coated
+- kind: decision
+- logged: v0.19.0 · 2026-12-31
+
+Everything here is off in a new viewport, and with it off each new factor in the shader is exactly one or zero. The film curve has no switch of its own: it comes with the reflections, because a field added to `Quality` would break the apps that write it out in full, and bright reflections are what the old curve clips.
+
+Shadows: one map, fitted each time to the visible things narrowed to what the camera is turned to, so a face gets the whole map. When the picture takes in the floor the map widens to the whole height, or the shadow on the floor would be a cut-off hand. Each of the sixteen taps moves its depth along the receiver's own plane, which lets the edge be wide without acne and without a large bias; a tap pattern that starts at the rim lets a pixel that is wholly lit or wholly dark stop after five. Hair goes into a map of its own at half the width: it is already shadowed by its density grid, so it reads only the meshes' map, and meshes read both. A strand is far thinner than a texel there, so as many strands are kept as their true width covers, drawn one texel wide. The passes are drawn again only when the fingerprint of what they show changed: objects, poses, pictures, light, camera.
+
+The floor has no mesh, so shadow on it is a clear dark sheet half a millimetre under y = 0, which a real floor mesh hides. Where feet touch, a 256 pixel picture from below holds how near the lowest surface is. The fill and rim lights cast nothing, so they are dimmed by the occlusion instead, the rim twice, or they would shine inside mouths and sleeves.
+
+Occlusion: normals and depth at half size, depth split into a step and a share because half floats are too coarse for millimetres at three metres; twelve taps on a spiral, sixteen turns of it in a four by four pattern, and one smoothing pass of that same size, so the pattern cancels exactly. The radius follows the view's height: creases of a face close up, limbs from afar.
+
+Reflections are worked out and not looked up: the rig's lights as soft-edged panels, whose blurred edge has a closed form, over the sky and floor the style already has, and the light gathered by matte surfaces as three numbers a colour. That costs no texture, follows a light the moment it moves, and stays sharp in an eye at any zoom; a cube map would have to be made again for each change of colour. On rough surfaces the panels fade out, since the lights' own highlights already cover that range and both together turned red felt grey.
+
+The film curve is Uchimura's (a toe, a straight middle, an exponential shoulder; "HDR theory and practice", CEDEC 2017), part per channel and part on the brightest channel so strong colours keep their hue.
+
+Wet eyes: the clear coat has its own smooth lobe and its own reflection over whatever lies below and takes that light away from it. `tear_line` is a strip with a hollow section, so it catches a thin bright line from almost any side, as real tears do.
+
+One web search on 31 December 2026 for claims on screen-space occlusion; not a full search. US 8,698,805 (volumetric obscurance) and US 9,111,393 (sampling a hierarchical depth map) came up; their claims could not be opened and read. This pass keeps no hierarchy of depth maps and integrates no volume. Somebody should read both before a release.
 
 ## src/texture.rs, src/scene.rs, src/render.rs · pictures through the model's own coordinates
 - refers-to: src/texture.rs :: TextureData, TextureSet, Textures; src/scene.rs :: Scene::add_texture, remove_texture, set_textures, Object::textures, Object::dressed; src/render.rs :: Shown, Wear, wear, ensure_worn, draw_worn; src/shaders/mips.wgsl; src/shaders/mesh.wgsl :: shade, bent, fs_cutout
@@ -39,7 +61,7 @@ Normals turn by the joint matrices without their inverse transpose, as in frg-dr
 
 Hair that follows a joint keeps its buffers and density grid as built; the vertex shader moves the fibres and the light is turned back into the built frame for the grid. Guide lines are few and are written again.
 
-Checked with `examples/rigged.rs` on llvmpipe (100,000 triangles, 51,534 vertices, 60 joints, 20 morphs): the GPU is at most 0.0005 mm from its twin and 0.0006 mm from frg-drive, in both blends, with 4 and 8 joints a vertex; also after a shape set over the pose and after new colours. The CPU's part of a frame, pose, upload and record, is 0.10 ms against 13.6 ms for `pose` as it was. 2,400 hairs that follow a joint cost 2.2 ms, nearly all of it the hair pass's 2,600 sorted draw calls, against 24 ms built again.
+Checked with `examples/rigged.rs` on llvmpipe (100,000 triangles, 51,534 vertices, 60 joints, 20 morphs): the GPU is at most 0.0005 mm from its twin and 0.0006 mm from frg-drive, in both blends, with 4 and 8 joints a vertex; also after a shape set over the pose and after new colours. The CPU's part of a frame, pose, upload and record, is 0.10 ms against 13.6 ms for `pose` as it was. 2,400 hairs that follow a joint cost 2.2 ms, nearly all of it the hair pass's 1,300 or so sorted draw calls, against 24 ms built again.
 
 GPU time is two timestamps, from the rig pass to the end of the main pass, read a frame or more late so nothing waits. The device now asks for compute limits and the timer where the adapter has them.
 
