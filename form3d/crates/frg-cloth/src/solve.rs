@@ -15,7 +15,7 @@ const LAPLACE: f32 = 0.577 * 6.0;
 const HOME: f32 = 9.0;
 const HOME_HELD: f32 = 60.0;
 const SETTLED: f32 = 0.85;
-const DRAG: f32 = 6.0;
+const DRAG: f32 = 11.0;
 const LOOK: f32 = 0.03;
 const SLACK: f32 = 0.006;
 const CONTACT: f32 = 30.0;
@@ -246,8 +246,9 @@ impl Solver {
 
     pub fn meet(&mut self, p: &Piece, body: &Surface, rest: &[Vec3A], rest_n: &[Vec3A]) {
         self.mixed.fill(false);
+        let there: Vec<Vec3A> = p.x.iter().zip(p.target.iter().zip(&p.target_from)).map(|(x, (to, from))| *x + (*to - *from)).collect();
         let (mut lo, mut hi) = (Vec3A::splat(f32::MAX), Vec3A::splat(f32::MIN));
-        for q in &p.x {
+        for q in &there {
             lo = lo.min(*q);
             hi = hi.max(*q);
         }
@@ -261,7 +262,7 @@ impl Solver {
         };
         let mut head = vec![u32::MAX; nx * ny * nz];
         let mut next = vec![u32::MAX; p.x.len()];
-        for (i, q) in p.x.iter().enumerate() {
+        for (i, q) in there.iter().enumerate() {
             let (x, y, z) = cell(*q);
             let c = x + nx * (y + ny * z);
             next[i] = head[c];
@@ -280,7 +281,7 @@ impl Solver {
                         while i != u32::MAX {
                             let k = i as usize;
                             i = next[k];
-                            if self.mixed[k] || p.x[k].distance_squared(q) > MEET_NEAR * MEET_NEAR {
+                            if self.mixed[k] || there[k].distance_squared(q) > MEET_NEAR * MEET_NEAR {
                                 continue;
                             }
                             let own = self.own[k] as usize;
