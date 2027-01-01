@@ -38,7 +38,7 @@ pub use fibre::{fibres, fibres_on, FibreOptions, Fibres, MAX_CHILDREN};
 pub use field::{Capsule, Field};
 pub use file::{GroomFile, Kind, FORMAT, MAGIC};
 pub use groom::{Brush, Curl, CurlShape, Followers, Groom, Guide, LockGroup, Plait, Section, Selection, Side, Sweep, Tint, View, Zone, WIDTH};
-pub use head::{chart_centre, hairline_density, Anchors, Head};
+pub use head::{chart_centre, hairline_density, Anchors, Head, Jobs};
 pub use headmesh::HeadMesh;
 pub use lash::{lids, LashStyle, Lashes, Lids};
 pub use mesh::{mesh_to_groom, Converted, MeshOptions, PartKind, Parting};

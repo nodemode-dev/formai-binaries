@@ -45,6 +45,11 @@ frg-groom/
 
 ## form3d 0.19.0, hair made from a mesh
 
+### the same fields, sooner
+- refers-to: src/field.rs :: Field::in_box_closed; src/head.rs :: Head::from_body_on, Jobs
+- why: a head's four fields were half of what an app waits for after a body slider is let go. A triangle whose bounding ball lies farther off than the best distance so far is not measured; the sweep back does not ask the neighbours that the sweep forward already settled; a triangle just measured for a cell is not measured again. None of these can change the answer. `from_body_on` hands the four fields to the app, which may run them side by side: this crate starts no threads of its own, and `from_body` runs them one after another as before.
+- checked: on two whole bodies, at the head's and the body's cell sizes, old and new fields were the same to the bit, in 53 to 73 percent of the time.
+
 ### a head from any mesh, bare patches, hair kept to its lock, hair before the face, whole strands out, longer hair
 - refers-to: src/headmesh.rs :: HeadMesh, Head::from_mesh, Anchors::from_shape, Anchors::scale; src/groom.rs :: Groom::growth, across_face, gone, plucked, Followers::keep; src/follow.rs :: interpolate, KEPT_IN, KEPT_BY; src/fibre.rs :: fibres_on; src/edit.rs :: Edit::Remove, Edit::Lengthen, grow_on; src/shade.rs :: scalp_shade
 - kind: feature

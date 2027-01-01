@@ -237,10 +237,19 @@ fn segment_distance(p: Vec3, a: Vec3, b: Vec3) -> f32 {
     (a + ab * t).distance(p)
 }
 
+/// Independent pieces of work, for an app to run as it likes.
+pub type Jobs<'a> = Vec<Box<dyn FnOnce() + Send + 'a>>;
+
 impl Head {
     /// The head of an evaluated body: the face landmarks of frg-facesolve give the anchors, the head skin of the
     /// default body gives the mesh, and the body's own joints give the capsules.
     pub fn from_body(model: &BodyModel, body: &Evaluated) -> Result<Head, String> {
+        Head::from_body_on(model, body, &|jobs| jobs.into_iter().for_each(|j| j()))
+    }
+
+    /// As `from_body`, with its four independent fields handed to `run`, which must finish them all before it
+    /// returns: an app with threads can work on them side by side. The result is the same.
+    pub fn from_body_on(model: &BodyModel, body: &Evaluated, run: &dyn Fn(Jobs)) -> Result<Head, String> {
         let face = Face::new(model)?;
         let head_joint = *model.role("head").and_then(|r| r.first()).ok_or("the body has no head joint")?;
         let world = |j: usize| -> Result<Vec3, String> { body.joints.get(j).map(|m| m.w_axis.truncate()).ok_or_else(|| format!("joint {j} is not evaluated")) };
@@ -289,13 +298,25 @@ impl Head {
         let of_head = |t: &[u32; 3]| t.iter().all(|v| moves[*v as usize]);
         let near_head = near(skin_lo, skin_hi);
         let head_tris: Vec<[u32; 3]> = near_head.iter().copied().filter(|t| of_head(t)).collect();
-        let whole = Field::in_box_closed(&all, &near_head, closed, FIELD_CELL, skin_lo, skin_hi)?;
-        let field = if head_tris.is_empty() { whole.clone() } else { only(Field::in_box_closed(&all, &head_tris, closed, FIELD_CELL, skin_lo, skin_hi)?, &whole) };
         let (lo, hi) = (Vec3::from(BODY_BOX[0]), Vec3::from(BODY_BOX[1]));
         let near_body = near(lo, hi);
         let rest_tris: Vec<[u32; 3]> = near_body.iter().copied().filter(|t| !of_head(t)).collect();
-        let body_whole = Field::in_box_closed(&all, &near_body, closed, BODY_CELL, lo, hi)?;
-        let body_field = if rest_tris.is_empty() { body_whole } else { only(Field::in_box_closed(&all, &rest_tris, closed, BODY_CELL, lo, hi)?, &body_whole) };
+        let mut made: [Option<Result<Field, String>>; 4] = Default::default();
+        let wanted = [(&near_head, FIELD_CELL, skin_lo, skin_hi), (&head_tris, FIELD_CELL, skin_lo, skin_hi), (&near_body, BODY_CELL, lo, hi), (&rest_tris, BODY_CELL, lo, hi)];
+        let all_points = &all;
+        let jobs: Jobs = made.iter_mut().zip(wanted).filter(|(_, (t, ..))| !t.is_empty()).map(|(slot, (t, cell, lo, hi))| -> Box<dyn FnOnce() + Send + '_> { Box::new(move || *slot = Some(Field::in_box_closed(all_points, t, closed, cell, lo, hi))) }).collect();
+        run(jobs);
+        let [whole, field, body_whole, body_field] = made;
+        let none = || Err("a field needs triangles and a positive cell size".to_string());
+        let (whole, body_whole) = (whole.unwrap_or_else(none)?, body_whole.unwrap_or_else(none)?);
+        let field = match field {
+            Some(f) => only(f?, &whole),
+            None => whole.clone(),
+        };
+        let body_field = match body_field {
+            Some(f) => only(f?, &body_whole),
+            None => body_whole,
+        };
         let role = |name: &str| model.role(name).and_then(|r| r.first().copied());
         let strongest: Vec<usize> = (0..model.vertex_count()).map(|v| model.influences_of(v).first().map_or(usize::MAX, |i| i.0)).collect();
         let radius = |a: Vec3, b: Vec3, joints: &[usize], fallback: f32| -> f32 {

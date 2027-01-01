@@ -80,6 +80,15 @@ impl Field {
             let w = closest_on_triangle(p, a, b, c);
             (a * w[0] + b * w[1] + c * w[2]).distance(p)
         };
+        let balls: Vec<(Vec3, f32)> = triangles
+            .iter()
+            .map(|t| {
+                let pts = t.map(|v| positions[v as usize]);
+                let m = (pts[0] + pts[1] + pts[2]) / 3.0;
+                (m, pts.iter().map(|q| q.distance(m)).fold(0.0, f32::max) + cell * 1e-3)
+            })
+            .collect();
+        let too_far = |p: Vec3, t: usize, best: f32| -> bool { p.distance_squared(balls[t].0) > (best + balls[t].1).powi(2) };
         for (t, tri) in triangles.iter().enumerate() {
             let pts = tri.map(|v| positions[v as usize]);
             let tlo = pts[0].min(pts[1]).min(pts[2]);
@@ -92,8 +101,11 @@ impl Field {
             for k in range(2) {
                 for j in range(1) {
                     for i in range(0) {
-                        let d = measure(at(i, j, k), t);
                         let x = index(i, j, k);
+                        if too_far(at(i, j, k), t, dist[x]) {
+                            continue;
+                        }
+                        let d = measure(at(i, j, k), t);
                         if d < dist[x] {
                             dist[x] = d;
                             closest[x] = t as u32;
@@ -109,15 +121,25 @@ impl Field {
                 let j = (x / dims[0]) % dims[1];
                 let k = x / (dims[0] * dims[1]);
                 let p = at(i, j, k);
+                let mut tried = [u32::MAX; 8];
+                let mut slot = 0;
                 for dk in -1i32..=1 {
                     for dj in -1i32..=1 {
                         for di in -1i32..=1 {
+                            if pass == 1 && (dk, dj, di) <= (0, 0, 0) {
+                                continue;
+                            }
                             let (ni, nj, nk) = (i as i32 + di, j as i32 + dj, k as i32 + dk);
                             if ni < 0 || nj < 0 || nk < 0 || ni >= dims[0] as i32 || nj >= dims[1] as i32 || nk >= dims[2] as i32 {
                                 continue;
                             }
                             let t = closest[index(ni as usize, nj as usize, nk as usize)];
-                            if t == u32::MAX || t == closest[x] {
+                            if t == u32::MAX || t == closest[x] || tried.contains(&t) {
+                                continue;
+                            }
+                            tried[slot % 8] = t;
+                            slot += 1;
+                            if too_far(p, t as usize, dist[x]) {
                                 continue;
                             }
                             let d = measure(p, t as usize);
