@@ -15,7 +15,7 @@ pub struct Quality {
     pub shadow_size: u32,
     /// Darker creases and contacts, worked out from the picture's depth at half its size.
     pub occlusion: bool,
-    /// Reflections of a studio built from the rig (its lights as panels, the sky, the floor), and the film curve.
+    /// Reflections of a studio built from the rig (its lights as panels, the sky, the floor).
     pub reflections: bool,
 }
 

@@ -33,6 +33,15 @@ Wet eyes: the clear coat has its own smooth lobe and its own reflection over wha
 
 One web search on 31 December 2026 for claims on screen-space occlusion; not a full search. US 8,698,805 (volumetric obscurance) and US 9,111,393 (sampling a hierarchical depth map) came up; their claims could not be opened and read. This pass keeps no hierarchy of depth maps and integrates no volume. Somebody should read both before a release.
 
+## src/shaders/common.wgsl, src/shaders/mesh.wgsl · one tone curve again, and a softer light on skin
+- refers-to: src/shaders/common.wgsl :: tonemap; src/shaders/mesh.wgsl :: shade (sleek, the rim on skin)
+- kind: decision
+- logged: v0.19.0 · 2027-01-01
+
+The film curve that came with the reflections (next entry but two) is gone. Part of it kept each colour's hue as it got brighter, so skin went orange and pink where the old curve lets it pale to beige, and its lifted darks laid grey over cloth, felt and hair. Side by side on a realistic woman and man, two stylized people and an MHR body the old curve was better in every picture, and it holds the reflections well enough.
+
+On skin the rim light is 0.6 as strong, always broad, and has no oily second lobe: with it the arms had a hard white edge. The oily lobe's roughness runs from 0.25 to 0.95 instead of 0 to 1, since a point light on a nose stands for a lamp of some size. A lower value in a look is still shinier, and wet skin is as sharp as before. This shows with every `Quality`.
+
 ## src/rig.rs, src/scene.rs, src/shaders/mesh.wgsl · rigs made ready elsewhere, and creases that turn away
 - refers-to: src/rig.rs :: ReadyRig, RigMesh::influences, Skin::new; src/scene.rs :: Scene::add_ready, share_colors; src/shaders/mesh.wgsl :: shade (above, face)
 - kind: decision

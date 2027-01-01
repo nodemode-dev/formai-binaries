@@ -538,11 +538,12 @@ fn shade(in: MeshOut, front: bool) -> vec4<f32> {
         let f0s = pow((ior - 1.0) / (ior + 1.0), 2.0) * gloss;
         let ab = object.look0.y * object.look0.y;
         let wet = in.params.y;
-        let ao = mix(object.look0.z, 0.08, wet) * mix(object.look0.z, 0.08, wet);
+        let sleek = mix(0.25 + 0.7 * object.look0.z, 0.08, wet);
+        let ao = sleek * sleek;
         let oil = clamp(object.look0.w + in.params.x + wet, 0.0, 1.0) * 0.5;
         color = skin_light(n, v, frame.key_dir.xyz, frame.key_col.rgb, base, curvature, f0s, ab * ab, ao * ao, oil) * bled(key_open);
         color += skin_light(n, v, frame.fill_dir.xyz, frame.fill_col.rgb, base, curvature, f0s, ab * ab, ao * ao, oil) * bled(open);
-        color += skin_light(n, v, frame.rim_dir.xyz, frame.rim_col.rgb, base, curvature, f0s, ab * ab, ao * ao, oil) * bled(open * open);
+        color += skin_light(n, v, frame.rim_dir.xyz, frame.rim_col.rgb * 0.6, base, curvature, f0s, max(ab * ab, 0.25), ao * ao, 0.0) * bled(open * open);
         color += area_lights(in.world, n, v, base, vec3<f32>(f0s), ab * ab, true, curvature, bled(area_open));
         color += base * in.params.z * 0.25 * pow(1.0 - nv, 4.0) * frame.key_col.rgb * key_open;
         let r = reflect(-v, n);
