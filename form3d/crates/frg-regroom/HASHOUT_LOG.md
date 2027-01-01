@@ -44,7 +44,7 @@ A line that never passes over growing scalp (the underside of a hem, a lock whos
 
 Hair is grooved across and smooth along, so the axis is the direction in which the normals change least: the smallest eigenvector of the blurred tensor n n', at about 4 mm and 10 mm. It needs no winding and no closed mesh. On strips, recognised by area over open edge, the edges vote too; on a cut shell they must not, since the cut runs across the hair.
 
-An axis has no sign. Hair that has clearly travelled away from the scalp through the hair says which way it runs, neighbours agree as far as their axes do, and the signs relax together, so a change of side falls where the axes are least sure, which is a parting or a smooth cap. A very small pull downward places it when nothing else does. It is small on purpose: hair combed back from the forehead must win against it.
+An axis has no sign. Hair that has clearly travelled away from the scalp through the hair says which way it runs, neighbours agree as far as their axes do, and the signs relax together, so a change of side falls where the axes are least sure, which is a parting or a smooth cap. A very small pull downward places it when nothing else does. It is small on purpose: hair combed back from the forehead must win against it. When almost no hair has come 1 to 3 cm from the scalp (a crop that lies on the skull everywhere), what it says near the scalp is noise: over an ear, where none grows, the way through the hair points at the ear from all round. Then only the hair that has come that far votes and the pull downward counts more, so a short crop swept back from the forehead is read as falling forward: a limit.
 
 ## Missing tops
 - refers-to: src/top.rs :: caps, dome

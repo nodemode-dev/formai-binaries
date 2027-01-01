@@ -10,6 +10,7 @@ const FINE: f32 = 1.4;
 const BROAD: f32 = 3.2;
 const SPREAD: f32 = 1.3;
 const ENOUGH: f32 = 0.05;
+const TOLD: f32 = 0.12;
 
 /// The outside of the hair as points, one per cell the mesh runs through beside open air: where it is, which way it
 /// faces, the axis the hair runs along there and how sure that is, and after `direct` the way from root to tip.
@@ -191,7 +192,7 @@ impl Shell {
     /// Gives every axis its direction, root to tip: hair that has clearly travelled from the scalp says which way it
     /// runs, every point agrees with its neighbours as far as their axes do, and a little weight lets hair on the top
     /// fall to its own side. Then the directions spread over the places where the mesh shows none.
-    pub fn direct(&mut self, space: &Space, ground: &Ground, travelled: &[f32]) {
+    pub fn direct(&mut self, space: &Space, ground: &Ground, travelled: &[f32], scale: f32) {
         let n = self.len();
         if n == 0 {
             return;
@@ -199,6 +200,8 @@ impl Shell {
         let near = around(space, 2);
         let links = self.links(space);
         let mut vote = vec![0.0f32; n];
+        let mut close = vec![0.0f32; n];
+        let mut told = 0.0f32;
         for i in 0..n {
             let c = self.at[i] as usize;
             let here = travelled[c];
@@ -221,12 +224,19 @@ impl Shell {
             let g = if m > 0.0 { g * (3.0 / m) } else { g };
             let nrm = self.normal[i];
             let flat = g - nrm * g.dot(nrm);
+            let gone = if here.is_finite() { ((here / scale - 0.008) / 0.02).clamp(0.0, 1.0) } else { 0.0 };
             let strong = ((flat.length() - 0.45) / 0.4).clamp(0.0, 1.0);
             let down = Vec3::NEG_Y - nrm * -nrm.y;
             let (_, off) = ground.out(self.place[i]);
             let loose = ((off - 0.03) / 0.03).clamp(0.0, 1.0);
-            vote[i] = strong * flat.normalize_or_zero().dot(self.axis[i]) + (0.015 + 0.05 * loose) * down.dot(self.axis[i]);
+            told += strong * gone;
+            let says = strong * flat.normalize_or_zero().dot(self.axis[i]);
+            let pull = down.dot(self.axis[i]);
+            vote[i] = says + (0.015 + 0.05 * loose) * pull;
+            close[i] = 0.07 * pull - says * (1.0 - gone);
         }
+        let quiet = (2.0 - told / (TOLD * n as f32)).clamp(0.0, 1.0);
+        vote.iter_mut().zip(&close).for_each(|(v, c)| *v += quiet * c);
         let mut start = vec![0u32; n + 1];
         for (a, b, _) in &links {
             start[*a as usize + 1] += 1;

@@ -72,7 +72,7 @@ pub(crate) fn grow(zone: Zone, mesh: &Mesh, head: &Head, scalp: &Scalp, params: 
         return Err("This hair is too small to read.".into());
     }
     let travelled = travel(&space, &ground);
-    shell.direct(&space, &ground, &travelled);
+    shell.direct(&space, &ground, &travelled, scale);
     if !tell(0.45, "Finding the locks") {
         return Err(stopped());
     }
