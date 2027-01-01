@@ -18,7 +18,8 @@ struct Axis<'a> {
 }
 
 impl<'a> Axis<'a> {
-    fn at(&self, u: f32) -> (Vec3, Vec3, Vec3, Vec3) {
+    /// The place and frame `u` along. `from` is the span the last place was in, for places asked root first.
+    fn at(&self, u: f32, from: &mut usize) -> (Vec3, Vec3, Vec3, Vec3) {
         let n = self.p.len();
         let total = *self.cum.last().unwrap_or(&0.0);
         if n < 2 || total <= 0.0 {
@@ -26,7 +27,11 @@ impl<'a> Axis<'a> {
             return (self.p.first().copied().unwrap_or(Vec3::ZERO), f.t, f.n, f.b);
         }
         let u = u.clamp(0.0, total);
-        let k = self.cum.partition_point(|c| *c <= u).clamp(1, n - 1);
+        let mut k = *from;
+        while k < n - 1 && self.cum[k] <= u {
+            k += 1;
+        }
+        *from = k;
         let span = (self.cum[k] - self.cum[k - 1]).max(1e-12);
         let a = (u - self.cum[k - 1]) / span;
         let (f0, f1) = (self.f[k - 1], self.f[k]);
@@ -76,16 +81,17 @@ pub fn curl_path(axis: &[Vec3], frames: &[Frame], curl: &Curl, shape: &CurlShape
     let steps = ((len / ds).ceil() as usize).clamp(2, MAX_STEPS);
     let ds = len / steps as f32;
     let mut out = Vec::with_capacity(steps + 1);
+    let mut span = 1;
     if !shape.keep_length {
         for i in 0..=steps {
             let s = i as f32 * ds;
-            let (p, _, nn, b) = ax.at(s);
+            let (p, _, nn, b) = ax.at(s, &mut span);
             out.push(p + offset(shape, amplitude(curl, shape, s, len), turn(s).sin_cos(), nn, b));
         }
         return curve::resample(&out, n);
     }
     let mut u = 0.0f32;
-    let (p0, mut t, mut nn, mut b) = ax.at(0.0);
+    let (p0, mut t, mut nn, mut b) = ax.at(0.0, &mut span);
     let mut o = offset(shape, amplitude(curl, shape, 0.0, len), turn(0.0).sin_cos(), nn, b);
     let mut x = p0 + o;
     out.push(x);
@@ -99,7 +105,7 @@ pub fn curl_path(axis: &[Vec3], frames: &[Frame], curl: &Curl, shape: &CurlShape
         let du = if disc > 0.0 { (-td + disc.sqrt()).max(0.0) } else { 0.0 };
         u = (u + du).min(len);
         let p;
-        (p, t, nn, b) = ax.at(u);
+        (p, t, nn, b) = ax.at(u, &mut span);
         o = offset(shape, wide, turned, nn, b);
         let target = p + o;
         let step = target - x;
