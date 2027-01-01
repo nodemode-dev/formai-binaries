@@ -382,7 +382,7 @@ struct Coat {
 const COAT_ROUGH: f32 = 0.16;
 const COAT_ROOM: f32 = 2.6;
 
-fn coated(n: vec3<f32>, v: vec3<f32>, amount: f32, key: f32, open: f32) -> Coat {
+fn coated(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, amount: f32, key: f32, area: f32, open: f32) -> Coat {
     var out: Coat;
     let a = COAT_ROUGH * COAT_ROUGH;
     let a2 = a * a;
@@ -392,6 +392,7 @@ fn coated(n: vec3<f32>, v: vec3<f32>, amount: f32, key: f32, open: f32) -> Coat 
     var c = direct(n, v, frame.key_dir.xyz, frame.key_col.rgb, none, f0, a2) * key;
     c += direct(n, v, frame.fill_dir.xyz, frame.fill_col.rgb, none, f0, a2) * open;
     c += direct(n, v, frame.rim_dir.xyz, frame.rim_col.rgb, none, f0, a2) * open;
+    c += area_lights(p, n, v, none, f0, a2, false, 0.0, vec3<f32>(area));
     c = c * amount;
     let r = reflect(-v, n);
     if (light_set.view.y > 0.5) {
@@ -573,7 +574,7 @@ fn shade(in: MeshOut, front: bool) -> vec4<f32> {
     var film = vec3<f32>(0.0);
     let coat = clamp(object.look2.z, 0.0, 1.0);
     if (coat > 0.0) {
-        let over = coated(select(plain, spec_n, mode == 2u), v, coat, key_open, open);
+        let over = coated(in.world, select(plain, spec_n, mode == 2u), v, coat, key_open, area_open, open);
         if ((maps & BLEND) != 0u) {
             film = over.light;
             color = color * over.keep;

@@ -1,5 +1,5 @@
 const CAST: f32 = 0.5;
-const TOUCH: f32 = 0.75;
+const TOUCH: f32 = 1.0;
 
 struct GroundOut {
     @builtin(position) clip: vec4<f32>,
