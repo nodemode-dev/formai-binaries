@@ -152,7 +152,7 @@ impl Shell {
             shell.broad.push(broad_n);
             shell.colour.push(s.colour);
             shell.relief.push(filled[i][0]);
-            shell.outside.push(facing.dot(out) > -0.25);
+            shell.outside.push(facing.dot(out) > 0.2 && facing.y > -0.8);
         }
         let _ = mesh;
         blur(&mut pull, space.dims, SPREAD);

@@ -40,9 +40,10 @@ pub(crate) fn grow(zone: Zone, mesh: &Mesh, head: &Head, scalp: &Scalp, params: 
     let source = mesh;
     let mut notes = Vec::new();
     let mut ready = None;
+    let mut capped = false;
     if zone == Zone::Head {
         let drop = caps(source, &ground, scale);
-        let capped = drop.contains(&true);
+        capped = drop.contains(&true);
         let open = if capped { Some(source.changed(&drop, None)) } else { None };
         let base = open.as_ref().unwrap_or(source);
         let space = Space::new(base, &ground, scale, &cards(base, scale))?;
@@ -101,17 +102,18 @@ pub(crate) fn grow(zone: Zone, mesh: &Mesh, head: &Head, scalp: &Scalp, params: 
     groom.growth = grows;
     groom.followers = Followers {
         per_cm2: strands as f32 / (area * 1.0e4).max(0.01),
-        clump: params.clump.clamp(0.0, 1.0),
+        clump: 0.6 * params.clump.clamp(0.0, 1.0),
         frizz: params.frizz.clamp(0.0, 1.0),
         flyaways: (0.6 * params.frizz).clamp(0.0, 1.0),
         clump_noise: 0.0,
-        spread: 0.8,
+        spread: 0.9,
         keep: 1.0,
         radius_scale: ((DRAWN / strands.max(1) as f32).sqrt() * scale).clamp(0.3, 3.0),
         ..Default::default()
     };
     groom.pigment = mesh.mean_colour(&[]).map_or_else(Pigment::default, pigment);
     groom.check()?;
-    let quality = measure(&groom, scalp, source, &space, &shell, &lock, &names, &ground, strands, scale);
+    let seen = if capped { source } else { mesh };
+    let quality = measure(&groom, scalp, seen, &space, &shell, &lock, &names, &ground, strands, scale);
     Ok(Made { part: Part { zone, groom, scalp: scalp.clone(), strands }, quality, notes })
 }

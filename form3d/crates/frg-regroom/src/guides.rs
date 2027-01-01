@@ -8,7 +8,7 @@ use crate::space::{Buckets, Ground, Space, HAIR};
 const INSET: f32 = 0.0012;
 const CLEAR: f32 = 0.002;
 const SHORTEST: f32 = 0.008;
-const EVEN: f32 = 0.6;
+const EVEN: f32 = 0.3;
 const TIGHT: f32 = 0.0045;
 
 /// Finds the scalp triangle nearest a place by looking only round its nearest points.

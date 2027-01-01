@@ -223,7 +223,8 @@ pub(crate) fn read(mesh: &Mesh, head: &Head, params: &Params) -> Result<Read, St
             let off = soft(0.0015, 0.0055, d);
             let scalp = over[v] > 0.3;
             let low = soft(chin - 0.3 * l, chin - 1.6 * l, mesh.points[v].y);
-            let mut q = Vec3::new(-2.2 + 4.4 * off + if scalp { 1.8 } else { -0.4 }, 2.2 - 4.4 * off - if scalp { 1.0 } else { 0.0 }, -2.5 + 3.4 * low);
+            let dressed = if shade.is_some() { 3.4 } else { 4.6 };
+            let mut q = Vec3::new(-2.2 + 4.4 * off + if scalp { 1.8 } else { -0.4 }, 2.2 - 4.4 * off - if scalp { 1.0 } else { 0.0 }, -2.5 + dressed * low);
             q.x += 1.8 * (groove[v] - 0.45);
             q.y -= 1.0 * (groove[v] - 0.45);
             if let Some(c) = shade.as_ref().map(|c| c[v]) {
@@ -312,12 +313,16 @@ pub(crate) fn read(mesh: &Mesh, head: &Head, params: &Params) -> Result<Read, St
     }
     for v in 0..n {
         if hair[v] && label[v] == NONE {
-            label[v] = Zone::Head.byte();
+            if fused {
+                hair[v] = false;
+            } else {
+                label[v] = Zone::Head.byte();
+            }
         }
     }
     whole_pieces(mesh, head, &mut label);
     if let (Some(c), Some(skin)) = (&shade, &skin_shade) {
-        let dark = |v: usize| c[v].x < skin.mean.x - 0.055 && (c[v] - skin.mean).length() > 0.06;
+        let dark = |v: usize| c[v].x < skin.mean.x - 0.055 && (c[v] - skin.mean).length() > 0.06 && c[v].y < skin.mean.y + 0.012;
         let (mut all, mut on) = (0usize, Vec::new());
         for v in (0..n).filter(|v| !hair[*v] && clear[*v].abs() < 0.004 * s && place(head, Zone::Stubble, mesh.points[*v]) > 0.5) {
             all += 1;

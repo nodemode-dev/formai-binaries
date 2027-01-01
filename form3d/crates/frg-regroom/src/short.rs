@@ -17,7 +17,7 @@ fn habit(head: &Head, zone: Zone, p: Vec3, s: f32) -> (Vec3, f32, f32) {
             let u = ((q.x - 0.15 * e) / (0.8 * e)).clamp(0.0, 1.0);
             let v = ((q.y - 0.5 * (a.brow[0][1] + a.brow[1][1])) / (0.1 * e)).clamp(-1.0, 1.0);
             let up = 1.3 * (1.0 - u / 0.3).max(0.0) + 0.25 * (1.0 - u) - 0.35 * u;
-            (Vec3::new(side * (0.35 + u.min(0.4) * 2.0), up - 0.5 * v, 0.0), 0.3, (0.0065 + 0.0045 * (1.0 - (2.0 * u - 0.9).powi(2)).max(0.0)) * s)
+            (Vec3::new(side * (0.35 + u.min(0.4) * 2.0), up - 0.5 * v, 0.0), 0.22, (0.0048 + 0.0036 *(1.0 - (2.0 * u - 0.9).powi(2)).max(0.0)) * s)
         }
         Zone::Moustache => {
             let down = ((a.nose_base[1] - q.y) / (0.5 * l)).clamp(0.0, 1.0);
@@ -43,7 +43,7 @@ pub(crate) fn grow(zone: Zone, seen: &[Vec3], colours: Option<&[Vec3]>, head: &H
     let index = Buckets::new(seen, 0.005 * scale);
     let growth: Vec<f32> = scalp.positions.iter().zip(&scalp.density).map(|(p, d)| {
         if *d <= 0.0 { return 0.0; }
-        index.nearest(seen, *p, 0.006 * scale).map_or(0.0, |(_, far)| 1.0 - ((far / scale - 0.003) / 0.003).clamp(0.0, 1.0))
+        index.nearest(seen, *p, 0.006 * scale).map_or(0.0, |(_, far)| 1.0 - ((far / scale - 0.0018) / 0.0022).clamp(0.0, 1.0))
     }).collect();
     let mut thin = scalp.clone();
     thin.density.iter_mut().zip(&growth).for_each(|(d, g)| *d *= g);

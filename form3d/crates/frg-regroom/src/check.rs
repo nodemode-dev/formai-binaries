@@ -8,7 +8,8 @@ use crate::mesh::Mesh;
 use crate::space::{Buckets, Ground, Space};
 use crate::types::Quality;
 
-const LOOKED_AT: f32 = 7000.0;
+const LOOKED_AT: f32 = 12000.0;
+const AIR_EVERY: usize = 5;
 const PIXEL: f32 = 0.0013;
 const BESIDE: f32 = 0.002;
 
@@ -198,8 +199,10 @@ pub(crate) fn measure(groom: &Groom, scalp: &Scalp, mesh: &Mesh, space: &Space, 
                 let p = w[0].lerp(w[1], (k as f32 + 0.5) / n as f32);
                 places.push(p);
                 ways.push(d);
-                all += 1;
-                air += in_air(space, p, 2) as usize;
+                if places.len() % AIR_EVERY == 0 {
+                    all += 1;
+                    air += in_air(space, p, 2) as usize;
+                }
             }
         }
     }

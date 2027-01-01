@@ -17,8 +17,9 @@ const MAX_SAMPLES: usize = 128;
 const BABY_LENGTH: f32 = 0.02;
 const TURN_OVER: f32 = 0.04;
 const MAX_TURN: f32 = 0.25;
-const KEPT_IN: f32 = 0.75;
-const KEPT_BY: f32 = 0.35;
+const KEPT_IN: f32 = 0.6;
+const KEPT_BY: f32 = 0.6;
+const APART_BY: f32 = 0.5;
 
 fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {
     let t = ((x - e0) / (e1 - e0).max(1e-9)).clamp(0.0, 1.0);
@@ -99,7 +100,8 @@ fn coherent(a: &Source, b: &Source, gap: f32) -> bool {
 /// source and every neighbour whose path stays with the nearest one's, weighted by a Gaussian of root distance,
 /// each turned from its own root normal to this one over the first 4 cm only (a whole long path turned by the
 /// difference in normals beside the ear swung out across the neck and shoulder) and by at most 14 degrees. A neighbour
-/// of another lock counts 1 - `keep` as much, a removed one not at all. With `keep` the path also comes in between
+/// of another lock counts less and less along the hair, down to 1 - `keep` from halfway on, so hair lies closed over
+/// the scalp and parts into its locks as it hangs; a removed one does not count. With `keep` the path also comes in between
 /// its guides as it leaves the root, rather than staying as far beside them as the root is, so a lock is as wide as
 /// its guides and no wider. Returns the path and the nearest source.
 #[allow(clippy::too_many_arguments)]
@@ -108,29 +110,31 @@ fn interpolate(sources: &[Source], roots: &[Vec3], grid: &Grid, root: Vec3, norm
     let Some(&(_, first)) = scratch.first() else { return (vec![root], 0) };
     let nearest = &sources[first as usize];
     let n = nearest.offsets.len();
-    let mut acc = vec![Vec3::ZERO; n];
-    let mut total = 0.0f32;
-    let mut middle = Vec3::ZERO;
+    let mut acc = vec![(Vec3::ZERO, 0.0f32, Vec3::ZERO); n];
+    let long = nearest.arc.last().copied().unwrap_or(0.0);
     for &(d2, i) in scratch.iter() {
         let s = &sources[i as usize];
-        let own = if s.lock == nearest.lock { 1.0 } else { 1.0 - keep };
-        if i != first && (own <= 0.0 || s.gone || s.offsets.len() != n || !coherent(nearest, s, s.root.distance(nearest.root))) {
+        if i != first && (s.gone || s.offsets.len() != n || !coherent(nearest, s, s.root.distance(nearest.root))) {
             continue;
         }
-        let w = (-d2 / (sigma * sigma)).exp() * own + if i == first { 1e-6 } else { 0.0 };
+        let w = (-d2 / (sigma * sigma)).exp() + if i == first { 1e-6 } else { 0.0 };
+        let other = if s.lock == nearest.lock { 0.0 } else { keep };
         let q = Quat::from_rotation_arc(s.normal, normal);
         let (axis, angle) = q.to_axis_angle();
         let q = if angle > MAX_TURN { Quat::from_axis_angle(axis, MAX_TURN) } else { q };
-        for ((a, o), arc) in acc.iter_mut().zip(&s.offsets).zip(&s.arc) {
-            *a += (Quat::IDENTITY.slerp(q, 1.0 - smoothstep(0.0, TURN_OVER, *arc)) * *o) * w;
+        for (((a, o), arc), along) in acc.iter_mut().zip(&s.offsets).zip(&s.arc).zip(&nearest.arc) {
+            let w = w * (1.0 - other * smoothstep(0.0, long * APART_BY, *along));
+            a.0 += (Quat::IDENTITY.slerp(q, 1.0 - smoothstep(0.0, TURN_OVER, *arc)) * *o) * w;
+            a.1 += w;
+            a.2 += s.root * w;
         }
-        total += w;
-        middle += s.root * w;
     }
-    let total = total.max(1e-12);
-    let stray = (root - middle / total) * keep * KEPT_IN;
-    let span = nearest.arc.last().copied().unwrap_or(0.0) * KEPT_BY;
-    (acc.iter().zip(&nearest.arc).map(|(a, arc)| root + *a / total - stray * smoothstep(0.0, span, *arc)).collect(), first as usize)
+    let path = acc.iter().zip(&nearest.arc).map(|((a, w, roots), arc)| {
+        let w = w.max(1e-12);
+        let stray = (root - *roots / w) * (keep * KEPT_IN);
+        root + *a / w - stray * smoothstep(0.0, long * KEPT_BY, *arc)
+    });
+    (path.collect(), first as usize)
 }
 
 /// The point count a groom's fibres need: enough points per turn of the tightest curl on its longest lock.
