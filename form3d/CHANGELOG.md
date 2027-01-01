@@ -21,7 +21,7 @@ New:
 Changed:
 
 - Skin is drawn with a broader, softer rim light and without a hard oily edge. Pictures of skin differ from 0.18.0, with every `Quality`.
-- The same results, sooner: a head's distance fields, followers and curls in `frg-groom`, seating the teeth in `frg-mouth`, whose default teeth now come with their shadow (52 KB), skin colours in `frg-look`, the eye opening in `frg-facesolve` and the base meshes' edges in `frg-basemesh`. `Head::from_body_on` hands the work to an app that has threads; the crates start none.
+- The same results, sooner: a head's distance fields, followers and curls in `frg-groom`, seating the teeth in `frg-mouth`, whose default teeth now come with their shadow (52 KB), skin colours at every point in `frg-look` (`quick_color`; `color` stays exact, so form3d-looks 0.2.0 stays current), the eye opening in `frg-facesolve` and the base meshes' edges in `frg-basemesh`. `Head::from_body_on` hands the work to an app that has threads; the crates start none.
 
 Fixed:
 

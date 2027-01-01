@@ -21,7 +21,7 @@ pub mod specular;
 pub use detail::{extract, tile, PhotoDetail, PhotoParams, SkinTile, TileParams};
 pub use image::Image;
 pub use linalg::nnls;
-pub use pigment::{apply_gain, color, gain, reflectance, Compression, Pigment, PigmentColor};
+pub use pigment::{apply_gain, color, gain, quick_color, reflectance, Compression, Pigment, PigmentColor};
 pub use profile::{subsurface_color, CurvatureLut, Lobe, Profile};
 pub use record::{LookRecord, OpenPbrEye, OpenPbrSkin, SkinLook, Subsurface};
 pub use regions::{Anchor, Anchors, Modifiers, Role, SkinPoint};

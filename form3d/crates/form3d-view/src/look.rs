@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use frg_look::makeup::{composite, vertex_masks, FaceFrame, Surface as MakeupSurface};
-use frg_look::{apply_gain, color, gain, Anchors, CurvatureLut, LookRecord, SkinLook};
+use frg_look::{apply_gain, gain, quick_color, Anchors, CurvatureLut, LookRecord, SkinLook};
 
 use crate::color::Rgb;
 
@@ -129,7 +129,7 @@ pub fn skin_vertices(look: &LookRecord, anchors: &Anchors, face: Option<&FaceFra
                 } else {
                     match skin.albedo {
                         Some(al) => apply_gain(al, gain(&p.pigment, &skin.reference, &skin.compression)),
-                        None => color(&p.pigment).linear_srgb.map(|c| c.clamp(0.0, 1.0)),
+                        None => quick_color(&p.pigment).linear_srgb.map(|c| c.clamp(0.0, 1.0)),
                     }
                 };
                 last = Some((p.pigment, a));
