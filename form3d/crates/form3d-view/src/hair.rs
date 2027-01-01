@@ -17,7 +17,12 @@ const VOLUME_CELLS: f32 = 84.0;
 const MIN_CELL: f32 = 0.002;
 const MAX_TURN_DEG: f32 = 18.0;
 const MAX_POINTS: usize = 96;
+const SHARE_AT: u64 = 60;
 const SHADOW: f32 = 0.35;
+/// The light that reaches a place is kept as `exp(-REACH * depth)`, so a byte holds depths up to 13.
+const REACH: f32 = 0.4;
+const MARCH: usize = 9;
+const LIT: f32 = 0.99999;
 const AO: f32 = 1.0;
 const LONGITUDINAL: f32 = 0.2;
 const TILT: f32 = 0.05;
@@ -31,15 +36,12 @@ const ATTRIBUTES: [wgpu::VertexAttribute; 5] = [
 ];
 
 /// The fibres' density on a grid (world space) for self-shadowing and occlusion: per cell the extinction
-/// coefficient of the drawn fibres (projected fibre area per volume, per metre) normalised to `sigma_max` in R,
-/// and the ambient transmittance (the mean over six axis directions of the light let through to the grid's edge,
-/// the upward direction weighted double) in G.
+/// coefficient of the drawn fibres (projected fibre area per volume, per metre), and the ambient transmittance (the
+/// mean over six axis directions of the light let through to the grid's edge, the upward direction weighted double).
 pub(crate) struct Volume {
     pub origin: Vec3,
     pub cell: f32,
     pub dims: [usize; 3],
-    pub sigma_max: f32,
-    pub texels: Vec<u8>,
     sigma: Vec<f32>,
     ambient: Vec<f32>,
 }
@@ -59,6 +61,58 @@ impl Volume {
         self.cell_of(p).map_or(1.0, |c| self.ambient[self.index(c[0], c[1], c[2])])
     }
 
+    fn ambient_texels(&self) -> Vec<u8> {
+        self.ambient.iter().map(|a| unorm8(*a)).collect()
+    }
+
+    /// The cells of the grid that holds how much light comes in, twice as wide as the density's.
+    fn coarse(&self) -> [usize; 3] {
+        self.dims.map(|d| d.div_ceil(2))
+    }
+
+    /// How much of three lights reaches each coarse cell through the fibres between, as RGBA bytes: nine steps of two
+    /// cells toward each light. Every cell takes its steps at the same places beside it, so a step is a sum over rows.
+    fn reached(&self, toward: &[Vec3; 3]) -> Vec<u8> {
+        let (fine, wide) = (self.dims.map(|d| d as isize), self.coarse());
+        let mut out = vec![255u8; wide[0] * wide[1] * wide[2] * 4];
+        let mut depth = vec![0.0f32; wide[0] * wide[1] * wide[2]];
+        for (c, l) in toward.iter().enumerate() {
+            depth.fill(0.0);
+            for step in 1..=MARCH {
+                let at = Vec3::splat(0.5) + *l * (2.0 * (step as f32 - 0.4));
+                let (base, part) = (at.floor(), at - at.floor());
+                for corner in 0..8usize {
+                    let up = [corner & 1, corner >> 1 & 1, corner >> 2];
+                    let share: f32 = (0..3).map(|a| if up[a] == 1 { part[a] } else { 1.0 - part[a] }).product();
+                    if share < 1e-3 {
+                        continue;
+                    }
+                    let o = [0, 1, 2].map(|a| base[a] as isize + up[a] as isize);
+                    let (from, to) = (((-o[0]).max(0) as usize).div_ceil(2), ((fine[0] - o[0]).max(0) as usize).div_ceil(2).min(wide[0]));
+                    for k in 0..wide[2] {
+                        let z = 2 * k as isize + o[2];
+                        for j in (0..wide[1]).filter(|_| (0..fine[2]).contains(&z) && from < to) {
+                            let y = 2 * j as isize + o[1];
+                            if !(0..fine[1]).contains(&y) {
+                                continue;
+                            }
+                            let first = (((z * fine[1] + y) * fine[0] + o[0]) + 2 * from as isize) as usize;
+                            let row = (k * wide[1] + j) * wide[0];
+                            for (d, s) in depth[row + from..row + to].iter_mut().zip(self.sigma[first..].iter().step_by(2)) {
+                                *d += share * s;
+                            }
+                        }
+                    }
+                }
+            }
+            let thick = -REACH * SHADOW * 2.0 * self.cell;
+            for (t, d) in out.chunks_exact_mut(4).zip(&depth).filter(|(_, d)| **d > 0.0) {
+                t[c] = unorm8((thick * d).exp());
+            }
+        }
+        out
+    }
+
     fn build(strands: &[(Vec<Vec3>, Vec<f32>)]) -> Volume {
         let mut lo = Vec3::splat(f32::INFINITY);
         let mut hi = Vec3::splat(f32::NEG_INFINITY);
@@ -76,7 +130,7 @@ impl Volume {
         let cell = (extent / VOLUME_CELLS).max(MIN_CELL);
         let origin = lo - Vec3::splat(2.0 * cell);
         let dims = [0, 1, 2].map(|a| (((hi[a] - lo[a]) / cell).ceil() as usize + 5).clamp(2, 160));
-        let mut v = Volume { origin, cell, dims, sigma_max: 0.0, texels: Vec::new(), sigma: vec![0.0; dims[0] * dims[1] * dims[2]], ambient: Vec::new() };
+        let mut v = Volume { origin, cell, dims, sigma: vec![0.0; dims[0] * dims[1] * dims[2]], ambient: Vec::new() };
         for (p, r) in strands {
             for k in 1..p.len() {
                 let mid = 0.5 * (p[k] + p[k - 1]);
@@ -110,7 +164,6 @@ impl Volume {
             }
         }
         v.sigma = blurred;
-        v.sigma_max = v.sigma.iter().copied().fold(0.0f32, f32::max).max(1e-6);
         let mut ambient = vec![0.0f32; v.sigma.len()];
         for axis in 0..3 {
             let (a1, a2) = ((axis + 1) % 3, (axis + 2) % 3);
@@ -145,12 +198,6 @@ impl Volume {
         let norm = 1.0 / 6.5;
         ambient.iter_mut().for_each(|a| *a *= norm);
         v.ambient = ambient;
-        let mut texels = Vec::with_capacity(v.sigma.len() * 2);
-        for (s, a) in v.sigma.iter().zip(&v.ambient) {
-            texels.push(((s / v.sigma_max).clamp(0.0, 1.0) * 255.0).round() as u8);
-            texels.push((a.clamp(0.0, 1.0) * 255.0).round() as u8);
-        }
-        v.texels = texels;
         v
     }
 }
@@ -462,9 +509,37 @@ struct GpuHair {
     roots: Vec3,
     bind: wgpu::BindGroup,
     uniform: wgpu::Buffer,
+    volume: Volume,
+    reached: wgpu::Texture,
+    lit: [Vec3; 3],
+    narrow: bool,
+    share: f32,
     moved: Mat4,
     rows: Vec<Row>,
     nudged: usize,
+}
+
+fn grid_texture(gpu: &Gpu, label: &str, dims: [usize; 3], format: wgpu::TextureFormat) -> wgpu::Texture {
+    gpu.device().create_texture(&wgpu::TextureDescriptor {
+        label: Some(label),
+        size: wgpu::Extent3d { width: dims[0] as u32, height: dims[1] as u32, depth_or_array_layers: dims[2] as u32 },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D3,
+        format,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    })
+}
+
+fn fill_grid(gpu: &Gpu, texture: &wgpu::Texture, texels: &[u8], bytes: u32) {
+    let size = texture.size();
+    gpu.queue().write_texture(
+        wgpu::TexelCopyTextureInfo { texture, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
+        texels,
+        wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(bytes * size.width), rows_per_image: Some(size.height) },
+        size,
+    );
 }
 
 /// What a rig has done to fibres since they were built, and the way back, for the end of the hair uniform.
@@ -475,8 +550,9 @@ fn moved_bytes(moved: &Mat4) -> Vec<u8> {
 }
 
 /// The hair pass: fibres drawn as camera-facing strips at least a pixel wide whose alpha carries the fibre's true
-/// coverage, blended over the opaque scene without writing depth, shaded per pixel by a three-lobe fibre
-/// scattering model with absorption from the fibre colour, shadowed through the density volume.
+/// coverage, blended over the opaque scene without writing depth, shaded at each of a fibre's points by a three-lobe
+/// scattering model with absorption from the fibre colour, shadowed through the density volume. Only `share` of the
+/// fibres is drawn, each as much wider.
 pub(crate) struct HairPass {
     layout: wgpu::BindGroupLayout,
     pipeline_layout: wgpu::PipelineLayout,
@@ -485,11 +561,18 @@ pub(crate) struct HairPass {
     sampler: wgpu::Sampler,
     pipelines: HashMap<(wgpu::TextureFormat, u32), wgpu::RenderPipeline>,
     strands: HashMap<StrandsId, GpuHair>,
+    share: f32,
 }
 
 impl HairPass {
     pub fn new(gpu: &Gpu, frame_layout: &wgpu::BindGroupLayout, light_layout: &wgpu::BindGroupLayout, module: wgpu::ShaderModule) -> HairPass {
         let device = gpu.device();
+        let grid = |binding: u32| wgpu::BindGroupLayoutEntry {
+            binding,
+            visibility: wgpu::ShaderStages::VERTEX,
+            ty: wgpu::BindingType::Texture { sample_type: wgpu::TextureSampleType::Float { filterable: true }, view_dimension: wgpu::TextureViewDimension::D3, multisampled: false },
+            count: None,
+        };
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("form3d-view hair"),
             entries: &[
@@ -499,13 +582,9 @@ impl HairPass {
                     ty: wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Uniform, has_dynamic_offset: false, min_binding_size: wgpu::BufferSize::new(HAIR_UNIFORM) },
                     count: None,
                 },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture { sample_type: wgpu::TextureSampleType::Float { filterable: true }, view_dimension: wgpu::TextureViewDimension::D3, multisampled: false },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry { binding: 2, visibility: wgpu::ShaderStages::FRAGMENT, ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering), count: None },
+                grid(1),
+                wgpu::BindGroupLayoutEntry { binding: 2, visibility: wgpu::ShaderStages::VERTEX, ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering), count: None },
+                grid(3),
             ],
         });
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("form3d-view hair"), bind_group_layouts: &[Some(frame_layout), Some(&layout), None, Some(light_layout)], immediate_size: 0 });
@@ -530,7 +609,32 @@ impl HairPass {
             address_mode_w: wgpu::AddressMode::ClampToEdge,
             ..Default::default()
         });
-        HairPass { layout, pipeline_layout, caster, module, sampler, pipelines: HashMap::new(), strands: HashMap::new() }
+        HairPass { layout, pipeline_layout, caster, module, sampler, pipelines: HashMap::new(), strands: HashMap::new(), share: 1.0 }
+    }
+
+    /// Draws this share of the fibres (0.05 to 1), each as much wider, so the hair stays as thick. Brows and lashes
+    /// keep all of theirs: they are few.
+    pub fn set_share(&mut self, share: f32) {
+        self.share = if share.is_finite() { share.clamp(0.05, 1.0) } else { 1.0 };
+    }
+
+    /// Works out how much of the lights, whose directions are in the world, comes through the visible fibres, where
+    /// that changed since the last frame.
+    pub fn light(&mut self, gpu: &Gpu, scene: &Scene, toward: [Vec3; 3]) {
+        for (id, _) in scene.strands().filter(|(_, s)| s.visible) {
+            let Some(g) = self.strands.get_mut(&id) else { continue };
+            let share = if g.narrow { 1.0 } else { self.share };
+            if g.share != share {
+                gpu.queue().write_buffer(&g.uniform, SHARE_AT, &share.to_le_bytes());
+                g.share = share;
+            }
+            let back = g.moved.inverse();
+            let lit = toward.map(|d| back.transform_vector3(d).normalize_or_zero());
+            if lit.iter().zip(&g.lit).any(|(a, b)| a.dot(*b) < LIT) {
+                fill_grid(gpu, &g.reached, &g.volume.reached(&lit), 4);
+                g.lit = lit;
+            }
+        }
     }
 
     pub fn ensure(&mut self, gpu: &Gpu, format: wgpu::TextureFormat, samples: u32, depth: Option<wgpu::DepthStencilState>) {
@@ -596,29 +700,16 @@ impl HairPass {
             let v = &data.volume;
             let mut u = Bytes::default();
             u.f32(v.origin.x).f32(v.origin.y).f32(v.origin.z).f32(v.cell);
-            u.f32(v.dims[0] as f32).f32(v.dims[1] as f32).f32(v.dims[2] as f32).f32(v.sigma_max);
-            u.f32(SHADOW).f32(AO).f32(LONGITUDINAL).f32(TILT);
+            u.f32(v.dims[0] as f32).f32(v.dims[1] as f32).f32(v.dims[2] as f32).f32(0.0);
+            u.f32(REACH).f32(AO).f32(LONGITUDINAL).f32(TILT);
             u.f32(data.roots.x).f32(data.roots.y).f32(data.roots.z).f32(1.0);
             u.0.extend_from_slice(&moved_bytes(&moved));
             let uniform = make("form3d-view hair uniform", &u.0, wgpu::BufferUsages::UNIFORM);
-            let size = wgpu::Extent3d { width: v.dims[0] as u32, height: v.dims[1] as u32, depth_or_array_layers: v.dims[2] as u32 };
-            let tex = device.create_texture(&wgpu::TextureDescriptor {
-                label: Some("form3d-view hair volume"),
-                size,
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D3,
-                format: wgpu::TextureFormat::Rg8Unorm,
-                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-                view_formats: &[],
-            });
-            gpu.queue().write_texture(
-                wgpu::TexelCopyTextureInfo { texture: &tex, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
-                &v.texels,
-                wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(2 * size.width), rows_per_image: Some(size.height) },
-                size,
-            );
+            let tex = grid_texture(gpu, "form3d-view hair volume", v.dims, wgpu::TextureFormat::R8Unorm);
+            fill_grid(gpu, &tex, &v.ambient_texels(), 1);
+            let reached = grid_texture(gpu, "form3d-view hair light", v.coarse(), wgpu::TextureFormat::Rgba8Unorm);
             let view = tex.create_view(&Default::default());
+            let reached_view = reached.create_view(&Default::default());
             let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("form3d-view hair"),
                 layout: &self.layout,
@@ -626,12 +717,13 @@ impl HairPass {
                     wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding { buffer: &uniform, offset: 0, size: wgpu::BufferSize::new(HAIR_UNIFORM) }) },
                     wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&view) },
                     wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::Sampler(&self.sampler) },
+                    wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::TextureView(&reached_view) },
                 ],
             });
             let chunks = data.chunks.iter().map(|(v, i)| (make("form3d-view hair", v, wgpu::BufferUsages::VERTEX), make("form3d-view hair indices", &words(i), wgpu::BufferUsages::INDEX))).collect();
             let size = Vec3::new(v.dims[0] as f32, v.dims[1] as f32, v.dims[2] as f32) * v.cell;
             let bounds = Bounds { min: v.origin, max: v.origin + size };
-            let g = GpuHair { bounds, revision: strands.revision, chunks, patches: data.patches, roots: data.roots, bind, uniform, moved, rows: data.rows, nudged: strands.nudged.len() };
+            let g = GpuHair { bounds, revision: strands.revision, chunks, patches: data.patches, roots: data.roots, bind, uniform, volume: data.volume, reached, lit: [Vec3::ZERO; 3], narrow: data.narrow, share: 1.0, moved, rows: data.rows, nudged: strands.nudged.len() };
             self.strands.insert(id, g);
         }
     }

@@ -52,6 +52,7 @@ pub(crate) struct LightRows {
     pub half: [f32; 2],
     pub contact: Vec4,
     pub floor: f32,
+    pub low: f32,
     pub dome: [[f32; 3]; 3],
 }
 
@@ -64,7 +65,7 @@ impl LightRows {
             .vec4(Vec4::new(on(self.occlusion), on(self.reflections), self.occlusion_scale[0], self.occlusion_scale[1]))
             .vec4(self.right.extend(self.half[0]))
             .vec4(self.up.extend(self.half[1]))
-            .vec4(Vec4::new(self.reach, 0.0, self.occlusion_size[0], self.occlusion_size[1]))
+            .vec4(Vec4::new(self.reach, self.low, self.occlusion_size[0], self.occlusion_size[1]))
             .vec4(self.contact)
             .rgb(self.dome[0], self.floor)
             .rgb(self.dome[1], 0.0)
@@ -140,9 +141,9 @@ impl LightSet {
                     ty: wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Uniform, has_dynamic_offset: false, min_binding_size: wgpu::BufferSize::new(LIGHT_BYTES) },
                     count: None,
                 },
-                sampled(1, wgpu::TextureSampleType::Depth),
-                sampled(2, wgpu::TextureSampleType::Depth),
-                sampler(3, wgpu::SamplerBindingType::Comparison),
+                wgpu::BindGroupLayoutEntry { visibility: wgpu::ShaderStages::VERTEX_FRAGMENT, ..sampled(1, wgpu::TextureSampleType::Depth) },
+                wgpu::BindGroupLayoutEntry { visibility: wgpu::ShaderStages::VERTEX_FRAGMENT, ..sampled(2, wgpu::TextureSampleType::Depth) },
+                wgpu::BindGroupLayoutEntry { visibility: wgpu::ShaderStages::VERTEX_FRAGMENT, ..sampler(3, wgpu::SamplerBindingType::Comparison) },
                 sampled(4, wgpu::TextureSampleType::Float { filterable: false }),
                 sampled(5, wgpu::TextureSampleType::Float { filterable: true }),
                 sampler(6, wgpu::SamplerBindingType::Filtering),

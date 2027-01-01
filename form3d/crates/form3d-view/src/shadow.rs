@@ -10,6 +10,7 @@ const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 const TOUCH: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;
 const TOUCH_SIZE: u32 = 256;
 const AROUND_VIEW: f32 = 1.8;
+const LOWEST: f32 = 0.1;
 const FRAME_AREA: usize = 64 + 17 * 16;
 
 /// Where the shadow map looks from and what it covers: the visible things, narrowed to what the camera is turned to,
@@ -23,6 +24,8 @@ pub(crate) struct Fit {
     pub below: Mat4,
     pub contact: Vec4,
     pub floor: f32,
+    /// The height of the floor: under what stands below zero, such as a podium whose top is at zero.
+    pub low: f32,
 }
 
 fn along(key: Vec3, centre: Vec2, half: f32, near: f32, far: f32) -> Mat4 {
@@ -73,11 +76,12 @@ pub(crate) fn fit(bounds: &Bounds, camera: &Camera, aspect: f32, key: Vec3, size
     let (spot, wide) = square((bounds.min.x, bounds.max.x), (bounds.min.z, bounds.max.z), Vec2::new(camera.target.x, camera.target.z), seen);
     let wide = wide + tall;
     let deep = 0.5 * tall;
+    let low = bounds.min.y.clamp(-LOWEST, 0.0);
     let below = Mat4::from_cols(
         Vec4::new(1.0 / wide, 0.0, 0.0, 0.0),
         Vec4::new(0.0, 0.0, 1.0 / (tall + deep), 0.0),
         Vec4::new(0.0, 1.0 / wide, 0.0, 0.0),
-        Vec4::new(-spot.x / wide, -spot.y / wide, deep / (tall + deep), 1.0),
+        Vec4::new(-spot.x / wide, -spot.y / wide, (deep - low) / (tall + deep), 1.0),
     );
     Fit {
         view_proj: along(key, at, reach, near + pad, far - pad),
@@ -87,6 +91,7 @@ pub(crate) fn fit(bounds: &Bounds, camera: &Camera, aspect: f32, key: Vec3, size
         below,
         contact: Vec4::new(spot.x, spot.y, wide, tall),
         floor: wide + 2.5 * (bounds.max.y.max(0.0)).min(4.0),
+        low,
     }
 }
 
@@ -202,7 +207,7 @@ impl ShadowPass {
         let mut b = Bytes::default();
         for (k, (view_proj, size, toward)) in [(fit.view_proj, self.size, fit.key), (fit.view_proj, self.size / 2, fit.key), (fit.below, TOUCH_SIZE, Vec3::NEG_Y)].into_iter().enumerate() {
             b.0.clear();
-            b.mat4(&view_proj).vec4(toward.extend(0.0)).vec4((-toward).extend(0.0)).vec4(Vec4::new(size as f32, size as f32, 1.0, 0.0)).pad_to(FRAME_AREA).vec4(Vec4::new(0.0, 0.0, 0.0, fit.contact.w));
+            b.mat4(&view_proj).vec4(toward.extend(0.0)).vec4((-toward).extend(0.0)).vec4(Vec4::new(size as f32, size as f32, 1.0, 0.0)).pad_to(FRAME_AREA).vec4(Vec4::new(0.0, 0.0, fit.low, fit.contact.w));
             gpu.queue().write_buffer(&self.frames[k].0, 0, &b.0);
         }
         true

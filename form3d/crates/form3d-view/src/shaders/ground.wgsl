@@ -11,7 +11,7 @@ struct GroundOut {
 fn vs_ground(@builtin(vertex_index) i: u32) -> GroundOut {
     let corner = vec2<f32>(f32(i & 1u), f32(i >> 1u)) * 2.0 - 1.0;
     let reach = light_set.dome[0].w;
-    let world = vec3<f32>(light_set.contact.x + corner.x * reach, -0.0005, light_set.contact.y + corner.y * reach);
+    let world = vec3<f32>(light_set.contact.x + corner.x * reach, light_set.near.y - 0.002, light_set.contact.y + corner.y * reach);
     var out: GroundOut;
     out.clip = frame.view_proj * vec4<f32>(world, 1.0);
     out.world = world;

@@ -103,7 +103,7 @@ fn fs_cast_cut(in: CastOut) {
 @fragment
 fn fs_touch(in: CastOut) -> @location(0) vec4<f32> {
     let a = opacity(in.uv, in.alpha);
-    let near = 1.0 - clamp(in.height / max(frame.area.w, 1e-4), 0.0, 1.0);
+    let near = 1.0 - clamp((in.height - frame.area.z) / max(frame.area.w, 1e-4), 0.0, 1.0);
     return vec4<f32>(select(0.0, near, a >= least_opacity()));
 }
 

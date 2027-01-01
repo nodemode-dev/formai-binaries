@@ -893,26 +893,31 @@ impl Viewport {
         }
     }
 
+    /// The directions toward the rig's key, fill and rim lights, in the world.
+    fn rig(&self, camera: &Camera) -> [Vec3; 3] {
+        let st = &self.style.studio;
+        [st.key.direction, st.fill.direction, st.rim.direction].map(|d| {
+            let d = Vec3::from(d).normalize_or_zero();
+            if st.follow_camera { camera.right() * d.x + camera.up() * d.y + camera.back() * d.z } else { d }
+        })
+    }
+
     fn frame_bytes(&self, b: &mut Bytes, camera: &Camera, view_proj: Mat4, width: u32, height: u32, encode: bool) {
         b.0.clear();
         let s = &self.style;
         let st = &s.studio;
-        let dir = |d: [f32; 3]| -> Vec4 {
-            let d = Vec3::from(d).normalize_or_zero();
-            let w = if st.follow_camera { camera.right() * d.x + camera.up() * d.y + camera.back() * d.z } else { d };
-            w.extend(0.0)
-        };
+        let [key, fill, rim] = self.rig(camera).map(|d| d.extend(0.0));
         let eye = camera.eye();
         let rig = if self.studio.as_ref().is_some_and(|l| !l.keep_rig && !l.lights.is_empty()) { 0.0 } else { 1.0 };
         b.mat4(&view_proj)
             .vec4(eye.extend(1.0))
             .vec4(camera.forward().extend(0.0))
             .vec4(Vec4::new(width as f32, height as f32, if camera.orthographic { 1.0 } else { 0.0 }, if encode { 1.0 } else { 0.0 }))
-            .vec4(dir(st.key.direction))
+            .vec4(key)
             .rgb(st.key.color.scaled(st.key.intensity * rig), 0.0)
-            .vec4(dir(st.fill.direction))
+            .vec4(fill)
             .rgb(st.fill.color.scaled(st.fill.intensity * rig), 0.0)
-            .vec4(dir(st.rim.direction))
+            .vec4(rim)
             .rgb(st.rim.color.scaled(st.rim.intensity * rig), 0.0)
             .rgb(st.sky.linear(), st.environment)
             .rgb(st.horizon.linear(), st.exposure)
@@ -992,6 +997,12 @@ impl Viewport {
 
     pub fn quality(&self) -> Quality {
         self.quality
+    }
+
+    /// Draws this share of every hair's fibres (0.05 to 1, 1 in a new viewport), each as much wider: for a view that
+    /// moves on a slow machine. Nothing is sent again but the number.
+    pub fn set_hair_share(&mut self, share: f32) {
+        self.hair.set_share(share);
     }
 
     fn forget_passes(&mut self) {
@@ -1101,7 +1112,7 @@ impl Viewport {
         rows.reach = 2.0 * camera.distance * tan * CREASE_SHARE;
         let mut redraw = (false, false);
         if let (Some((fit, area)), Some(pass)) = (&fit, &mut self.shadows) {
-            (rows.shadow, rows.key, rows.range, rows.texel, rows.contact, rows.floor) = (fit.view_proj, fit.key, fit.range, fit.texel, fit.contact, fit.floor);
+            (rows.shadow, rows.key, rows.range, rows.texel, rows.contact, rows.floor, rows.low) = (fit.view_proj, fit.key, fit.range, fit.texel, fit.contact, fit.floor, fit.low);
             (rows.on_rig, rows.on_area) = (!area, *area);
             redraw.0 = pass.prepare(gpu, fit, things);
         }
@@ -1210,6 +1221,7 @@ impl Viewport {
         self.ensure_pipelines(gpu, format, samples);
         self.ensure_targets(gpu, width, height, format, samples);
         self.sync(gpu, scene);
+        self.hair.light(gpu, scene, self.rig(camera));
         self.outlines(gpu, scene, camera);
         let view_proj = camera.view_projection(width as f32 / height as f32);
         let mut frame = std::mem::take(&mut self.frame_scratch);

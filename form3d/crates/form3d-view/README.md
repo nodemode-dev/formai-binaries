@@ -17,6 +17,7 @@ The Form family's real-time 3D viewport as a library: pure Rust over wgpu 30 (Vu
 | `ReadyRig`, `Scene::add_ready`, `share_colors` | the slow part of `add_rigged` made on any thread and shared, with nothing copied |
 | `Patch`, `Scene::set_patches`, `drop_pixels` | runs of a mesh's triangles, each in a material and pictures of its own; pixels let go of once the GPU has them |
 | `Scene::set_strands_rig`, `StrandsRig` | hair that follows a rigged object's joint, or a transform of the app's, without being built again |
+| `Viewport::set_hair_share` | draws only a share of the fibres, each as much wider, while a view moves on a slow machine |
 | `Viewport::timings`, `FrameTimings` | what the last frame cost: CPU and GPU milliseconds, triangles, draw calls |
 | `Scene::add_strands` | hair guides or any polylines, drawn as line strips shaded from root to tip |
 | `Scene::set_colors` | per-vertex colours (linear RGBA) multiplying an object's base colour, for frg-mouth's tints and any painted mesh |

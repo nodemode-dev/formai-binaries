@@ -8,9 +8,31 @@ Context log for what form3d 0.14.0 and later add to `crates/form3d-view`. The re
 - src/shadow.rs, src/occlusion.rs, src/light.rs, src/environment.rs · shadows, occlusion, the reflected studio, the film curve, wet eyes (form3d 0.19.0)
 - src/texture.rs, src/scene.rs, src/render.rs · pictures through the model's own coordinates (form3d 0.19.0)
 - src/look.rs, src/render.rs, src/shaders/mesh.wgsl · tiled materials from maps (form3d 0.18.0)
+- src/hair.rs, src/shaders/hair.wgsl · hair lit at its points, and half of it while a view moves (form3d 0.19.0)
+- src/shadow.rs, src/shaders/ground.wgsl · the floor lies under what stands on it (form3d 0.19.0)
 - src/hair.rs, src/shaders/hair.wgsl · the hair pass (form3d 0.16.0); its patent check
 - src/scene.rs, src/render.rs · per-vertex colour and one viewport across scenes
 - Cargo.toml, README.md · the crate's version and what it now does
+
+## src/hair.rs, src/shaders/hair.wgsl · hair lit at its points, and half of it while a view moves
+- refers-to: src/hair.rs :: Volume::reached, HairPass::light, set_share; src/render.rs :: Viewport::set_hair_share, rig; src/light.rs :: LightSet::new; src/shaders/hair.wgsl :: vs_hair, optical_depths
+- kind: decision
+- logged: v0.19.0 · 2027-01-01
+
+Each pixel of each strand walked nine steps through the density grid toward each of three lights, worked out three scattering lobes for each and took up to sixteen shadow taps, and strands lie ten deep. On llvmpipe that was 1.0 of a frame's 1.2 seconds. A strand's place, direction and colour change only along it and its points are about a centimetre apart, so all of this is now done at the points and the pixel holds coverage and the film curve. No point of a straight style differs by more than 16 of 255; curls, which bend at most 18 degrees between points, look the same side by side.
+
+The walk is done once for the whole grid, at twice its cell width, on the processor: every cell steps to the same places beside it, so a step is a sum over rows, a few milliseconds for a head of long hair. It is done again when a light turns more than a quarter of a degree against the hair, which with lights that follow the camera is each turned frame. A byte holds the light let through to the power 0.4, so depths up to 13 fit.
+
+`set_hair_share` leaves out strands by the random number each already carries and draws the rest as much wider, so nothing is built or sent again and the hair covers the same. Brows and lashes keep all of theirs. The shadow map keeps all strands, so a shadow does not change when the view comes to rest.
+
+On this machine, a dressed woman with long hair at 960 by 760, whole frames: 1,430 to 540 ms from afar and 2,970 to 830 ms close up.
+
+## src/shadow.rs, src/shaders/ground.wgsl · the floor lies under what stands on it
+- refers-to: src/shadow.rs :: fit (low); src/light.rs :: LightRows::low; src/shaders/ground.wgsl :: vs_ground; src/shaders/mesh.wgsl :: fs_touch
+- kind: decision
+- logged: v0.19.0 · 2027-01-01
+
+The shadow sheet lay half a millimetre under zero, a tenth of a millimetre under the top of an app's podium, and broke through it as black specks. It is two millimetres lower now, and where something visible reaches below zero (a podium, at most 10 cm) it lies under that, so the podium's own shadow and the character's fall on the ground it stands on.
 
 ## src/shadow.rs, src/occlusion.rs, src/light.rs, src/environment.rs · shadows, occlusion, the reflected studio, the film curve, wet eyes
 - refers-to: src/light.rs :: Quality, LightSet, LightRows, Mark, send; src/shadow.rs :: fit, ShadowPass; src/occlusion.rs :: Occlusion; src/environment.rs :: dome; src/render.rs :: Viewport::set_quality, lighting, caster, things; src/hair.rs :: HairPass::cast; src/mesh.rs :: MeshData::tear_line; src/scene.rs :: Scene::add_tear_line; src/shaders/light.wgsl, occlusion.wgsl, ground.wgsl, common.wgsl :: filmic; src/shaders/mesh.wgsl :: coated
