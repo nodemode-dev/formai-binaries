@@ -42,7 +42,7 @@ const CUSHION: f32 = 0.0025;
 const CUSHION_RATE: f32 = 3.0;
 const GRIP: f32 = 150.0;
 const GRIP_MAX: f32 = 40.0;
-const STILL: f32 = 0.003;
+const STILL: f32 = 0.001;
 
 
 pub(crate) struct Spring {

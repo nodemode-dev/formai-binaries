@@ -105,14 +105,15 @@ fn main() -> Result<(), String> {
     let (body, body_tris) = capsule();
     let garment = tube();
     println!("body {} points, tube {} points and {} triangles, two walls, one thread", body.len(), garment.positions.len(), garment.triangles.len());
-    println!("sheet   ms a step: median   95%   worst | points under, deepest mm (own count / capsule formula) | stretch: moving, pulled | settles in s | slips");
+    println!("sheet   ms a step: median   95%   worst | points under, deepest mm (own count / capsule formula) | stretch: moving, pulled | settles in s | slips s into a pull");
     for budget in [1000, 2500, 5000] {
         let settings = Settings { budget_vertices: budget, ..Settings::default() };
         let mut cloth = Cloth::new(std::slice::from_ref(&garment), &Body { positions: &body, triangles: &body_tris }, settings)?;
         let (mut ms, mut crossings, mut deepest, mut formula) = (Vec::new(), 0, 0.0f32, 0.0f32);
         let mut stretch = [0.0f32; 2];
         let mut hand = 0;
-        let mut slipped = 0;
+        let mut slipped: Vec<String> = Vec::new();
+        let mut held = false;
         let mut settled = None;
         let mut before: Vec<Vec<P>> = Vec::new();
         let pick = garment.triangles.len() / 8;
@@ -125,7 +126,7 @@ fn main() -> Result<(), String> {
                 hand = cloth.grab(0, pick, cloth.positions(0)[corner], 0.05);
             }
             if (240..420).contains(&frame) {
-                let s = ((frame - 240) as f32 / 60.0).min(1.0) * 0.12;
+                let s = ((frame - 240) as f32 / 60.0).min(1.0) * 0.06;
                 let c = goal[corner];
                 cloth.drag(hand, [c[0] + s, c[1] + 0.3 * s, c[2] + s]);
             }
@@ -143,8 +144,9 @@ fn main() -> Result<(), String> {
             crossings += r.crossings;
             deepest = deepest.max(r.deepest_mm);
             formula = cloth.positions(0).iter().map(|p| unpose_depth(p, t)).fold(formula, f32::max);
-            slipped += r.slipped.len();
-            let part = usize::from((240..420).contains(&frame) || frame >= 600);
+            slipped.extend(r.slipped.iter().map(|_| format!("{:.2}", (frame - if frame < 600 { 240 } else { 600 }) as f32 * DT)));
+            held |= frame == 419 && slipped.is_empty();
+            let part = usize::from(frame >= 240);
             if frame > 5 {
                 stretch[part] = stretch[part].max(r.max_stretch);
             }
@@ -162,7 +164,7 @@ fn main() -> Result<(), String> {
         }
         let worst = percentile(&mut ms, 1.0);
         println!(
-            "{:5}   {:16.2} {:6.2} {:6.2}  | {crossings}, {deepest:.3} / {:.3} | {:.1}%, {:.1}% | {} | {slipped}",
+            "{:5}   {:16.2} {:6.2} {:6.2}  | {crossings}, {deepest:.3} / {:.3} | {:.1}%, {:.1}% | {} | {}",
             cloth.vertices(),
             percentile(&mut ms, 0.5),
             percentile(&mut ms, 0.95),
@@ -170,7 +172,8 @@ fn main() -> Result<(), String> {
             formula * 1000.0,
             stretch[0] * 100.0,
             stretch[1] * 100.0,
-            settled.map_or("no".into(), |s| format!("{s:.2}")),
+            settled.map_or("no".into(), |s| format!("{s:.2}{}", if held { "" } else { " (had slipped)" })),
+            slipped.join(" and "),
         );
     }
     Ok(())
