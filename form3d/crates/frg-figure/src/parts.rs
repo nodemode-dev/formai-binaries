@@ -72,12 +72,14 @@ const STRONG: [(Part, &str); 10] = [
     ),
 ];
 
-const WEAK: [(Part, f32, &str); 6] = [
-    (Part::Body, 0.55, "skin base figure character human man woman arm leg hand foot neck"),
+const WEAK: [(Part, f32, &str); 8] = [
+    (Part::Body, 0.55, "skin base figure character human man woman"),
+    (Part::Body, 0.8, "arm leg hand foot feet neck finger thumb toe shoulder pelvis hip chest abdomen waist knee elbow wrist ankle thigh calf palm breast back nail"),
+    (Part::Head, 0.8, "nose ear chin lip jaw cheek forehead nostril eyelid"),
     (Part::Eye, 0.6, "occlusion highlight"),
     (Part::Teeth, 0.6, "mouth oral mund boca bouche bocca рот 口 口の中 입"),
     (Part::Hair, 0.6, "bun fringe scalp strand lock curl"),
-    (Part::Garment, 0.55, "top bottom short suit tie cap heel collar under inner outer brief upper lower wear tight"),
+    (Part::Garment, 0.55, "top bottom short suit tie cap heel collar under brief wear tight"),
     (Part::Accessory, 0.55, "ring bow pin button crown horn wing tail band clip stud metal"),
 ];
 
@@ -189,7 +191,7 @@ fn look(figure: &Figure, frame: &Frame, m: &FigMesh, pictures: &dyn Fn(usize) ->
 
 type Score = Vec<(Part, f32, String)>;
 
-fn by_shape(figure: &Figure, frame: &Frame, m: &FigMesh, l: &Look, alone: bool, out: &mut Score) {
+fn by_shape(figure: &Figure, frame: &Frame, m: &FigMesh, l: &Look, alone: bool, headed: bool, out: &mut Score) {
     let t = frame.tall;
     let s = l.size / t;
     let (top, low) = (frame.high(l.centre.y + l.size.y * 0.5), frame.high(l.centre.y - l.size.y * 0.5));
@@ -210,11 +212,13 @@ fn by_shape(figure: &Figure, frame: &Frame, m: &FigMesh, l: &Look, alone: bool, 
         say(Part::Body, 0.15, "It has the colour of skin.");
     }
     let head = share(Region::Head) + share(Region::Neck);
-    if head > 0.9 {
-        in_head(figure, frame, m, l, skin, &mut say);
+    if head > 0.9 && share(Region::Head) < 0.5 {
+        say(Part::Garment, 0.45, "It lies around the neck.");
+    } else if head > 0.9 {
+        in_head(figure, frame, m, l, skin, headed, &mut say);
     } else if !alone && !reach {
         let (r, v) = REGIONS.iter().map(|r| (*r, share(*r))).max_by(|a, b| a.1.total_cmp(&b.1)).unwrap_or((Region::Torso, 0.0));
-        if widest > 0.1 || r == Region::Foot {
+        if widest > 0.07 || r == Region::Foot {
             say(Part::Garment, if r == Region::Foot && v > 0.7 { 0.6 } else { 0.45 }, &format!("It lies around the {}.", r.word()));
         }
     }
@@ -226,7 +230,7 @@ fn by_shape(figure: &Figure, frame: &Frame, m: &FigMesh, l: &Look, alone: bool, 
     }
 }
 
-fn in_head(figure: &Figure, frame: &Frame, m: &FigMesh, l: &Look, skin: Option<bool>, say: &mut dyn FnMut(Part, f32, &str)) {
+fn in_head(figure: &Figure, frame: &Frame, m: &FigMesh, l: &Look, skin: Option<bool>, headed: bool, say: &mut dyn FnMut(Part, f32, &str)) {
     let t = frame.tall;
     let s = l.size / t;
     let round = s.min_element() / s.max_element().max(1e-9);
@@ -261,12 +265,12 @@ fn in_head(figure: &Figure, frame: &Frame, m: &FigMesh, l: &Look, skin: Option<b
     }
     let crown = frame.high(l.centre.y + l.size.y * 0.5);
     let face = m.morphs.len() >= 8 || skin == Some(true) || l.shares[Region::Neck as usize] > 0.1 && l.pieces < 6;
-    if s.y > 0.08 && s.x > 0.06 && face {
+    if s.y > 0.08 && s.x > 0.06 && face && !headed {
         say(Part::Head, 0.6, if m.morphs.len() >= 8 { "It is the head and carries face shapes." } else { "It has the size and colour of a head." });
     }
     if crown > 0.93 && s.max_element() > 0.07 {
         let soft = m.material.is_some_and(|i| figure.materials[i].alpha != Alpha::Solid || figure.materials[i].double_sided);
-        let v = 0.3 + if l.pieces > 5 { 0.25 } else { 0.0 } + if soft { 0.15 } else { 0.0 } - if skin == Some(true) { 0.25 } else { 0.0 };
+        let v = 0.3 + if l.pieces > 5 { 0.25 } else { 0.0 } + if soft { 0.15 } else { 0.0 } - if skin == Some(true) && !headed { 0.25 } else { 0.0 };
         say(Part::Hair, v, "It covers the top of the head.");
         if l.one_joint.is_some() && l.pieces <= 3 {
             say(Part::Garment, 0.42, "It is one smooth piece fixed on top of the head, like a hat.");
@@ -304,6 +308,10 @@ pub fn guess_parts_with_pictures(figure: &Figure, pictures: &dyn Fn(usize) -> Op
     let joints = match_joints(figure);
     let frame = Frame::of(figure, &joints);
     let alone = figure.meshes.len() == 1;
+    let headed = figure.meshes.iter().position(|m| {
+        let tall = m.centre_and_size().is_some_and(|(c, s)| frame.high(c[1] - s[1] * 0.5) < 0.2 && frame.high(c[1] + s[1] * 0.5) > 0.9);
+        tall && frame.shares(m)[Region::Head as usize] > 0.04
+    });
     let mut out: Vec<Guess> = Vec::with_capacity(figure.meshes.len());
     let mut body_score = Vec::new();
     for (i, m) in figure.meshes.iter().enumerate() {
@@ -325,7 +333,7 @@ pub fn guess_parts_with_pictures(figure: &Figure, pictures: &dyn Fn(usize) -> Op
             by_tag(tag, &mut score);
         }
         if let Some(l) = look(figure, &frame, m, pictures) {
-            by_shape(figure, &frame, m, &l, alone, &mut score);
+            by_shape(figure, &frame, m, &l, alone, headed.is_some_and(|h| h != i), &mut score);
         }
         let mut total: Vec<(Part, f32)> = PARTS.iter().map(|p| (*p, score.iter().filter(|s| s.0 == *p).map(|s| s.1).sum())).collect();
         body_score.push(total[0].1 + 0.3 * total[1].1);

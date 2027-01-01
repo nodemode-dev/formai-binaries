@@ -1,11 +1,12 @@
 use glam::Vec3;
 
 use crate::decimate::reduce;
-use crate::health::{crack_pairs, grouped, inverted, many, part_of, same_points, skin_meshes, skin_of, solid, Cover, GAME_TRIANGLES, HIDDEN_TRIANGLES};
+use crate::flip::{turn_back, wrong_way};
+use crate::health::{crack_pairs, grouped, many,part_of, same_points, skin_meshes, skin_of, solid, Cover, GAME_TRIANGLES, HIDDEN_TRIANGLES};
 use crate::joints::match_joints;
 use crate::parts::{guess_parts, Guess, Part};
 use crate::region::Frame;
-use crate::topo::{self, QuickMap};
+use crate::topo;
 use crate::{FigMesh, Figure};
 
 pub fn fix(figure: &mut Figure, finding: &str) -> Result<String, String> {
@@ -43,7 +44,7 @@ pub fn fix(figure: &mut Figure, finding: &str) -> Result<String, String> {
             let shell = topo::shell(&m.positions, &m.triangles);
             let mut at = vec![Vec3::ZERO; shell.weld.count];
             m.positions.iter().zip(&shell.weld.of).for_each(|(p, g)| at[*g as usize] = Vec3::from(*p));
-            let pairs = crack_pairs(&shell, &at, tall);
+            let pairs = crack_pairs(&shell, &at, &m.triangles, tall);
             for (a, b) in &pairs {
                 at[*a as usize] = at[*b as usize];
             }
@@ -77,6 +78,9 @@ pub fn fix(figure: &mut Figure, finding: &str) -> Result<String, String> {
         }
         _ => return Err("This cannot be fixed by itself yet.".into()),
     };
+    if done.starts_with("0 ") {
+        return Ok(format!("{name}: this was put right already."));
+    }
     Ok(format!("{name}: {done}"))
 }
 
@@ -92,89 +96,10 @@ fn weld(m: &mut FigMesh) -> usize {
 
 fn unflip(m: &mut FigMesh) -> usize {
     let shell = topo::shell(&m.positions, &m.triangles);
-    let mut by_edge: QuickMap<u64, Vec<(u32, bool)>> = QuickMap::default();
-    let code = |a: u32, b: u32| (a.min(b) as u64) << 32 | a.max(b) as u64;
-    for (i, t) in m.triangles.iter().enumerate() {
-        if shell.piece[i] == u32::MAX {
-            continue;
-        }
-        let g = t.map(|v| shell.weld.of[v as usize]);
-        for k in 0..3 {
-            let (a, b) = (g[k], g[(k + 1) % 3]);
-            by_edge.entry(code(a, b)).or_default().push((i as u32, a < b));
-        }
-    }
-    let mut state: Vec<Option<bool>> = vec![None; m.triangles.len()];
-    for start in 0..m.triangles.len() {
-        if state[start].is_some() || shell.piece[start] == u32::MAX {
-            continue;
-        }
-        let mut patch = vec![start];
-        state[start] = Some(false);
-        let mut k = 0;
-        while k < patch.len() {
-            let i = patch[k];
-            k += 1;
-            let me = state[i].unwrap_or(false);
-            let g = m.triangles[i].map(|v| shell.weld.of[v as usize]);
-            for e in 0..3 {
-                let (a, b) = (g[e], g[(e + 1) % 3]);
-                let list = &by_edge[&code(a, b)];
-                if list.len() != 2 {
-                    continue;
-                }
-                for (other, way) in list {
-                    if state[*other as usize].is_none() {
-                        state[*other as usize] = Some(if *way == (a < b) { !me } else { me });
-                        patch.push(*other as usize);
-                    }
-                }
-            }
-        }
-        let turned: f64 = patch.iter().map(|i| area(m, *i) * if state[*i] == Some(true) { 1.0 } else { -1.0 }).sum();
-        if turned > 0.0 {
-            patch.iter().for_each(|i| state[*i] = state[*i].map(|s| !s));
-        }
-    }
-    let mut n = 0;
-    let mut facing = vec![0i32; m.positions.len()];
-    for (t, s) in m.triangles.iter_mut().zip(&state) {
-        let flip = *s == Some(true);
-        t.iter().for_each(|v| facing[*v as usize] += if flip { -1 } else { 1 });
-        if flip {
-            t.swap(1, 2);
-            n += 1;
-        }
-    }
-    let shell = topo::shell(&m.positions, &m.triangles);
     let mut at = vec![Vec3::ZERO; shell.weld.count];
     m.positions.iter().zip(&shell.weld.of).for_each(|(p, g)| at[*g as usize] = Vec3::from(*p));
-    let bad = inverted(&shell, &at, &m.triangles);
-    if !bad.is_empty() {
-        for (i, t) in m.triangles.iter_mut().enumerate() {
-            if bad.contains(&shell.piece[i]) {
-                t.swap(1, 2);
-                t.iter().for_each(|v| facing[*v as usize] = -1);
-                n += 1;
-            }
-        }
-    }
-    if m.normals.len() == m.positions.len() {
-        let old = std::mem::take(&mut m.normals);
-        m.compute_normals();
-        for (v, o) in old.iter().enumerate() {
-            let agrees = Vec3::from(*o).dot(Vec3::from(m.normals[v])) > 0.0;
-            if agrees && facing[v] > 0 {
-                m.normals[v] = *o;
-            }
-        }
-    }
-    n
-}
-
-fn area(m: &FigMesh, t: usize) -> f64 {
-    let [a, b, c] = m.triangles[t].map(|v| Vec3::from(m.positions[v as usize]));
-    (b - a).cross(c - a).length() as f64
+    let wrong = wrong_way(m, &shell, &at);
+    turn_back(m, &wrong)
 }
 
 fn weights(m: &mut FigMesh) -> Result<usize, String> {
@@ -340,22 +265,30 @@ fn lighten(figure: &mut Figure, budget: usize) -> Result<String, String> {
         })
         .collect();
     let counts: Vec<usize> = figure.meshes.iter().map(|m| m.triangles.len()).collect();
-    let mut target = counts.clone();
-    let (mut low, mut high) = (0.0f64, 1e7f64);
-    for _ in 0..80 {
-        let k = (low + high) * 0.5;
-        let sum: usize = counts.iter().zip(&share).map(|(c, s)| (*c).min((k * s) as usize)).sum();
-        if sum > budget {
-            high = k;
-        } else {
-            low = k;
+    let mut stuck: Vec<Option<usize>> = vec![None; counts.len()];
+    for _ in 0..4 {
+        let (mut low, mut high) = (0.0f64, 1e7f64);
+        let wish = |k: f64, i: usize| stuck[i].unwrap_or(counts[i].min((k * share[i]) as usize));
+        for _ in 0..80 {
+            let k = (low + high) * 0.5;
+            if (0..counts.len()).map(|i| wish(k, i)).sum::<usize>() > budget {
+                high = k;
+            } else {
+                low = k;
+            }
         }
-    }
-    for (t, (c, s)) in target.iter_mut().zip(counts.iter().zip(&share)) {
-        *t = (*c).min((low * s) as usize);
-    }
-    for (m, t) in figure.meshes.iter_mut().zip(&target) {
-        reduce(m, (*t).max(12));
+        let target: Vec<usize> = (0..counts.len()).map(|i| wish(low, i).max(12)).collect();
+        for (i, m) in figure.meshes.iter_mut().enumerate() {
+            if stuck[i].is_none() && m.triangles.len() > target[i] {
+                let now = reduce(m, target[i]);
+                if now > target[i] + target[i] / 20 {
+                    stuck[i] = Some(now);
+                }
+            }
+        }
+        if figure.triangles() <= budget + budget / 100 {
+            break;
+        }
     }
     Ok(format!("Went from {} to {} triangles.", grouped(before), grouped(figure.triangles())))
 }

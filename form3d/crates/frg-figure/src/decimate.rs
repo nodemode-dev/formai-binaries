@@ -182,7 +182,9 @@ fn corners(m: &FigMesh) -> Vec<u32> {
     (0..m.positions.len()).map(|v| *seen.entry((topo::key(&m.positions[v]), two(m.uvs.get(v)), two(m.uvs1.get(v)))).or_insert(v as u32)).collect()
 }
 
-pub(crate) fn reduce(m: &mut FigMesh, target: usize) -> usize {
+/// Brings a mesh down to about `target` triangles by joining points onto their neighbours: flat map seams, open rims,
+/// joint weights and shapes stay as they are on every point that is kept. Returns how many triangles are left.
+pub fn reduce(m: &mut FigMesh, target: usize) -> usize {
     let start = m.triangles.len();
     if start <= target {
         return start;

@@ -219,15 +219,19 @@ pub(crate) fn by_names(figure: &Figure) -> Slots {
             }
         }
     }
-    if let Some((hits, label, trial)) = best {
-        if trial.core() >= 6 && hits >= 8 {
+    let mut plain = slots.clone();
+    words(figure, &readings[3], &mut plain);
+    if let Some((hits, label, mut trial)) = best {
+        words(figure, &readings[3], &mut trial);
+        if trial.core() >= 6 && hits >= 8 && trial.core() >= plain.core() && trial.map.len() >= plain.map.len() {
             slots = trial;
             if slots.style.is_empty() {
                 slots.style = label;
             }
+        } else {
+            slots = plain;
         }
     }
-    words(figure, &readings[3], &mut slots);
     if slots.style.is_empty() && slots.core() >= 6 {
         slots.style = "Plain names".into();
     }
@@ -307,7 +311,8 @@ fn words(figure: &Figure, names: &[String], slots: &mut Slots) {
                 "neck" if digits.first().is_none_or(|d| *d <= 1) => ("neck", 0.85),
                 "jaw" | "lowerjaw" | "mandible" => ("jaw", 0.85),
                 "chest" | "ribcage" if digits.is_empty() => ("chest", 0.8),
-                "upperchest" => ("upperChest", 0.85),
+                "upperchest" | "upperback" => ("upperChest", 0.85),
+                "lowerback" | "abdomen" | "waist" | "torso" | "belly" => ("spine", 0.75),
                 _ => continue,
             };
             slots.put(slot, i, sure, format!("Its name is \"{}\".", figure.joints[i].name));
@@ -557,7 +562,7 @@ fn whole_body(figure: &Figure, tree: &Tree, slots: &mut Slots) {
     for (side, tip) in [("left", hl), ("right", hr)] {
         let Some(path) = tree.between(chest, tip) else { continue };
         let path: Vec<usize> = path[1..].to_vec();
-        let hand = path.iter().position(|j| tree.children[*j].iter().filter(|c| !tree.children[**c].is_empty()).count() >= 3).unwrap_or(path.len().saturating_sub(1).min(3));
+        let hand = path.iter().rposition(|j| tree.children[*j].iter().filter(|c| !tree.children[**c].is_empty()).count() >= 3).unwrap_or(path.len().saturating_sub(1).min(3));
         if hand < 2 {
             continue;
         }

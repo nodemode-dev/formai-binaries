@@ -92,7 +92,7 @@ pub(crate) fn shell(positions: &[[f32; 3]], triangles: &[[u32; 3]]) -> Shell {
     let mut thin = Vec::new();
     let mut edges: Vec<(u64, u32, bool)> = Vec::with_capacity(triangles.len() * 3);
     let mut groups = Groups::new(weld.count);
-    let mut faces: Vec<([u32; 3], u32)> = Vec::with_capacity(triangles.len());
+    let mut faces: Vec<([u32; 3], bool, u32)> = Vec::with_capacity(triangles.len());
     for (i, t) in triangles.iter().enumerate() {
         let w = t.map(|v| weld.of[v as usize]);
         if w[0] == w[1] || w[1] == w[2] || w[0] == w[2] {
@@ -101,7 +101,8 @@ pub(crate) fn shell(positions: &[[f32; 3]], triangles: &[[u32; 3]]) -> Shell {
         }
         let mut sorted = w;
         sorted.sort_unstable();
-        faces.push((sorted, i as u32));
+        let first = if w[0] == sorted[0] { 0 } else if w[1] == sorted[0] { 1 } else { 2 };
+        faces.push((sorted, w[(first + 1) % 3] == sorted[1], i as u32));
         groups.join(w[0], w[1]);
         groups.join(w[1], w[2]);
         for k in 0..3 {
@@ -110,7 +111,7 @@ pub(crate) fn shell(positions: &[[f32; 3]], triangles: &[[u32; 3]]) -> Shell {
         }
     }
     faces.sort_unstable();
-    let twins: Vec<u32> = faces.windows(2).filter(|w| w[0].0 == w[1].0).map(|w| w[1].1).collect();
+    let twins: Vec<u32> = faces.windows(2).filter(|w| (w[0].0, w[0].1) == (w[1].0, w[1].1)).map(|w| w[1].2).collect();
     edges.sort_unstable();
     let (mut open, mut crowded, mut turned) = (Vec::new(), Vec::new(), Vec::new());
     let mut i = 0;

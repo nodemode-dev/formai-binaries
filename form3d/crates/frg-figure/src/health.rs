@@ -2,6 +2,7 @@ use glam::Vec3;
 use serde::Serialize;
 
 use crate::colour::{colour_seams, flat_below, uv_gaps, Picture};
+use crate::flip::wrong_way;
 use crate::parts::{Guess, Part};
 use crate::region::{Frame, Region};
 use crate::space::Tree;
@@ -44,6 +45,8 @@ pub struct ClipDepth {
 
 struct Report<'a> {
     figure: &'a Figure,
+    parts: &'a [Guess],
+    has_eyes: bool,
     out: Vec<Finding>,
 }
 
@@ -140,22 +143,34 @@ fn normals_of(figure: &Figure, mesh: usize) -> Vec<[f32; 3]> {
 pub(crate) struct Skin {
     tree: Tree,
     corners: Vec<[Vec3; 3]>,
+    rim: Vec<u8>,
 }
 
 impl Skin {
     pub fn of(positions: &[[f32; 3]], triangles: &[[u32; 3]]) -> Skin {
-        let weld = topo::weld(positions);
+        let shell = topo::shell(positions, triangles);
+        let weld = &shell.weld;
         let mut sum = vec![Vec3::ZERO; weld.count];
         for t in triangles {
             let [a, b, c] = t.map(|v| Vec3::from(positions[v as usize]));
             let n = (b - a).cross(c - a);
             t.iter().for_each(|v| sum[weld.of[*v as usize] as usize] += n);
         }
-        Skin { tree: Tree::new(positions, triangles), corners: triangles.iter().map(|t| t.map(|v| sum[weld.of[v as usize] as usize].normalize_or_zero())).collect() }
+        let mut edge = vec![false; weld.count];
+        for e in &shell.open {
+            edge[e.a as usize] = true;
+            edge[e.b as usize] = true;
+        }
+        let rim = triangles.iter().map(|t| (0..3).filter(|k| edge[weld.of[t[*k] as usize] as usize]).map(|k| 1u8 << k).sum()).collect();
+        Skin { tree: Tree::new(positions, triangles), corners: triangles.iter().map(|t| t.map(|v| sum[weld.of[v as usize] as usize].normalize_or_zero())).collect(), rim }
     }
 
     pub fn depth(&self, p: Vec3, reach: f32) -> Option<(f32, Vec3, Vec3)> {
         let near = self.tree.nearest(p, reach)?;
+        let on = (0..3).filter(|k| near.share[*k] > 1e-4).map(|k| 1u8 << k).sum::<u8>();
+        if on != 7 && self.rim[near.tri as usize] & on == on {
+            return None;
+        }
         let c = &self.corners[near.tri as usize];
         let n = (c[0] * near.share[0] + c[1] * near.share[1] + c[2] * near.share[2]).normalize_or_zero();
         let off = near.at - p;
@@ -197,21 +212,25 @@ pub(crate) fn thickness(figure: &Figure, mesh: usize, tall: f32) -> Option<(f32,
     Some((share, walls.get(walls.len() / 2).copied().unwrap_or(0.0)))
 }
 
-fn places(shell: &Shell, edges: &[topo::Edge], at: &[Vec3], frame: &Frame) -> (usize, String) {
-    let _ = shell;
-    let loops = topo::loops(edges);
+fn places(edges: &[topo::Edge], at: &[Vec3], frame: &Frame, count: &dyn Fn(&str) -> bool) -> (usize, usize, String) {
+    let (mut total, mut loops) = (0, 0);
     let mut words: Vec<(String, usize)> = Vec::new();
-    for l in &loops {
+    for l in topo::loops(edges) {
         let mid = l.iter().map(|e| at[edges[*e].a as usize] + at[edges[*e].b as usize]).sum::<Vec3>() / (2 * l.len()) as f32;
         let w = frame.near(mid);
+        if !count(&w) {
+            continue;
+        }
+        total += l.len();
+        loops += 1;
         match words.iter_mut().find(|x| x.0 == w) {
             Some(x) => x.1 += l.len(),
             None => words.push((w, l.len())),
         }
     }
-    words.sort_by(|a, b| b.1.cmp(&a.1));
+    words.sort_by_key(|w| std::cmp::Reverse(w.1));
     let text = words.iter().take(4).map(|w| w.0.as_str()).collect::<Vec<_>>().join(", ");
-    (loops.len(), text)
+    (total, loops, text)
 }
 
 pub fn health(figure: &Figure, parts: &[Guess], joints: &JointMap) -> Vec<Finding> {
@@ -219,8 +238,9 @@ pub fn health(figure: &Figure, parts: &[Guess], joints: &JointMap) -> Vec<Findin
 }
 
 pub fn health_with_pictures(figure: &Figure, parts: &[Guess], joints: &JointMap, pictures: &dyn Fn(usize) -> Option<Picture>) -> Vec<Finding> {
-    let frame = Frame::of(figure, joints);
-    let mut r = Report { figure, out: Vec::new() };
+    let mut frame = Frame::of(figure, joints);
+    frame.mouth_from(figure, (0..figure.meshes.len()).filter(|m| part_of(parts, *m) == Part::Teeth));
+    let mut r = Report { figure, parts, has_eyes: parts.iter().any(|g| g.part == Part::Eye), out: Vec::new() };
     for (i, m) in figure.meshes.iter().enumerate() {
         surface(&mut r, &frame, i, part_of(parts, i));
         if m.weights.is_empty() {
@@ -265,35 +285,41 @@ fn surface(r: &mut Report, frame: &Frame, i: usize, part: Part) {
         at[*g as usize] = Vec3::from(m.positions[v]);
     }
     let dead = shell.thin.len() + shell.twins.len();
-    if dead > 0 {
+    if dead * 4000 > m.triangles.len() {
         r.mesh("degenerate", i, Level::Note, dead, true, format!("{} no size or lie twice in the same place.", many(dead, "triangle has", "triangles have")));
     }
     let same = repeated(r.figure, i);
     if same * 50 > m.positions.len() {
         r.mesh("weld", i, Level::Note, same, true, format!("{} stored twice, so the surface is heavier than it need be.", many(same, "point is", "points are")));
     }
-    let cracks = crack_pairs(&shell, &at, frame.tall);
+    let cloth = part == Part::Garment;
+    let skin = matches!(part, Part::Body | Part::Head);
+    let cracks = if skin || cloth { crack_pairs(&shell, &at, &m.triangles, frame.tall) } else { Vec::new() };
     if !cracks.is_empty() {
         r.mesh("cracks", i, Level::Warn, cracks.len(), true, format!("the surface is split by thin cracks at {}.", many(cracks.len(), "point", "points")));
     }
-    if matches!(part, Part::Body | Part::Head) && !shell.open.is_empty() && !m.trimmed {
-        let (loops, where_) = places(&shell, &shell.open, &at, frame);
-        r.mesh("holes", i, Level::Warn, shell.open.len(), false, format!("the surface is open along {} in {}: {where_}.", many(shell.open.len(), "edge", "edges"), many(loops, "place", "places")));
+    if skin && !shell.open.is_empty() && !m.trimmed {
+        let two = (0..r.figure.meshes.len()).any(|k| k != i && r.parts.iter().any(|g| g.mesh == k && matches!(g.part, Part::Body | Part::Head)));
+        let (edges, loops, place) = places(&shell.open, &at, frame, &|w| !(r.has_eyes && w.ends_with("eye")) && !(two && w.ends_with("neck")));
+        if edges > 0 {
+            r.mesh("holes", i, Level::Warn, edges, false, format!("the surface is open along {} in {}: {place}.", many(edges, "edge", "edges"), many(loops, "place", "places")));
+        }
     }
-    if !shell.crowded.is_empty() {
-        let (_, where_) = places(&shell, &shell.crowded, &at, frame);
-        r.mesh("crowded", i, Level::Warn, shell.crowded.len(), false, format!("{} more than two faces, at {where_}.", many(shell.crowded.len(), "edge joins", "edges join")));
+    if !shell.crowded.is_empty() && shell.crowded.len() > 3 * shell.twins.len() {
+        let (edges, _, place) = places(&shell.crowded, &at, frame, &|_| true);
+        let level = if edges * 1000 > m.triangles.len() { Level::Warn } else { Level::Note };
+        r.mesh("crowded", i, level, edges, false, format!("{} more than two faces, at {place}.", many(edges, "edge joins", "edges join")));
     }
-    let inside_out = inverted(&shell, &at, &m.triangles);
-    if shell.turned.len() + inside_out.len() > 0 {
-        let n = shell.turned.len() + inside_out.iter().map(|p| shell.piece.iter().filter(|x| *x == p).count()).sum::<usize>();
-        r.mesh("flipped", i, Level::Warn, n, true, "some faces point the wrong way, so they look like holes.".into());
+    let wrong = wrong_way(m, &shell, &at).count;
+    if wrong * 1000 > m.triangles.len() && (wrong > 8 || m.triangles.len() < 200) {
+        let level = if wrong * 100 > m.triangles.len() { Level::Warn } else { Level::Note };
+        r.mesh("flipped", i, level, wrong, true, format!("{} the wrong way, so parts may look like holes.", many(wrong, "face points", "faces point")));
     }
     if m.normals.len() != m.positions.len() {
         r.mesh("normals", i, Level::Warn, m.positions.len(), true, "it has no shading directions, so it would look broken.".into());
     }
-    if m.uvs.len() != m.positions.len() {
-        let drawn = m.material.is_some_and(|k| r.figure.materials[k].base_texture.is_some());
+    let drawn = m.material.is_some_and(|k| r.figure.materials[k].base_texture.is_some());
+    if m.uvs.len() != m.positions.len() && (skin || cloth || drawn) {
         r.mesh("uvs", i, if drawn { Level::Bad } else { Level::Note }, 1, false, "it has no flat map (UVs), so no picture can be laid on it. FormSurface can make one.".into());
     }
 }
@@ -329,8 +355,18 @@ pub(crate) fn same_points(m: &crate::FigMesh) -> Vec<u32> {
         .collect()
 }
 
-pub(crate) fn crack_pairs(shell: &Shell, at: &[Vec3], tall: f32) -> Vec<(u32, u32)> {
-    let reach = 4e-5 * tall;
+pub(crate) fn crack_pairs(shell: &Shell, at: &[Vec3], triangles: &[[u32; 3]], tall: f32) -> Vec<(u32, u32)> {
+    let reach = 2e-5 * tall;
+    let mut joined: topo::QuickMap<(u32, u32), ()> = topo::QuickMap::default();
+    for t in triangles {
+        let g = t.map(|v| shell.weld.of[v as usize]);
+        for k in 0..3 {
+            let (a, b) = (g[k], g[(k + 1) % 3]);
+            if (at[a as usize] - at[b as usize]).length_squared() < 4.0 * reach * reach {
+                joined.insert((a.min(b), a.max(b)), ());
+            }
+        }
+    }
     let mut rim: Vec<u32> = shell.open.iter().flat_map(|e| [e.a, e.b]).collect();
     rim.sort_unstable();
     rim.dedup();
@@ -350,7 +386,7 @@ pub(crate) fn crack_pairs(shell: &Shell, at: &[Vec3], tall: f32) -> Vec<(u32, u3
                     let Some(list) = grid.get(&[(c.x.wrapping_add(dx)) as u32, (c.y.wrapping_add(dy)) as u32, (c.z.wrapping_add(dz)) as u32]) else { continue };
                     for w in list.iter().filter(|w| **w < *v) {
                         let d = (at[*w as usize] - at[*v as usize]).length();
-                        if d <= reach && best.is_none_or(|b| d < b.0) {
+                        if d <= reach && best.is_none_or(|b| d < b.0) && !joined.contains_key(&(*w, *v)) {
                             best = Some((d, *w));
                         }
                     }
@@ -362,32 +398,6 @@ pub(crate) fn crack_pairs(shell: &Shell, at: &[Vec3], tall: f32) -> Vec<(u32, u3
         }
     }
     out
-}
-
-pub(crate) fn inverted(shell: &Shell, at: &[Vec3], triangles: &[[u32; 3]]) -> Vec<u32> {
-    if shell.pieces == 0 {
-        return Vec::new();
-    }
-    let mut size = vec![0.0f64; shell.pieces];
-    let mut area = vec![0.0f64; shell.pieces];
-    let mut whole = vec![true; shell.pieces];
-    let mut origin = vec![None; shell.pieces];
-    for e in shell.open.iter().chain(&shell.crowded).chain(&shell.turned) {
-        if let Some(w) = whole.get_mut(shell.piece[e.tri as usize] as usize) {
-            *w = false;
-        }
-    }
-    for (i, t) in triangles.iter().enumerate() {
-        let p = shell.piece[i];
-        if p == u32::MAX {
-            continue;
-        }
-        let [a, b, c] = t.map(|v| at[shell.weld.of[v as usize] as usize]);
-        let o = *origin[p as usize].get_or_insert(a);
-        size[p as usize] += (a - o).as_dvec3().dot((b - o).as_dvec3().cross((c - o).as_dvec3())) / 6.0;
-        area[p as usize] += (b - a).cross(c - a).length() as f64 * 0.5;
-    }
-    (0..shell.pieces as u32).filter(|p| whole[*p as usize] && size[*p as usize] < -1e-4 * area[*p as usize].powf(1.5)).collect()
 }
 
 fn skeleton(r: &mut Report, joints: &JointMap, parts: &[Guess]) {
@@ -407,7 +417,7 @@ fn skeleton(r: &mut Report, joints: &JointMap, parts: &[Guess]) {
             .count();
         r.whole("joints", Level::Bad, missing, false, format!("{} not found. Choose them in the list of joints.", many(missing, "main joint was", "main joints were")));
     }
-    let free = joints.found.iter().filter(|m| figure.joints[m.joint].limits.is_none()).count();
+    let free = joints.found.iter().filter(|m| m.name != "hips" && figure.joints[m.joint].limits.is_none()).count();
     if free > 0 {
         r.whole("limits", Level::Warn, free, false, format!("{} no bending range, so a pose can bend them too far.", many(free, "joint has", "joints have")));
     }
@@ -448,7 +458,7 @@ fn face(r: &mut Report, frame: &Frame, parts: &[Guess], joints: &JointMap) {
         r.whole("no-eyes", Level::Warn, 1, false, "No separate eyes were found, so they cannot look around.".into());
     }
     let teeth = of(Part::Teeth);
-    let line = mid_line(figure, frame, &skins);
+    let line = if figure.joints.is_empty() { mid_line(figure, frame, &skins) } else { frame.head.x };
     for m in &teeth {
         let mesh = &figure.meshes[*m];
         let n = topo::shell(&mesh.positions, &mesh.triangles).pieces;
@@ -508,7 +518,7 @@ fn clothes(r: &mut Report, frame: &Frame, parts: &[Guess]) {
                     }
                 }
             }
-            if under > 0 {
+            if under * 3000 > m.positions.len() {
                 let level = if under * 50 > m.positions.len() && !shoe { Level::Warn } else { Level::Note };
                 r.mesh("under-skin", i, level, under, !shoe, format!("{} under the skin, up to {:.1} mm, at {}.", many(under, "point is", "points are"), deep * 1000.0, frame.near(place)));
             }
@@ -597,7 +607,7 @@ fn drawn(r: &mut Report, frame: &Frame, parts: &[Guess], joints: &JointMap, pict
             }
         }
         let Some(picture) = m.material.and_then(|k| figure.materials[k].base_texture).filter(|_| skin || part == Part::Garment).and_then(|t| pictures(t.image)) else { continue };
-        let seams = colour_seams(figure, i, &picture, 12);
+        let seams = colour_seams(figure, i, &picture, if skin { 8 } else { 16 });
         if seams.changed > 0 {
             let place = seams.at.first().map(|p| frame.near(Vec3::from(*p))).unwrap_or_default();
             let level = if seams.changed * 100 > seams.points { Level::Warn } else { Level::Note };

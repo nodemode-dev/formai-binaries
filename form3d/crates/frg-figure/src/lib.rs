@@ -7,6 +7,7 @@ mod clips;
 mod colour;
 mod decimate;
 mod fix;
+mod flip;
 mod gltf;
 mod health;
 mod joints;
@@ -27,6 +28,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 pub use colour::{colour_seams, uv_gaps, ColourSeams, Gap, Picture};
+pub use decimate::reduce;
 pub use fix::{fix, trim_hidden};
 pub use health::{clothes_in_clips, health, health_with_pictures, ClipDepth, Finding, Level, GAME_TRIANGLES};
 pub use joints::{match_joints, JointMap, JointMatch, HUMAN};

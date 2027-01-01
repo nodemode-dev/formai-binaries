@@ -109,9 +109,21 @@ impl Frame {
         }
         let head = at("head").unwrap_or(Vec3::new(0.0, lo + 0.86 * tall, 0.0));
         let eyes = at("leftEye").zip(at("rightEye")).map(|(a, b)| [a, b]);
-        let mouth = at("jaw").zip(eyes).map(|(j, e)| Vec3::new((e[0].x + e[1].x) * 0.5, j.y * 0.75 + e[0].y * 0.25 - 0.005 * tall, e[0].z));
+        let mouth = at("jaw").zip(eyes).map(|(j, e)| {
+            let drop = e[0].y - j.y;
+            let y = if drop > 0.045 * tall { j.y + 0.01 * tall } else { j.y - 0.8 * drop };
+            Vec3::new((e[0].x + e[1].x) * 0.5, y, e[0].z)
+        });
         let names = joints.found.iter().filter_map(|m| Some((*place.get(m.joint)?, spoken(&m.name)?))).collect();
         Frame { tall, floor: lo, region, place, eyes, eye_joints: [joints.get("leftEye"), joints.get("rightEye")], mouth, head, names }
+    }
+
+    pub fn mouth_from(&mut self, figure: &Figure, teeth: impl Iterator<Item = usize>) {
+        let boxes: Vec<([f32; 3], [f32; 3])> = teeth.filter_map(|i| figure.meshes[i].centre_and_size()).filter(|b| b.1[0] < 0.08 * self.tall).collect();
+        if !boxes.is_empty() {
+            let n = boxes.len() as f32;
+            self.mouth = Some(boxes.iter().map(|(c, s)| Vec3::new(c[0], c[1], c[2] + s[2] * 0.5)).sum::<Vec3>() / n);
+        }
     }
 
     pub fn high(&self, y: f32) -> f32 {
@@ -158,17 +170,16 @@ impl Frame {
     }
 
     pub fn near(&self, p: Vec3) -> String {
+        let mut face: Vec<(f32, &str)> = Vec::new();
         if let Some(m) = self.mouth {
-            if (p - m).length() < 0.03 * self.tall {
-                return "the mouth".into();
-            }
+            face.push(((p - m).length(), "the mouth"));
         }
         if let Some(e) = self.eyes {
-            for (at, side) in e.iter().zip(["left", "right"]) {
-                if (p - *at).length() < 0.03 * self.tall {
-                    return format!("the {side} eye");
-                }
-            }
+            face.push(((p - e[0]).length(), "the left eye"));
+            face.push(((p - e[1]).length(), "the right eye"));
+        }
+        if let Some((_, name)) = face.iter().filter(|f| f.0 < 0.03 * self.tall).min_by(|a, b| a.0.total_cmp(&b.0)) {
+            return name.to_string();
         }
         if p.y > self.head.y && self.place.is_empty() {
             return "the head".into();
