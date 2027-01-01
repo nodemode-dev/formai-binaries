@@ -360,9 +360,16 @@ pub(crate) fn build(g: &Garment, body: &Surface, count: usize) -> Result<(Sheet,
         let close = near.iter().flatten().count();
         main[p] = rank == 0 || !(size[p] < TRIM_SIZE || close * 10 >= members[p].len() * 8);
         if main[p] {
+            let mut votes = vec![0u32; part.count];
+            for (j, d) in near.iter().flatten() {
+                if *d < JOIN {
+                    votes[part.of[*j as usize] as usize] += 1;
+                }
+            }
+            let most = votes.iter().copied().max().unwrap_or(0);
             for (&i, hit) in members[p].iter().zip(&near) {
                 if let Some((j, d)) = hit {
-                    if *d < JOIN {
+                    if *d < JOIN && votes[part.of[*j as usize] as usize] * 2 >= most {
                         pairs.push((i, *j, d.max(1e-5)));
                     }
                 }

@@ -2,12 +2,14 @@ use glam::{Mat3A, Vec3A};
 
 use crate::grab::{fall, flood};
 use crate::sheet::{Drawn, Sheet};
+use crate::solve::Touch;
 use crate::surface::{closest_on_triangle, Surface};
 use crate::Fabric;
 
 pub(crate) const CLEAR: f32 = 0.0005;
 const LEAN: f32 = 0.02;
 const REACH: f32 = 0.03;
+const EASY: f32 = 0.0025;
 
 pub(crate) struct Piece {
     pub sheet: Sheet,
@@ -32,6 +34,8 @@ pub(crate) struct Piece {
     pub full_n: Vec<Vec3A>,
     pub lift: Vec<Vec3A>,
     pub hint: Vec<u32>,
+    pub slack: Vec<f32>,
+    pub last: Vec<Vec3A>,
     pub out: Vec<[f32; 3]>,
     pub out_n: Vec<[f32; 3]>,
 }
@@ -42,7 +46,8 @@ fn basis(a: Vec3A, b: Vec3A, c: Vec3A) -> Option<Mat3A> {
     Some(Mat3A::from_cols(t, n.cross(t), n))
 }
 
-fn outer(a: Vec3A, b: Vec3A) -> Mat3A {
+#[inline]
+pub(crate) fn outer(a: Vec3A, b: Vec3A) -> Mat3A {
     Mat3A::from_cols(a * b.x, a * b.y, a * b.z)
 }
 
@@ -89,7 +94,9 @@ impl Piece {
             full: drawn.rest.clone(),
             full_n: drawn.rest_n.clone(),
             lift: vec![Vec3A::ZERO; drawn.rest.len()],
-            hint: vec![u32::MAX; drawn.tested.len()],
+            hint: vec![u32::MAX; drawn.rest.len()],
+            slack: vec![0.0; drawn.rest.len()],
+            last: vec![Vec3A::ZERO; drawn.rest.len()],
             out: vec![[0.0; 3]; sources],
             out_n: vec![[0.0; 3]; sources],
             sheet,
@@ -148,6 +155,26 @@ impl Piece {
         }
     }
 
+    pub fn carry(&mut self, x: &[Vec3A]) {
+        for i in 0..self.x.len() {
+            self.x[i] = self.target[i] + self.turn[i] * (self.turn_from[i].transpose() * (x[i] - self.target_from[i]));
+        }
+        self.v.fill(Vec3A::ZERO);
+    }
+
+    pub fn jump(&self) -> f32 {
+        self.target.iter().zip(&self.target_from).map(|(a, b)| a.distance_squared(*b)).fold(0.0, f32::max).sqrt()
+    }
+
+    pub fn still(&mut self) {
+        self.target_from.copy_from_slice(&self.target);
+        self.turn_from.copy_from_slice(&self.turn);
+    }
+
+    pub fn sound(&self) -> bool {
+        self.x.iter().zip(&self.v).zip(&self.target).all(|((x, v), t)| x.is_finite() && v.is_finite() && x.distance_squared(*t) < 4.0)
+    }
+
     pub fn frames(&mut self) {
         self.face_normals();
         for i in 0..self.x.len() {
@@ -186,46 +213,30 @@ impl Piece {
         }
     }
 
-    pub fn clear(&mut self, body: &Surface, ground: Option<f32>) -> (u32, f32) {
+    pub fn clear(&mut self, body: &Surface, touch: &[Touch], ground: Option<f32>) -> (u32, f32) {
         self.lift.fill(Vec3A::ZERO);
         let (mut left, mut deepest) = (0, 0.0f32);
-        let mut any = false;
-        for (k, &i) in self.drawn.tested.iter().enumerate() {
-            let p = self.full[i as usize];
-            let Some(near) = body.nearest(p, REACH, self.hint[k]) else { continue };
-            self.hint[k] = near.tri;
-            let (sd, n) = body.signed(p, &near);
-            if sd >= CLEAR {
+        let mut check = |p: &mut Piece, i: usize| {
+            let under = p.clear_point(i, body, touch);
+            if under > 0.0 {
+                left += 1;
+                deepest = deepest.max(under);
+            }
+        };
+        for k in 0..self.drawn.tested.len() {
+            check(self, self.drawn.tested[k] as usize);
+        }
+        for k in 0..self.drawn.riders.len() {
+            let (i, c, w) = self.drawn.riders[k];
+            let i = i as usize;
+            let l = self.lift[c[0] as usize] * w[0] + self.lift[c[1] as usize] * w[1] + self.lift[c[2] as usize] * w[2];
+            if l == Vec3A::ZERO && c.iter().all(|&j| self.slack[j as usize] > EASY) {
+                self.slack[i] = 0.0;
                 continue;
             }
-            let mut q = p + n * (CLEAR - sd);
-            for round in 0..4 {
-                let Some(near) = body.nearest(q, REACH, near.tri) else { break };
-                let (sd, n) = body.signed(q, &near);
-                if sd >= CLEAR * 0.5 {
-                    break;
-                }
-                if round == 3 {
-                    if sd < 0.0 {
-                        left += 1;
-                        deepest = deepest.max(-sd);
-                    }
-                    break;
-                }
-                q += n * (CLEAR - sd);
-            }
-            self.lift[i as usize] = q - p;
-            self.full[i as usize] = q;
-            any = true;
-        }
-        if any {
-            for (i, c, w) in &self.drawn.riders {
-                let l = self.lift[c[0] as usize] * w[0] + self.lift[c[1] as usize] * w[1] + self.lift[c[2] as usize] * w[2];
-                if l != Vec3A::ZERO {
-                    self.lift[*i as usize] = l;
-                    self.full[*i as usize] += l;
-                }
-            }
+            self.full[i] += l;
+            check(self, i);
+            self.lift[i] += l;
         }
         if let Some(y) = ground {
             for p in &mut self.full {
@@ -233,6 +244,58 @@ impl Piece {
             }
         }
         (left, deepest)
+    }
+
+    fn clear_point(&mut self, i: usize, body: &Surface, touch: &[Touch]) -> f32 {
+        let p = self.full[i];
+        let moved = p - self.last[i];
+        self.last[i] = p;
+        let hint = self.hint[i];
+        let mut tri = u32::MAX;
+        if (hint as usize) < body.pos.len() {
+            let t = &touch[self.drawn.bind[i][0] as usize];
+            let alone = |tri: u32| t.tri == u32::MAX || body.face(tri).dot(t.n) > 0.0;
+            tri = body.ring_of(hint)[0];
+            if self.slack[i] > 0.0 {
+                self.slack[i] -= 1.3 * (moved - (body.to[hint as usize] - body.from[hint as usize])).length();
+                if self.slack[i] > 0.0 && alone(tri) {
+                    return 0.0;
+                }
+            }
+            let (v, _) = body.climb(p, hint);
+            self.hint[i] = v;
+            tri = body.ring_of(v)[0];
+            let high = (p - body.pos[v as usize]).dot(body.face(tri).normalize_or_zero());
+            if high > EASY && alone(tri) {
+                self.slack[i] = high - 0.5 * EASY;
+                return 0.0;
+            }
+        }
+        let Some(near) = body.nearest(p, REACH, tri) else {
+            self.slack[i] = 0.0;
+            return 0.0;
+        };
+        self.hint[i] = body.corner_near(&near);
+        let (sd, n) = body.signed(p, &near);
+        self.slack[i] = sd - CLEAR;
+        if sd >= CLEAR {
+            return 0.0;
+        }
+        let mut q = p + n * (CLEAR - sd);
+        let mut under = 0.0;
+        for _ in 0..4 {
+            under = 0.0;
+            let Some(near) = body.nearest(q, REACH, near.tri) else { break };
+            let (sd, n) = body.signed(q, &near);
+            if sd >= CLEAR * 0.5 {
+                break;
+            }
+            under = -sd;
+            q += n * (CLEAR - sd);
+        }
+        self.lift[i] = q - p;
+        self.full[i] = q;
+        under
     }
 
     pub fn publish(&mut self) {

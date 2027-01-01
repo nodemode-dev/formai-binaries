@@ -2,14 +2,19 @@ use glam::Vec3A;
 
 use crate::piece::Piece;
 
+const HAND_SPEED: f32 = 4.0;
+const HOLD_ON: f32 = 0.3;
+const HOLD_REACH: f32 = 0.15;
+
 pub(crate) struct Grab {
     pub id: u32,
     pub piece: usize,
     pub start: [u32; 3],
     pub share: [f32; 3],
-    pub from: Vec3A,
     pub to: Vec3A,
     pub hand: Vec3A,
+    pub speed: Vec3A,
+    pub over: bool,
     pub radius: f32,
     pub patch: Vec<(u32, f32, Vec3A)>,
     pub pinned: Option<(u32, Vec3A)>,
@@ -55,6 +60,22 @@ pub(crate) fn flood(p: &Piece, start: [u32; 3], at: Vec3A, radius: f32) -> Vec<(
 impl Grab {
     pub fn place(&self, p: &Piece) -> Vec3A {
         (0..3).map(|k| p.x[self.start[k] as usize] * self.share[k]).sum()
+    }
+
+    pub fn reach(&mut self, p: &Piece, t: f32, h: f32) {
+        if let Some((i, off)) = self.pinned {
+            let i = i as usize;
+            self.to = p.target_from[i].lerp(p.target[i], t) + (p.turn_from[i] * (1.0 - t) + p.turn[i] * t) * off;
+        }
+        let d = self.to - self.hand;
+        let go = d * (HAND_SPEED * h / d.length().max(1e-9)).min(1.0);
+        self.hand += go;
+        self.speed = go / h;
+    }
+
+    pub fn slips(&mut self, p: &Piece, dt: f32) -> bool {
+        self.strain = if self.over { self.strain + dt } else { (self.strain - 2.0 * dt).max(0.0) };
+        self.pinned.is_none() && self.over && (self.strain > HOLD_ON || self.place(p).distance(self.hand) > HOLD_REACH)
     }
 
     pub fn gather(&mut self, p: &Piece) {

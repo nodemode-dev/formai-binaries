@@ -30,6 +30,8 @@ pub(crate) struct Surface {
     pub source: Vec<u32>,
     ring_at: Vec<u32>,
     ring: Vec<u32>,
+    link_at: Vec<u32>,
+    link: Vec<u32>,
     lo: Vec<Vec3A>,
     hi: Vec<Vec3A>,
     kids: Vec<[u32; 2]>,
@@ -222,6 +224,19 @@ impl Surface {
                 cursor[v as usize] += 1;
             }
         }
+        let mut link_at = vec![0u32];
+        let mut link: Vec<u32> = Vec::with_capacity(sorted.len() * 4);
+        for v in 0..source.len() {
+            let begin = link.len();
+            for &r in &ring[ring_at[v] as usize..ring_at[v + 1] as usize] {
+                for &w in &sorted[r as usize] {
+                    if w as usize != v && !link[begin..].contains(&w) {
+                        link.push(w);
+                    }
+                }
+            }
+            link_at.push(link.len() as u32);
+        }
         let pos: Vec<Vec3A> = source.iter().map(|&i| Vec3A::from_array(points[i as usize])).collect();
         let nodes = kids.len();
         let mut s = Surface {
@@ -232,6 +247,8 @@ impl Surface {
             source,
             ring_at,
             ring,
+            link_at,
+            link,
             lo: vec![Vec3A::ZERO; nodes],
             hi: vec![Vec3A::ZERO; nodes],
             kids,
@@ -275,6 +292,15 @@ impl Surface {
         }
     }
 
+    pub fn place(&mut self, points: &[Vec3A]) {
+        for (q, &i) in self.pos.iter_mut().zip(&self.source) {
+            *q = points[i as usize];
+        }
+        self.from.copy_from_slice(&self.pos);
+        self.to.copy_from_slice(&self.pos);
+        self.fit();
+    }
+
     pub fn sweep(&mut self, t: f32) {
         if t >= 1.0 {
             self.pos.copy_from_slice(&self.to);
@@ -314,6 +340,10 @@ impl Surface {
     }
 
     pub fn nearest(&self, p: Vec3A, reach: f32, hint: u32) -> Option<Near> {
+        self.nearest_but(p, reach, hint, |_| false)
+    }
+
+    pub fn nearest_but(&self, p: Vec3A, reach: f32, hint: u32, skip: impl Fn(u32) -> bool) -> Option<Near> {
         if self.kids.is_empty() {
             return None;
         }
@@ -334,7 +364,9 @@ impl Surface {
             if a & LEAF_BIT != 0 {
                 let (start, count) = self.leaf_tris[(a & !LEAF_BIT) as usize];
                 for t in start..start + count {
-                    self.test(t, p, &mut best);
+                    if !skip(t) {
+                        self.test(t, p, &mut best);
+                    }
                 }
                 continue;
             }
@@ -348,6 +380,39 @@ impl Surface {
                 stack[top] = close;
                 top += 1;
             }
+        }
+        (best.tri != u32::MAX).then_some(best)
+    }
+
+    pub fn corner_near(&self, near: &Near) -> u32 {
+        let k = (0..3).max_by(|a, b| near.bary[*a].total_cmp(&near.bary[*b])).unwrap_or(0);
+        self.tris[near.tri as usize][k]
+    }
+
+    pub fn climb(&self, p: Vec3A, from: u32) -> (u32, f32) {
+        let mut at = from;
+        let mut best = self.pos[at as usize].distance_squared(p);
+        for _ in 0..24 {
+            let here = at;
+            for &w in &self.link[self.link_at[here as usize] as usize..self.link_at[here as usize + 1] as usize] {
+                let d = self.pos[w as usize].distance_squared(p);
+                if d < best {
+                    best = d;
+                    at = w;
+                }
+            }
+            if at == here {
+                break;
+            }
+        }
+        (at, best)
+    }
+
+    pub fn walk(&self, p: Vec3A, from: u32) -> Option<Near> {
+        let (v, _) = self.climb(p, from);
+        let mut best = Near { tri: u32::MAX, point: p, bary: [1.0, 0.0, 0.0], dist2: f32::INFINITY, feature: Feature::Face };
+        for &t in self.ring_of(v) {
+            self.test(t, p, &mut best);
         }
         (best.tri != u32::MAX).then_some(best)
     }

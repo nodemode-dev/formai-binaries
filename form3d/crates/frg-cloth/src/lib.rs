@@ -2,18 +2,29 @@
 
 #![forbid(unsafe_code)]
 
+macro_rules! tick {
+    ($n:expr) => {
+        crate::lap($n)
+    };
+}
+
+#[doc(hidden)]
+pub mod bench;
 mod fabric;
 mod grab;
 mod piece;
 mod sheet;
+mod solve;
 mod surface;
 
 use glam::Vec3A;
 use serde::{Deserialize, Serialize};
 
+use bench::{lap, tune};
 pub use fabric::Fabric;
 use grab::Grab;
 use piece::Piece;
+use solve::{Other, Solver, Step};
 use surface::Surface;
 
 #[derive(Clone, Debug, Default)]
@@ -62,8 +73,16 @@ pub struct Report {
     pub slipped: Vec<u32>,
 }
 
+const JUMP: f32 = 0.15;
+const JUMP_SPEED: f32 = 9.0;
+const TRAVEL: f32 = 0.012;
+const NEARBY: f32 = 0.03;
+
+/// Simulates a light, decimated copy of each garment's own surface and carries the drawn points on it.
 pub struct Cloth {
     pieces: Vec<Piece>,
+    solvers: Vec<Solver>,
+    others: Vec<Other>,
     body: Surface,
     body_shape: (usize, usize),
     settings: Settings,
@@ -96,7 +115,17 @@ impl Cloth {
             let (s, d) = sheet::build(g, &surface, count)?;
             pieces.push(Piece::new(s, d, g.fabric.safe(), g.layer));
         }
-        Ok(Cloth { pieces, body: surface, body_shape: (body.positions.len(), body.triangles.len()), settings, grabs: Vec::new(), next: 1, started: false })
+        let solvers: Vec<Solver> = pieces.iter().map(|p| Solver::new(p, &surface)).collect();
+        let others = pieces
+            .iter()
+            .zip(&solvers)
+            .map(|(p, s)| {
+                let points: Vec<[f32; 3]> = p.sheet.rest.iter().map(|q| q.to_array()).collect();
+                let surface = Surface::new(&points, &p.sheet.tris);
+                Other { layer: p.layer, sheet: surface.source.clone(), surface, depth: p.sheet.depth.clone(), held: s.pinned.clone(), v: p.v.clone(), friction: p.fabric.friction }
+            })
+            .collect();
+        Ok(Cloth { pieces, solvers, others, body: surface, body_shape: (body.positions.len(), body.triangles.len()), settings, grabs: Vec::new(), next: 1, started: false })
     }
 
     pub fn settings(&self) -> &Settings {
@@ -114,35 +143,132 @@ impl Cloth {
         if (body.positions.len(), body.triangles.len()) != self.body_shape || body.positions.iter().flatten().any(|v| !v.is_finite()) || !dt.is_finite() {
             return report;
         }
+        tick!(15);
+        let dt = dt.clamp(0.0, 0.1);
+        let goals: Vec<&[[f32; 3]]> = self
+            .pieces
+            .iter()
+            .enumerate()
+            .map(|(k, p)| match targets.get(k) {
+                Some(t) if t.len() == p.drawn.to_weld.len() && t.iter().flatten().all(|v| v.is_finite()) => *t,
+                _ => &[],
+            })
+            .collect();
         self.body.aim(body.positions);
-        if !self.started {
+        let mut leap = !self.started;
+        self.started = true;
+        for (p, goal) in self.pieces.iter_mut().zip(&goals) {
+            if goal.is_empty() {
+                p.still();
+            } else {
+                p.aim(goal);
+                leap |= p.jump() > JUMP.max(JUMP_SPEED * dt);
+            }
+        }
+        if leap {
             self.body.hold_still();
-            self.started = true;
+            for (p, s) in self.pieces.iter_mut().zip(&mut self.solvers) {
+                let x = p.x.clone();
+                p.carry(&x);
+                p.still();
+                s.forget();
+            }
         }
         self.body.fit();
-        self.body.sweep(1.0);
-        for (k, p) in self.pieces.iter_mut().enumerate() {
-            let goal: &[[f32; 3]] = match targets.get(k) {
-                Some(t) if t.len() == p.drawn.to_weld.len() && t.iter().flatten().all(|v| v.is_finite()) => t,
-                _ => &[],
-            };
-            if !goal.is_empty() {
-                p.aim(goal);
+        if leap {
+            self.body.sweep(1.0);
+            for (p, s) in self.pieces.iter_mut().zip(&mut self.solvers) {
+                s.lift(&mut p.x, &self.body);
             }
-            p.x.copy_from_slice(&p.target);
-            for g in self.grabs.iter().filter(|g| g.piece == k) {
-                for &(i, w, _) in &g.patch {
-                    p.x[i as usize] += (g.to - g.from) * w;
+        }
+        tick!(0);
+        let good: Vec<Vec<Vec3A>> = self.pieces.iter().map(|p| p.x.clone()).collect();
+        if dt > 1e-5 {
+            report.iterations = self.simulate(dt);
+        } else {
+            self.body.sweep(1.0);
+        }
+        for ((p, s), x) in self.pieces.iter_mut().zip(&mut self.solvers).zip(&good) {
+            if !p.sound() {
+                p.carry(x);
+                s.forget();
+                if !p.sound() {
+                    p.x.copy_from_slice(&p.target);
                 }
             }
+        }
+        for (k, p) in self.pieces.iter_mut().enumerate() {
             p.frames();
-            p.embed(goal);
-            let (left, deep) = p.clear(&self.body, self.settings.ground);
+            p.embed(goals[k]);
+            tick!(7);
+            let (left, deep) = p.clear(&self.body, &self.solvers[k].touch, self.settings.ground);
+            tick!(8);
             report.crossings += left;
             report.deepest_mm = report.deepest_mm.max(deep * 1000.0);
             p.publish();
+            tick!(9);
+            let s = &self.solvers[k];
+            report.energy += p.v.iter().zip(&s.mass).map(|(v, m)| 0.5 * m * v.length_squared()).sum::<f32>();
+            report.max_stretch = s.springs.iter().map(|e| p.x[e.a as usize].distance(p.x[e.b as usize]) / e.rest - 1.0).fold(report.max_stretch, f32::max);
         }
+        let pieces = &self.pieces;
+        self.grabs.retain_mut(|g| {
+            let slip = g.slips(&pieces[g.piece], dt);
+            if slip {
+                report.slipped.push(g.id);
+            }
+            !slip
+        });
         report
+    }
+
+    fn simulate(&mut self, dt: f32) -> u32 {
+        let st = &self.settings;
+        let (mut lo, mut hi) = (Vec3A::splat(f32::MAX), Vec3A::splat(f32::MIN));
+        for p in self.pieces.iter().flat_map(|p| p.x.iter().chain(&p.target)) {
+            lo = lo.min(*p);
+            hi = hi.max(*p);
+        }
+        let travel = self.body.travel_in(lo - NEARBY, hi + NEARBY);
+        let base = (st.substeps.clamp(1, 16) as f32 * (dt * 60.0).ceil().max(1.0)) as u32;
+        let count = base.max((travel / TRAVEL).ceil() as u32).min(base * 4);
+        let h = dt / count as f32;
+        let finite = |v: [f32; 3]| if v.iter().all(|a| a.is_finite()) { Vec3A::from_array(v) } else { Vec3A::ZERO };
+        let layered = self.pieces.iter().any(|p| p.layer != self.pieces[0].layer);
+        let mut used = 0;
+        for k in 1..=count {
+            let t = k as f32 / count as f32;
+            tick!(1);
+            self.body.sweep(t);
+            tick!(2);
+            if layered || st.self_contact {
+                for (o, p) in self.others.iter_mut().zip(&self.pieces) {
+                    o.surface.place(&p.x);
+                    o.v.copy_from_slice(&p.v);
+                }
+            }
+            let step = Step {
+                body: &self.body,
+                h,
+                to: t,
+                frame: dt,
+                travel: travel / count as f32,
+                gravity: finite(st.gravity),
+                wind: finite(st.wind),
+                iterations: st.iterations.clamp(1, 1000),
+                ground: st.ground.filter(|y| y.is_finite()),
+                self_contact: st.self_contact,
+                first: k == 1,
+            };
+            for (i, (p, s)) in self.pieces.iter_mut().zip(&mut self.solvers).enumerate() {
+                let mut mine: Vec<&mut Grab> = self.grabs.iter_mut().filter(|g| g.piece == i).collect();
+                for g in mine.iter_mut() {
+                    g.reach(p, t, h);
+                }
+                used += s.run(p, &step, &self.others, i, &mut mine);
+            }
+        }
+        used
     }
 
     /// All points of the garment as it was given, after the step.
@@ -165,7 +291,7 @@ impl Cloth {
         let Some((start, share)) = p.anchor(triangle, at) else { return 0 };
         let id = self.next;
         self.next = self.next.wrapping_add(1).max(1);
-        let mut g = Grab { id, piece: garment, start, share, from: at, to: at, hand: at, radius: radius_m.clamp(0.005, 0.5), patch: Vec::new(), pinned: None, strain: 0.0 };
+        let mut g = Grab { id, piece: garment, start, share, to: at, hand: at, speed: Vec3A::ZERO, over: false, radius: radius_m.clamp(0.005, 0.5), patch: Vec::new(), pinned: None, strain: 0.0 };
         g.gather(p);
         self.grabs.push(g);
         id
@@ -212,11 +338,29 @@ impl Cloth {
 
     /// Takes a snapshot of this cloth, or one list of drawn points a garment.
     pub fn restore(&mut self, s: &[Vec<[f32; 3]>]) {
-        for (p, s) in self.pieces.iter_mut().zip(s) {
+        for ((p, v), s) in self.pieces.iter_mut().zip(&mut self.solvers).zip(s) {
             p.restore(s);
-            p.clear(&self.body, self.settings.ground);
+            v.forget();
+            p.slack.fill(0.0);
+            p.clear(&self.body, &v.touch, self.settings.ground);
             p.publish();
         }
         self.grabs.clear();
+    }
+}
+
+impl Cloth {
+    #[doc(hidden)]
+    pub fn debug(&self) -> String {
+        let mut o = String::new();
+        for (p, s) in self.pieces.iter().zip(&self.solvers) {
+            let mut e: Vec<(f32, f32, usize)> = s.springs.iter().enumerate().map(|(i, e)| (p.x[e.a as usize].distance(p.x[e.b as usize]) / e.rest - 1.0, e.rest, i)).collect();
+            e.sort_by(|a, b| b.0.total_cmp(&a.0));
+            let mut r: Vec<f32> = s.springs.iter().map(|e| e.rest * 1000.0).collect();
+            r.sort_by(f32::total_cmp);
+            let n = r.len();
+            o += &format!("sheet {} tris {} springs {} rest mm min {:.1} 5% {:.1} med {:.1} 95% {:.1} max {:.1}; tested {} riders {} of {}; pinned {}; depth mm {:.2}..{:.2}; stretch top {:?} 1% {:.3}\n", p.x.len(), p.sheet.tris.len(), n, r[0], r[n / 20], r[n / 2], r[n * 19 / 20], r[n - 1], p.drawn.tested.len(), p.drawn.riders.len(), p.drawn.rest.len(), s.pinned.iter().filter(|p| **p).count(), p.sheet.depth.iter().copied().fold(9.0, f32::min) * 1000.0, p.sheet.depth.iter().copied().fold(0.0, f32::max) * 1000.0, e[..8].iter().map(|(a, b, i)| (*a, b * 1000.0, s.springs[*i].a, s.springs[*i].b, p.sheet.rest[s.springs[*i].a as usize].to_array(), p.target[s.springs[*i].a as usize].distance(p.target[s.springs[*i].b as usize]) / b - 1.0, s.gap[s.springs[*i].a as usize] * 1000.0, s.touch[s.springs[*i].a as usize].sd * 1000.0, (p.x[s.springs[*i].a as usize] - p.target[s.springs[*i].a as usize]).length() * 1000.0)).collect::<Vec<_>>(), e[n / 100].0);
+        }
+        o
     }
 }
