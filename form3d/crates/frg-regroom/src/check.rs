@@ -1,4 +1,4 @@
-use frg_groom::{fibres, FibreOptions, Fibres, Groom, Head, Scalp};
+use frg_groom::{fibres, Context, FibreOptions, Fibres, Groom, Head, Scalp};
 use glam::{Vec2, Vec3};
 
 use crate::flow::Shell;
@@ -167,7 +167,7 @@ pub(crate) fn sample(groom: &Groom, scalp: &Scalp, head: &Head, count: usize, fr
     }
     let before = fibres(&g, Some(scalp), &FibreOptions { lod: (LOOKED_AT / count.max(1) as f32).min(1.0), ..Default::default() });
     let mut after = before.clone();
-    crate::push_out(&mut after, head);
+    after.push_out(&Context { field: Some(&head.whole), body: Some(&head.body), capsules: &[] });
     (before, after)
 }
 

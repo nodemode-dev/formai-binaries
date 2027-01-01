@@ -7,6 +7,7 @@ use crate::rng::{hash, Rng};
 use crate::scalp::{closest_on_triangle, Scalp};
 
 const CHEEK_REACH: f32 = 1.4;
+const LEAST_CLEAR: f32 = 0.0005;
 
 /// How fibres are generated: points per fibre, the share of each guide's followers made (a level of detail,
 /// 0 to 1), and whether the guides themselves are added as fibres.
@@ -66,6 +67,24 @@ impl Fibres {
             for (k, p) in pts.iter().enumerate() {
                 self.points[i * s + k] = p.to_array();
             }
+        }
+    }
+
+    /// As `refit`, until nothing is left in the skin: `refit` twice, then any point still under 0.5 mm is moved
+    /// straight out. Keeping each span's length can leave a point in a thin place such as an ear.
+    pub fn push_out(&mut self, ctx: &crate::edit::Context) {
+        self.refit(ctx);
+        self.refit(ctx);
+        let s = self.samples.max(1);
+        for (_, p) in self.points.iter_mut().enumerate().filter(|(k, _)| k % s != 0) {
+            let mut q = Vec3::from(*p);
+            for f in [ctx.field, ctx.body, ctx.field].into_iter().flatten() {
+                let d = f.distance(q);
+                if d < LEAST_CLEAR {
+                    q += f.gradient(q) * (LEAST_CLEAR - d);
+                }
+            }
+            *p = q.to_array();
         }
     }
 
@@ -262,8 +281,9 @@ pub fn fibres_on(groom: &Groom, head: &crate::head::Head, opts: &FibreOptions) -
         p[2] -= (p[2] - front) * depth * beside * aside;
     }
     let ctx = crate::edit::Context { field: Some(&head.whole), body: Some(&head.body), capsules: &[] };
-    f.refit(&ctx);
     if groom.across_face {
+        f.push_out(&ctx);
+    } else {
         f.refit(&ctx);
     }
     f
