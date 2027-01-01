@@ -38,7 +38,7 @@ One web search on 31 December 2026 for claims on screen-space occlusion; not a f
 - kind: decision
 - logged: v0.19.0 · 2027-01-01
 
-The film curve that came with the reflections (next entry but two) is gone. Part of it kept each colour's hue as it got brighter, so skin went orange and pink where the old curve lets it pale to beige, and its lifted darks laid grey over cloth, felt and hair. Side by side on a realistic woman and man, two stylized people and an MHR body the old curve was better in every picture, and it holds the reflections well enough.
+The film curve that came with the reflections (see the entry on shadows and reflections) is gone. Part of it kept each colour's hue as it got brighter, so skin went orange and pink where the old curve lets it pale to beige, and its lifted darks laid grey over cloth, felt and hair. Side by side on a realistic woman and man, two stylized people and an MHR body the old curve was better in every picture, and it holds the reflections well enough.
 
 On skin the rim light is 0.6 as strong, always broad, and has no oily second lobe: with it the arms had a hard white edge. The oily lobe's roughness runs from 0.25 to 0.95 instead of 0 to 1, since a point light on a nose stands for a lamp of some size. A lower value in a look is still shinier, and wet skin is as sharp as before. This shows with every `Quality`.
 
