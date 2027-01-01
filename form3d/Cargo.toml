@@ -48,6 +48,7 @@ frg-basemesh = { path = "crates/frg-basemesh" }
 frg-cloth = { path = "crates/frg-cloth" }
 frg-regroom = { path = "crates/frg-regroom" }
 frg-figure = { path = "crates/frg-figure" }
+frg-transfer = { path = "crates/frg-transfer" }
 glam = "0.34"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }

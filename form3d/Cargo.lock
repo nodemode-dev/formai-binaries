@@ -496,6 +496,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "frg-transfer"
+version = "0.19.0"
+dependencies = [
+ "glam",
+]
+
+[[package]]
 name = "frg-weights"
 version = "0.17.1"
 dependencies = [

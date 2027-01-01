@@ -1,0 +1,12 @@
+[package]
+name = "frg-transfer"
+version = "0.19.0"
+description = "Carries the shapes, expressions and volume of one body over to another that keeps its own surface"
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+glam.workspace = true

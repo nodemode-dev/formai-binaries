@@ -27,6 +27,7 @@ form3d/
 │   ├── frg-dna/          form3d's own DNA reader and writer, bring-your-own only: src/, HASHOUT_LOG.md
 │   ├── frg-gnm/          Google's GNM Head read from form3d-gnm, evaluation ported from its reference: src/, data/controls.json, README.md, NOTICE.md, HASHOUT_LOG.md
 │   ├── frg-basemesh/     form3d's own reader of the form3d-basemeshes pack, rigged and ready to pose: src/, HASHOUT_LOG.md
+│   ├── frg-transfer/     form3d's own transfer of sliders, parts, tapes, expressions and garments' moves to a body that keeps its own surface: src/, HASHOUT_LOG.md
 │   ├── form3d-export/    form3d's own exports: GLB (rigged, animation, game), OBJ, CSV, Alembic: src/, data/game.json, README.md, HASHOUT_LOG.md
 │   └── form3d-view/      form3d's own wgpu viewport: src/, src/shaders/*.wgsl, examples/studio.rs, README.md, HASHOUT_LOG.md
 ├── pack.py               the archive, the record, SHA256SUMS, release notes
