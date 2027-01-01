@@ -37,8 +37,30 @@ fn present(c: vec3<f32>) -> vec3<f32> {
     return c;
 }
 
+const FILM_LIFT: f32 = 1.4;
+const FILM_TOE: f32 = 0.22;
+const FILM_KNEE: f32 = 0.532;
+const FILM_SOFT: f32 = 1.33;
+const FILM_KEEP: f32 = 0.4;
+
+fn film(x: vec3<f32>) -> vec3<f32> {
+    let toe = FILM_TOE * pow(x / FILM_TOE, vec3<f32>(FILM_SOFT));
+    let rest = 1.0 - FILM_KNEE;
+    let shoulder = 1.0 - rest * exp(-(x - FILM_KNEE) / rest);
+    let low = smoothstep(vec3<f32>(0.0), vec3<f32>(FILM_TOE), x);
+    return select(mix(toe, x, low), shoulder, x > vec3<f32>(FILM_KNEE));
+}
+
+fn filmic(c: vec3<f32>) -> vec3<f32> {
+    let peak = max(max(c.r, c.g), max(c.b, 1e-5));
+    return clamp(mix(film(c), c / peak * film(vec3<f32>(peak)), FILM_KEEP), vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
 fn tonemap(c: vec3<f32>) -> vec3<f32> {
     let x = max(c * frame.horizon.w, vec3<f32>(0.0));
+    if (frame.area.z > 0.5) {
+        return filmic(x * FILM_LIFT);
+    }
     return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
 }
 

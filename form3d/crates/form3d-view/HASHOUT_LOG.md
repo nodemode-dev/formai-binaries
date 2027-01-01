@@ -4,10 +4,23 @@ Context log for what form3d 0.14.0 and later add to `crates/form3d-view`. The re
 
 ## Table of contents
 
+- src/rig.rs, src/shaders/rig.wgsl, src/timing.rs, src/device.rs · rigged meshes posed on the GPU; frame timings (form3d 0.19.0)
+- src/texture.rs, src/scene.rs, src/render.rs · pictures through the model's own coordinates (form3d 0.19.0)
 - src/look.rs, src/render.rs, src/shaders/mesh.wgsl · tiled materials from maps (form3d 0.18.0)
 - src/hair.rs, src/shaders/hair.wgsl · the hair pass (form3d 0.16.0); its patent check
 - src/scene.rs, src/render.rs · per-vertex colour and one viewport across scenes
 - Cargo.toml, README.md · the crate's version and what it now does
+
+## src/texture.rs, src/scene.rs, src/render.rs · pictures through the model's own coordinates
+- refers-to: src/texture.rs :: TextureData, TextureSet, Textures; src/scene.rs :: Scene::add_texture, remove_texture, set_textures, Object::textures, Object::dressed; src/render.rs :: Shown, Wear, wear, ensure_worn, draw_worn; src/shaders/mips.wgsl; src/shaders/mesh.wgsl :: shade, bent, fs_cutout
+- kind: decision
+- logged: v0.19.0 · 2026-12-31
+
+Pictures belong to the scene and are named by id, so ten objects can wear one. They hang on the object beside its shading, not as a new shading mode, so a skin or an eye can wear them too; a tiled material cannot, since its coordinate slot carries the projection's shares. `dressed` is a clock of its own: new pictures make a new bind group and never send the mesh again. Each picture is uploaded once and its smaller copies are drawn on the GPU, averaged in linear light and weighted by alpha, so the colour hidden behind a leaf's cut-out does not bleed into its edge.
+
+The values mean what glTF 2.0 says they mean: each picture multiplies the material. The one thing that differs from a derived default is `normal_scale`, which starts at 1, because a map that is set and then drawn flat is never what was wanted. The tangent frame comes from screen derivatives, as for the tiled material, so mirrored coordinates need no handedness and a pose needs no tangents skinned.
+
+`double_sided` false hides back faces only on an object that wears a set; everything else keeps drawing both sides, as before. Cut-outs use alpha to coverage with the alpha sharpened by its own slope where there are samples, and a plain test where there are none. Clear surfaces are sorted by object, draw their far side first, write no depth, and keep their shine at full strength however clear they are.
 
 ## src/look.rs, src/render.rs, src/shaders/mesh.wgsl · tiled materials from maps
 - refers-to: src/look.rs :: MapShading, MapShading::frame; src/scene.rs :: Scene::set_shading; src/render.rs :: tiled_view, halved, views_bind, same_images, look_rows, Viewport::upload_mesh, sync; src/shaders/mesh.wgsl :: tiled, tiled_side, fs_mesh mode 4

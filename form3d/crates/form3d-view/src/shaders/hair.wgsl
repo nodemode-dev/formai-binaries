@@ -3,6 +3,8 @@ struct Hair {
     dims: vec4<f32>,
     shade: vec4<f32>,
     spare: vec4<f32>,
+    moved: mat4x4<f32>,
+    back: mat4x4<f32>,
 };
 
 @group(1) @binding(0) var<uniform> hair: Hair;
@@ -20,11 +22,14 @@ struct HairOut {
     @location(2) color: vec3<f32>,
     @location(3) edge: vec4<f32>,
     @location(4) shade: f32,
+    @location(5) built: vec3<f32>,
 };
 
 @vertex
-fn vs_hair(@location(0) p: vec3<f32>, @location(1) t: vec3<f32>, @location(2) sr: f32, @location(3) color: vec4<f32>, @location(4) tr: vec2<f32>) -> HairOut {
+fn vs_hair(@location(0) built: vec3<f32>, @location(1) along: vec3<f32>, @location(2) sr: f32, @location(3) color: vec4<f32>, @location(4) tr: vec2<f32>) -> HairOut {
     var out: HairOut;
+    let p = (hair.moved * vec4<f32>(built, 1.0)).xyz;
+    let t = normalize((hair.moved * vec4<f32>(along, 0.0)).xyz);
     let side = select(-1.0, 1.0, sr >= 0.0);
     let radius = abs(sr);
     let half_view = frame.viewport.xy * 0.5;
@@ -55,7 +60,23 @@ fn vs_hair(@location(0) p: vec3<f32>, @location(1) t: vec3<f32>, @location(2) sr
     out.color = color.rgb * color.rgb;
     out.edge = vec4<f32>(side * drawn, drawn, half_px / hw, tr.x);
     out.shade = 0.9 + 0.2 * tr.y;
+    out.built = built;
     return out;
+}
+
+@vertex
+fn vs_hair_cast(@location(0) built: vec3<f32>, @location(1) along: vec3<f32>, @location(2) sr: f32, @location(4) tr: vec2<f32>) -> @builtin(position) vec4<f32> {
+    let p = (hair.moved * vec4<f32>(built, 1.0)).xyz;
+    let t = (hair.moved * vec4<f32>(along, 0.0)).xyz;
+    let across = cross(t, frame.forward.xyz);
+    let side = normalize(across + vec3<f32>(1e-7, 0.0, 0.0)) * sign(sr);
+    let c = frame.view_proj * vec4<f32>(p, 1.0);
+    let edge = (frame.view_proj * vec4<f32>(side, 0.0)).xy * frame.viewport.xy * 0.5;
+    let wide = length(edge) * abs(sr);
+    let drawn = max(wide, 0.6);
+    let kept = tr.y < clamp(wide / 0.6 * 1.5, 0.08, 1.0);
+    let at = vec4<f32>(c.xy + edge / max(length(edge), 1e-6) * drawn * 2.0 / frame.viewport.xy, c.z, 1.0);
+    return select(vec4<f32>(0.0, 0.0, 2.0, 1.0), at, kept);
 }
 
 fn gauss(x: f32, s: f32) -> f32 {
@@ -145,14 +166,15 @@ fn scatter(t: vec3<f32>, v: vec3<f32>, l: vec3<f32>, albedo: vec3<f32>, sigma: v
     return out;
 }
 
-fn light(t: vec3<f32>, v: vec3<f32>, l_in: vec3<f32>, radiance: vec3<f32>, world: vec3<f32>, albedo: vec3<f32>, sigma: vec3<f32>, rough: f32, tilt: f32) -> vec3<f32> {
+fn light(t: vec3<f32>, v: vec3<f32>, l_in: vec3<f32>, radiance: vec3<f32>, built: vec3<f32>, albedo: vec3<f32>, sigma: vec3<f32>, rough: f32, tilt: f32) -> vec3<f32> {
     let l = normalize(l_in);
     let lobes = scatter(t, v, l, albedo, sigma, rough, tilt);
-    let tau = optical_depth(world, l);
+    let l_built = normalize((hair.back * vec4<f32>(l, 0.0)).xyz);
+    let tau = optical_depth(built, l_built);
     let pass_through = 1.0 - 0.75 * sqrt(albedo);
-    let from_roots = world - hair.spare.xyz;
+    let from_roots = built - hair.spare.xyz;
     let outward = normalize(vec3<f32>(from_roots.x, max(from_roots.y, 0.0), from_roots.z) + vec3<f32>(0.0, 1e-4, 0.0));
-    let body = select(1.0, smoothstep(-0.35, 0.15, dot(l, outward)), hair.spare.w > 0.5);
+    let body = select(1.0, smoothstep(-0.35, 0.15, dot(l_built, outward)), hair.spare.w > 0.5);
     let direct = exp(-tau * pass_through) * body;
     let soft = max(exp(-0.3 * tau * pass_through) * sqrt(body), vec3<f32>(0.24));
     return (lobes.single * direct + lobes.multiple * soft) * radiance;
@@ -173,10 +195,14 @@ fn fs_hair(in: HairOut) -> @location(0) vec4<f32> {
     let sigma = absorption(mix(albedo, vec3<f32>(grey), 0.35));
     let rough = hair.shade.z;
     let tilt = hair.shade.w;
-    var c = light(t, v, frame.key_dir.xyz, frame.key_col.rgb, in.world, albedo, sigma, rough, tilt);
-    c += light(t, v, frame.fill_dir.xyz, frame.fill_col.rgb, in.world, albedo, sigma, rough, tilt);
-    c += light(t, v, frame.rim_dir.xyz, frame.rim_col.rgb, in.world, albedo, sigma, rough, tilt);
-    let occ = mix(1.0, 0.3 + 0.7 * ambient(in.world), hair.shade.y);
+    var open = 1.0;
+    if (light_set.casts.x > 0.5) {
+        open = key_shadow(in.world, light_set.key.xyz, in.clip.xy, false);
+    }
+    var c = light(t, v, frame.key_dir.xyz, frame.key_col.rgb, in.built, albedo, sigma, rough, tilt) * open;
+    c += light(t, v, frame.fill_dir.xyz, frame.fill_col.rgb, in.built, albedo, sigma, rough, tilt);
+    c += light(t, v, frame.rim_dir.xyz, frame.rim_col.rgb, in.built, albedo, sigma, rough, tilt);
+    let occ = mix(1.0, 0.3 + 0.7 * ambient(in.built), hair.shade.y);
     let root = 0.7 + 0.3 * smoothstep(0.0, 0.12, along);
     c += albedo * environment(vec3<f32>(0.0, 1.0, 0.0)) * frame.sky.w * 0.45 * occ;
     c = c * root * (0.75 + 0.25 * occ) * in.shade;

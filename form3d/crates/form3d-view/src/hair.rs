@@ -4,13 +4,15 @@ use glam::{Mat4, Vec3};
 
 use crate::bytes::{words, Bytes};
 use crate::device::Gpu;
+use crate::mesh::Bounds;
 use crate::ribbon::Fibres;
 use crate::scene::{Scene, StrandsId};
 
 /// Bytes of a hair vertex: position, tangent, signed radius (the sign is the side), colour as unorm8x4, and the
 /// root-to-tip parameter with a per-strand random value as unorm16x2.
 pub(crate) const HAIR_STRIDE: u64 = 36;
-const HAIR_UNIFORM: u64 = 64;
+const HAIR_UNIFORM: u64 = 192;
+const MOVED_AT: u64 = 64;
 const VOLUME_CELLS: f32 = 84.0;
 const MIN_CELL: f32 = 0.002;
 const MAX_TURN_DEG: f32 = 18.0;
@@ -237,6 +239,59 @@ pub(crate) struct HairData {
     pub volume: Volume,
     pub roots: Vec3,
     pub narrow: bool,
+    pub rows: Vec<Row>,
+}
+
+/// Where the vertices of one fibre lie, for moving it where it is: its number, chunk and first vertex, its points as
+/// drawn, and how many of them stand for one of its own.
+#[derive(Clone, Copy)]
+pub(crate) struct Row {
+    fibre: u32,
+    chunk: u32,
+    first: u32,
+    points: u32,
+    per: u32,
+}
+
+/// One fibre's points, radii and colours as they are drawn: placed, widened and, where it turns fast, cut finer (by
+/// `per` when that is given).
+fn drawn(f: &Fibres, at: usize, n: usize, transform: &Mat4, wide: f32, per: Option<usize>) -> (Vec<Vec3>, Vec<f32>, Vec<[f32; 3]>, usize) {
+    let mut pts: Vec<Vec3> = f.points[at..at + n].iter().map(|p| transform.transform_point3(Vec3::from(*p))).collect();
+    let mut r: Vec<f32> = f.radius[at..at + n].iter().map(|x| (x * wide).max(1e-7)).collect();
+    let mut col: Vec<[f32; 3]> = f.colors[at..at + n].to_vec();
+    let per = per.unwrap_or_else(|| ((turn(&pts) / MAX_TURN_DEG).ceil() as usize).clamp(1, 3).min(MAX_POINTS / n.max(1)).max(1));
+    if per > 1 {
+        pts = catmull(&pts, per);
+        r = lerp_slice(&r, per);
+        col = lerp_colours(&col, per);
+    }
+    (pts, r, col, per)
+}
+
+fn strip(out: &mut Bytes, pts: &[Vec3], r: &[f32], col: &[[f32; 3]], order: usize) {
+    let n = pts.len();
+    let rnd = ((order as u32).wrapping_mul(2_654_435_761) >> 8) as f32 / (1u32 << 24) as f32;
+    for j in 0..n {
+        let t = if j + 1 < n { pts[j + 1] - pts[j] } else { pts[j] - pts[j - 1] };
+        let t = t.try_normalize().unwrap_or(Vec3::Y);
+        let c = col[j];
+        let along = j as f32 / (n - 1) as f32;
+        for side in [-1.0f32, 1.0] {
+            out.f32(pts[j].x).f32(pts[j].y).f32(pts[j].z).f32(t.x).f32(t.y).f32(t.z).f32(side * r[j]);
+            out.0.extend_from_slice(&[unorm8(c[0].sqrt()), unorm8(c[1].sqrt()), unorm8(c[2].sqrt()), 255]);
+            out.0.extend_from_slice(&unorm16(along).to_le_bytes());
+            out.0.extend_from_slice(&unorm16(rnd).to_le_bytes());
+        }
+    }
+}
+
+fn thinned(f: &Fibres, budget: usize) -> usize {
+    let tris = f.triangles();
+    if budget > 0 && tris > budget { tris.div_ceil(budget) } else { 1 }
+}
+
+fn width_of(transform: &Mat4, k: usize) -> f32 {
+    (k as f32).sqrt() * transform.transform_vector3(Vec3::X).length()
 }
 
 const PIECE_SPANS: usize = 8;
@@ -256,25 +311,17 @@ impl HairData {
     /// Over `budget` triangles (0 for none) every k-th fibre is kept and widened by the square root of k; fibres
     /// that turn more than 18 degrees between points are subdivided along a Catmull-Rom spline.
     pub fn build(f: &Fibres, transform: &Mat4, budget: usize) -> HairData {
-        let tris = f.triangles();
-        let k = if budget > 0 && tris > budget { tris.div_ceil(budget) } else { 1 };
-        let widen = (k as f32).sqrt();
-        let scale = transform.transform_vector3(Vec3::X).length();
+        let k = thinned(f, budget);
+        let wide = width_of(transform, k);
         let mut strands: Vec<(Vec<Vec3>, Vec<f32>)> = Vec::new();
         let mut colours: Vec<Vec<[f32; 3]>> = Vec::new();
+        let mut rows: Vec<Row> = Vec::new();
         let mut at = 0usize;
         for (i, c) in f.counts.iter().enumerate() {
             let n = *c as usize;
             if i % k == 0 && n >= 2 {
-                let mut pts: Vec<Vec3> = f.points[at..at + n].iter().map(|p| transform.transform_point3(Vec3::from(*p))).collect();
-                let mut r: Vec<f32> = f.radius[at..at + n].iter().map(|x| (x * widen * scale).max(1e-7)).collect();
-                let mut col: Vec<[f32; 3]> = f.colors[at..at + n].to_vec();
-                let per = ((turn(&pts) / MAX_TURN_DEG).ceil() as usize).clamp(1, 3).min(MAX_POINTS / n.max(1)).max(1);
-                if per > 1 {
-                    pts = catmull(&pts, per);
-                    r = lerp_slice(&r, per);
-                    col = lerp_colours(&col, per);
-                }
+                let (pts, r, col, per) = drawn(f, at, n, transform, wide, None);
+                rows.push(Row { fibre: i as u32, chunk: 0, first: 0, points: pts.len() as u32, per: per as u32 });
                 strands.push((pts, r));
                 colours.push(col);
             }
@@ -297,19 +344,8 @@ impl HairData {
                 chunks.push((std::mem::take(&mut out.0), index));
                 base = 0;
             }
-            let rnd = ((i as u32).wrapping_mul(2_654_435_761) >> 8) as f32 / (1u32 << 24) as f32;
-            for j in 0..n {
-                let t = if j + 1 < n { pts[j + 1] - pts[j] } else { pts[j] - pts[j - 1] };
-                let t = t.try_normalize().unwrap_or(Vec3::Y);
-                let c = col[j];
-                let along = j as f32 / (n - 1) as f32;
-                for side in [-1.0f32, 1.0] {
-                    out.f32(pts[j].x).f32(pts[j].y).f32(pts[j].z).f32(t.x).f32(t.y).f32(t.z).f32(side * r[j]);
-                    out.0.extend_from_slice(&[unorm8(c[0].sqrt()), unorm8(c[1].sqrt()), unorm8(c[2].sqrt()), 255]);
-                    out.0.extend_from_slice(&unorm16(along).to_le_bytes());
-                    out.0.extend_from_slice(&unorm16(rnd).to_le_bytes());
-                }
-            }
+            (rows[i].chunk, rows[i].first) = (chunks.len() as u32, base);
+            strip(&mut out, pts, r, col, i);
             let mut s = 0;
             while s + 1 < n {
                 let e = (s + PIECE_SPANS).min(n - 1);
@@ -330,18 +366,58 @@ impl HairData {
         }
         let span = |f: fn(Vec3, Vec3) -> Vec3, from: f32| strands.iter().map(|(p, _)| p[0]).fold(Vec3::splat(from), f);
         let narrow = (span(Vec3::max, f32::NEG_INFINITY) - span(Vec3::min, f32::INFINITY)).min_element() < 0.06;
-        HairData { chunks, patches, volume, roots, narrow }
+        HairData { chunks, patches, volume, roots, narrow, rows }
     }
+}
+
+/// Writes the fibres `which` again where their vertices lie, neighbours in one go. Their order and shade stay.
+fn nudge(gpu: &Gpu, g: &GpuHair, f: &Fibres, which: &[u32], transform: &Mat4, budget: usize) {
+    let mut wanted = which.to_vec();
+    wanted.sort_unstable();
+    wanted.dedup();
+    let wide = width_of(transform, thinned(f, budget));
+    let mut starts = Vec::with_capacity(f.counts.len());
+    let mut at = 0usize;
+    for c in &f.counts {
+        starts.push(at);
+        at += *c as usize;
+    }
+    let mut run = Bytes::default();
+    let mut from = (0u32, 0u32);
+    let mut next = (u32::MAX, 0u32);
+    let flush = |run: &mut Bytes, from: (u32, u32)| {
+        if let Some((v, _)) = g.chunks.get(from.0 as usize).filter(|_| !run.0.is_empty()) {
+            gpu.queue().write_buffer(v, u64::from(from.1) * HAIR_STRIDE, &run.0);
+        }
+        run.0.clear();
+    };
+    for w in wanted {
+        let Ok(k) = g.rows.binary_search_by_key(&w, |r| r.fibre) else { continue };
+        let row = g.rows[k];
+        let (pts, r, col, _) = drawn(f, starts[w as usize], f.counts[w as usize] as usize, transform, wide, Some(row.per as usize));
+        if pts.len() != row.points as usize {
+            continue;
+        }
+        if (row.chunk, row.first) != next {
+            flush(&mut run, from);
+            from = (row.chunk, row.first);
+        }
+        strip(&mut run, &pts, &r, &col, k);
+        next = (row.chunk, row.first + 2 * row.points);
+    }
+    flush(&mut run, from);
 }
 
 /// The middle of the visible surface within 12 cm of `at`: for brows and lashes, whose roots all lie on one side of
 /// the head and so do not enclose it, a point inside the head, from which light behind it is told from light before
-/// it (the rim light shone through the head onto the ends of the brows).
-fn body_behind(scene: &Scene, at: Vec3) -> Option<Vec3> {
+/// it (the rim light shone through the head onto the ends of the brows). `back` takes the world to where the fibres
+/// were built.
+fn body_behind(scene: &Scene, at: Vec3, back: &Mat4) -> Option<Vec3> {
     let (mut sum, mut count) = (Vec3::ZERO, 0u32);
     for (_, o) in scene.objects().filter(|(_, o)| o.visible) {
-        for p in &o.mesh.positions {
-            let p = o.transform.transform_point3(Vec3::from(*p));
+        let place = *back * o.transform;
+        for p in o.positions() {
+            let p = place.transform_point3(Vec3::from(*p));
             if p.distance_squared(at) < 0.12 * 0.12 {
                 sum += p;
                 count += 1;
@@ -379,11 +455,23 @@ fn gather(pieces: &mut Vec<Piece>, chunk: usize, patches: &mut Vec<Patch>) -> Ve
 }
 
 struct GpuHair {
+    bounds: Bounds,
     revision: u64,
     chunks: Vec<(wgpu::Buffer, wgpu::Buffer)>,
     patches: Vec<Patch>,
     roots: Vec3,
     bind: wgpu::BindGroup,
+    uniform: wgpu::Buffer,
+    moved: Mat4,
+    rows: Vec<Row>,
+    nudged: usize,
+}
+
+/// What a rig has done to fibres since they were built, and the way back, for the end of the hair uniform.
+fn moved_bytes(moved: &Mat4) -> Vec<u8> {
+    let mut b = Bytes::default();
+    b.mat4(moved).mat4(&moved.inverse());
+    b.0
 }
 
 /// The hair pass: fibres drawn as camera-facing strips at least a pixel wide whose alpha carries the fibre's true
@@ -392,6 +480,7 @@ struct GpuHair {
 pub(crate) struct HairPass {
     layout: wgpu::BindGroupLayout,
     pipeline_layout: wgpu::PipelineLayout,
+    caster: wgpu::RenderPipeline,
     module: wgpu::ShaderModule,
     sampler: wgpu::Sampler,
     pipelines: HashMap<(wgpu::TextureFormat, u32), wgpu::RenderPipeline>,
@@ -399,7 +488,7 @@ pub(crate) struct HairPass {
 }
 
 impl HairPass {
-    pub fn new(gpu: &Gpu, frame_layout: &wgpu::BindGroupLayout, module: wgpu::ShaderModule) -> HairPass {
+    pub fn new(gpu: &Gpu, frame_layout: &wgpu::BindGroupLayout, light_layout: &wgpu::BindGroupLayout, module: wgpu::ShaderModule) -> HairPass {
         let device = gpu.device();
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("form3d-view hair"),
@@ -419,7 +508,19 @@ impl HairPass {
                 wgpu::BindGroupLayoutEntry { binding: 2, visibility: wgpu::ShaderStages::FRAGMENT, ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering), count: None },
             ],
         });
-        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("form3d-view hair"), bind_group_layouts: &[Some(frame_layout), Some(&layout)], immediate_size: 0 });
+        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("form3d-view hair"), bind_group_layouts: &[Some(frame_layout), Some(&layout), None, Some(light_layout)], immediate_size: 0 });
+        let cast_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("form3d-view hair shadow"), bind_group_layouts: &[Some(frame_layout), Some(&layout)], immediate_size: 0 });
+        let caster = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("form3d-view hair shadow"),
+            layout: Some(&cast_layout),
+            vertex: wgpu::VertexState { module: &module, entry_point: Some("vs_hair_cast"), compilation_options: Default::default(), buffers: &[Some(wgpu::VertexBufferLayout { array_stride: HAIR_STRIDE, step_mode: wgpu::VertexStepMode::Vertex, attributes: &ATTRIBUTES })] },
+            primitive: Default::default(),
+            depth_stencil: crate::shadow::cast_depth(),
+            multisample: Default::default(),
+            fragment: None,
+            multiview_mask: None,
+            cache: None,
+        });
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("form3d-view hair volume"),
             mag_filter: wgpu::FilterMode::Linear,
@@ -429,7 +530,7 @@ impl HairPass {
             address_mode_w: wgpu::AddressMode::ClampToEdge,
             ..Default::default()
         });
-        HairPass { layout, pipeline_layout, module, sampler, pipelines: HashMap::new(), strands: HashMap::new() }
+        HairPass { layout, pipeline_layout, caster, module, sampler, pipelines: HashMap::new(), strands: HashMap::new() }
     }
 
     pub fn ensure(&mut self, gpu: &Gpu, format: wgpu::TextureFormat, samples: u32, depth: Option<wgpu::DepthStencilState>) {
@@ -465,12 +566,21 @@ impl HairPass {
         self.strands.retain(|id, _| live.contains(id));
         for (id, strands) in scene.strands() {
             let Some(f) = &strands.fibres else { continue };
-            if self.strands.get(&id).is_some_and(|g| g.revision == strands.revision) {
+            let moved = scene.strands_moved(strands);
+            if let Some(g) = self.strands.get_mut(&id).filter(|g| g.revision == strands.revision) {
+                if g.moved != moved {
+                    gpu.queue().write_buffer(&g.uniform, MOVED_AT, &moved_bytes(&moved));
+                    g.moved = moved;
+                }
+                if g.nudged < strands.nudged.len() {
+                    nudge(gpu, g, f, &strands.nudged[g.nudged..], &strands.transform, strands.budget);
+                    g.nudged = strands.nudged.len();
+                }
                 continue;
             }
             let mut data = HairData::build(f, &strands.transform, strands.budget);
             if data.narrow {
-                data.roots = body_behind(scene, data.roots).unwrap_or(data.roots);
+                data.roots = body_behind(scene, data.roots, &moved.inverse()).unwrap_or(data.roots);
             }
             if data.chunks.is_empty() {
                 self.strands.remove(&id);
@@ -489,6 +599,7 @@ impl HairPass {
             u.f32(v.dims[0] as f32).f32(v.dims[1] as f32).f32(v.dims[2] as f32).f32(v.sigma_max);
             u.f32(SHADOW).f32(AO).f32(LONGITUDINAL).f32(TILT);
             u.f32(data.roots.x).f32(data.roots.y).f32(data.roots.z).f32(1.0);
+            u.0.extend_from_slice(&moved_bytes(&moved));
             let uniform = make("form3d-view hair uniform", &u.0, wgpu::BufferUsages::UNIFORM);
             let size = wgpu::Extent3d { width: v.dims[0] as u32, height: v.dims[1] as u32, depth_or_array_layers: v.dims[2] as u32 };
             let tex = device.create_texture(&wgpu::TextureDescriptor {
@@ -518,9 +629,42 @@ impl HairPass {
                 ],
             });
             let chunks = data.chunks.iter().map(|(v, i)| (make("form3d-view hair", v, wgpu::BufferUsages::VERTEX), make("form3d-view hair indices", &words(i), wgpu::BufferUsages::INDEX))).collect();
-            let g = GpuHair { revision: strands.revision, chunks, patches: data.patches, roots: data.roots, bind };
+            let size = Vec3::new(v.dims[0] as f32, v.dims[1] as f32, v.dims[2] as f32) * v.cell;
+            let bounds = Bounds { min: v.origin, max: v.origin + size };
+            let g = GpuHair { bounds, revision: strands.revision, chunks, patches: data.patches, roots: data.roots, bind, uniform, moved, rows: data.rows, nudged: strands.nudged.len() };
             self.strands.insert(id, g);
         }
+    }
+
+    fn visible<'a>(&'a self, scene: &'a Scene) -> impl Iterator<Item = &'a GpuHair> {
+        scene.strands().filter(|(_, s)| s.visible).filter_map(|(id, _)| self.strands.get(&id))
+    }
+
+    pub fn any(&self, scene: &Scene) -> bool {
+        self.visible(scene).next().is_some()
+    }
+
+    /// The box round the visible fibres, from their density grids.
+    pub fn bounds(&self, scene: &Scene) -> Option<Bounds> {
+        self.visible(scene).map(|g| g.bounds.transformed(&g.moved)).reduce(Bounds::union)
+    }
+
+    /// Draws the visible fibres into the light's depth map, whole chunks at once.
+    pub fn cast(&self, pass: &mut wgpu::RenderPass, scene: &Scene) {
+        pass.set_pipeline(&self.caster);
+        for g in self.visible(scene) {
+            pass.set_bind_group(1, &g.bind, &[]);
+            for (v, i) in &g.chunks {
+                pass.set_vertex_buffer(0, v.slice(..));
+                pass.set_index_buffer(i.slice(..), wgpu::IndexFormat::Uint32);
+                pass.draw_indexed(0..(i.size() / 4) as u32, 0, 0..1);
+            }
+        }
+    }
+
+    /// The triangles and draw calls of the visible fibres.
+    pub fn tally(&self, scene: &Scene) -> (u64, u32) {
+        scene.strands().filter(|(_, s)| s.visible).filter_map(|(id, _)| self.strands.get(&id)).fold((0, 0), |(t, d), g| (t + g.patches.iter().map(|p| u64::from(p.count / 3)).sum::<u64>(), d + g.patches.len() as u32))
     }
 
     /// Draws every visible set of fibres seen from `eye`: first the hair on the far side of the head, its outer layer
@@ -532,7 +676,7 @@ impl HairPass {
         for (id, _) in scene.strands().filter(|(_, s)| s.visible) {
             if let Some(g) = self.strands.get(&id) {
                 pass.set_bind_group(1, &g.bind, &[]);
-                let toward = (eye - g.roots).normalize_or_zero();
+                let toward = (g.moved.inverse().transform_point3(eye) - g.roots).normalize_or_zero();
                 let mut order: Vec<((bool, i32), usize)> = g.patches.iter().enumerate().map(|(k, q)| if q.outward.dot(toward) > 0.0 { ((true, q.layer), k) } else { ((false, -q.layer), k) }).collect();
                 order.sort_unstable();
                 let mut bound = usize::MAX;

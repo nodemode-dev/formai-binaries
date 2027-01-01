@@ -6,15 +6,22 @@ use glam::{Mat4, Vec3, Vec4};
 use crate::bytes::{floats, words, Bytes};
 use crate::camera::Camera;
 use crate::device::Gpu;
+use crate::environment;
 use crate::hair::HairPass;
+use crate::light::{send, LightRows, LightSet, LightViews, Mark, Quality};
 use crate::look::{Image, Shading};
-use crate::mesh::MeshData;
+use crate::mesh::{Bounds, MeshData};
+use crate::occlusion::{Occlusion, OcclusionParts};
 use crate::ribbon::{RibbonBuffers, RIBBON_STRIDE};
 use crate::pick::{self, Pick};
-use crate::scene::{ObjectId, Scene, Strands, StrandsId};
+use crate::rig::{self, RigPass};
+use crate::scene::{Object, ObjectId, Scene, Strands, StrandsId};
+use crate::shadow::{self, Cast, CastParts, Fit, ShadowPass};
 use crate::studio::StudioLights;
 use crate::style::Style;
 use crate::surface::WindowSurface;
+use crate::texture::{TextureId, Textures, MAPS};
+use crate::timing::{FrameTimer, FrameTimings};
 use crate::{Error, Result};
 
 const COMMON: &str = include_str!("shaders/common.wgsl");
@@ -23,6 +30,9 @@ const GRID: &str = include_str!("shaders/grid.wgsl");
 const LINES: &str = include_str!("shaders/lines.wgsl");
 const RIBBONS: &str = include_str!("shaders/ribbons.wgsl");
 const HAIR: &str = include_str!("shaders/hair.wgsl");
+const LIGHT: &str = include_str!("shaders/light.wgsl");
+const OCCLUSION: &str = include_str!("shaders/occlusion.wgsl");
+const GROUND: &str = include_str!("shaders/ground.wgsl");
 
 const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 const OFFSCREEN: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
@@ -32,6 +42,8 @@ const OBJECT_BYTES: u64 = 128 + 8 * 16;
 const LINE_STRIDE: u64 = 28;
 const OUTLINE_CORNER_COS: f32 = 0.87;
 const ROW_ALIGN: u32 = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
+const DEPTH_STEPS: f32 = 256.0;
+const CREASE_SHARE: f32 = 0.085;
 
 /// Viewport settings fixed at creation.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -68,6 +80,7 @@ struct GpuMesh {
 
 struct GpuLines {
     revision: u64,
+    moved: Mat4,
     buffer: Option<wgpu::Buffer>,
     count: u32,
 }
@@ -124,11 +137,67 @@ struct PickTarget {
     readback: wgpu::Buffer,
 }
 
+/// How an object's surface meets what is behind it.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum Surface {
+    Solid,
+    Cut,
+    Clear,
+}
+
+/// The pipeline an object's material asks for: its surface and the side that is not drawn.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+struct Wear {
+    surface: Surface,
+    hidden: Option<wgpu::Face>,
+}
+
+const PLAIN: Wear = Wear { surface: Surface::Solid, hidden: None };
+
 #[derive(Clone, Copy)]
 struct Draw {
     id: ObjectId,
     offset: u32,
     outline: bool,
+    wear: Wear,
+    far: f32,
+}
+
+/// The pictures a look's bind group was made from.
+#[derive(Clone, Default)]
+struct Shown {
+    lut: Option<Arc<Image>>,
+    tex: Option<Arc<Image>>,
+    maps: [Option<TextureId>; MAPS],
+}
+
+fn same(a: &Option<Arc<Image>>, b: &Option<Arc<Image>>) -> bool {
+    match (a, b) {
+        (None, None) => true,
+        (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+        _ => false,
+    }
+}
+
+impl Shown {
+    fn of(object: &Object) -> Shown {
+        let (lut, tex) = match &object.shading {
+            Shading::Skin(s) => (Some(s.lut.clone()), None),
+            Shading::Eye(e) => (None, Some(e.texture.clone())),
+            Shading::Maps(m) => (Some(m.surface.clone()), Some(m.color.clone())),
+            _ => (None, None),
+        };
+        let worn = object.textures.as_ref().filter(|_| !matches!(object.shading, Shading::Maps(_)));
+        Shown { lut, tex, maps: worn.map_or([None; MAPS], |t| t.ids()) }
+    }
+
+    fn same(&self, other: &Shown) -> bool {
+        same(&self.lut, &other.lut) && same(&self.tex, &other.tex) && self.maps == other.maps
+    }
+
+    fn blank(&self) -> bool {
+        self.lut.is_none() && self.tex.is_none() && self.maps == [None; MAPS]
+    }
 }
 
 /// The renderer: pipelines, GPU copies of the scene's meshes and strands, and the frame targets. One per view.
@@ -142,7 +211,18 @@ pub struct Viewport {
     look_sampler: wgpu::Sampler,
     tiled_sampler: wgpu::Sampler,
     look_default: wgpu::BindGroup,
-    looks: HashMap<ObjectId, (Vec<Arc<Image>>, wgpu::BindGroup)>,
+    look_white: wgpu::TextureView,
+    looks: HashMap<ObjectId, (Shown, wgpu::BindGroup)>,
+    textures: Textures,
+    quality: Quality,
+    light: LightSet,
+    shadows: Option<ShadowPass>,
+    occlusion: Option<Occlusion>,
+    grounds: HashMap<(wgpu::TextureFormat, u32), wgpu::RenderPipeline>,
+    worn: HashMap<(wgpu::TextureFormat, u32, Wear), wgpu::RenderPipeline>,
+    bounds: HashMap<ObjectId, (u64, u64, Option<Bounds>)>,
+    frame_layout: wgpu::BindGroupLayout,
+    cast_layout: wgpu::PipelineLayout,
     mesh_layout: wgpu::PipelineLayout,
     flat_layout: wgpu::PipelineLayout,
     mesh_module: wgpu::ShaderModule,
@@ -150,12 +230,19 @@ pub struct Viewport {
     lines_module: wgpu::ShaderModule,
     ribbons_module: wgpu::ShaderModule,
     hair: HairPass,
+    rigs: RigPass,
+    timer: FrameTimer,
     topologies: HashMap<ObjectId, (usize, usize, frg_toon::Topology)>,
     outline_ribbons: Vec<GpuRibbons>,
     pipelines: HashMap<(wgpu::TextureFormat, u32), Pipelines>,
     pick_pipeline: wgpu::RenderPipeline,
     frame_buffer: wgpu::Buffer,
     frame_bind: wgpu::BindGroup,
+    frame_sent: Vec<u8>,
+    frame_scratch: Bytes,
+    objects_sent: Vec<u8>,
+    objects_scratch: Bytes,
+    draws: Vec<Draw>,
     pick_frame_buffer: wgpu::Buffer,
     pick_frame_bind: wgpu::BindGroup,
     object_stride: u64,
@@ -233,6 +320,25 @@ fn layouts(with_uv: bool) -> Vec<Option<wgpu::VertexBufferLayout<'static>>> {
     out
 }
 
+/// What a cut-out caster reads: positions, texture coordinates and colours, from the slots every mesh binds.
+fn cut_layouts() -> Vec<Option<wgpu::VertexBufferLayout<'static>>> {
+    let mut out = layouts(true);
+    out.truncate(4);
+    out[1] = None;
+    out
+}
+
+fn wear(object: &Object) -> Wear {
+    let Some(t) = &object.textures else { return PLAIN };
+    let surface = if t.blend { Surface::Clear } else if t.alpha_cutoff.is_some() { Surface::Cut } else { Surface::Solid };
+    let hidden = (!t.double_sided).then(|| if object.transform.determinant() < 0.0 { wgpu::Face::Front } else { wgpu::Face::Back });
+    Wear { surface, hidden }
+}
+
+fn seen_from_above(camera: &Camera) -> bool {
+    if camera.orthographic { camera.forward().y < 0.0 } else { camera.eye().y > 0.0 }
+}
+
 fn depth_state(write: bool, compare: wgpu::CompareFunction) -> Option<wgpu::DepthStencilState> {
     Some(wgpu::DepthStencilState { format: DEPTH, depth_write_enabled: Some(write), depth_compare: Some(compare), stencil: Default::default(), bias: Default::default() })
 }
@@ -269,8 +375,8 @@ fn pipeline(gpu: &Gpu, s: PipelineSpec) -> wgpu::RenderPipeline {
     })
 }
 
-fn module(gpu: &Gpu, label: &str, body: &str) -> wgpu::ShaderModule {
-    let source = [COMMON, body].concat();
+fn module(gpu: &Gpu, label: &str, parts: &[&str]) -> wgpu::ShaderModule {
+    let source = [COMMON, &parts.concat()].concat();
     gpu.device().create_shader_module(wgpu::ShaderModuleDescriptor { label: Some(label), source: wgpu::ShaderSource::Wgsl(source.into()) })
 }
 
@@ -293,7 +399,7 @@ fn image_view(gpu: &Gpu, image: &Image) -> wgpu::TextureView {
     t.create_view(&Default::default())
 }
 
-fn halved(from: &[u8], (w, h): (u32, u32), srgb: bool) -> (Vec<u8>, (u32, u32)) {
+pub(crate) fn halved(from: &[u8], (w, h): (u32, u32), srgb: bool) -> (Vec<u8>, (u32, u32)) {
     let to = ((w / 2).max(1), (h / 2).max(1));
     let linear = |v: u8| { let c = f32::from(v) / 255.0; c * c };
     let mut out = Vec::with_capacity((to.0 * to.1 * 4) as usize);
@@ -348,25 +454,15 @@ fn tiled_view(gpu: &Gpu, image: &Image) -> wgpu::TextureView {
     t.create_view(&Default::default())
 }
 
-fn look_bind(gpu: &Gpu, layout: &wgpu::BindGroupLayout, sampler: &wgpu::Sampler, lut: &Image, tex: &Image) -> wgpu::BindGroup {
-    let (a, b) = (image_view(gpu, lut), image_view(gpu, tex));
-    views_bind(gpu, layout, sampler, &a, &b)
-}
-
-fn views_bind(gpu: &Gpu, layout: &wgpu::BindGroupLayout, sampler: &wgpu::Sampler, a: &wgpu::TextureView, b: &wgpu::TextureView) -> wgpu::BindGroup {
+/// A look's pictures: the shading's two, then the object's own in the order of `TextureSet::ids`.
+fn views_bind(gpu: &Gpu, layout: &wgpu::BindGroupLayout, sampler: &wgpu::Sampler, maps: &wgpu::Sampler, v: [&wgpu::TextureView; 2 + MAPS]) -> wgpu::BindGroup {
+    let view = |binding: u32, v| wgpu::BindGroupEntry { binding, resource: wgpu::BindingResource::TextureView(v) };
+    let reader = |binding: u32, s| wgpu::BindGroupEntry { binding, resource: wgpu::BindingResource::Sampler(s) };
     gpu.device().create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("form3d-view look"),
         layout,
-        entries: &[
-            wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(a) },
-            wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(b) },
-            wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::Sampler(sampler) },
-        ],
+        entries: &[view(0, v[0]), view(1, v[1]), reader(2, sampler), view(3, v[2]), view(4, v[3]), view(5, v[4]), view(6, v[5]), view(7, v[6]), reader(8, maps)],
     })
-}
-
-fn same_images(a: &[Arc<Image>], b: &[Arc<Image>]) -> bool {
-    a.len() == b.len() && a.iter().zip(b).all(|(a, b)| Arc::ptr_eq(a, b))
 }
 
 /// The shading mode and its three parameter rows for the object uniform.
@@ -389,14 +485,15 @@ fn pick_matrix(x: f32, y: f32, width: f32, height: f32) -> Mat4 {
     Mat4::from_cols(Vec4::new(width, 0.0, 0.0, 0.0), Vec4::new(0.0, height, 0.0, 0.0), Vec4::Z, Vec4::new(-cx * width, -cy * height, 0.0, 1.0))
 }
 
-fn line_bytes(strands: &Strands) -> (Vec<u8>, u32) {
+fn line_bytes(strands: &Strands, moved: &Mat4) -> (Vec<u8>, u32) {
+    let place = *moved * strands.transform;
     let (root, tip) = (Vec3::from(strands.root.linear()), Vec3::from(strands.tip.linear()));
     let alpha = strands.opacity.clamp(0.0, 1.0);
     let mut out = Bytes::default();
     let mut count = 0;
     for strip in strands.strips.iter().filter(|s| s.len() >= 2) {
         let last = (strip.len() - 1) as f32;
-        let point = |i: usize| strands.transform.transform_point3(Vec3::from(strip[i]));
+        let point = |i: usize| place.transform_point3(Vec3::from(strip[i]));
         for i in 0..strip.len() - 1 {
             for k in [i, i + 1] {
                 let p = point(k);
@@ -420,9 +517,10 @@ impl Viewport {
             ty: wgpu::BindingType::Texture { sample_type: wgpu::TextureSampleType::Float { filterable: true }, view_dimension: wgpu::TextureViewDimension::D2, multisampled: false },
             count: None,
         };
+        let sampler_entry = |binding: u32| wgpu::BindGroupLayoutEntry { binding, visibility: wgpu::ShaderStages::FRAGMENT, ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering), count: None };
         let look_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("form3d-view look"),
-            entries: &[tex_entry(0), tex_entry(1), wgpu::BindGroupLayoutEntry { binding: 2, visibility: wgpu::ShaderStages::FRAGMENT, ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering), count: None }],
+            entries: &[tex_entry(0), tex_entry(1), sampler_entry(2), tex_entry(3), tex_entry(4), tex_entry(5), tex_entry(6), tex_entry(7), sampler_entry(8)],
         });
         let look_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("form3d-view look"),
@@ -443,16 +541,20 @@ impl Viewport {
             ..Default::default()
         });
         let white = Image { width: 1, height: 1, rgba: vec![255, 255, 255, 255], srgb: false };
-        let look_default = look_bind(gpu, &look_layout, &look_sampler, &white, &white);
-        let mesh_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("form3d-view mesh"), bind_group_layouts: &[Some(&frame_layout), Some(&object_layout), Some(&look_layout)], immediate_size: 0 });
+        let look_white = image_view(gpu, &white);
+        let textures = Textures::new(gpu);
+        let look_default = views_bind(gpu, &look_layout, &look_sampler, &textures.sampler, [&look_white; 2 + MAPS]);
+        let light = LightSet::new(gpu);
+        let cast_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("form3d-view cast"), bind_group_layouts: &[Some(&frame_layout), Some(&object_layout), Some(&look_layout)], immediate_size: 0 });
+        let mesh_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("form3d-view mesh"), bind_group_layouts: &[Some(&frame_layout), Some(&object_layout), Some(&look_layout), Some(&light.layout)], immediate_size: 0 });
         let flat_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("form3d-view flat"), bind_group_layouts: &[Some(&frame_layout)], immediate_size: 0 });
-        let mesh_module = module(gpu, "form3d-view mesh", MESH);
-        let grid_module = module(gpu, "form3d-view grid", GRID);
-        let lines_module = module(gpu, "form3d-view lines", LINES);
-        let ribbons_module = module(gpu, "form3d-view ribbons", RIBBONS);
+        let mesh_module = module(gpu, "form3d-view mesh", &[LIGHT, MESH]);
+        let grid_module = module(gpu, "form3d-view grid", &[GRID]);
+        let lines_module = module(gpu, "form3d-view lines", &[LINES]);
+        let ribbons_module = module(gpu, "form3d-view ribbons", &[RIBBONS]);
         let pick_pipeline = pipeline(gpu, PipelineSpec {
             label: "form3d-view pick",
-            layout: &mesh_layout,
+            layout: &cast_layout,
             module: &mesh_module,
             vs: "vs_mesh",
             fs: "fs_pick",
@@ -489,20 +591,38 @@ impl Viewport {
             look_sampler,
             tiled_sampler,
             look_default,
+            look_white,
             looks: HashMap::new(),
+            textures,
+            quality: Quality::default(),
+            shadows: None,
+            occlusion: None,
+            grounds: HashMap::new(),
+            worn: HashMap::new(),
+            bounds: HashMap::new(),
+            cast_layout,
             mesh_layout,
             flat_layout,
             mesh_module,
             grid_module,
             lines_module,
             ribbons_module,
-            hair: HairPass::new(gpu, &frame_layout, module(gpu, "form3d-view hair", HAIR)),
+            hair: HairPass::new(gpu, &frame_layout, &light.layout, module(gpu, "form3d-view hair", &[LIGHT, HAIR])),
+            light,
+            frame_layout,
+            rigs: RigPass::new(gpu),
+            timer: FrameTimer::new(gpu),
             topologies: HashMap::new(),
             outline_ribbons: Vec::new(),
             pipelines: HashMap::new(),
             pick_pipeline,
             frame_buffer,
             frame_bind,
+            frame_sent: Vec::new(),
+            frame_scratch: Bytes::default(),
+            objects_sent: Vec::new(),
+            objects_scratch: Bytes::default(),
+            draws: Vec::new(),
             pick_frame_buffer,
             pick_frame_bind,
             object_stride,
@@ -623,6 +743,7 @@ impl Viewport {
             _ => vec![[0.0; 4]; mesh.positions.len()],
         };
         let vertex = wgpu::BufferUsages::VERTEX;
+        let shaped = rig::vertex_usage(gpu);
         if let Some(g) = old.filter(|g| g.vertices == mesh.positions.len() && g.indices == mesh.indices.len()) {
             let q = gpu.queue();
             if !mesh.positions.is_empty() {
@@ -641,8 +762,8 @@ impl Viewport {
             revision,
             vertices: mesh.positions.len(),
             indices: mesh.indices.len(),
-            positions: data_buffer(gpu, "form3d-view positions", &floats(&mesh.positions), vertex),
-            normals: data_buffer(gpu, "form3d-view normals", &floats(&mesh.normals), vertex),
+            positions: data_buffer(gpu, "form3d-view positions", &floats(&mesh.positions), shaped),
+            normals: data_buffer(gpu, "form3d-view normals", &floats(&mesh.normals), shaped),
             uvs: data_buffer(gpu, "form3d-view uvs", &floats(&uvs), vertex),
             colors: data_buffer(gpu, "form3d-view colours", &floats(&colors), vertex),
             params: data_buffer(gpu, "form3d-view params", &floats(&params), vertex),
@@ -657,10 +778,15 @@ impl Viewport {
             self.lines.clear();
             self.looks.clear();
             self.hair.clear();
+            self.rigs.clear();
             self.topologies.clear();
+            self.textures.clear();
+            self.bounds.clear();
+            self.forget_passes();
         }
         self.meshes.retain(|id, _| scene.object(*id).is_some());
-        self.looks.retain(|id, _| scene.object(*id).is_some_and(|o| o.shading != Shading::Standard));
+        self.looks.retain(|id, _| scene.object(*id).is_some());
+        self.bounds.retain(|id, _| scene.object(*id).is_some());
         for (id, object) in scene.objects() {
             if self.meshes.get(&id).is_some_and(|g| g.revision == object.revision) {
                 continue;
@@ -672,41 +798,35 @@ impl Viewport {
                 _ => (None, None),
             };
             self.meshes.insert(id, Viewport::upload_mesh(gpu, &object.mesh, object.colors.as_ref().map(|c| c.as_slice()), params, shares, object.revision, old));
-            if let Shading::Maps(m) = &object.shading {
-                let shown = vec![m.color.clone(), m.surface.clone()];
-                if self.looks.get(&id).is_none_or(|(k, _)| !same_images(k, &shown)) {
-                    let (color, surface) = (tiled_view(gpu, &m.color), tiled_view(gpu, &m.surface));
-                    self.looks.insert(id, (shown, views_bind(gpu, &self.look_layout, &self.tiled_sampler, &surface, &color)));
-                }
+        }
+        self.textures.sync(gpu, scene);
+        for (id, object) in scene.objects() {
+            let shown = Shown::of(object);
+            if shown.blank() {
+                self.looks.remove(&id);
                 continue;
             }
-            let image = match &object.shading {
-                Shading::Skin(s) => Some((s.lut.clone(), true)),
-                Shading::Eye(e) => Some((e.texture.clone(), false)),
-                _ => None,
-            };
-            match image {
-                Some((img, lut)) => {
-                    let shown = vec![img.clone()];
-                    if self.looks.get(&id).is_some_and(|(k, _)| same_images(k, &shown)) {
-                        continue;
-                    }
-                    let white = Image { width: 1, height: 1, rgba: vec![255; 4], srgb: false };
-                    let b = if lut { look_bind(gpu, &self.look_layout, &self.look_sampler, &img, &white) } else { look_bind(gpu, &self.look_layout, &self.look_sampler, &white, &img) };
-                    self.looks.insert(id, (shown, b));
-                }
-                None => {
-                    self.looks.remove(&id);
-                }
+            if self.looks.get(&id).is_some_and(|(k, _)| k.same(&shown)) {
+                continue;
             }
+            let tiled = matches!(object.shading, Shading::Maps(_));
+            let picture = |image: &Option<Arc<Image>>| image.as_ref().map(|i| if tiled { tiled_view(gpu, i) } else { image_view(gpu, i) });
+            let (lut, tex) = (picture(&shown.lut), picture(&shown.tex));
+            let white = &self.look_white;
+            let map = |k: usize| shown.maps[k].and_then(|t| self.textures.view(t)).unwrap_or(white);
+            let views = [lut.as_ref().unwrap_or(white), tex.as_ref().unwrap_or(white), map(0), map(1), map(2), map(3), map(4)];
+            let sampler = if tiled { &self.tiled_sampler } else { &self.look_sampler };
+            let bound = views_bind(gpu, &self.look_layout, sampler, &self.textures.sampler, views);
+            self.looks.insert(id, (shown, bound));
         }
         let live: Vec<StrandsId> = scene.strands().map(|(id, _)| id).collect();
         self.lines.retain(|id, _| live.contains(id));
         for (id, strands) in scene.strands() {
-            if self.lines.get(&id).is_some_and(|g| g.revision == strands.revision) {
+            let moved = scene.strands_moved(strands);
+            if self.lines.get(&id).is_some_and(|g| g.revision == strands.revision && (g.moved == moved || g.count == 0)) {
                 continue;
             }
-            let (bytes, count) = line_bytes(strands);
+            let (bytes, count) = line_bytes(strands, &moved);
             let reuse = self.lines.remove(&id).and_then(|g| g.buffer).filter(|b| b.size() >= bytes.len() as u64);
             let buffer = match reuse {
                 Some(b) if !bytes.is_empty() => {
@@ -716,9 +836,11 @@ impl Viewport {
                 _ if !bytes.is_empty() => Some(data_buffer(gpu, "form3d-view strands", &bytes, wgpu::BufferUsages::VERTEX)),
                 _ => None,
             };
-            self.lines.insert(id, GpuLines { revision: strands.revision, buffer, count });
+            self.lines.insert(id, GpuLines { revision: strands.revision, moved, buffer, count });
         }
         self.hair.sync(gpu, scene);
+        let meshes = &self.meshes;
+        self.rigs.sync(gpu, scene, |id| meshes.get(&id).map(|g| (g.positions.clone(), g.normals.clone())));
     }
 
     /// The frg-toon outlines of every visible toon object for this view, as pixel-wide unlit strips: the welded
@@ -739,7 +861,7 @@ impl Viewport {
                 self.topologies.insert(id, (key.0, key.1, frg_toon::Topology::new(&mesh.positions, &mesh.indices, None)));
             }
             let Some((_, _, topo)) = self.topologies.get(&id) else { continue };
-            let world: Vec<[f32; 3]> = mesh.positions.iter().map(|p| object.transform.transform_point3(Vec3::from(*p)).to_array()).collect();
+            let world: Vec<[f32; 3]> = object.positions().iter().map(|p| object.transform.transform_point3(Vec3::from(*p)).to_array()).collect();
             let params = frg_toon::OutlineParams { crease_deg: toon.crease_deg, boundaries: false, borders: false, ..Default::default() };
             let mut lines = topo.extract(&world, &view, &params);
             frg_toon::lift(&mut lines, &view, 0.0015 * camera.distance.max(0.01));
@@ -766,7 +888,8 @@ impl Viewport {
         }
     }
 
-    fn frame_bytes(&self, camera: &Camera, view_proj: Mat4, width: u32, height: u32, encode: bool) -> Vec<u8> {
+    fn frame_bytes(&self, b: &mut Bytes, camera: &Camera, view_proj: Mat4, width: u32, height: u32, encode: bool) {
+        b.0.clear();
         let s = &self.style;
         let st = &s.studio;
         let dir = |d: [f32; 3]| -> Vec4 {
@@ -776,7 +899,6 @@ impl Viewport {
         };
         let eye = camera.eye();
         let rig = if self.studio.as_ref().is_some_and(|l| !l.keep_rig && !l.lights.is_empty()) { 0.0 } else { 1.0 };
-        let mut b = Bytes::default();
         b.mat4(&view_proj)
             .vec4(eye.extend(1.0))
             .vec4(camera.forward().extend(0.0))
@@ -798,7 +920,7 @@ impl Viewport {
         let center = (camera.target / snap).round() * snap;
         b.vec4(Vec4::new(center.x, center.z, s.grid_opacity, s.grid_major_every));
         let (lights, flags) = self.studio.as_ref().map(|l| l.rows()).unwrap_or_default();
-        b.vec4(Vec4::new((lights.len() / 4) as f32, (flags.len() / 3) as f32, 0.0, 0.0));
+        b.vec4(Vec4::new((lights.len() / 4) as f32, (flags.len() / 3) as f32, if self.quality.reflections { 1.0 } else { 0.0 }, camera.distance / DEPTH_STEPS));
         for k in 0..16 {
             b.vec4(lights.get(k).copied().unwrap_or(Vec4::ZERO));
         }
@@ -806,13 +928,16 @@ impl Viewport {
             b.vec4(flags.get(k).copied().unwrap_or(Vec4::ZERO));
         }
         b.pad_to(FRAME_BYTES as usize);
-        b.0
     }
 
-    fn objects(&mut self, gpu: &Gpu, scene: &Scene) -> Vec<Draw> {
+    /// The visible objects' values, sent when they changed, and a draw for each: give the list back to `self.draws`
+    /// when the frame is recorded, so it is not made anew.
+    fn objects(&mut self, gpu: &Gpu, scene: &Scene, eye: Vec3) -> Vec<Draw> {
         let s = &self.style;
-        let mut bytes = Vec::new();
-        let mut draws = Vec::new();
+        let mut b = std::mem::take(&mut self.objects_scratch);
+        b.0.clear();
+        let mut draws = std::mem::take(&mut self.draws);
+        draws.clear();
         for (id, object) in scene.objects().filter(|(_, o)| o.visible) {
             let m = &object.material;
             let (highlight, amount, width) = if scene.is_selected(id) {
@@ -823,7 +948,11 @@ impl Viewport {
                 (s.selection, 0.0, 0.0)
             };
             let (mode, rows) = look_rows(&object.shading);
-            let mut b = Bytes::default();
+            let offset = b.0.len();
+            let set = object.textures.unwrap_or_default();
+            let bits = object.textures.map_or(0, |t| t.bits(mode != 4));
+            let wear = wear(object);
+            let far = if wear.surface == Surface::Clear { object.transform.transform_point3(object.mesh.positions.first().map_or(Vec3::ZERO, |p| Vec3::from(*p))).distance(eye) } else { 0.0 };
             b.mat4(&object.transform)
                 .mat4(&object.transform.inverse().transpose())
                 .rgb(m.base_color.linear(), m.metallic)
@@ -832,27 +961,226 @@ impl Viewport {
                 .rgb(highlight.linear(), amount)
                 .u32(if object.pickable { id } else { 0 })
                 .u32(mode)
-                .u32(0)
+                .u32(bits)
                 .u32(0)
                 .vec4(rows[0])
                 .vec4(rows[1])
-                .vec4(rows[2])
-                .pad_to(self.object_stride as usize);
-            draws.push(Draw { id, offset: bytes.len() as u32, outline: amount > 0.0 && width > 0.0 });
-            bytes.extend_from_slice(&b.0);
+                .vec4(Vec4::new(set.normal_scale, set.alpha_cutoff.unwrap_or(0.0), set.clearcoat, 0.0))
+                .pad_to(offset + self.object_stride as usize);
+            draws.push(Draw { id, offset: offset as u32, outline: amount > 0.0 && width > 0.0, wear, far });
         }
         if draws.len() > self.object_capacity {
             self.object_capacity = draws.len().next_power_of_two();
             self.object_buffer = buffer(gpu, "form3d-view objects", self.object_stride * self.object_capacity as u64, wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST);
             self.object_bind = bind(gpu, &self.object_layout, &self.object_buffer, OBJECT_BYTES);
+            self.objects_sent.clear();
         }
-        if !bytes.is_empty() {
-            gpu.queue().write_buffer(&self.object_buffer, 0, &bytes);
-        }
+        send(gpu, &self.object_buffer, &b.0, &mut self.objects_sent);
+        self.objects_scratch = b;
         draws
     }
 
-    fn draw_mesh<'p>(&'p self, pass: &mut wgpu::RenderPass<'p>, draw: &Draw, with_uv: bool) -> bool {
+    /// Turns the shadows, the occlusion and the reflections on or off; all are off in a new viewport.
+    pub fn set_quality(&mut self, q: Quality) {
+        self.quality = q;
+    }
+
+    pub fn quality(&self) -> Quality {
+        self.quality
+    }
+
+    fn forget_passes(&mut self) {
+        if let Some(s) = &mut self.shadows {
+            s.forget();
+        }
+        if let Some(o) = &mut self.occlusion {
+            o.forget();
+        }
+    }
+
+    /// The direction toward the light that casts shadows, and whether it is the first studio light and not the rig.
+    fn caster(&self, camera: &Camera) -> Option<(Vec3, bool)> {
+        let st = &self.style.studio;
+        if let Some(l) = self.studio.as_ref().filter(|l| !l.keep_rig).and_then(|l| l.lights.first()) {
+            return (Vec3::from(l.position) - Vec3::from(l.target)).try_normalize().map(|d| (d, true));
+        }
+        let d = Vec3::from(st.key.direction);
+        let d = if st.follow_camera { camera.right() * d.x + camera.up() * d.y + camera.back() * d.z } else { d };
+        d.try_normalize().filter(|_| st.key.intensity > 0.0).map(|d| (d, false))
+    }
+
+    /// The box round everything that casts, each mesh's own box worked out once per shape.
+    fn cast_bounds(&mut self, scene: &Scene) -> Option<Bounds> {
+        let mut all: Option<Bounds> = None;
+        for (id, o) in scene.objects().filter(|(_, o)| o.visible) {
+            let own = if o.rig.is_some() {
+                o.world_bounds()
+            } else {
+                match self.bounds.get(&id) {
+                    Some((a, b, own)) if (*a, *b) == (o.revision, o.reshaped) => *own,
+                    _ => {
+                        let own = o.mesh.bounds();
+                        self.bounds.insert(id, (o.revision, o.reshaped, own));
+                        own
+                    }
+                }
+                .map(|b| b.transformed(&o.transform))
+            };
+            all = match (all, own) {
+                (Some(a), Some(b)) => Some(a.union(b)),
+                (a, b) => a.or(b),
+            };
+        }
+        match (all, self.hair.bounds(scene)) {
+            (Some(a), Some(b)) => Some(a.union(b)),
+            (a, b) => a.or(b),
+        }
+    }
+
+    fn things(&self, scene: &Scene) -> Mark {
+        let mut mark = Mark::new();
+        for (id, o) in scene.objects().filter(|(_, o)| o.visible) {
+            mark = mark.add(u64::from(id)).add(o.revision).add(o.reshaped).add(o.dressed).mat(&o.transform);
+        }
+        for (id, s) in scene.strands().filter(|(_, s)| s.visible && s.fibres.is_some()) {
+            mark = mark.add(u64::from(id)).add(s.revision).mat(&scene.strands_moved(s));
+        }
+        mark
+    }
+
+    /// Makes ready what this frame's shadows, occlusion and reflections need, and says which of the first two must
+    /// be drawn again.
+    fn lighting(&mut self, gpu: &Gpu, scene: &Scene, camera: &Camera, view_proj: &Mat4, full: (u32, u32)) -> (bool, bool) {
+        let q = self.quality;
+        let aspect = full.0 as f32 / full.1 as f32;
+        let mut fit: Option<(Fit, bool)> = None;
+        if q.shadows {
+            if let (Some((key, area)), Some(bounds)) = (self.caster(camera), self.cast_bounds(scene)) {
+                fit = Some((shadow::fit(&bounds, camera, aspect, key, ShadowPass::size(q.shadow_size, gpu)), area));
+            }
+        }
+        let mut changed = false;
+        let size = ShadowPass::size(q.shadow_size, gpu);
+        if q.shadows != self.shadows.is_some() || self.shadows.as_ref().is_some_and(|s| !s.fits(size)) {
+            self.shadows = q.shadows.then(|| {
+                ShadowPass::new(gpu, size, &CastParts { frame_layout: &self.frame_layout, frame_bytes: FRAME_BYTES, layout: &self.cast_layout, module: &self.mesh_module, whole: &layouts(false)[..1], cut: &cut_layouts() })
+            });
+            changed = true;
+        }
+        let occlusion = q.occlusion && (self.occlusion.is_some() || Occlusion::supported(gpu));
+        if occlusion != self.occlusion.is_some() {
+            self.occlusion = occlusion.then(|| {
+                Occlusion::new(gpu, &OcclusionParts {
+                    frame_layout: &self.frame_layout,
+                    light_layout: &self.light.layout,
+                    mesh_layout: &self.cast_layout,
+                    mesh_module: &self.mesh_module,
+                    mesh_buffers: &layouts(true),
+                    module: module(gpu, "form3d-view occlusion", &[LIGHT, OCCLUSION]),
+                })
+            });
+            changed = true;
+        }
+        if let Some(o) = &mut self.occlusion {
+            changed |= o.resize(gpu, full);
+        }
+        if changed {
+            let (s, o) = (self.shadows.as_ref(), self.occlusion.as_ref());
+            self.light.rebind(gpu, LightViews { shadow: s.map(|s| &s.map), hair: s.map(|s| &s.hair), contact: s.map(|s| &s.touch), occlusion: o.and_then(|o| o.view()) });
+        }
+        let things = if q.shadows || q.occlusion { self.things(scene) } else { Mark::new() };
+        let mut rows = LightRows { right: camera.right(), up: camera.up(), reflections: q.reflections, hair: self.hair.any(scene), dome: environment::dome(&self.style.studio), ..Default::default() };
+        let tan = (camera.fov_y * 0.5).tan();
+        let half = if camera.orthographic { tan * camera.distance } else { tan };
+        rows.half = [half * aspect, half];
+        rows.reach = 2.0 * camera.distance * tan * CREASE_SHARE;
+        let mut redraw = (false, false);
+        if let (Some((fit, area)), Some(pass)) = (&fit, &mut self.shadows) {
+            (rows.shadow, rows.key, rows.range, rows.texel, rows.contact, rows.floor) = (fit.view_proj, fit.key, fit.range, fit.texel, fit.contact, fit.floor);
+            (rows.on_rig, rows.on_area) = (!area, *area);
+            redraw.0 = pass.prepare(gpu, fit, things);
+        }
+        if let Some(pass) = &mut self.occlusion {
+            let size = pass.size();
+            rows.occlusion = true;
+            rows.occlusion_size = [size.0 as f32, size.1 as f32];
+            rows.occlusion_scale = [size.0 as f32 / full.0 as f32, size.1 as f32 / full.1 as f32];
+            redraw.1 = pass.prepare(things.mat(view_proj));
+        }
+        self.light.write(gpu, &rows);
+        redraw
+    }
+
+    /// Makes the pipelines this frame's materials and floor need beyond the plain ones.
+    fn ensure_worn(&mut self, gpu: &Gpu, format: wgpu::TextureFormat, samples: u32, draws: &[Draw]) {
+        for d in draws.iter().filter(|d| d.wear != PLAIN) {
+            let sides: &[Option<wgpu::Face>] = match d.wear {
+                Wear { surface: Surface::Clear, hidden: None } => &[Some(wgpu::Face::Front), Some(wgpu::Face::Back)],
+                Wear { hidden: None, .. } => &[None],
+                Wear { hidden: Some(wgpu::Face::Front), .. } => &[Some(wgpu::Face::Front)],
+                _ => &[Some(wgpu::Face::Back)],
+            };
+            for hidden in sides {
+                let wear = Wear { surface: d.wear.surface, hidden: *hidden };
+                if self.worn.contains_key(&(format, samples, wear)) {
+                    continue;
+                }
+                let clear = wear.surface == Surface::Clear;
+                let cut = wear.surface == Surface::Cut;
+                let p = gpu.device().create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                    label: Some("form3d-view worn surface"),
+                    layout: Some(&self.mesh_layout),
+                    vertex: wgpu::VertexState { module: &self.mesh_module, entry_point: Some("vs_mesh"), compilation_options: Default::default(), buffers: &layouts(true) },
+                    primitive: wgpu::PrimitiveState { cull_mode: *hidden, ..Default::default() },
+                    depth_stencil: if clear { depth_state(false, wgpu::CompareFunction::LessEqual) } else { depth_state(true, wgpu::CompareFunction::Less) },
+                    multisample: wgpu::MultisampleState { count: samples, mask: !0, alpha_to_coverage_enabled: cut && samples > 1 },
+                    fragment: Some(wgpu::FragmentState {
+                        module: &self.mesh_module,
+                        entry_point: Some(if cut && samples > 1 { "fs_cutout" } else if cut { "fs_cutout_hard" } else { "fs_mesh" }),
+                        compilation_options: Default::default(),
+                        targets: &[Some(color_target(format, if clear { premultiplied() } else { None }))],
+                    }),
+                    multiview_mask: None,
+                    cache: None,
+                });
+                self.worn.insert((format, samples, wear), p);
+            }
+        }
+        if self.shadows.is_some() && !self.grounds.contains_key(&(format, samples)) {
+            let layout = gpu.device().create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("form3d-view floor"), bind_group_layouts: &[Some(&self.frame_layout), None, None, Some(&self.light.layout)], immediate_size: 0 });
+            let floor = module(gpu, "form3d-view floor", &[LIGHT, GROUND]);
+            let p = pipeline(gpu, PipelineSpec {
+                label: "form3d-view floor",
+                layout: &layout,
+                module: &floor,
+                vs: "vs_ground",
+                fs: "fs_ground",
+                buffers: &[],
+                topology: wgpu::PrimitiveTopology::TriangleStrip,
+                cull: None,
+                depth: depth_state(false, wgpu::CompareFunction::LessEqual),
+                target: color_target(format, premultiplied()),
+                samples,
+            });
+            self.grounds.insert((format, samples), p);
+        }
+    }
+
+    /// Draws the meshes of one kind of surface, changing pipeline only between materials that need another.
+    fn draw_worn<'d>(&self, pass: &mut wgpu::RenderPass<'_>, draws: impl Iterator<Item = &'d Draw>, format: wgpu::TextureFormat, samples: u32, hidden: Option<Option<wgpu::Face>>) {
+        let mut set = None;
+        for d in draws {
+            let wear = Wear { hidden: hidden.unwrap_or(d.wear.hidden), ..d.wear };
+            if set != Some(wear) {
+                let Some(p) = self.worn.get(&(format, samples, wear)) else { continue };
+                pass.set_pipeline(p);
+                set = Some(wear);
+            }
+            self.draw_mesh(pass, d, true);
+        }
+    }
+
+    fn draw_mesh(&self, pass: &mut wgpu::RenderPass<'_>, draw: &Draw, with_uv: bool) -> bool {
         let Some(g) = self.meshes.get(&draw.id).filter(|g| g.indices > 0) else { return false };
         pass.set_bind_group(1, &self.object_bind, &[draw.offset]);
         pass.set_bind_group(2, self.looks.get(&draw.id).map_or(&self.look_default, |l| &l.1), &[]);
@@ -871,6 +1199,7 @@ impl Viewport {
     /// Records the frame into `encoder`, drawing into `target` (a `format` texture of `width` by `height`).
     #[allow(clippy::too_many_arguments)]
     pub fn encode(&mut self, gpu: &Gpu, encoder: &mut wgpu::CommandEncoder, target: &wgpu::TextureView, format: wgpu::TextureFormat, width: u32, height: u32, scene: &Scene, camera: &Camera) {
+        self.timer.start();
         let (width, height) = (width.max(1), height.max(1));
         let samples = self.samples_for(gpu, format);
         self.ensure_pipelines(gpu, format, samples);
@@ -878,9 +1207,33 @@ impl Viewport {
         self.sync(gpu, scene);
         self.outlines(gpu, scene, camera);
         let view_proj = camera.view_projection(width as f32 / height as f32);
-        let frame = self.frame_bytes(camera, view_proj, width, height, !format.is_srgb());
-        gpu.queue().write_buffer(&self.frame_buffer, 0, &frame);
-        let draws = self.objects(gpu, scene);
+        let mut frame = std::mem::take(&mut self.frame_scratch);
+        self.frame_bytes(&mut frame, camera, view_proj, width, height, !format.is_srgb());
+        send(gpu, &self.frame_buffer, &frame.0, &mut self.frame_sent);
+        self.frame_scratch = frame;
+        let mut draws = self.objects(gpu, scene, camera.eye());
+        let (shadows, occlusion) = self.lighting(gpu, scene, camera, &view_proj, (width, height));
+        self.ensure_worn(gpu, format, samples, &draws);
+        self.rigs.encode(encoder, self.timer.first());
+        if let Some(s) = self.shadows.as_ref().filter(|_| shadows) {
+            s.encode(
+                encoder,
+                |pass, cast| {
+                    for d in draws.iter().filter(|d| (d.wear.surface != Surface::Solid) == (cast == Cast::Cut)) {
+                        self.draw_mesh(pass, d, true);
+                    }
+                },
+                |pass| self.hair.cast(pass, scene),
+            );
+        }
+        if let Some(o) = self.occlusion.as_ref().filter(|_| occlusion) {
+            o.encode(encoder, &self.frame_bind, &self.light.bind, |pass, hidden| {
+                for d in draws.iter().filter(|d| d.wear.surface != Surface::Clear && (d.wear.hidden == Some(wgpu::Face::Back)) == hidden) {
+                    self.draw_mesh(pass, d, true);
+                }
+            });
+        }
+        draws.sort_by(|a, b| b.far.total_cmp(&a.far));
         let (Some(pipes), Some(targets)) = (self.pipelines.get(&(format, samples)), self.targets.as_ref()) else { return };
         let bg = if format.is_srgb() { self.style.background.linear() } else { self.style.background.0 };
         let a = self.style.background_alpha.clamp(0.0, 1.0) as f64;
@@ -902,13 +1255,16 @@ impl Viewport {
                 depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(1.0), store: wgpu::StoreOp::Discard }),
                 stencil_ops: None,
             }),
+            timestamp_writes: self.timer.last(),
             ..Default::default()
         });
         pass.set_bind_group(0, &self.frame_bind, &[]);
+        pass.set_bind_group(3, &self.light.bind, &[]);
         pass.set_pipeline(&pipes.mesh);
-        for d in &draws {
+        for d in draws.iter().filter(|d| d.wear == PLAIN) {
             self.draw_mesh(&mut pass, d, true);
         }
+        self.draw_worn(&mut pass, draws.iter().filter(|d| d.wear != PLAIN && d.wear.surface != Surface::Clear), format, samples, None);
         pass.set_pipeline(&pipes.outline);
         for d in draws.iter().filter(|d| d.outline) {
             self.draw_mesh(&mut pass, d, false);
@@ -930,7 +1286,61 @@ impl Viewport {
             pass.set_pipeline(&pipes.grid);
             pass.draw(0..6, 0..1);
         }
+        if let Some(floor) = self.grounds.get(&(format, samples)).filter(|_| self.shadows.is_some() && seen_from_above(camera)) {
+            pass.set_pipeline(floor);
+            pass.draw(0..4, 0..1);
+        }
+        for d in draws.iter().filter(|d| d.wear.surface == Surface::Clear) {
+            let sides: &[Option<wgpu::Face>] = if d.wear.hidden.is_none() { &[Some(wgpu::Face::Front), Some(wgpu::Face::Back)] } else { &[d.wear.hidden] };
+            for hidden in sides {
+                self.draw_worn(&mut pass, std::iter::once(d), format, samples, Some(*hidden));
+            }
+        }
+        pass.set_bind_group(3, &self.light.bind, &[]);
         self.hair.draw(&mut pass, scene, format, samples, camera.eye());
+        drop(pass);
+        let (triangles, count) = self.tally(scene, &draws);
+        self.timer.finish(encoder, triangles, count);
+        self.draws = draws;
+    }
+
+    fn tally(&self, scene: &Scene, draws: &[Draw]) -> (u64, u32) {
+        let meshes = draws.iter().filter_map(|d| self.meshes.get(&d.id).map(|g| (g.indices as u64 / 3, 1 + u64::from(d.outline))));
+        let (mut triangles, mut count) = self.hair.tally(scene);
+        for (t, times) in meshes.chain(self.outline_ribbons.iter().map(|g| (u64::from(g.count / 3), 1))) {
+            triangles += t * times;
+            count += times as u32;
+        }
+        (triangles, count)
+    }
+
+    /// What the last frame cost to send and to draw, and how much was in it.
+    pub fn timings(&self) -> FrameTimings {
+        self.timer.timings()
+    }
+
+    /// Poses rigged meshes on the CPU even where the GPU can, as on an adapter without compute: for a driver that
+    /// gets it wrong, and for checks.
+    pub fn set_rig_on_cpu(&mut self, on: bool) {
+        self.rigs.keep_on_cpu(on);
+    }
+
+    /// Whether rigged meshes are posed by the GPU here.
+    pub fn rigs_on_gpu(&self) -> bool {
+        self.rigs.on_gpu()
+    }
+
+    /// An object's positions as the GPU draws them, read back. It waits for the GPU: for checks, not for frames.
+    pub fn drawn_positions(&mut self, gpu: &Gpu, scene: &Scene, id: ObjectId) -> Result<Vec<[f32; 3]>> {
+        self.sync(gpu, scene);
+        let Some(g) = self.meshes.get(&id).filter(|g| g.vertices > 0) else { return Err(Error::Scene(format!("object {id} is not drawn"))) };
+        let out = buffer(gpu, "form3d-view positions readback", g.positions.size(), wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ);
+        let mut encoder = gpu.device().create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("form3d-view positions") });
+        self.rigs.encode(&mut encoder, None);
+        encoder.copy_buffer_to_buffer(&g.positions, 0, &out, 0, g.positions.size());
+        gpu.queue().submit([encoder.finish()]);
+        let bytes = read_back(gpu, &out)?;
+        Ok(bytes.as_chunks::<12>().0.iter().map(|v| [0, 4, 8].map(|k| f32::from_le_bytes([v[k], v[k + 1], v[k + 2], v[k + 3]]))).collect())
     }
 
     /// Draws into any texture view the app owns and submits.
@@ -939,6 +1349,7 @@ impl Viewport {
         let mut encoder = gpu.device().create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("form3d-view") });
         self.encode(gpu, &mut encoder, target, format, width, height, scene, camera);
         gpu.queue().submit([encoder.finish()]);
+        self.timer.stop();
     }
 
     /// Draws a frame into the window surface and presents it. False when no frame was shown (the window is hidden,
@@ -982,6 +1393,7 @@ impl Viewport {
             wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
         );
         gpu.queue().submit([encoder.finish()]);
+        self.timer.stop();
         let read = read_back(gpu, &off.readback);
         let out = read.map(|bytes| {
             let mut rgba = Vec::with_capacity((width * height * 4) as usize);
@@ -1005,10 +1417,13 @@ impl Viewport {
         }
         self.sync(gpu, scene);
         let view_proj = pick_matrix(x, y, w, h) * camera.view_projection(w / h);
-        let frame = self.frame_bytes(camera, view_proj, width, height, false);
-        gpu.queue().write_buffer(&self.pick_frame_buffer, 0, &frame);
-        let draws = self.objects(gpu, scene);
+        let mut frame = std::mem::take(&mut self.frame_scratch);
+        self.frame_bytes(&mut frame, camera, view_proj, width, height, false);
+        gpu.queue().write_buffer(&self.pick_frame_buffer, 0, &frame.0);
+        self.frame_scratch = frame;
+        let draws = self.objects(gpu, scene, camera.eye());
         let mut encoder = gpu.device().create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("form3d-view pick") });
+        self.rigs.encode(&mut encoder, None);
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("form3d-view pick"),
@@ -1031,6 +1446,7 @@ impl Viewport {
                 self.draw_mesh(&mut pass, d, true);
             }
         }
+        self.draws = draws;
         encoder.copy_texture_to_buffer(
             wgpu::TexelCopyTextureInfo { texture: &self.pick_target.texture, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
             wgpu::TexelCopyBufferInfo { buffer: &self.pick_target.readback, layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(ROW_ALIGN), rows_per_image: Some(1) } },
@@ -1042,7 +1458,7 @@ impl Viewport {
         let distance = f32::from_bits(u32::from_le_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]));
         let Some(object) = scene.object(id).filter(|_| id != 0 && distance.is_finite()) else { return Ok(None) };
         let ray = camera.ray(x + 0.5, y + 0.5, w, h);
-        let Some(triangle) = pick::triangle(&object.mesh, &object.transform, &ray, distance) else { return Ok(None) };
+        let Some(triangle) = pick::triangle(object.positions(), &object.mesh.indices, &object.transform, &ray, distance) else { return Ok(None) };
         let position = (ray.origin + ray.direction * distance).to_array();
         Ok(Some(Pick { object: id, triangle, position, distance }))
     }
@@ -1052,7 +1468,11 @@ impl Viewport {
         self.meshes.clear();
         self.lines.clear();
         self.hair.clear();
+        self.rigs.clear();
         self.looks.clear();
+        self.textures.clear();
+        self.shadows = None;
+        self.occlusion = None;
         self.targets = None;
         self.offscreen = None;
     }
