@@ -73,6 +73,19 @@ impl Grab {
         self.speed = go / h;
     }
 
+    pub fn pulled(&self, p: &Piece) -> f32 {
+        let mut most = 0.0f32;
+        for &(i, _, _) in &self.patch {
+            let i = i as usize;
+            for &j in p.ring_of(i) {
+                let j = j as usize;
+                let rest = p.sheet.rest[i].distance(p.sheet.rest[j]).max(0.3 * p.size[i].sqrt());
+                most = most.max(p.x[i].distance(p.x[j]) / rest - 1.0);
+            }
+        }
+        most
+    }
+
     pub fn slips(&mut self, p: &Piece, dt: f32) -> bool {
         self.strain = if self.over { self.strain + dt } else { (self.strain - 2.0 * dt).max(0.0) };
         self.pinned.is_none() && self.over && (self.strain > HOLD_ON || self.place(p).distance(self.hand) > HOLD_REACH)

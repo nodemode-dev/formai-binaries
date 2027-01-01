@@ -291,12 +291,13 @@ impl Piece {
             }
             let (v, d2) = body.climb(p, hint);
             self.hint[i] = v;
-            tri = body.walk(p, v).map_or(u32::MAX, |near| near.tri);
             let high = body.above(v, p);
-            if high > EASY && d2.sqrt() < high + EASY && alone(body.ring_of(v)[0]) {
+            let alone = alone(body.ring_of(v)[0]);
+            if high > EASY && d2.sqrt() < high + EASY && alone {
                 self.slack[i] = high - 0.5 * EASY;
                 return 0.0;
             }
+            tri = body.ring_near(p, v).map_or(u32::MAX, |near| near.tri);
         }
         let Some(near) = body.nearest(p, REACH, tri).or_else(|| body.nearest(p, FAR, tri)) else {
             self.slack[i] = 0.0;

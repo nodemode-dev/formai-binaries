@@ -357,9 +357,12 @@ impl Surface {
         }
     }
 
-    pub fn nearest_from(&self, p: Vec3A, reach: f32, corner: u32) -> Option<Near> {
-        let hint = self.walk(p, corner).map_or(u32::MAX, |near| near.tri);
-        self.nearest(p, reach, hint)
+    pub fn nearest_from(&self, p: Vec3A, reach: f32, corner: u32, trust: f32) -> Option<Near> {
+        let near = self.walk(p, corner)?;
+        if near.dist2 < trust * trust {
+            return Some(near);
+        }
+        self.nearest(p, reach, near.tri)
     }
 
     pub fn nearest(&self, p: Vec3A, reach: f32, hint: u32) -> Option<Near> {
@@ -445,7 +448,10 @@ impl Surface {
     }
 
     pub fn walk(&self, p: Vec3A, from: u32) -> Option<Near> {
-        let (v, _) = self.climb(p, from);
+        self.ring_near(p, self.climb(p, from).0)
+    }
+
+    pub fn ring_near(&self, p: Vec3A, v: u32) -> Option<Near> {
         let mut best = Near { tri: u32::MAX, point: p, bary: [1.0, 0.0, 0.0], dist2: f32::INFINITY, feature: Feature::Face };
         for &t in self.ring_of(v) {
             self.test(t, p, &mut best);
@@ -505,12 +511,34 @@ impl Surface {
     }
 
     pub fn signed(&self, p: Vec3A, near: &Near) -> (f32, Vec3A) {
-        let n = self.normal(near);
         let d = near.dist2.sqrt();
         let out = p - near.point;
         if d < 2.0e-5 {
+            let n = self.normal(near);
             return (out.dot(n), n);
         }
+        let t = self.tris[near.tri as usize];
+        let (v, other) = match near.feature {
+            Feature::Face => {
+                let side = if out.dot(self.face(near.tri)) >= 0.0 { 1.0 } else { -1.0 };
+                return (d * side, out * (side / d));
+            }
+            Feature::Corner(k) => (t[k as usize], None),
+            Feature::Side(k) => (t[k as usize], Some(t[(k as usize + 1) % 3])),
+        };
+        let (mut above, mut below) = (false, false);
+        for &r in self.ring_of(v) {
+            if other.is_none_or(|w| self.tris[r as usize].contains(&w)) {
+                let s = out.dot(self.face(r));
+                above |= s > 0.0;
+                below |= s < 0.0;
+            }
+        }
+        if above != below {
+            let side = if above { 1.0 } else { -1.0 };
+            return (d * side, out * (side / d));
+        }
+        let n = self.normal(near);
         if out.dot(n) >= 0.0 {
             (d, out / d)
         } else {

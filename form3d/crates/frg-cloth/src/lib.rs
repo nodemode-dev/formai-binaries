@@ -58,7 +58,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { budget_vertices: 2500, substeps: 2, iterations: 40, gravity: [0.0, -9.81, 0.0], wind: [0.0; 3], self_contact: false, ground: None }
+        Settings { budget_vertices: 2500, substeps: 2, iterations: 24, gravity: [0.0, -9.81, 0.0], wind: [0.0; 3], self_contact: false, ground: None }
     }
 }
 
@@ -88,6 +88,7 @@ pub struct Cloth {
     covers: Vec<(u8, Surface, usize)>,
     order: Vec<usize>,
     rest: Vec<Vec3A>,
+    rest_n: Vec<Vec3A>,
     body: Surface,
     body_shape: (usize, usize),
     settings: Settings,
@@ -143,7 +144,8 @@ impl Cloth {
         let mut order: Vec<usize> = (0..pieces.len()).collect();
         order.sort_by_key(|&k| (pieces[k].layer, k));
         let rest = surface.pos.clone();
-        Ok(Cloth { pieces, solvers, others, covers, order, rest, body: surface, body_shape: (body.positions.len(), body.triangles.len()), settings, grabs: Vec::new(), next: 1, started: false })
+        let rest_n = (0..rest.len() as u32).map(|v| surface.corner_normal(v)).collect();
+        Ok(Cloth { pieces, solvers, others, covers, order, rest, rest_n, body: surface, body_shape: (body.positions.len(), body.triangles.len()), settings, grabs: Vec::new(), next: 1, started: false })
     }
 
     pub fn settings(&self) -> &Settings {
@@ -266,7 +268,7 @@ impl Cloth {
         let finite = |v: [f32; 3]| if v.iter().all(|a| a.is_finite()) { Vec3A::from_array(v) } else { Vec3A::ZERO };
         let layered = self.pieces.iter().any(|p| p.layer != self.pieces[0].layer);
         for (p, s) in self.pieces.iter().zip(&mut self.solvers) {
-            s.meet(p, &self.body, &self.rest);
+            s.meet(p, &self.body, &self.rest, &self.rest_n);
         }
         let mut used = 0;
         for k in 1..=count {

@@ -25,7 +25,9 @@ const STRANGE: f32 = 0.15;
 const THROUGH: f32 = 0.008;
 const THROUGH_LOOK: f32 = 0.06;
 const MEET: f32 = 0.03;
-const MEET_NEAR: f32 = 0.018;
+const TRUST: f32 = 0.010;
+const MEET_NEAR: f32 = 0.022;
+const FACING: f32 = 0.03;
 const OTHER: f32 = 0.10;
 const LAYER_CUT: f32 = 0.4;
 const LAYER_LOOK: f32 = 0.02;
@@ -217,7 +219,7 @@ impl Solver {
         far.sqrt()
     }
 
-    pub fn meet(&mut self, p: &Piece, body: &Surface, rest: &[Vec3A]) {
+    pub fn meet(&mut self, p: &Piece, body: &Surface, rest: &[Vec3A], rest_n: &[Vec3A]) {
         self.mixed.fill(false);
         let (mut lo, mut hi) = (Vec3A::splat(f32::MAX), Vec3A::splat(f32::MIN));
         for q in &p.x {
@@ -253,9 +255,12 @@ impl Solver {
                         while i != u32::MAX {
                             let k = i as usize;
                             i = next[k];
-                            if !self.mixed[k] && rest[v].distance_squared(rest[self.own[k] as usize]) > OTHER * OTHER && p.x[k].distance_squared(q) < MEET_NEAR * MEET_NEAR {
-                                self.mixed[k] = true;
+                            if self.mixed[k] || p.x[k].distance_squared(q) > MEET_NEAR * MEET_NEAR {
+                                continue;
                             }
+                            let own = self.own[k] as usize;
+                            let apart = rest[v].distance_squared(rest[own]);
+                            self.mixed[k] = apart > OTHER * OTHER || (apart > FACING * FACING && rest_n[v].dot(rest_n[own]) < 0.2);
                         }
                     }
                 }
@@ -282,7 +287,13 @@ impl Solver {
             if self.mixed[i] {
                 crate::bench::tally(6);
             }
-            let mut near = if st.first || self.mixed[i] || t.tri == u32::MAX { st.body.nearest_from(*x, LOOK, t.corner) } else { st.body.walk(*x, t.corner) };
+            let mut near = if t.tri == u32::MAX {
+                st.body.nearest(*x, LOOK, t.tri)
+            } else if self.mixed[i] {
+                st.body.nearest_from(*x, LOOK, t.corner, 0.0)
+            } else {
+                st.body.nearest_from(*x, LOOK, t.corner, if st.first { TRUST } else { 2.0 * TRUST })
+            };
             if let Some(hit) = near.filter(|hit| self.strange(i, st.body.corner_near(hit), st.rest)) {
                 let goal = p.target_from[i].lerp(p.target[i], st.to);
                 let through = st.body.nearest(goal, THROUGH_LOOK, hit.tri).is_some_and(|g| self.strange(i, st.body.corner_near(&g), st.rest) && st.body.signed(goal, &g).0 < -THROUGH);
@@ -419,8 +430,11 @@ impl Solver {
         }
         for g in grabs.iter_mut() {
             let total: f32 = g.patch.iter().map(|&(i, w, o)| GRIP * w * (g.hand + o - p.x[i as usize]).length()).sum();
-            let soft = (GRIP_MAX / total.max(1e-6)).min(1.0);
-            g.over = total > GRIP_MAX;
+            let limit = 2.0 * p.fabric.give() + 0.05;
+            let pulled = g.pulled(p);
+            let top = GRIP_MAX * ((limit - pulled) / (0.4 * limit)).clamp(0.05, 1.0);
+            let soft = (top / total.max(1e-6)).min(1.0);
+            g.over = total > top;
             for &(i, w, o) in &g.patch {
                 let i = i as usize;
                 if self.pinned[i] {
@@ -492,7 +506,8 @@ impl Solver {
             self.pre[i] = (self.pre[i] + Mat3A::from_diagonal(glam::Vec3::splat(d))).inverse();
         }
         tick!(4);
-        let used = self.conjugate(p, st.iterations);
+        let most = st.iterations as f32 * (n as f32 / 1200.0).sqrt().max(1.0);
+        let used = self.conjugate(p, most as u32);
         tick!(5);
         self.advance(p, st);
         tick!(6);
