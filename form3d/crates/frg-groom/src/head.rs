@@ -6,12 +6,12 @@ use serde::{Deserialize, Serialize};
 use crate::field::{Capsule, Field};
 use crate::scalp::{rigid_fit, vertex_normals, Scalp};
 
-const FIELD_CELL: f32 = 0.004;
-const FIELD_MARGIN: f32 = 0.05;
+pub(crate) const FIELD_CELL: f32 = 0.004;
+pub(crate) const FIELD_MARGIN: f32 = 0.05;
 const HAIRLINE_SOFT: f32 = 0.013;
 const EAR_MID: [f32; 2] = [-0.014, 0.009];
 const EAR_HALF: [f32; 2] = [0.033, 0.016];
-const BODY_CELL: f32 = 0.008;
+pub(crate) const BODY_CELL: f32 = 0.008;
 const BODY_REACH: f32 = 0.06;
 const BODY_BOX: [[f32; 3]; 2] = [[-0.42, -0.96, -0.36], [0.42, 0.08, 0.32]];
 
@@ -81,7 +81,7 @@ pub struct Head {
 
 /// `own`, a field of part of a closed body, outside wherever `whole` (the same grid over the whole body) is nearer
 /// to the rest of the body than to that part, so the rest reads as empty space.
-fn only(mut own: Field, whole: &Field) -> Field {
+pub(crate) fn only(mut own: Field, whole: &Field) -> Field {
     for (v, w) in own.values.iter_mut().zip(&whole.values) {
         if w.abs() + 1e-6 < v.abs() {
             *v = v.abs();
@@ -103,7 +103,7 @@ fn lerp_table(table: &[(f32, f32)], x: f32) -> f32 {
     table[table.len() - 1].1
 }
 
-fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {
+pub(crate) fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {
     let t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
 }
@@ -193,7 +193,7 @@ fn head_and_neck_skin(model: &BodyModel, head: usize, head_skin: &[u32]) -> Vec<
 
 /// Clears the density of every vertex not joined to the top of the head through vertices that grow hair, so
 /// surfaces inside the mouth and nose, which meet the scalp only through bare skin, grow none.
-fn connected_to_top(p: &[Vec3], triangles: &[[u32; 3]], density: &mut [f32]) {
+pub(crate) fn connected_to_top(p: &[Vec3], triangles: &[[u32; 3]], density: &mut [f32]) {
     let Some(top) = (0..p.len()).filter(|v| density[*v] > 0.0).max_by(|a, b| p[*a].y.total_cmp(&p[*b].y)) else { return };
     let mut adj: Vec<Vec<u32>> = vec![Vec::new(); p.len()];
     for t in triangles {

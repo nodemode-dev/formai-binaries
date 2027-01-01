@@ -21,7 +21,8 @@ pub fn scalp_shade(groom: &Groom, head: &Head, points: &[[f32; 3]]) -> Vec<[f32;
     }
     let scalp = &head.scalp;
     let hair = groom.pigment.colour().map(|c| c.clamp(0.0, 1.0));
-    let roots: Vec<(Vec3, f32)> = groom.guides.iter().map(|g| (g.root_point(), g.length() * g.end)).collect();
+    let roots: Vec<(Vec3, f32)> = groom.guides.iter().enumerate().map(|(i, g)| (g.root_point(), if groom.is_gone(i) { 0.0 } else { g.length() * g.end })).collect();
+    let growth = |v: usize| if groom.growth.len() == scalp.positions.len() { groom.growth[v].clamp(0.0, 1.0) } else { 1.0 };
     let grown: Vec<usize> = (0..scalp.positions.len()).filter(|v| scalp.density[*v] > 0.0).collect();
     let sigma = groom.spacing().max(0.004);
     let depth_of = |p: Vec3| -> f32 {
@@ -33,7 +34,7 @@ pub fn scalp_shade(groom: &Groom, head: &Head, points: &[[f32; 3]]) -> Vec<[f32;
         }
         DEEPEST * (1.0 - (-(l / w) / FULL_LENGTH).exp())
     };
-    let shade: Vec<f32> = grown.iter().map(|v| scalp.density[*v].sqrt() * depth_of(scalp.positions[*v])).collect();
+    let shade: Vec<f32> = grown.iter().map(|v| (scalp.density[*v] * growth(*v)).sqrt() * depth_of(scalp.positions[*v])).collect();
     let lo = grown.iter().fold(Vec3::splat(f32::INFINITY), |m, v| m.min(scalp.positions[*v])) - Vec3::splat(REACH);
     let hi = grown.iter().fold(Vec3::splat(f32::NEG_INFINITY), |m, v| m.max(scalp.positions[*v])) + Vec3::splat(REACH);
     let all = scalp.positions.iter().zip(&scalp.density).enumerate().filter(|(_, (p, _))| p.cmpge(lo).all() && p.cmple(hi).all());

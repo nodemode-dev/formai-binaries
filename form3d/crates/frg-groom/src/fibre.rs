@@ -115,7 +115,7 @@ pub fn fibres(groom: &Groom, scalp: Option<&Scalp>, opts: &FibreOptions) -> Fibr
     let tip = groom.pigment.lightened(groom.tip_lighten).colour();
     let centre = Vec3::from(groom.centre);
     let mut out = Fibres { samples, ..Default::default() };
-    for (gi, g) in groom.guides.iter().enumerate() {
+    for (gi, g) in groom.guides.iter().enumerate().filter(|(i, _)| !groom.is_gone(*i)) {
         let stations = g.stations();
         let axis = curve::smooth_resample(&stations, samples);
         let root = axis[0];
@@ -152,7 +152,7 @@ pub fn fibres(groom: &Groom, scalp: Option<&Scalp>, opts: &FibreOptions) -> Fibr
         for child in first..=children {
             let id = gi as u32 * 1024 + child;
             let mut rng = Rng::derive(hash(groom.seed, 0xF1B2), id as u64);
-            if child > 0 && rng.unit() > f.density {
+            if (child > 0 && rng.unit() > f.density) || groom.plucked.contains(&id) {
                 continue;
             }
             let is_guide = child == 0;
@@ -240,7 +240,7 @@ pub fn fibres(groom: &Groom, scalp: Option<&Scalp>, opts: &FibreOptions) -> Fibr
 /// face out to 1.4 temple widths, so hair falls beside the face and not before it seen from the side; then every
 /// point after the root is pushed out of both
 /// distance fields to 1.5 mm, keeping each span's length, so interpolated and clumped fibres rest on the head,
-/// shoulders and back as their guides do.
+/// shoulders and back as their guides do. A groom that may cross the face (`Groom::across_face`) is only pushed out.
 pub fn fibres_on(groom: &Groom, head: &crate::head::Head, opts: &FibreOptions) -> Fibres {
     let mut f = fibres(groom, Some(&head.scalp), opts);
     let a = &head.anchors;
@@ -248,7 +248,7 @@ pub fn fibres_on(groom: &Groom, head: &crate::head::Head, opts: &FibreOptions) -
     let temple = 0.6 * half_width + 0.25 * (a.eye[0][0] - a.eye[1][0]).abs();
     let front = 0.5 * (a.eye[0][2] + a.eye[1][2]) - 0.025;
     let brow = 0.5 * (a.brow[0][1] + a.brow[1][1]) - 0.004;
-    for p in f.points.iter_mut() {
+    for p in f.points.iter_mut().filter(|_| !groom.across_face) {
         if p[2] < front || p[1] > brow || p[1] < a.chin[1] - 0.03 || p[0].abs() >= CHEEK_REACH * temple {
             continue;
         }

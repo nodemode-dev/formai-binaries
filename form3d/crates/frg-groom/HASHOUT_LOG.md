@@ -27,6 +27,7 @@ frg-groom/
 
 ## Table of contents
 
+- form3d 0.19.0, hair made from a mesh · a head from any mesh; growth, keep, across_face; removing and lengthening
 - form3d 0.16.0, hair rebuilt · fields signed by winding, the head and the body apart; a gathered strand's band is a station; pushing out until clear; hair beside the face, slicked hair down the back; brows and lashes that read at a distance; why; follow.rs; coil.rs; rope, plies and plaits; recipe.rs whorl, braids and the face; strands.rs, brows and lashes; rider.rs; the parity items P-018 to P-024; compatibility; what was checked
 - the crate as a whole · why a new crate, its name and version; what it depends on; units and frames; determinism
 - src/head.rs · anchors from frg-facesolve's markers; the hairline; the skin it grows on; the two fields from the closed body; the capsules
@@ -41,6 +42,21 @@ frg-groom/
 - src/mesh.rs · our mesh-to-groom method; its settings; what it was checked on
 - src/file.rs · our own `.fgroom` format, not the reference app's; the layout; what was checked
 - what is not there yet
+
+## form3d 0.19.0, hair made from a mesh
+
+### a head from any mesh, bare patches, hair kept to its lock, hair before the face, whole strands out, longer hair
+- refers-to: src/headmesh.rs :: HeadMesh, Head::from_mesh, Anchors::from_shape, Anchors::scale; src/groom.rs :: Groom::growth, across_face, gone, plucked, Followers::keep; src/follow.rs :: interpolate, KEPT_IN, KEPT_BY; src/fibre.rs :: fibres_on; src/edit.rs :: Edit::Remove, Edit::Lengthen, grow_on; src/shade.rs :: scalp_shade
+- kind: feature
+- logged: v0.19.0 · 2027-01-01
+
+All of it is additive. Every new field has a default that changes nothing and is left out of the file when it holds that default, so old files open and are written as they were. An older reader that meets the new edit records refuses the file by name, which is right: it could not show that hair.
+
+`Head::from_mesh` is for a character that is not a frg-body body. It wants the skin weights of the head and neck joints when there are any, and the eye centres; the rest of the anchors are read from the profile on the middle plane (the nose the farthest point under the eyes, the chin the farthest point down and forward, the lips between, the nose base the deepest hollow over them). The hairline table is in adult millimetres, so it is asked at the head's size divided out. Welding by place before looking for what joins the top: an imported mesh repeats points along its texture seams and the scalp would fall into islands.
+
+`Followers::keep` does two things, and both are needed. Fibres of two locks that run alike were blended, which filled the groove between them. And a fibre stood as far outside its guides as its root did, half a guide spacing, so every lock came out about 5 mm too wide; with `keep` most of that offset is let go over the first third of the length, and a lock is as wide as its guides are.
+
+`Edit::Remove` marks guides rather than deleting them: later records name guides by number. `strands` takes single fibre ids, as `Scissors` does. `Edit::Lengthen` is its own record and not `RootLength`, which lengthens at the root and moves the whole lock down; this one grows on from the tip with the bend of its last third, fading so a long extension does not curl into a ring.
 
 ## form3d 0.16.0, hair rebuilt
 

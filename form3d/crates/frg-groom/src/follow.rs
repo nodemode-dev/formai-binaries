@@ -17,6 +17,8 @@ const MAX_SAMPLES: usize = 128;
 const BABY_LENGTH: f32 = 0.02;
 const TURN_OVER: f32 = 0.04;
 const MAX_TURN: f32 = 0.25;
+const KEPT_IN: f32 = 0.75;
+const KEPT_BY: f32 = 0.35;
 
 fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {
     let t = ((x - e0) / (e1 - e0).max(1e-9)).clamp(0.0, 1.0);
@@ -78,6 +80,8 @@ struct Source {
     offsets: Vec<Vec3>,
     arc: Vec<f32>,
     group: u32,
+    lock: u32,
+    gone: bool,
 }
 
 const CHECKS: [f32; 3] = [0.25, 0.5, 1.0];
@@ -94,21 +98,26 @@ fn coherent(a: &Source, b: &Source, gap: f32) -> bool {
 /// A path interpolated at `root` (normal `normal`) from the coherent neighbours among `sources`: the nearest
 /// source and every neighbour whose path stays with the nearest one's, weighted by a Gaussian of root distance,
 /// each turned from its own root normal to this one over the first 4 cm only (a whole long path turned by the
-/// difference in normals beside the ear swung out across the neck and shoulder) and by at most 14 degrees. Returns the path and the nearest
-/// source.
-fn interpolate(sources: &[Source], roots: &[Vec3], grid: &Grid, root: Vec3, normal: Vec3, sigma: f32, scratch: &mut Vec<(f32, u32)>) -> (Vec<Vec3>, usize) {
+/// difference in normals beside the ear swung out across the neck and shoulder) and by at most 14 degrees. A neighbour
+/// of another lock counts 1 - `keep` as much, a removed one not at all. With `keep` the path also comes in between
+/// its guides as it leaves the root, rather than staying as far beside them as the root is, so a lock is as wide as
+/// its guides and no wider. Returns the path and the nearest source.
+#[allow(clippy::too_many_arguments)]
+fn interpolate(sources: &[Source], roots: &[Vec3], grid: &Grid, root: Vec3, normal: Vec3, sigma: f32, keep: f32, scratch: &mut Vec<(f32, u32)>) -> (Vec<Vec3>, usize) {
     grid.near(roots, root, NEIGHBOURS, scratch);
     let Some(&(_, first)) = scratch.first() else { return (vec![root], 0) };
     let nearest = &sources[first as usize];
     let n = nearest.offsets.len();
     let mut acc = vec![Vec3::ZERO; n];
     let mut total = 0.0f32;
+    let mut middle = Vec3::ZERO;
     for &(d2, i) in scratch.iter() {
         let s = &sources[i as usize];
-        if i != first && (s.offsets.len() != n || !coherent(nearest, s, s.root.distance(nearest.root))) {
+        let own = if s.lock == nearest.lock { 1.0 } else { 1.0 - keep };
+        if i != first && (own <= 0.0 || s.gone || s.offsets.len() != n || !coherent(nearest, s, s.root.distance(nearest.root))) {
             continue;
         }
-        let w = (-d2 / (sigma * sigma)).exp() + if i == first { 1e-6 } else { 0.0 };
+        let w = (-d2 / (sigma * sigma)).exp() * own + if i == first { 1e-6 } else { 0.0 };
         let q = Quat::from_rotation_arc(s.normal, normal);
         let (axis, angle) = q.to_axis_angle();
         let q = if angle > MAX_TURN { Quat::from_axis_angle(axis, MAX_TURN) } else { q };
@@ -116,8 +125,12 @@ fn interpolate(sources: &[Source], roots: &[Vec3], grid: &Grid, root: Vec3, norm
             *a += (Quat::IDENTITY.slerp(q, 1.0 - smoothstep(0.0, TURN_OVER, *arc)) * *o) * w;
         }
         total += w;
+        middle += s.root * w;
     }
-    (acc.iter().map(|a| root + *a / total.max(1e-12)).collect(), first as usize)
+    let total = total.max(1e-12);
+    let stray = (root - middle / total) * keep * KEPT_IN;
+    let span = nearest.arc.last().copied().unwrap_or(0.0) * KEPT_BY;
+    (acc.iter().zip(&nearest.arc).map(|(a, arc)| root + *a / total - stray * smoothstep(0.0, span, *arc)).collect(), first as usize)
 }
 
 /// The point count a groom's fibres need: enough points per turn of the tightest curl on its longest lock.
@@ -144,6 +157,7 @@ struct Clump {
     members: Vec<u32>,
     loose: Vec<u32>,
     group: u32,
+    lock: u32,
 }
 
 struct Follower {
@@ -166,17 +180,26 @@ pub(crate) fn grow(groom: &Groom, scalp: &Scalp, opts: &FibreOptions) -> Fibres 
     if groom.guides.is_empty() {
         return out;
     }
+    let bare = scalp;
+    let thinned = (groom.growth.len() == scalp.positions.len()).then(|| {
+        let mut s = scalp.clone();
+        s.density.iter_mut().zip(&groom.growth).for_each(|(d, g)| *d *= g.clamp(0.0, 1.0));
+        s
+    });
+    let scalp = thinned.as_ref().unwrap_or(scalp);
+    let keep = f.keep.clamp(0.0, 1.0);
     let spacing = groom.spacing().max(1e-4);
     let sigma = 0.8 * spacing * f.spread.clamp(0.25, 4.0);
     let sources: Vec<Source> = groom
         .guides
         .iter()
-        .map(|g| {
+        .enumerate()
+        .map(|(gi, g)| {
             let pts = curve::smooth_resample(&g.stations(), samples);
             let root = pts[0];
             let normal = scalp.normal(&g.root);
             let arc = curve::arc_lengths(&pts);
-            Source { root, normal, offsets: pts.iter().map(|p| *p - root).collect(), arc, group: g.plait.map_or(0, |p| p.strand % 3 + 1) }
+            Source { root, normal, offsets: pts.iter().map(|p| *p - root).collect(), arc, group: g.plait.map_or(0, |p| p.strand % 3 + 1), lock: g.lock, gone: groom.is_gone(gi) }
         })
         .collect();
     let guide_roots: Vec<Vec3> = sources.iter().map(|s| s.root).collect();
@@ -191,13 +214,13 @@ pub(crate) fn grow(groom: &Groom, scalp: &Scalp, opts: &FibreOptions) -> Fibres 
         .map(|(b, _)| {
             let root = scalp.point(&b);
             let normal = scalp.normal(&b);
-            let (path, guide) = interpolate(&sources, &guide_roots, &guide_grid, root, normal, sigma, &mut scratch);
+            let (path, guide) = interpolate(&sources, &guide_roots, &guide_grid, root, normal, sigma, keep, &mut scratch);
             Follower { binding: b, root, normal, guide, clump: 0, path }
         })
         .collect();
     let clump_seed = hash(groom.seed, 0xC1A3);
     let mut clumps: Vec<Clump> = if f.clumps == 0 {
-        sources.iter().map(|s| Clump { root: s.root, normal: s.normal, base: s.offsets.iter().map(|o| s.root + *o).collect(), curled: Vec::new(), frames: Vec::new(), arc: Vec::new(), strength: f.clump, members: Vec::new(), loose: Vec::new(), group: s.group }).collect()
+        sources.iter().map(|s| Clump { root: s.root, normal: s.normal, base: s.offsets.iter().map(|o| s.root + *o).collect(), curled: Vec::new(), frames: Vec::new(), arc: Vec::new(), strength: f.clump, members: Vec::new(), loose: Vec::new(), group: s.group, lock: s.lock }).collect()
     } else {
         scalp
             .sample((f.clumps as usize).min(8000), clump_seed)
@@ -205,19 +228,19 @@ pub(crate) fn grow(groom: &Groom, scalp: &Scalp, opts: &FibreOptions) -> Fibres 
             .map(|b| {
                 let root = scalp.point(&b);
                 let normal = scalp.normal(&b);
-                let (base, near) = interpolate(&sources, &guide_roots, &guide_grid, root, normal, sigma, &mut scratch);
-                Clump { root, normal, base, curled: Vec::new(), frames: Vec::new(), arc: Vec::new(), strength: f.clump, members: Vec::new(), loose: Vec::new(), group: sources[near].group }
+                let (base, near) = interpolate(&sources, &guide_roots, &guide_grid, root, normal, sigma, keep, &mut scratch);
+                Clump { root, normal, base, curled: Vec::new(), frames: Vec::new(), arc: Vec::new(), strength: f.clump, members: Vec::new(), loose: Vec::new(), group: sources[near].group, lock: sources[near].lock }
             })
             .collect()
     };
-    let clump_sources: Vec<Source> = clumps.iter().enumerate().map(|(i, c)| Source { root: c.root, normal: c.normal, offsets: c.base.iter().map(|p| *p - c.root).collect(), arc: curve::arc_lengths(&c.base), group: if f.clumps == 0 { sources[i].group } else { c.group } }).collect();
+    let clump_sources: Vec<Source> = clumps.iter().enumerate().map(|(i, c)| Source { root: c.root, normal: c.normal, offsets: c.base.iter().map(|p| *p - c.root).collect(), arc: curve::arc_lengths(&c.base), group: if f.clumps == 0 { sources[i].group } else { c.group }, lock: c.lock, gone: false }).collect();
     let clump_roots: Vec<Vec3> = clumps.iter().map(|c| c.root).collect();
     let clump_spacing = if f.clumps == 0 { spacing } else { (scalp.hair_area() / clumps.len().max(1) as f32).sqrt() };
     let clump_grid = Grid::new(&clump_roots, 2.0 * clump_spacing);
     for (k, fo) in followers.iter_mut().enumerate() {
-        let me = Source { root: fo.root, normal: fo.normal, offsets: fo.path.iter().map(|p| *p - fo.root).collect(), arc: curve::arc_lengths(&fo.path), group: sources[fo.guide].group };
+        let me = Source { root: fo.root, normal: fo.normal, offsets: fo.path.iter().map(|p| *p - fo.root).collect(), arc: curve::arc_lengths(&fo.path), group: sources[fo.guide].group, lock: sources[fo.guide].lock, gone: false };
         clump_grid.near(&clump_roots, fo.root, NEIGHBOURS, &mut scratch);
-        let same = scratch.iter().find(|(_, c)| coherent(&me, &clump_sources[*c as usize], clump_sources[*c as usize].root.distance(fo.root)));
+        let same = scratch.iter().find(|(_, c)| (keep < 0.5 || clumps[*c as usize].lock == me.lock) && coherent(&me, &clump_sources[*c as usize], clump_sources[*c as usize].root.distance(fo.root)));
         fo.clump = same.or(scratch.first()).map_or(0, |c| c.1 as usize);
         if same.is_some() || f.rope > 0.0 {
             clumps[fo.clump].members.push(k as u32);
@@ -389,7 +412,7 @@ pub(crate) fn grow(groom: &Groom, scalp: &Scalp, opts: &FibreOptions) -> Fibres 
         out.is_guide.push(is_guide);
     };
     if opts.guides {
-        for (gi, s) in sources.iter().enumerate() {
+        for (gi, s) in sources.iter().enumerate().filter(|(_, s)| !s.gone) {
             let path: Vec<Vec3> = s.offsets.iter().map(|o| s.root + *o).collect();
             let mut rng = Rng::derive(fibre_seed, gi as u64 * 1024);
             emit(&mut out, &path, gi, gi as u32 * 1024, true, s.root, 1.0, 1.0, &mut rng);
@@ -402,6 +425,9 @@ pub(crate) fn grow(groom: &Groom, scalp: &Scalp, opts: &FibreOptions) -> Fibres 
         }
         per_guide[fo.guide] = child;
         let id = fo.guide as u32 * 1024 + child;
+        if sources[fo.guide].gone || groom.plucked.contains(&id) {
+            continue;
+        }
         let mut rng = Rng::derive(fibre_seed, id as u64);
         let mut path = std::mem::take(&mut paths[k]);
         if path.len() != samples {
@@ -411,7 +437,7 @@ pub(crate) fn grow(groom: &Groom, scalp: &Scalp, opts: &FibreOptions) -> Fibres 
         let n = path.len();
         let mut scale_len = 1.0;
         let mut scale_width = 1.0;
-        let d = scalp.density_at(&fo.binding);
+        let d = bare.density_at(&fo.binding);
         if d < 0.6 && rng.unit() > d / 0.6 {
             let len = curve::length(&path).max(1e-4);
             scale_len = (BABY_LENGTH * rng.range(0.5, 1.5) / len).min(1.0);

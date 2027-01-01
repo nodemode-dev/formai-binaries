@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use glam::{Mat4, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
@@ -200,6 +200,8 @@ pub struct LockGroup {
 /// `plies` (2 or 3) winds each clump into that many plies at `twist` turns per metre of hair (twists, ropes);
 /// `rope` (metres, 0 for none) holds every fibre of a clump inside a cylinder of that radius round the clump past
 /// the first few centimetres, rounded at the tip, so locs and twists read as ropes.
+/// `keep` (0 to 1) holds each fibre to the lock of its nearest guide: at 1 it follows no guide and joins no clump of
+/// another lock, so the grooves between locks stay open.
 /// `flyaways` (0 to 2) and `frizz` (0 to 1) are sparse and fine; `radius_scale` scales the fibre width (0.2 to 3);
 /// without a scalp, `fill` and `spread` shape the fan of each guide's followers across its root.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -237,15 +239,21 @@ pub struct Followers {
     pub twist: f32,
     #[serde(default)]
     pub rope: f32,
+    #[serde(default, skip_serializing_if = "none")]
+    pub keep: f32,
 }
 
 fn noise() -> f32 {
     0.3
 }
 
+fn none(x: &f32) -> bool {
+    *x == 0.0
+}
+
 impl Default for Followers {
     fn default() -> Self {
-        Followers { children: 24, density: 1.0, clump: 0.3, flyaways: 0.3, radius_scale: 1.0, fill: 0.5, spread: 1.0, frizz: 0.0, per_cm2: 0.0, clumps: 0, clump_profile: 0.0, clump_noise: 0.3, sub_clumps: 0, sub_clump: 0.0, plies: 0, twist: 0.0, rope: 0.0 }
+        Followers { children: 24, density: 1.0, clump: 0.3, flyaways: 0.3, radius_scale: 1.0, fill: 0.5, spread: 1.0, frizz: 0.0, per_cm2: 0.0, clumps: 0, clump_profile: 0.0, clump_noise: 0.3, sub_clumps: 0, sub_clump: 0.0, plies: 0, twist: 0.0, rope: 0.0, keep: 0.0 }
     }
 }
 
@@ -281,6 +289,10 @@ impl Sweep {
 }
 
 /// A groom: guides, lock groups, how followers are made, colour, and the per-fibre cuts that edits recorded.
+/// `growth`, when it has a value (0 to 1) for every scalp vertex, thins the scalp's own density, so an undercut or a
+/// bare patch stays bare; `across_face` lets hair fall before the face (a fringe over the eyes, a beard), where
+/// `fibres_on` otherwise parts it to the temples; `gone` lists the guides an edit removed and `plucked` the fibre ids:
+/// both stay counted, so later records still name the same guides, and neither grows hair.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Groom {
     pub name: String,
@@ -305,6 +317,18 @@ pub struct Groom {
     pub fibre_ends: BTreeMap<u32, f32>,
     #[serde(default)]
     pub seed: u64,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub growth: Vec<f32>,
+    #[serde(default, skip_serializing_if = "off")]
+    pub across_face: bool,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub gone: BTreeSet<u32>,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub plucked: BTreeSet<u32>,
+}
+
+fn off(x: &bool) -> bool {
+    !*x
 }
 
 fn width() -> f32 {
@@ -316,7 +340,12 @@ pub const WIDTH: f32 = 7.0e-5;
 
 impl Groom {
     pub fn new(name: &str) -> Groom {
-        Groom { name: name.into(), guides: Vec::new(), centre: [0.0; 3], groups: Vec::new(), followers: Followers::default(), pigment: Pigment::default(), tip_lighten: 0.0, grey: 0.0, width: WIDTH, cuts: Vec::new(), fibre_ends: BTreeMap::new(), seed: 0 }
+        Groom { name: name.into(), guides: Vec::new(), centre: [0.0; 3], groups: Vec::new(), followers: Followers::default(), pigment: Pigment::default(), tip_lighten: 0.0, grey: 0.0, width: WIDTH, cuts: Vec::new(), fibre_ends: BTreeMap::new(), seed: 0, growth: Vec::new(), across_face: false, gone: BTreeSet::new(), plucked: BTreeSet::new() }
+    }
+
+    /// Whether an edit removed guide `i`.
+    pub fn is_gone(&self, i: usize) -> bool {
+        self.gone.contains(&(i as u32))
     }
 
     /// Checks the guide count, the station count and that every value is finite.
