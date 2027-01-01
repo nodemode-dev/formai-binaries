@@ -187,7 +187,7 @@ impl Smooth {
 /// A rigged mesh's fixed part, packed as the compute pass reads it: per vertex the position, its first morph entry,
 /// the normal, its morph entry count, the joints two to a word and the weights; then the morph entries (target,
 /// position delta, normal delta), gathered by vertex.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct Skin {
     vertices: usize,
     influences: usize,
@@ -401,6 +401,37 @@ impl ReadyRig {
     /// The mesh at rest, with its normals.
     pub fn mesh(&self) -> &Arc<MeshData> {
         &self.mesh
+    }
+
+    /// The same rig on a mesh whose points rest elsewhere, for a body that changes its shape: joints, weights and shapes
+    /// stay as they are packed. The mesh brings its normals.
+    pub fn resting(&self, mesh: Arc<MeshData>) -> Result<ReadyRig> {
+        let n = self.skin.vertices;
+        if mesh.positions.len() != n || mesh.normals.len() != n {
+            return Err(Error::Scene(format!("{} points at rest for a rig of {n}", mesh.positions.len())));
+        }
+        mesh.check()?;
+        let mut skin = (*self.skin).clone();
+        let mut of_joint = vec![(Vec3::MAX, Vec3::MIN); skin.joints + 1];
+        for (v, row) in skin.words[..n * skin.stride].chunks_exact_mut(skin.stride).enumerate() {
+            let here = Vec3::from(mesh.positions[v]);
+            row[..3].copy_from_slice(&mesh.positions[v].map(f32::to_bits));
+            row[4..7].copy_from_slice(&mesh.normals[v].map(f32::to_bits));
+            let (held, weights) = row[8..].split_at(skin.influences / 2);
+            let mut any = false;
+            for k in (0..skin.influences).filter(|k| f32::from_bits(weights[*k]) > 0.0) {
+                let j = (held[k / 2] >> (16 * (k % 2)) & 0xffff) as usize;
+                of_joint[j] = (of_joint[j].0.min(here), of_joint[j].1.max(here));
+                any = true;
+            }
+            if !any {
+                let j = skin.joints;
+                of_joint[j] = (of_joint[j].0.min(here), of_joint[j].1.max(here));
+            }
+        }
+        let joints = skin.joints;
+        skin.boxes = of_joint.into_iter().enumerate().filter(|(_, b)| b.0.x <= b.1.x).map(|(j, b)| ((j < joints).then_some(j), Bounds { min: b.0, max: b.1 })).collect();
+        Ok(ReadyRig { mesh, skin: Arc::new(skin) })
     }
 
     /// The same points and rig with other triangles.
