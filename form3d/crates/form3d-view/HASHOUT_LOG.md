@@ -22,6 +22,25 @@ The values mean what glTF 2.0 says they mean: each picture multiplies the materi
 
 `double_sided` false hides back faces only on an object that wears a set; everything else keeps drawing both sides, as before. Cut-outs use alpha to coverage with the alpha sharpened by its own slope where there are samples, and a plain test where there are none. Clear surfaces are sorted by object, draw their far side first, write no depth, and keep their shine at full strength however clear they are.
 
+## src/rig.rs, src/shaders/rig.wgsl, src/timing.rs, src/device.rs · rigged meshes posed on the GPU; frame timings
+- refers-to: src/rig.rs :: RigMesh, MorphTarget, StrandsRig, Skin, Smooth, Rig, RigPass; src/shaders/rig.wgsl :: cs_rig; src/timing.rs :: FrameTimer, FrameTimings; src/device.rs :: limits, Gpu::compute; src/scene.rs :: Object::reshaped, Object::positions, Scene::add_rigged, set_rig, rigged_positions, set_strands_rig, strands_moved; src/render.rs :: Viewport::timings, set_rig_on_cpu, drawn_positions; src/hair.rs :: GpuHair::moved
+- kind: decision
+- logged: v0.19.0 · 2026-12-31
+
+One compute pass writes posed positions and normals into the vertex buffers every pipeline already binds, so the draws, shadows and picking need no second shader. Four storage buffers and one uniform, the least every compute adapter has: the rest mesh and the morph entries share one buffer of words, the pose buffer holds the joint rows (three a joint, or two for a dual quaternion) with the morph weights behind them. Morphs are gathered by vertex, not scattered by target: no atomics, and a vertex reads only what moves it. An object whose pose did not change sends nothing, a hidden one waits until it shows.
+
+The CPU twin reads the same packed words and does the same steps, so it serves adapters without compute, picking and cloth. It runs when somebody asks, once a pose. Bounds of a rigged object come from a box per joint, which is loose but costs nothing per vertex.
+
+Law 9, read against this: a vertex blends linearly or as dual quaternions, one or the other for the whole mesh, from the same rest vertex. No phases one after the other, no joint classes for scale, no compensation matrix, no support joint, no centre of rotation, no delta mush here. `rotation` takes a joint's axes at unit length, as frg-drive does. No new patent search was made, since the two methods are frg-drive's own.
+
+Normals turn by the joint matrices without their inverse transpose, as in frg-drive, so both paths shade alike; a joint scaled unevenly shades a little wrong in both. A morph target without normals gets them worked out when it is added: vertices at one place with one normal count as one, so texture seams stay closed and hard edges stay hard.
+
+`Object::reshaped` is apart from `revision`, so a new shape sends positions and normals and not the colours, coordinates and indices again. `set_shape` on a rigged object, for live cloth, shows until the next `set_rig`.
+
+Hair that follows a joint keeps its buffers and density grid as built; the vertex shader moves the fibres and the light is turned back into the built frame for the grid. Guide lines are few and are written again.
+
+GPU time is two timestamps, from the rig pass to the end of the main pass, read a frame or more late so nothing waits. The device now asks for compute limits and the timer where the adapter has them.
+
 ## src/look.rs, src/render.rs, src/shaders/mesh.wgsl · tiled materials from maps
 - refers-to: src/look.rs :: MapShading, MapShading::frame; src/scene.rs :: Scene::set_shading; src/render.rs :: tiled_view, halved, views_bind, same_images, look_rows, Viewport::upload_mesh, sync; src/shaders/mesh.wgsl :: tiled, tiled_side, fs_mesh mode 4
 - kind: decision
