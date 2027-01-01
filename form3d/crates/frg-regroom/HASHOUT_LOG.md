@@ -35,6 +35,8 @@ The spec proposed one smooth height through the hair's volume and slices along i
 
 About a third of the guides come from roots spread evenly over the scalp the hair covers. The rest go one at a time through the outside point farthest from every guide so far, and take root under their line wherever the scalp is emptiest. That second rule is what gives every tip and every thin lock a guide, and what keeps roots off one crowded parting.
 
+A line that never passes over growing scalp (the underside of a hem, a lock whose top is hidden under another) is hung from the nearest line already laid, and takes its upper part. One that gets no farther from the roots as it goes runs across the hair and is dropped: round the nape such lines had taken a tenth of the guides and left the skin behind the ears bare. Cutting lines short where they stop getting farther was tried first and cut good locks.
+
 ## Direction · the tensor of normals
 - refers-to: src/flow.rs :: Shell::new, direct, spread; src/space.rs :: eigen, blur
 - kind: decision

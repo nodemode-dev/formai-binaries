@@ -17,9 +17,9 @@ const MAX_SAMPLES: usize = 128;
 const BABY_LENGTH: f32 = 0.02;
 const TURN_OVER: f32 = 0.04;
 const MAX_TURN: f32 = 0.25;
-const KEPT_IN: f32 = 0.6;
-const KEPT_BY: f32 = 0.6;
-const APART_BY: f32 = 0.5;
+const KEPT_IN: f32 = 0.65;
+const KEPT_BY: f32 = 0.55;
+const APART_BY: f32 = 0.4;
 
 fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {
     let t = ((x - e0) / (e1 - e0).max(1e-9)).clamp(0.0, 1.0);
@@ -100,7 +100,7 @@ fn coherent(a: &Source, b: &Source, gap: f32) -> bool {
 /// source and every neighbour whose path stays with the nearest one's, weighted by a Gaussian of root distance,
 /// each turned from its own root normal to this one over the first 4 cm only (a whole long path turned by the
 /// difference in normals beside the ear swung out across the neck and shoulder) and by at most 14 degrees. A neighbour
-/// of another lock counts less and less along the hair, down to 1 - `keep` from halfway on, so hair lies closed over
+/// of another lock counts less and less along the hair, down to 1 - `keep` from two fifths of it on, so hair lies closed over
 /// the scalp and parts into its locks as it hangs; a removed one does not count. With `keep` the path also comes in between
 /// its guides as it leaves the root, rather than staying as far beside them as the root is, so a lock is as wide as
 /// its guides and no wider. Returns the path and the nearest source.

@@ -6,6 +6,8 @@ use crate::space::{Ground, Space, AIR, HAIR};
 const STEP: f32 = 0.7;
 const LONGEST: f32 = 1.6;
 const DEEP: f32 = 0.045;
+const ALONG: f32 = 0.45;
+const JOIN: f32 = 0.018;
 
 /// A line on the outside of the hair from root to tip, at even steps: each place, the way in from there to the
 /// inner wall or the scalp (`inward` is a unit, `depth` metres) and whether the scalp that grows hair lies right
@@ -129,6 +131,43 @@ impl Line {
 
     pub fn len(&self) -> usize {
         self.at.len()
+    }
+
+    /// Whether the line gets farther from the roots as it goes: round a neck or along a hem it would run across the
+    /// hair, not with it.
+    pub fn away(&self, shell: &Shell, space: &Space) -> bool {
+        let come = |p: &Vec3| space.index(space.cell(*p)).map(|i| shell.node[i]).filter(|n| *n != u32::MAX).map(|n| shell.travel[n as usize]).filter(|t| t.is_finite());
+        let first = self.at.iter().enumerate().find_map(|(i, p)| come(p).map(|t| (i, t)));
+        let last = self.at.iter().enumerate().rev().find_map(|(i, p)| come(p).map(|t| (i, t)));
+        match (first, last) {
+            (Some((i, a)), Some((j, b))) => b - a > ALONG * (j - i) as f32 * self.step,
+            _ => false,
+        }
+    }
+
+    /// This line hung from `other`: the part of `other` above the place nearest this line's top, moved over to it.
+    pub fn hung(&self, other: &Line, scale: f32) -> Option<(Line, f32)> {
+        let (top, way) = (*self.at.first()?, self.at.get(1.min(self.len() - 1)).copied()? - self.at[0]);
+        let (k, far) = other.at.iter().enumerate().step_by(3).map(|(i, p)| (i, p.distance(top))).fold((0, f32::INFINITY), |m, x| if x.1 < m.1 { x } else { m });
+        if k < 3 || far > JOIN * scale || (other.at[k] - other.at[k - 1]).normalize_or_zero().dot(way.normalize_or_zero()) < 0.2 {
+            return None;
+        }
+        let shift = top - other.at[k];
+        let reach = ((0.06 * scale / other.step) as usize).clamp(1, k);
+        let ease = |i: usize| {
+            let t = 1.0 - ((k - i) as f32 / reach as f32).min(1.0);
+            t * t * (3.0 - 2.0 * t)
+        };
+        let mut out = Line { step: self.step, start: k + self.start, ..Default::default() };
+        out.at.extend((0..k).map(|i| other.at[i] + shift * ease(i)));
+        out.inward.extend_from_slice(&other.inward[..k]);
+        out.depth.extend_from_slice(&other.depth[..k]);
+        out.over.extend_from_slice(&other.over[..k]);
+        out.at.extend_from_slice(&self.at);
+        out.inward.extend_from_slice(&self.inward);
+        out.depth.extend_from_slice(&self.depth);
+        out.over.extend_from_slice(&self.over);
+        Some((out, far))
     }
 
     /// Measures the way in under every place of the line, smoothed along it.

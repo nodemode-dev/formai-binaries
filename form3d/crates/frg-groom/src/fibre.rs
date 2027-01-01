@@ -261,6 +261,10 @@ pub fn fibres_on(groom: &Groom, head: &crate::head::Head, opts: &FibreOptions) -
         let aside = ((p[0].abs() / temple - 0.8) / 0.2).clamp(0.0, 1.0);
         p[2] -= (p[2] - front) * depth * beside * aside;
     }
-    f.refit(&crate::edit::Context { field: Some(&head.whole), body: Some(&head.body), capsules: &[] });
+    let ctx = crate::edit::Context { field: Some(&head.whole), body: Some(&head.body), capsules: &[] };
+    f.refit(&ctx);
+    if groom.across_face {
+        f.refit(&ctx);
+    }
     f
 }

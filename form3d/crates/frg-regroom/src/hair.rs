@@ -10,7 +10,7 @@ use crate::tint::pigment;
 use crate::top::{caps, dome};
 use crate::types::{Params, Part, Quality, Zone};
 
-const MOST: usize = 460;
+const MOST: usize = 480;
 const DRAWN: f32 = 30_000.0;
 
 pub(crate) struct Made {
@@ -106,7 +106,7 @@ pub(crate) fn grow(zone: Zone, mesh: &Mesh, head: &Head, scalp: &Scalp, params: 
         frizz: params.frizz.clamp(0.0, 1.0),
         flyaways: (0.6 * params.frizz).clamp(0.0, 1.0),
         clump_noise: 0.0,
-        spread: 0.9,
+        spread: 0.8,
         keep: 1.0,
         radius_scale: ((DRAWN / strands.max(1) as f32).sqrt() * scale).clamp(0.3, 3.0),
         ..Default::default()

@@ -50,8 +50,15 @@ pub fn regroom(source: &Source, head: &Head, params: &Params) -> Result<Regroome
 /// face as `frg_groom::fibres_on` would part a recipe's hair.
 pub fn strands(part: &Part, head: &Head, options: &FibreOptions) -> Fibres {
     let mut f = frg_groom::fibres(&part.groom, Some(&part.scalp), options);
-    f.refit(&Context { field: Some(&head.whole), body: Some(&head.body), capsules: &[] });
+    push_out(&mut f, head);
     f
+}
+
+/// Pushes strands out of the skin, twice: keeping each span's length can leave a point in a thin place such as an ear.
+pub(crate) fn push_out(f: &mut Fibres, head: &Head) {
+    let ctx = Context { field: Some(&head.whole), body: Some(&head.body), capsules: &[] };
+    f.refit(&ctx);
+    f.refit(&ctx);
 }
 
 fn check_source(source: &Source) -> Result<(), String> {

@@ -85,6 +85,7 @@ pub(crate) struct Maker<'a> {
 pub(crate) struct Path {
     pub guide: Guide,
     pub dense: Vec<Vec3>,
+    pub line: Line,
 }
 
 /// How much of the scalp's hair the mesh shows (0 to 1 per scalp point): 1 where the space right over the skin is
@@ -220,7 +221,7 @@ impl Maker<'_> {
             };
             g.tint = [at(0.0, 0.3), at(0.3, 0.7), at(0.7, 1.0), Tint::default()];
         }
-        Some(Path { guide: g, dense: path })
+        Some(Path { guide: g, dense: path, line: line.clone() })
     }
 
     fn lock_of(&self, line: &Line, from: usize) -> u32 {
@@ -279,13 +280,24 @@ impl Maker<'_> {
         };
         out.iter().for_each(|g| near(&g.dense, &mut gap));
         let mut tries = 0;
-        while out.len() < most && tries < 3 * most {
+        while out.len() < most && tries < 8 * most {
             tries += 1;
             let (node, far) = gap.iter().enumerate().fold((0, 0.0f32), |m, (i, g)| if *g > m.1 { (i, *g) } else { m });
             if far < tight {
                 break;
             }
-            let line = Line::through(shell, self.space, self.ground, node, self.scale);
+            let mut line = Line::through(shell, self.space, self.ground, node, self.scale);
+            if line.scalp_end().is_none() {
+                let hung = out.iter().filter_map(|p| line.hung(&p.line, self.scale)).reduce(|a, b| if b.1 < a.1 { b } else { a });
+                match hung {
+                    Some((l, _)) if line.away(shell, self.space) => line = l,
+                    None if line.away(shell, self.space) => {}
+                    _ => {
+                        gap[node] = 0.0;
+                        continue;
+                    }
+                }
+            }
             let mut rng = Rng::derive(hash(seed, 0xB7), tries as u64);
             let made = self.seat(&line, placed, roots).and_then(|(from, root)| {
                 let layer = 0.12 * self.fill * rng.unit();
