@@ -59,6 +59,7 @@ formvector/
 - engine/canvas.ts · the canvas from a host seam
 - engine/point-ids.ts · ids that survive edits
 - engine/joints.ts · how a point's two handles go together; the size of points and handles
+- engine/own-paint.ts · a group's own fill and stroke: which one a control changes, and what it runs along
 - engine/pen.ts · a line as wide all round in a stretched view
 - engine/render.ts · a gradient mesh drawn pixel by pixel; radial aspect, dithered strokes and patterns that follow their swatches; clipping masks the Rive way; layers clipped to the one below, guides
 - engine/svg.ts · text in docSvg; docSvg
@@ -616,6 +617,38 @@ A joint is read from the point, not stored as a name: no handles is Straight, `s
 - logged: v0.7.0 · 2026-12-27
 
 `tolDoc(ctx, 5)` serves lines and points alike, and a wider reach for lines would have the Pen add points to a path it is only drawn near. Points and handles have a reach of their own, `nodeTol`. The last point of a path that is being drawn keeps the short one, or small details could not be drawn at a low zoom. `anchorHit` returns the nearest hit, since with a wider reach the first in the list is often not the one meant.
+
+## engine/own-paint.ts
+
+### engine/own-paint.ts · a group's own fill and stroke: which one a control changes, and what it runs along
+- refers-to: engine/own-paint.ts (new) :: drawsOwn, hasOwn, strokeOf, fillOf, onlyType, ownArt; engine/index.ts :: paintDeep, ownLayer, setFill, setStroke, swapFillStroke, defaultFillStroke, syncPaintFromSelection, setWidthProfile, flipWidthProfile, setStrokeGradientMode; engine/render.ts :: drawGroupItems; engine/svg.ts, io/svg.ts :: node; ui/kit/panels/stroke.ts :: targets, currentStroke, sync; ui/kit/panels/properties.ts :: sync
+- kind: fix (two videos of a FormPath tester)
+- logged: v0.9.1 · 2027-01-01
+
+A tester gave a group of two lines of type a stroke. It was not drawn, a weight of 100 went back to 1, and Cap, Corner and Align Stroke did nothing. Three causes:
+
+- **Read here, written there.** `setStroke` went through `paintDeep` to the objects inside a group, while the Stroke panel, Properties and the Appearance panel read `firstStroke(group.ap)`. The rule now, in one place: a group or layer that has a fill or stroke of its own, and draws it (`hasOwn`), is what a control changes; without one the objects inside are. `strokeOf` and `fillOf` read by the same rule, the first object inside that is not hidden standing for the rest.
+- **Type was not drawn.** `drawGroupItems` collected the points of paths only. `ownArt` adds the outlines of the type, so every stroke option works on it and every exporter that writes a shape can write it. A font that gives no outlines (not loaded yet, or not installed) is drawn as type in each of the group's fills and strokes, with a round corner and no alignment, until the outlines are there; `textEpoch` says when.
+- **A width profile made a stroke.** `setWidthProfile` wrote to the group itself, which added a black one of 1 pt where there was none.
+
+Left as it was: a clip group, a Fill Regions, Shaper or Interlace group and a compound shape draw no fill or stroke of their own (`drawsOwn`), so a control changes what is inside. Apply Brush still gives a group a stroke of its own. Overprint still means the objects inside.
+
+Type holds a stroke's color and weight only, so the other options are dimmed while nothing but type would take them. The way to have them on type is a stroke of the group's own.
+
+Verified in FormPath in Chromium, before and after, with real clicks and typing: a group of type with a stroke of its own, one without, a group of shapes, a nested group, a targeted layer, undo, Swap, and the exports. A group's stroke on type gives the same pixels as the same outline drawn as a path.
+
+Removed:
+
+```ts
+// engine/render.ts drawGroupItems; io/svg.ts node had the same
+const geo: PathData = [];
+const collect = (x: VNode): void => { if (x.kind === 'path') geo.push(...x.d); else if (x.kind === 'compound') x.children.forEach((c) => geo.push(...c.d)); else childrenOf(x)?.forEach(collect); };
+collect(n);
+if (geo.length) drawShapeItems(ctx, rc, n, geo, 'nonzero');
+// engine/index.ts syncPaintFromSelection
+if (n.kind === 'text') { const st = n.spans[0]?.style; if (st) { this.fillPaint = st.fill; this.strokePaint = st.stroke; this.strokeWidth = st.strokeWidth; } }
+else { const f = firstFill(n.ap), s = firstStroke(n.ap); this.fillPaint = f ? f.paint : NONE; this.strokePaint = s ? s.paint : NONE; if (s) this.strokeWidth = s.width; }
+```
 
 ## engine/pen.ts
 

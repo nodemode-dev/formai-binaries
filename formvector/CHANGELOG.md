@@ -1,5 +1,15 @@
 # formvector changes
 
+## v0.9.1 · 2027-01-01
+
+- **The stroke of a group can be changed.** Weight, Cap, Corner, Align Stroke, Dashed Line, Arrowheads and Profile change the group's own stroke where it has one, and the strokes inside it where it has none, and the Stroke panel and Properties show what they change. Before, they read one and changed the other, so a value went back at once. The same for the fill, Swap, Default, width profiles, the gradient on a stroke, and a targeted layer.
+- **A group's own fill and stroke are drawn on type too,** along the outlines of the letters, on the canvas and in SVG. Before, only paths took them, so a group of text looked as if it had none. Saved documents with such a group show it now.
+- Choosing a width profile for a group no longer adds a black stroke of 1 pt to it.
+- Stroke options that type cannot take (all but its weight and color) are dimmed while only type is selected.
+- **Number fields in the panels follow the arrow keys.** Before, the object changed while the field kept its old number, and leaving the field could bring the old value back. Steps start from a number just typed, and quick ones are all counted.
+- `docSvg` writes a group's own fills and strokes.
+- For hosts: `strokeOf(node)` and `fillOf(node)` give what an object shows, `hasOwn(node, kind)` and `drawsOwn(node)` say whether a group has a fill or stroke of its own and draws it, `ownArt(node)` is what those run along, and `onlyType(node)` is true where only type would take a stroke (`engine/own-paint.ts`).
+
 ## v0.9.0 · 2026-12-29
 
 - **A fill reaches the middle of its lines.** The Fill tool ends an area on the path each line runs along. Before, it ended just inside the ink, and a gap opened between line and fill when the two were stretched, squashed or drawn thinner. Two areas that share a line meet on it. Fills in saved documents keep the edge they have.
