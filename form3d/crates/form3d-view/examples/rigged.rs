@@ -306,6 +306,16 @@ fn main() -> Result<(), Error> {
             drive = drive.max(furthest_mm(&drawn, &frg_drive::preview::evaluate(&doc, &locals, &morphs, &request)?.positions));
         }
         println!("  {} blend, up to {most} joints a vertex: {twin:.5} and {drive:.5}", if dual { "dual quaternion" } else { "linear" });
+        let posed = scene.rigged_positions(id).ok_or("not rigged")?;
+        let raised: Vec<[f32; 3]> = posed.iter().map(|p| [p[0], p[1] + 0.1, p[2]]).collect();
+        scene.set_shape(id, raised.clone(), None)?;
+        let over = furthest_mm(&checker.drawn_positions(&gpu, &scene, id)?, &raised);
+        let (locals, morphs) = moment(&rest, 5.2);
+        scene.set_rig(id, Arc::new(skel.skin(&locals)), &morphs)?;
+        let back = furthest_mm(&checker.drawn_positions(&gpu, &scene, id)?, &posed);
+        scene.set_colors(id, Some(vec![[0.5, 0.5, 0.5, 1.0]; posed.len()]))?;
+        let painted = furthest_mm(&checker.drawn_positions(&gpu, &scene, id)?, &posed);
+        println!("    a shape set over the pose: {over:.5}; posed again: {back:.5}; painted while posed: {painted:.5}");
     }
 
     let mut scene = Scene::new();
@@ -374,7 +384,7 @@ fn main() -> Result<(), Error> {
     }
     if let Some(b) = show.bounds(false) {
         camera.frame(b, WIDTH as f32 / HEIGHT as f32);
-        camera.distance *= 0.62;
+        camera.distance *= 0.48;
     }
     let mut viewport = Viewport::new(&gpu, Style::default(), ViewportOptions::default());
     let frame = viewport.render_rgba(&gpu, &show, &camera, WIDTH, HEIGHT)?;

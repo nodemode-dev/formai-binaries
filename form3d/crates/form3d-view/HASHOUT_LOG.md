@@ -39,6 +39,8 @@ Normals turn by the joint matrices without their inverse transpose, as in frg-dr
 
 Hair that follows a joint keeps its buffers and density grid as built; the vertex shader moves the fibres and the light is turned back into the built frame for the grid. Guide lines are few and are written again.
 
+Checked with `examples/rigged.rs` on llvmpipe (100,000 triangles, 51,534 vertices, 60 joints, 20 morphs): the GPU is at most 0.0005 mm from its twin and 0.0006 mm from frg-drive, in both blends, with 4 and 8 joints a vertex; also after a shape set over the pose and after new colours. The CPU's part of a frame, pose, upload and record, is 0.10 ms against 13.6 ms for `pose` as it was. 2,400 hairs that follow a joint cost 2.2 ms, nearly all of it the hair pass's 2,600 sorted draw calls, against 24 ms built again.
+
 GPU time is two timestamps, from the rig pass to the end of the main pass, read a frame or more late so nothing waits. The device now asks for compute limits and the timer where the adapter has them.
 
 ## src/look.rs, src/render.rs, src/shaders/mesh.wgsl · tiled materials from maps
