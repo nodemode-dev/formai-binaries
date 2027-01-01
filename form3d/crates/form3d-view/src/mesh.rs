@@ -98,6 +98,50 @@ impl MeshData {
         self.normals = acc.into_iter().map(|n| n.try_normalize().unwrap_or(Vec3::Y).to_array()).collect();
     }
 
+    /// The line of tears that lies where an eyelid meets the eye: a narrow strip along `rim` (the points of one
+    /// eyelid opening in order, upper and lower lid as one loop), hollow in its section, from the lid's edge down onto
+    /// an eyeball of `radius` round `centre`. `width` is how far it reaches over the eye, about 0.0006 m on a person.
+    /// The same number of points gives the same vertices, so a blink needs only new positions.
+    pub fn tear_line(rim: &[[f32; 3]], centre: [f32; 3], radius: f32, width: f32) -> MeshData {
+        const ACROSS: usize = 5;
+        let n = if rim.len() > 1 && rim.first() == rim.last() { rim.len() - 1 } else { rim.len() };
+        let mut m = MeshData::default();
+        if n < 3 {
+            return m;
+        }
+        let c = Vec3::from(centre);
+        let middle = rim[..n].iter().map(|p| Vec3::from(*p)).sum::<Vec3>() / n as f32;
+        for (i, p) in rim[..n].iter().enumerate() {
+            let p = Vec3::from(*p);
+            let out = (p - c).try_normalize().unwrap_or(Vec3::Z);
+            let along = Vec3::from(rim[(i + 1) % n]) - Vec3::from(rim[(i + n - 1) % n]);
+            let over = along.cross(out).try_normalize().unwrap_or(Vec3::Y);
+            let over = if over.dot(middle - p) < 0.0 { -over } else { over };
+            let film = radius + width * 0.05;
+            let top = c + out * p.distance(c).max(film + width * 0.5);
+            let corner = c + out * film;
+            let foot = c + (corner + over * width - c).normalize() * film;
+            for k in 0..ACROSS {
+                let t = k as f32 / (ACROSS - 1) as f32;
+                let at = top * ((1.0 - t) * (1.0 - t)) + corner * (2.0 * t * (1.0 - t)) + foot * (t * t);
+                let slope = (corner - top) * (1.0 - t) + (foot - corner) * t;
+                let bend = (slope - along * (slope.dot(along) / along.length_squared().max(1e-20))).normalize_or_zero();
+                let normal = out * bend.dot(over) - over * bend.dot(out);
+                m.positions.push(at.to_array());
+                m.normals.push(normal.try_normalize().unwrap_or(out).to_array());
+                m.uvs.push([i as f32 / n as f32, t]);
+            }
+        }
+        let row = ACROSS as u32;
+        for i in 0..n as u32 {
+            let (a, b) = (i * row, (i + 1) % n as u32 * row);
+            for k in 0..row - 1 {
+                m.indices.extend_from_slice(&[a + k, b + k, a + k + 1, a + k + 1, b + k, b + k + 1]);
+            }
+        }
+        m
+    }
+
     pub fn uv_sphere(radius: f32, segments: u32, rings: u32) -> MeshData {
         let (segments, rings) = (segments.max(3), rings.max(2));
         let mut m = MeshData::default();

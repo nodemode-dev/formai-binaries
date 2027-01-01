@@ -1,5 +1,6 @@
 use glam::Vec3;
 
+use crate::follow::Grid;
 use crate::groom::Groom;
 use crate::head::Head;
 
@@ -7,6 +8,7 @@ const REACH: f32 = 0.03;
 const NEAREST: usize = 4;
 const DEEPEST: f32 = 0.9;
 const FULL_LENGTH: f32 = 0.0035;
+const UNFELT: f32 = 40.0;
 
 /// How hair darkens the skin it grows from: for each of `points` (a skin mesh's vertices in the body's space, as
 /// `Head::origin` is), the linear colour to multiply the skin's by, white where no hair grows. It stands for the
@@ -21,19 +23,24 @@ pub fn scalp_shade(groom: &Groom, head: &Head, points: &[[f32; 3]]) -> Vec<[f32;
     }
     let scalp = &head.scalp;
     let hair = groom.pigment.colour().map(|c| c.clamp(0.0, 1.0));
-    let roots: Vec<(Vec3, f32)> = groom.guides.iter().map(|g| (g.root_point(), g.length() * g.end)).collect();
+    let roots: Vec<(Vec3, f32)> = groom.guides.iter().enumerate().map(|(i, g)| (g.root_point(), if groom.is_gone(i) { 0.0 } else { g.length() * g.end })).collect();
+    let growth = |v: usize| if groom.growth.len() == scalp.positions.len() { groom.growth[v].clamp(0.0, 1.0) } else { 1.0 };
     let grown: Vec<usize> = (0..scalp.positions.len()).filter(|v| scalp.density[*v] > 0.0).collect();
     let sigma = groom.spacing().max(0.004);
     let depth_of = |p: Vec3| -> f32 {
         let (mut l, mut w) = (0.0f32, 1e-9f32);
         for (r, len) in &roots {
-            let k = (-r.distance_squared(p) / (sigma * sigma)).exp();
+            let far = r.distance_squared(p) / (sigma * sigma);
+            if far > UNFELT {
+                continue;
+            }
+            let k = (-far).exp();
             l += k * len;
             w += k;
         }
         DEEPEST * (1.0 - (-(l / w) / FULL_LENGTH).exp())
     };
-    let shade: Vec<f32> = grown.iter().map(|v| scalp.density[*v].sqrt() * depth_of(scalp.positions[*v])).collect();
+    let shade: Vec<f32> = grown.iter().map(|v| (scalp.density[*v] * growth(*v)).sqrt() * depth_of(scalp.positions[*v])).collect();
     let lo = grown.iter().fold(Vec3::splat(f32::INFINITY), |m, v| m.min(scalp.positions[*v])) - Vec3::splat(REACH);
     let hi = grown.iter().fold(Vec3::splat(f32::NEG_INFINITY), |m, v| m.max(scalp.positions[*v])) + Vec3::splat(REACH);
     let all = scalp.positions.iter().zip(&scalp.density).enumerate().filter(|(_, (p, _))| p.cmpge(lo).all() && p.cmple(hi).all());
@@ -44,26 +51,21 @@ pub fn scalp_shade(groom: &Groom, head: &Head, points: &[[f32; 3]]) -> Vec<[f32;
         }
         all.map(|(i, (p, _))| (*p, by[i])).collect()
     };
+    let places = Grid::new(&skin.iter().map(|s| s.0).collect::<Vec<_>>(), REACH / 5.0);
+    let mut near = Vec::with_capacity(NEAREST + 1);
     for (c, p) in out.iter_mut().zip(points) {
         let q = Vec3::from(*p) - head.origin;
         if q.cmplt(lo).any() || q.cmpgt(hi).any() {
             continue;
         }
-        let mut near = [(f32::INFINITY, 0.0f32); NEAREST];
-        for (s, k) in &skin {
-            let d = s.distance_squared(q);
-            if d < near[NEAREST - 1].0 {
-                near[NEAREST - 1] = (d, *k);
-                near.sort_by(|a, b| a.0.total_cmp(&b.0));
-            }
-        }
-        if near[0].0 > REACH * REACH {
+        places.nearest(q, NEAREST, &mut near);
+        if near.first().is_none_or(|n| n.0 > REACH * REACH) {
             continue;
         }
         let (mut s, mut w) = (0.0f32, 0.0f32);
-        for (d, k) in near.iter().filter(|n| n.0.is_finite()) {
+        for (d, k) in &near {
             let u = 1.0 / (d + 1e-10);
-            s += k * u;
+            s += skin[*k as usize].1 * u;
             w += u;
         }
         let k = s / w;

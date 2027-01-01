@@ -141,13 +141,6 @@ impl EyeOpening {
             lids.push(rig.evaluate(model, shape, &Pose::default(), options, &both(name), None)?);
         }
         let tris = rest.indices.as_chunks::<3>().0;
-        let mut edge_faces: BTreeMap<(u32, u32), Vec<u32>> = BTreeMap::new();
-        for (f, t) in tris.iter().enumerate() {
-            for k in 0..3 {
-                let (x, y) = (t[k], t[(k + 1) % 3]);
-                edge_faces.entry((x.min(y), x.max(y))).or_default().push(f as u32);
-            }
-        }
         let centre = |j: usize| rest.joints[j].transform_point3(Vec3::ZERO);
         let spacing = centre(jl).distance(centre(jr));
         if spacing <= 1e-5 {
@@ -173,6 +166,13 @@ impl EyeOpening {
                 .map(|(f, _)| f)
                 .filter(|f| shrink(*f) < BAND_SHRINK)
                 .ok_or_else(|| format!("{}: the {side} eye has no closed band of skin in front of it", model.name))?;
+            let mut edge_faces: BTreeMap<(u32, u32), Vec<u32>> = BTreeMap::new();
+            for (f, t) in tris.iter().enumerate().filter(|(f, _)| near(*f as u32) && shrink(*f as u32) < BAND_SHRINK) {
+                for k in 0..3 {
+                    let (x, y) = (t[k], t[(k + 1) % 3]);
+                    edge_faces.entry((x.min(y), x.max(y))).or_default().push(f as u32);
+                }
+            }
             let mut band: BTreeSet<u32> = BTreeSet::new();
             let mut stack = vec![seed];
             while let Some(f) = stack.pop() {
@@ -182,37 +182,31 @@ impl EyeOpening {
                 let t = tris[f as usize];
                 for k in 0..3 {
                     let (x, y) = (t[k], t[(k + 1) % 3]);
-                    for g in edge_faces.get(&(x.min(y), x.max(y))).into_iter().flatten() {
-                        if !band.contains(g) && near(*g) && shrink(*g) < BAND_SHRINK {
-                            stack.push(*g);
-                        }
-                    }
+                    stack.extend(edge_faces.get(&(x.min(y), x.max(y))).into_iter().flatten().filter(|g| !band.contains(g)));
                 }
             }
             bands.push(band);
         }
-        let by_corners: BTreeMap<[u32; 3], u32> = tris
-            .iter()
-            .enumerate()
-            .map(|(f, t)| {
-                let mut k = *t;
-                k.sort_unstable();
-                (k, f as u32)
-            })
-            .collect();
+        let about: Vec<u32> = (0..rest.positions.len() as u32).filter(|v| p(*v).distance(centre(jl)).min(p(*v).distance(centre(jr))) < spacing).collect();
         let mirror_vertex = |v: u32| {
             let q = p(v);
             let m = Vec3::new(-q.x, q.y, q.z);
-            (0..rest.positions.len() as u32).min_by(|a, b| p(*a).distance_squared(m).total_cmp(&p(*b).distance_squared(m))).unwrap_or(v)
+            let closer = |a: &u32, b: &u32| p(*a).distance_squared(m).total_cmp(&p(*b).distance_squared(m));
+            let sure = spacing - m.distance(centre(jl)).min(m.distance(centre(jr)));
+            let found = about.iter().copied().min_by(closer).filter(|v| p(*v).distance(m) < sure);
+            found.or_else(|| (0..rest.positions.len() as u32).min_by(closer)).unwrap_or(v)
+        };
+        let sorted = |mut k: [u32; 3]| {
+            k.sort_unstable();
+            k
         };
         let mirrored = |band: &BTreeSet<u32>| -> BTreeSet<u32> {
-            band.iter()
-                .filter_map(|f| {
-                    let mut k = tris[*f as usize].map(mirror_vertex);
-                    k.sort_unstable();
-                    by_corners.get(&k).copied()
-                })
-                .collect()
+            let twins: BTreeMap<u32, u32> = band.iter().flat_map(|f| tris[*f as usize]).collect::<BTreeSet<u32>>().into_iter().map(|v| (v, mirror_vertex(v))).collect();
+            let wanted: BTreeSet<[u32; 3]> = band.iter().map(|f| sorted(tris[*f as usize].map(|v| twins[&v]))).collect();
+            let held: BTreeSet<u32> = twins.into_values().collect();
+            let (low, high) = (held.first().copied().unwrap_or(0), held.last().copied().unwrap_or(0));
+            let by_corners: BTreeMap<[u32; 3], u32> = tris.iter().enumerate().filter(|(_, t)| t.iter().all(|v| (low..=high).contains(v) && held.contains(v))).map(|(f, t)| (sorted(*t), f as u32)).collect();
+            wanted.iter().filter_map(|k| by_corners.get(k).copied()).collect()
         };
         let (from_left, from_right) = (mirrored(&bands[0]), mirrored(&bands[1]));
         bands[0].extend(from_right);

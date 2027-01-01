@@ -42,6 +42,30 @@ pub struct AdapterSummary {
     pub software: bool,
 }
 
+const RIG_BUFFERS: u32 = 4;
+
+/// The small limits every adapter has, with compute's added where the adapter can run the rig pass.
+fn limits(adapter: &wgpu::Adapter) -> wgpu::Limits {
+    let (has, small) = (adapter.limits(), wgpu::Limits::downlevel_defaults());
+    let base = wgpu::Limits::downlevel_webgl2_defaults().using_resolution(has.clone());
+    let can = adapter.get_downlevel_capabilities().flags.contains(wgpu::DownlevelFlags::COMPUTE_SHADERS);
+    if !can || has.max_storage_buffers_per_shader_stage < RIG_BUFFERS || has.max_compute_workgroups_per_dimension == 0 || has.max_compute_invocations_per_workgroup.min(has.max_compute_workgroup_size_x) < 64 {
+        return base;
+    }
+    wgpu::Limits {
+        max_storage_buffers_per_shader_stage: RIG_BUFFERS,
+        max_storage_buffer_binding_size: has.max_storage_buffer_binding_size,
+        max_buffer_size: base.max_buffer_size.max(has.max_buffer_size.min(1 << 30)),
+        max_compute_workgroup_storage_size: small.max_compute_workgroup_storage_size.min(has.max_compute_workgroup_storage_size),
+        max_compute_invocations_per_workgroup: small.max_compute_invocations_per_workgroup.min(has.max_compute_invocations_per_workgroup),
+        max_compute_workgroup_size_x: small.max_compute_workgroup_size_x.min(has.max_compute_workgroup_size_x),
+        max_compute_workgroup_size_y: small.max_compute_workgroup_size_y.min(has.max_compute_workgroup_size_y),
+        max_compute_workgroup_size_z: small.max_compute_workgroup_size_z.min(has.max_compute_workgroup_size_z),
+        max_compute_workgroups_per_dimension: small.max_compute_workgroups_per_dimension.min(has.max_compute_workgroups_per_dimension),
+        ..base
+    }
+}
+
 /// An open graphics device: the instance, the adapter, the device and its queue.
 pub struct Gpu {
     instance: wgpu::Instance,
@@ -91,8 +115,8 @@ impl Gpu {
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor {
                 label: Some("form3d-view"),
-                required_features: wgpu::Features::empty(),
-                required_limits: wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits()),
+                required_features: adapter.features() & wgpu::Features::TIMESTAMP_QUERY,
+                required_limits: limits(&adapter),
                 experimental_features: wgpu::ExperimentalFeatures::disabled(),
                 memory_hints: wgpu::MemoryHints::Performance,
                 trace: wgpu::Trace::Off,
@@ -126,6 +150,11 @@ impl Gpu {
 
     pub fn summary(&self) -> &AdapterSummary {
         &self.summary
+    }
+
+    /// Whether compute passes can run here with the storage buffers the rig pass binds.
+    pub fn compute(&self) -> bool {
+        self.device.limits().max_storage_buffers_per_shader_stage >= RIG_BUFFERS
     }
 
     pub(crate) fn wait(&self) -> Result<()> {

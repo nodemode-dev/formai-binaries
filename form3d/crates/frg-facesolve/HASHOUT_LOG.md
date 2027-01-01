@@ -4,6 +4,13 @@ Living context log for `crates/frg-facesolve/`. The crate's 0.4.0 reasons (marke
 
 ## src/eyelids.rs
 
+### the eye opening looks at the eyes alone
+- refers-to: src/eyelids.rs :: EyeOpening::find
+- kind: performance
+- logged: v0.19.0 · 2027-01-01
+
+Two ordered maps over every edge and every triangle of the body were built at each new shape to grow a band of 32 triangles. The edges are now those of the triangles that could join the band, and the mirror of a vertex is looked for among those about the eyes, with the whole body as the answer where that could miss a nearer one. The bands, rims and seats are the same.
+
 ### the ball's radius belongs to the band that is left (review)
 - refers-to: src/eyelids.rs :: EyeOpening::find
 - kind: fix

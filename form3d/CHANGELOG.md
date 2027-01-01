@@ -1,5 +1,50 @@
 # form3d changes
 
+## v0.19.0 · 2027-01-01
+
+Four new crates (live cloth, hair from a mesh, whole characters from a file, and one body's abilities on another), and a viewport that poses rigged characters on the graphics card with their own pictures, shadows and reflections.
+
+Three things can stop an app from compiling. `frg_groom::Field::values` is gone, because a field now measures only the points it is asked for: read one with `Field::value(i, j, k)`. `frg_groom::Groom` and `Followers` have new fields, so code that writes them out in full starts from `Groom::new` or `Followers::default()` instead; old `.fgroom` files open as before. `form3d_view`'s `Object` and `Strands` have new fields, for code that builds them by hand. Every other public function of 0.18.0 stays.
+
+New:
+
+- `frg-cloth`: garments simulated as a light copy of their own surface, by implicit forces, with the full mesh carried on it. Fifteen named fabrics, contact with a moving body, layers in order, a `hold` for each point, and a hand that grabs, drags, pins, lets go and slips when pulled too hard. The same input gives the same bits.
+- `frg-regroom`: solid locks, hair cards or a one-piece bust become grooms that keep the outline, the flow and the locks, with moustache, beard, stubble and brows as parts of their own.
+- `frg-figure`: GLB, glTF, VRM 0.x and 1.0 and OBJ read from bytes into one `Figure`, with a guess of the parts and the joints, a health report in plain sentences, and fixes.
+- `frg-transfer`: the sliders, parts, tapes, expressions and garments' moves of one body given to another that keeps its own surface, and shapes that fill joints when they bend.
+- `form3d-view`: pictures through the mesh's own texture coordinates with glTF 2.0's meaning (`TextureData`, `TextureSet`, `add_texture`, `set_textures`), several materials on one mesh (`set_patches`), and pixels let go of once they are on the card (`drop_pixels`).
+- `form3d-view`: rigged meshes with sparse morph targets posed by a compute pass, with a CPU twin for picking, cloth and cards without compute (`add_rigged`, `set_rig`, `rigged_positions`, `ReadyRig`, `add_ready`). Strands that follow a joint without being built again (`set_strands_rig`), and strands moved in place (`nudge_fibres`).
+- `form3d-view`: shadows from meshes and hair, occlusion in creases, and reflections of the studio (`Quality`, `Viewport::set_quality`). All are off unless asked for. `MeshData::tear_line` and `Scene::add_tear_line` wet the rim of an eyelid. `Viewport::timings` says what a frame cost.
+- `frg-groom`: `Head::from_mesh` makes a grooming head from any character's mesh. Edits that remove hair and bring it back, and that lengthen or shorten it.
+- `frg-body`: `Tree`, one tree of boxes for rays and closest points, which three crates had each made for themselves.
+
+Changed:
+
+- Skin is drawn with a broader, softer rim light and without a hard oily edge. Pictures of skin differ from 0.18.0, with every `Quality`.
+- The same results, sooner: a head's distance fields, followers and curls in `frg-groom`, seating the teeth in `frg-mouth`, whose default teeth now come with their shadow (52 KB), skin colours at every point in `frg-look` (`quick_color`; `color` stays exact, so form3d-looks 0.2.0 stays current), the eye opening in `frg-facesolve` and the base meshes' edges in `frg-basemesh`. `Head::from_body_on` hands the work to an app that has threads; the crates start none.
+
+Fixed:
+
+- `form3d-export`: a morph shape that moves every point of a mesh declares its true bounds. The Khronos validator refused such a file.
+
+Measured, on a shared two-core server without a graphics card:
+
+- Cloth, a tube of 33,000 drawn points: 5 to 9 ms a step with 1,000 simulated points, 10 to 16 with 2,500, 19 to 29 with 5,000, and no drawn point under the skin. A dressed character with 74,000 drawn points took 24 to 40 ms, so 60 steps a second were not reached. Deepest point under the skin: 0.4 mm walking, 1.4 running, 9.8 at one place in a dance.
+- Hair from a mesh: 30,000 strands in 4 to 7 s. The two outlines overlap by 93 to 96 percent, and no strand went through the skin.
+- A rigged mesh of 100,000 triangles, 60 joints and 20 morphs: the processor's part of a frame is 0.10 ms, where `pose` took 13.6. The card's answer is within 0.0006 mm of `frg-drive`'s.
+- Hair: points moved by 0.01 to 0.03 mm in the mean against 0.18.0, a handful of strands by up to 5 mm. Body colours by at most 0.003 of full scale.
+
+Known limits:
+
+- Nothing was run on a real graphics card, on macOS or on Windows, and the browser target was not checked for this version.
+- `frg-cloth` tests points against triangles, not edges against edges, and does not count crossings between garments. Under a hard pull one edge can stretch by 72 percent.
+- `frg-regroom` was not tried on a real braid, bun or ponytail. About a quarter of the strands end nearer another lock than their own.
+- `frg-figure` reads no FBX, Draco, meshopt or KTX2, names holes in the skin but does not close them, and does not take a one-mesh character apart.
+- Fill and rim lights cast no shadow, pictures are not compressed on the card (4096 square takes about 85 MB), and see-through objects are sorted whole.
+- For the owner or counsel, before a release: four points in `frg-cloth`'s patent record, and two occlusion patents named in `form3d-view`'s log that could not be opened and read.
+
+No new dependency and no third-party code. `pack.py` is unchanged and all data packs stay current.
+
 ## v0.18.0 · 2026-12-30
 
 `form3d-view` only. Every public call of 0.17.3 stays valid. One thing can stop an app from compiling: `Shading` has a new variant, so a `match` on it that names every variant needs one more arm.

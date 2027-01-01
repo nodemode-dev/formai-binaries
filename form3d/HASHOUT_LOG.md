@@ -27,6 +27,10 @@ form3d/
 │   ├── frg-dna/          form3d's own DNA reader and writer, bring-your-own only: src/, HASHOUT_LOG.md
 │   ├── frg-gnm/          Google's GNM Head read from form3d-gnm, evaluation ported from its reference: src/, data/controls.json, README.md, NOTICE.md, HASHOUT_LOG.md
 │   ├── frg-basemesh/     form3d's own reader of the form3d-basemeshes pack, rigged and ready to pose: src/, HASHOUT_LOG.md
+│   ├── frg-cloth/        form3d's own live cloth with a hand that grabs it: src/, examples/tube.rs, HASHOUT_LOG.md
+│   ├── frg-regroom/      form3d's own hair from a mesh: src/, examples/mesh_hair.rs, HASHOUT_LOG.md
+│   ├── frg-figure/       form3d's own reader of whole characters, with parts, joints, faults and fixes: src/, data/conventions.json, HASHOUT_LOG.md
+│   ├── frg-transfer/     form3d's own transfer of sliders, parts, tapes, expressions and garments' moves to a body that keeps its own surface: src/, HASHOUT_LOG.md
 │   ├── form3d-export/    form3d's own exports: GLB (rigged, animation, game), OBJ, CSV, Alembic: src/, data/game.json, README.md, HASHOUT_LOG.md
 │   └── form3d-view/      form3d's own wgpu viewport: src/, src/shaders/*.wgsl, examples/studio.rs, README.md, HASHOUT_LOG.md
 ├── pack.py               the archive, the record, SHA256SUMS, release notes
@@ -103,6 +107,7 @@ form3d/
 - crates/frg-analyze/src/fixes.rs · 0.17.3: what is placed in the world moves with the model
 - crates/frg-core/src/doc.rs · 0.17.3: one place for each mesh before it is moved into the world
 - crates/frg-anim/HASHOUT_LOG.md · 0.17.3: positions that already hold the offset
+- 0.19.0: the reasons are in the crates' own logs: frg-cloth (new; patents, contact, the sheet, forces, the hand, measured), frg-regroom (new), frg-figure (new), frg-transfer (new), form3d-view (pictures, shadows, occlusion, reflections, the rig pass, patches, one tone curve), frg-groom (fields measured where they are asked, a head from any mesh, removing and lengthening hair), frg-body (one tree of boxes), frg-mouth, frg-look, frg-facesolve, frg-basemesh and form3d-export
 - Cargo.toml · wgpu in the table; the pack's version in workspace metadata
 - Cargo.lock · wgpu's packages added, FormRig's pins kept; versions pinned to FormRig's
 - pack.py · widened for wgpu; what it refuses; a reproducible archive from a commit

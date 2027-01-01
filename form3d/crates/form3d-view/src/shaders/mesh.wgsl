@@ -15,6 +15,20 @@ struct Object {
 @group(2) @binding(0) var look_lut: texture_2d<f32>;
 @group(2) @binding(1) var look_tex: texture_2d<f32>;
 @group(2) @binding(2) var look_sampler: sampler;
+@group(2) @binding(3) var base_map: texture_2d<f32>;
+@group(2) @binding(4) var normal_map: texture_2d<f32>;
+@group(2) @binding(5) var rough_map: texture_2d<f32>;
+@group(2) @binding(6) var hollow_map: texture_2d<f32>;
+@group(2) @binding(7) var glow_map: texture_2d<f32>;
+@group(2) @binding(8) var map_sampler: sampler;
+
+const BASE_MAP: u32 = 1u;
+const NORMAL_MAP: u32 = 2u;
+const ROUGH_MAP: u32 = 4u;
+const HOLLOW_MAP: u32 = 8u;
+const GLOW_MAP: u32 = 16u;
+const CUTOFF: u32 = 32u;
+const BLEND: u32 = 64u;
 
 struct MeshOut {
     @builtin(position) clip: vec4<f32>,
@@ -38,6 +52,69 @@ fn vs_mesh(@location(0) p: vec3<f32>, @location(1) n: vec3<f32>, @location(2) uv
     out.params = params;
     out.local = p;
     return out;
+}
+
+struct CastOut {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) uv: vec2<f32>,
+    @location(1) alpha: f32,
+    @location(2) height: f32,
+};
+
+@vertex
+fn vs_cast(@location(0) p: vec3<f32>) -> @builtin(position) vec4<f32> {
+    return frame.view_proj * (object.model * vec4<f32>(p, 1.0));
+}
+
+@vertex
+fn vs_cast_cut(@location(0) p: vec3<f32>, @location(2) uv: vec2<f32>, @location(3) color: vec4<f32>) -> CastOut {
+    var out: CastOut;
+    let w = object.model * vec4<f32>(p, 1.0);
+    out.clip = frame.view_proj * w;
+    out.uv = uv;
+    out.alpha = color.a;
+    out.height = w.y;
+    return out;
+}
+
+fn opacity(uv: vec2<f32>, alpha: f32) -> f32 {
+    let maps = object.pick.z;
+    var a = 1.0;
+    if ((maps & (CUTOFF | BLEND)) != 0u) {
+        a = alpha;
+        if ((maps & BASE_MAP) != 0u) {
+            a = a * textureSample(base_map, map_sampler, uv).a;
+        }
+    }
+    return a;
+}
+
+fn least_opacity() -> f32 {
+    return select(0.5, object.look2.y, (object.pick.z & CUTOFF) != 0u);
+}
+
+@fragment
+fn fs_cast_cut(in: CastOut) {
+    if (opacity(in.uv, in.alpha) < least_opacity()) {
+        discard;
+    }
+}
+
+@fragment
+fn fs_touch(in: CastOut) -> @location(0) vec4<f32> {
+    let a = opacity(in.uv, in.alpha);
+    let near = 1.0 - clamp((in.height - frame.area.z) / max(frame.area.w, 1e-4), 0.0, 1.0);
+    return vec4<f32>(select(0.0, near, a >= least_opacity()));
+}
+
+@fragment
+fn fs_near(in: MeshOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+    if (opacity(in.uv, in.color.a) < least_opacity()) {
+        discard;
+    }
+    let n = normalize(in.normal) * select(-1.0, 1.0, front);
+    let depth = dot(in.world - frame.eye.xyz, frame.forward.xyz) / frame.area.w;
+    return vec4<f32>(fold(n), floor(depth), fract(depth));
 }
 
 const PI: f32 = 3.14159265;
@@ -198,11 +275,11 @@ fn area_light(i: i32, p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, albedo: vec3<f32
     return (diff * albedo / PI + spec) * radiance;
 }
 
-fn area_lights(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, albedo: vec3<f32>, f0: vec3<f32>, a2: f32, skin: bool, k: f32) -> vec3<f32> {
+fn area_lights(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, albedo: vec3<f32>, f0: vec3<f32>, a2: f32, skin: bool, k: f32, first: vec3<f32>) -> vec3<f32> {
     var sum = vec3<f32>(0.0);
     let count = i32(frame.area.x);
     for (var i = 0; i < count; i = i + 1) {
-        sum += area_light(i, p, n, v, albedo, f0, a2, skin, k);
+        sum += area_light(i, p, n, v, albedo, f0, a2, skin, k) * select(vec3<f32>(1.0), first, i == 0);
     }
     return sum;
 }
@@ -281,12 +358,61 @@ fn tiled(n: vec3<f32>, world: vec3<f32>, q: vec3<f32>, wx: vec3<f32>, wy: vec3<f
     return out;
 }
 
-@fragment
-fn fs_mesh(in: MeshOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+fn bent(n: vec3<f32>, world: vec3<f32>, uv: vec2<f32>, texel: vec3<f32>) -> vec3<f32> {
+    let wx = dpdx(world);
+    let wy = dpdy(world);
+    let ux = dpdx(uv);
+    let uy = dpdy(uv);
+    let bump = (texel.xy * 2.0 - 1.0) * object.look2.x;
+    let up = max(texel.z * 2.0 - 1.0, 0.05);
+    let a = cross(wy, n);
+    let b = cross(n, wx);
+    let t = a * ux.x + b * uy.x;
+    let w = a * ux.y + b * uy.y;
+    let scale = inverseSqrt(max(max(dot(t, t), dot(w, w)), 1e-24));
+    let out = (t * bump.x - w * bump.y) * scale + n * up * sign(dot(cross(wx, wy), n) + 1e-20);
+    return normalize(out * sign(dot(out, n) + 1e-20));
+}
+
+struct Coat {
+    light: vec3<f32>,
+    keep: f32,
+};
+
+const COAT_ROUGH: f32 = 0.16;
+const COAT_ROOM: f32 = 2.6;
+
+fn coated(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, amount: f32, key: f32, area: f32, open: f32) -> Coat {
+    var out: Coat;
+    let a = COAT_ROUGH * COAT_ROUGH;
+    let a2 = a * a;
+    let f0 = vec3<f32>(0.04);
+    let none = vec3<f32>(0.0);
+    let f = (0.04 + 0.96 * pow(1.0 - max(dot(n, v), 0.0), 5.0)) * amount;
+    var c = direct(n, v, frame.key_dir.xyz, frame.key_col.rgb, none, f0, a2) * key;
+    c += direct(n, v, frame.fill_dir.xyz, frame.fill_col.rgb, none, f0, a2) * open;
+    c += direct(n, v, frame.rim_dir.xyz, frame.rim_col.rgb, none, f0, a2) * open;
+    c += area_lights(p, n, v, none, f0, a2, false, 0.0, vec3<f32>(area));
+    c = c * amount;
+    let r = reflect(-v, n);
+    if (light_set.view.y > 0.5) {
+        let seen = room(r, n, 0.01);
+        c += (seen.sky * frame.sky.w * open + (seen.key * mix(key, 1.0, 0.25) + seen.others * open) * COAT_ROOM) * f;
+    } else {
+        c += environment(r) * frame.sky.w * open * f;
+    }
+    out.light = c;
+    out.keep = 1.0 - f;
+    return out;
+}
+
+fn shade(in: MeshOut, front: bool) -> vec4<f32> {
     var n = normalize(in.normal);
     if (!front) {
         n = -n;
     }
+    let plain = n;
+    let maps = object.pick.z;
     let curvature = length(fwidth(in.normal)) / max(length(fwidth(in.world)), 1e-7) * 0.001;
     let mode = object.pick.y;
     let v = view_dir(in.world);
@@ -296,9 +422,41 @@ fn fs_mesh(in: MeshOut, @builtin(front_facing) front: bool) -> @location(0) vec4
         base = base * mix(1.0, mix(0.35, 1.0, checker(in.uv)), check);
     }
     var metallic = clamp(object.base.w, 0.0, 1.0);
-    let gloss = clamp(in.color.a, 0.0, 1.0);
+    var gloss = clamp(in.color.a, 0.0, 1.0);
+    var alpha = 1.0;
+    if ((maps & (CUTOFF | BLEND)) != 0u) {
+        alpha = gloss;
+        gloss = 1.0;
+    }
     var roughness = clamp(mix(1.0, object.surface.x, gloss), 0.045, 1.0);
     var reflectance = object.surface.y * gloss;
+    var hollow = 1.0;
+    var glow = vec3<f32>(1.0);
+    if ((maps & BASE_MAP) != 0u) {
+        let s = textureSample(base_map, map_sampler, in.uv);
+        base = base * s.rgb;
+        if ((maps & (CUTOFF | BLEND)) != 0u) {
+            alpha = alpha * s.a;
+        }
+    }
+    if ((maps & ROUGH_MAP) != 0u) {
+        let s = textureSample(rough_map, map_sampler, in.uv);
+        roughness = clamp(roughness * s.g, 0.045, 1.0);
+        metallic = metallic * s.b;
+    }
+    if ((maps & NORMAL_MAP) != 0u) {
+        let s = textureSample(normal_map, map_sampler, in.uv).xyz;
+        n = bent(n, in.world, in.uv, s);
+        let long = clamp(length(s * 2.0 - 1.0), 0.3, 1.0);
+        let spread = (1.0 - long) / long * object.look2.x * object.look2.x;
+        roughness = min(pow(pow(roughness, 4.0) + 0.5 * spread, 0.25), 1.0);
+    }
+    if ((maps & HOLLOW_MAP) != 0u) {
+        hollow = textureSample(hollow_map, map_sampler, in.uv).r;
+    }
+    if ((maps & GLOW_MAP) != 0u) {
+        glow = textureSample(glow_map, map_sampler, in.uv).rgb;
+    }
     var spec_n = n;
     if (mode == 2u) {
         let radius = max(object.look0.x, 1e-6);
@@ -336,14 +494,34 @@ fn fs_mesh(in: MeshOut, @builtin(front_facing) front: bool) -> @location(0) vec4
         n = m.normal;
         spec_n = n;
     }
+    n = normalize(n - v * min(dot(n, v), 0.0));
     let a = roughness * roughness;
     let a2 = a * a;
     let f0 = mix(vec3<f32>(0.16 * reflectance * reflectance), base, metallic);
     let diffuse = base * (1.0 - metallic);
     var color = vec3<f32>(0.0);
     let nv = max(dot(n, v), 1e-4);
+    var shadow = 1.0;
+    if (light_set.casts.x + light_set.casts.y > 0.5) {
+        let toward = dot(plain, light_set.key.xyz);
+        if (toward > -0.15) {
+            shadow = key_shadow(in.world, plain, in.clip.xy, light_set.casts.w > 0.5, SOFT, 0.9);
+        } else {
+            shadow = 0.0;
+        }
+    }
+    let key_open = select(1.0, shadow, light_set.casts.x > 0.5);
+    let area_open = select(1.0, shadow, light_set.casts.y > 0.5);
+    var open = hollow;
+    if (light_set.view.x > 0.5) {
+        open = open * near_occlusion(in.clip.xy, dot(in.world - frame.eye.xyz, frame.forward.xyz));
+    }
+    let across = cross(dpdx(in.world), dpdy(in.world));
+    let face = across * sign(dot(across, v)) / max(length(across), 1e-20);
+    let above = clamp(1.25 + 1.6 * dot(reflect(-v, n), face), 0.0, 1.0);
+    let sheen_open = clamp(pow(nv + open, exp2(-16.0 * roughness - 1.0)) - 1.0 + open, 0.0, 1.0) * above * above;
     if (mode == 3u) {
-        let t = dot(n, normalize(frame.key_dir.xyz)) * 0.5 + 0.5;
+        let t = (dot(n, normalize(frame.key_dir.xyz)) * 0.5 + 0.5) * mix(0.45, 1.0, key_open);
         let bands = max(object.look0.x, 1.0);
         let q = clamp(floor(t * bands) / max(bands - 1.0, 1.0), 0.0, 1.0);
         var toon = mix(object.look1.rgb * base, base, q);
@@ -353,45 +531,102 @@ fn fs_mesh(in: MeshOut, @builtin(front_facing) front: bool) -> @location(0) vec4
         if (lit_t > 0.0) {
             shown_t = mix(shown_t, object.highlight.rgb, clamp(lit_t * 0.3, 0.0, 1.0));
         }
-        return vec4<f32>(present(shown_t), 1.0);
+        return vec4<f32>(present(shown_t) * select(1.0, alpha, (maps & BLEND) != 0u), alpha);
     }
     if (mode == 1u) {
         let ior = object.look0.x;
         let f0s = pow((ior - 1.0) / (ior + 1.0), 2.0) * gloss;
         let ab = object.look0.y * object.look0.y;
         let wet = in.params.y;
-        let ao = mix(object.look0.z, 0.08, wet) * mix(object.look0.z, 0.08, wet);
+        let sleek = mix(0.25 + 0.7 * object.look0.z, 0.08, wet);
+        let ao = sleek * sleek;
         let oil = clamp(object.look0.w + in.params.x + wet, 0.0, 1.0) * 0.5;
-        color = skin_light(n, v, frame.key_dir.xyz, frame.key_col.rgb, base, curvature, f0s, ab * ab, ao * ao, oil);
-        color += skin_light(n, v, frame.fill_dir.xyz, frame.fill_col.rgb, base, curvature, f0s, ab * ab, ao * ao, oil);
-        color += skin_light(n, v, frame.rim_dir.xyz, frame.rim_col.rgb, base, curvature, f0s, ab * ab, ao * ao, oil);
-        color += area_lights(in.world, n, v, base, vec3<f32>(f0s), ab * ab, true, curvature);
-        color += base * in.params.z * 0.25 * pow(1.0 - nv, 4.0) * frame.key_col.rgb;
+        color = skin_light(n, v, frame.key_dir.xyz, frame.key_col.rgb, base, curvature, f0s, ab * ab, ao * ao, oil) * bled(key_open);
+        color += skin_light(n, v, frame.fill_dir.xyz, frame.fill_col.rgb, base, curvature, f0s, ab * ab, ao * ao, oil) * bled(open);
+        color += skin_light(n, v, frame.rim_dir.xyz, frame.rim_col.rgb * 0.6, base, curvature, f0s, max(ab * ab, 0.25), ao * ao, 0.0) * bled(open * open);
+        color += area_lights(in.world, n, v, base, vec3<f32>(f0s), ab * ab, true, curvature, bled(area_open));
+        color += base * in.params.z * 0.25 * pow(1.0 - nv, 4.0) * frame.key_col.rgb * key_open;
         let r = reflect(-v, n);
         let rs = object.look0.y;
-        color += (base * environment(n) + mix(environment(r), environment(n), rs * rs) * env_brdf(vec3<f32>(f0s), rs, nv)) * frame.sky.w;
+        if (light_set.view.y > 0.5) {
+            let seen = room(r, n, rs * rs);
+            let panels = seen.key * mix(key_open, 1.0, 0.25) + seen.others * open;
+            color += base * dome(n.y) * frame.sky.w * bled(open) + (seen.sky * frame.sky.w + panels) * env_brdf(vec3<f32>(f0s), rs, nv) * sheen_open;
+        } else {
+            color += (base * environment(n) * bled(open) + mix(environment(r), environment(n), rs * rs) * env_brdf(vec3<f32>(f0s), rs, nv) * sheen_open) * frame.sky.w;
+        }
     } else {
-        color = direct(n, v, frame.key_dir.xyz, frame.key_col.rgb, diffuse, f0, a2);
-        color += direct(n, v, frame.fill_dir.xyz, frame.fill_col.rgb, diffuse, f0, a2);
-        color += direct(n, v, frame.rim_dir.xyz, frame.rim_col.rgb, diffuse, f0, a2);
-        color += area_lights(in.world, n, v, diffuse, f0, a2, false, 0.0);
+        color = direct(n, v, frame.key_dir.xyz, frame.key_col.rgb, diffuse, f0, a2) * key_open;
+        color += direct(n, v, frame.fill_dir.xyz, frame.fill_col.rgb, diffuse, f0, a2) * open;
+        color += direct(n, v, frame.rim_dir.xyz, frame.rim_col.rgb, diffuse, f0, a2) * open * open;
+        color += area_lights(in.world, n, v, diffuse, f0, a2, false, 0.0, vec3<f32>(area_open));
         if (mode == 2u) {
             let sa = 0.04 * 0.04;
-            color += direct(spec_n, v, frame.key_dir.xyz, frame.key_col.rgb, vec3<f32>(0.0), vec3<f32>(0.025), sa * sa);
+            color += direct(spec_n, v, frame.key_dir.xyz, frame.key_col.rgb, vec3<f32>(0.0), vec3<f32>(0.025), sa * sa) * key_open;
         }
-        let irradiance = environment(n);
         let r = reflect(-v, spec_n);
-        let prefiltered = mix(environment(r), irradiance, a);
-        color += (diffuse * irradiance + prefiltered * env_brdf(f0, roughness, nv)) * frame.sky.w;
+        if (light_set.view.y > 0.5) {
+            let seen = room(r, n, a);
+            let panels = seen.key * mix(key_open, 1.0, 0.25) + seen.others * open;
+            color += diffuse * dome(n.y) * frame.sky.w * open + (seen.sky * frame.sky.w + panels) * env_brdf(f0, roughness, nv) * sheen_open;
+        } else {
+            let irradiance = environment(n);
+            let prefiltered = mix(environment(r), irradiance, a);
+            color += (diffuse * irradiance * open + prefiltered * env_brdf(f0, roughness, nv) * sheen_open) * frame.sky.w;
+        }
     }
-    color += object.emissive.rgb;
+    color += object.emissive.rgb * glow;
+    var film = vec3<f32>(0.0);
+    let coat = clamp(object.look2.z, 0.0, 1.0);
+    if (coat > 0.0) {
+        let over = coated(in.world, select(plain, spec_n, mode == 2u), v, coat, key_open, area_open, open);
+        if ((maps & BLEND) != 0u) {
+            film = over.light;
+            color = color * over.keep;
+        } else {
+            color = color * over.keep + over.light;
+        }
+    }
     var shown = tonemap(color);
     let lit = object.highlight.w;
     if (lit > 0.0) {
         let rim = pow(1.0 - nv, 3.0);
         shown = mix(shown, object.highlight.rgb, clamp(lit * (0.1 + 0.55 * rim), 0.0, 1.0));
     }
-    return vec4<f32>(present(shown), 1.0);
+    if ((maps & BLEND) != 0u) {
+        let shine = tonemap(film);
+        let cover = max(alpha, max(shine.r, max(shine.g, shine.b)));
+        return vec4<f32>(min(present(shown) * alpha + present(shine), vec3<f32>(1.0)), cover);
+    }
+    return vec4<f32>(present(shown), alpha);
+}
+
+fn bled(open: f32) -> vec3<f32> {
+    return pow(vec3<f32>(max(open, 0.0)), vec3<f32>(0.82, 1.1, 1.2));
+}
+
+@fragment
+fn fs_mesh(in: MeshOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+    return shade(in, front);
+}
+
+@fragment
+fn fs_cutout(in: MeshOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+    let c = shade(in, front);
+    let sharp = clamp((c.a - object.look2.y) / max(fwidth(c.a), 1e-3) + 0.5, 0.0, 1.0);
+    if (sharp <= 0.0) {
+        discard;
+    }
+    return vec4<f32>(c.rgb, sharp);
+}
+
+@fragment
+fn fs_cutout_hard(in: MeshOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+    let c = shade(in, front);
+    if (c.a < object.look2.y) {
+        discard;
+    }
+    return vec4<f32>(c.rgb, 1.0);
 }
 
 @vertex
@@ -413,6 +648,9 @@ fn fs_outline() -> @location(0) vec4<f32> {
 
 @fragment
 fn fs_pick(in: MeshOut) -> @location(0) vec2<u32> {
+    if (opacity(in.uv, in.color.a) < min(least_opacity(), 0.5)) {
+        discard;
+    }
     let d = in.world - frame.eye.xyz;
     let distance = select(length(d), dot(d, frame.forward.xyz), frame.viewport.z > 0.5);
     return vec2<u32>(object.pick.x, bitcast<u32>(distance));

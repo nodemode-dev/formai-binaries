@@ -18,6 +18,15 @@ Living context log for `crates/frg-look`. In-code comments stay near zero; the r
 - src/record.rs · the subsurface colour is the whole skin's albedo (S-formshot-011); one record for the whole look; bytes and versions; the OpenPBR mapping
 - examples/bake.rs · the looks pack's generator
 - src/lib.rs · one clippy lint allowed
+- form3d 0.19.0 · tables made once
+
+## form3d 0.19.0
+
+### tables made once
+- refers-to: src/spectral.rs :: exp, both; src/pigment.rs :: quick_reflectance, quick_color, spectra, gain; src/image.rs :: Image::blur
+- why: a skin colour is asked for at every vertex. The matching functions, the white, the matrices and the absorption of each pigment at each wavelength never change, so they are made once; the gain keeps its last reference, which is the same for a whole body. Five calls of the system's exponential a wavelength became two of our own, a short series without branches that the compiler takes for several wavelengths at once; the reflectance of a vertex costs a quarter of what it did. The blur walks rows and not columns, adding in the same order as before.
+- exact where it is stored: the series is off by a unit in the last place, and that changed the pigment table and the curvature picture that form3d-looks 0.2.0 holds. So `color`, `reflectance`, `km_layer` and `epidermis_beam` take the system's exponential as before, and only `quick_color` and `gain`, which are asked for at every point, take the series. Both go through `spectra`, so there is one formula. After any change here run `python3 form3d-looks/pack.py --check`.
+- checked: body colours differ by at most 0.003 of full scale, 0.00002 in the mean; eye pictures not at all; all 46 files of the looks pack are the same bytes.
 
 ## the crate as a whole
 

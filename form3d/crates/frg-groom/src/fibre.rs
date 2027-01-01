@@ -7,6 +7,7 @@ use crate::rng::{hash, Rng};
 use crate::scalp::{closest_on_triangle, Scalp};
 
 const CHEEK_REACH: f32 = 1.4;
+const LEAST_CLEAR: f32 = 0.0005;
 
 /// How fibres are generated: points per fibre, the share of each guide's followers made (a level of detail,
 /// 0 to 1), and whether the guides themselves are added as fibres.
@@ -69,6 +70,24 @@ impl Fibres {
         }
     }
 
+    /// As `refit`, until nothing is left in the skin: `refit` twice, then any point still under 0.5 mm is moved
+    /// straight out. Keeping each span's length can leave a point in a thin place such as an ear.
+    pub fn push_out(&mut self, ctx: &crate::edit::Context) {
+        self.refit(ctx);
+        self.refit(ctx);
+        let s = self.samples.max(1);
+        for (_, p) in self.points.iter_mut().enumerate().filter(|(k, _)| k % s != 0) {
+            let mut q = Vec3::from(*p);
+            for f in [ctx.field, ctx.body, ctx.field].into_iter().flatten() {
+                let d = f.distance(q);
+                if d < LEAST_CLEAR {
+                    q += f.gradient(q) * (LEAST_CLEAR - d);
+                }
+            }
+            *p = q.to_array();
+        }
+    }
+
     /// The fibres whose index satisfies `keep`, as a new set.
     pub fn filtered(&self, keep: impl Fn(usize) -> bool) -> Fibres {
         let mut out = Fibres { samples: self.samples, ..Default::default() };
@@ -115,7 +134,7 @@ pub fn fibres(groom: &Groom, scalp: Option<&Scalp>, opts: &FibreOptions) -> Fibr
     let tip = groom.pigment.lightened(groom.tip_lighten).colour();
     let centre = Vec3::from(groom.centre);
     let mut out = Fibres { samples, ..Default::default() };
-    for (gi, g) in groom.guides.iter().enumerate() {
+    for (gi, g) in groom.guides.iter().enumerate().filter(|(i, _)| !groom.is_gone(*i)) {
         let stations = g.stations();
         let axis = curve::smooth_resample(&stations, samples);
         let root = axis[0];
@@ -152,7 +171,7 @@ pub fn fibres(groom: &Groom, scalp: Option<&Scalp>, opts: &FibreOptions) -> Fibr
         for child in first..=children {
             let id = gi as u32 * 1024 + child;
             let mut rng = Rng::derive(hash(groom.seed, 0xF1B2), id as u64);
-            if child > 0 && rng.unit() > f.density {
+            if (child > 0 && rng.unit() > f.density) || groom.plucked.contains(&id) {
                 continue;
             }
             let is_guide = child == 0;
@@ -240,7 +259,7 @@ pub fn fibres(groom: &Groom, scalp: Option<&Scalp>, opts: &FibreOptions) -> Fibr
 /// face out to 1.4 temple widths, so hair falls beside the face and not before it seen from the side; then every
 /// point after the root is pushed out of both
 /// distance fields to 1.5 mm, keeping each span's length, so interpolated and clumped fibres rest on the head,
-/// shoulders and back as their guides do.
+/// shoulders and back as their guides do. A groom that may cross the face (`Groom::across_face`) is only pushed out.
 pub fn fibres_on(groom: &Groom, head: &crate::head::Head, opts: &FibreOptions) -> Fibres {
     let mut f = fibres(groom, Some(&head.scalp), opts);
     let a = &head.anchors;
@@ -248,7 +267,7 @@ pub fn fibres_on(groom: &Groom, head: &crate::head::Head, opts: &FibreOptions) -
     let temple = 0.6 * half_width + 0.25 * (a.eye[0][0] - a.eye[1][0]).abs();
     let front = 0.5 * (a.eye[0][2] + a.eye[1][2]) - 0.025;
     let brow = 0.5 * (a.brow[0][1] + a.brow[1][1]) - 0.004;
-    for p in f.points.iter_mut() {
+    for p in f.points.iter_mut().filter(|_| !groom.across_face) {
         if p[2] < front || p[1] > brow || p[1] < a.chin[1] - 0.03 || p[0].abs() >= CHEEK_REACH * temple {
             continue;
         }
@@ -261,6 +280,11 @@ pub fn fibres_on(groom: &Groom, head: &crate::head::Head, opts: &FibreOptions) -
         let aside = ((p[0].abs() / temple - 0.8) / 0.2).clamp(0.0, 1.0);
         p[2] -= (p[2] - front) * depth * beside * aside;
     }
-    f.refit(&crate::edit::Context { field: Some(&head.whole), body: Some(&head.body), capsules: &[] });
+    let ctx = crate::edit::Context { field: Some(&head.whole), body: Some(&head.body), capsules: &[] };
+    if groom.across_face {
+        f.push_out(&ctx);
+    } else {
+        f.refit(&ctx);
+    }
     f
 }

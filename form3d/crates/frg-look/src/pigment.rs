@@ -1,6 +1,8 @@
+use std::sync::LazyLock;
+
 use serde::{Deserialize, Serialize};
 
-use crate::spectral::{acescg, channel_weights, linear_srgb, luminance, per_channel, Spectrum};
+use crate::spectral::{both, channel_weights, exp, luminance, per_channel, Spectrum, SAMPLES};
 
 pub const MELANIN_RANGE: (f32, f32) = (0.0, 0.5);
 pub const EPIDERMIS_UM_RANGE: (f32, f32) = (35.0, 160.0);
@@ -102,12 +104,36 @@ pub struct Optics {
     pub epidermis_mm: f32,
 }
 
+/// What every pigment state is mixed from, at every sample of a `Spectrum`.
+struct Mixed {
+    eumelanin: Spectrum,
+    pheomelanin: Spectrum,
+    baseline: Spectrum,
+    oxygenated: Spectrum,
+    deoxygenated: Spectrum,
+    scattering: Spectrum,
+}
+
+static MIXED: LazyLock<Mixed> = LazyLock::new(|| Mixed {
+    eumelanin: Spectrum::from_fn(eumelanin),
+    pheomelanin: Spectrum::from_fn(pheomelanin),
+    baseline: Spectrum::from_fn(baseline),
+    oxygenated: Spectrum::from_fn(oxyhemoglobin),
+    deoxygenated: Spectrum::from_fn(deoxyhemoglobin),
+    scattering: Spectrum::from_fn(scattering),
+});
+
 impl Optics {
     pub fn of(p: &Pigment) -> Optics {
-        let p = p.clamped();
-        let epidermis_absorption = Spectrum::from_fn(|l| p.melanin * (p.eumelanin * eumelanin(l) + (1.0 - p.eumelanin) * pheomelanin(l)) + (1.0 - p.melanin) * baseline(l));
-        let dermis_absorption = Spectrum::from_fn(|l| p.hemoglobin * blood(l, p.oxygenation) + (1.0 - p.hemoglobin) * baseline(l));
-        let epidermis_scattering = Spectrum::from_fn(scattering);
+        let (p, m) = (p.clamped(), &*MIXED);
+        let molar = 150.0 / 64_500.0;
+        let strength = 0.1 * std::f32::consts::LN_10 * molar;
+        let (mut epidermis_absorption, mut dermis_absorption) = (m.baseline, m.baseline);
+        for i in 0..SAMPLES {
+            epidermis_absorption.0[i] = p.melanin * (p.eumelanin * m.eumelanin.0[i] + (1.0 - p.eumelanin) * m.pheomelanin.0[i]) + (1.0 - p.melanin) * m.baseline.0[i];
+            dermis_absorption.0[i] = p.hemoglobin * (strength * (p.oxygenation * m.oxygenated.0[i] + (1.0 - p.oxygenation) * m.deoxygenated.0[i])) + (1.0 - p.hemoglobin) * m.baseline.0[i];
+        }
+        let epidermis_scattering = m.scattering;
         let dermis_scattering = epidermis_scattering.scale(0.5);
         Optics { epidermis_absorption, epidermis_scattering, dermis_absorption, dermis_scattering, epidermis_mm: p.epidermis_um * 1e-3 }
     }
@@ -115,19 +141,24 @@ impl Optics {
 
 /// Kubelka-Munk reflectance and transmittance of a layer with absorption K and scattering S (per mm) and thickness d.
 pub fn km_layer(k: f32, s: f32, d: f32) -> (f32, f32) {
+    layer(k, s, d, |x| (x.sinh(), x.cosh()))
+}
+
+/// `km_layer`, with the sine and cosine of the layer's depth from `waves`.
+#[inline(always)]
+fn layer(k: f32, s: f32, d: f32, waves: impl Fn(f32) -> (f32, f32)) -> (f32, f32) {
     let s = s.max(1e-6);
     let a = (s + k) / s;
     let b = (a * a - 1.0).max(0.0).sqrt();
-    let x = (b * s * d).min(40.0);
-    let (sh, ch) = (x.sinh(), x.cosh());
+    let (sh, ch) = waves((b * s * d).min(40.0));
     let den = a * sh + b * ch;
-    if den <= 0.0 {
-        return (0.0, 1.0);
-    }
-    (sh / den, b / den)
+    let clear = den <= 0.0;
+    let den = if clear { 1.0 } else { den };
+    (if clear { 0.0 } else { sh / den }, if clear { 1.0 } else { b / den })
 }
 
 /// Kubelka-Munk reflectance of a semi-infinite layer.
+#[inline(always)]
 pub fn km_infinite(k: f32, s: f32) -> f32 {
     let a = (s.max(1e-6) + k) / s.max(1e-6);
     a - (a * a - 1.0).max(0.0).sqrt()
@@ -139,7 +170,7 @@ pub const EPIDERMIS_ANISOTROPY: f32 = 0.8;
 /// The share of a Henyey-Greenstein phase function with anisotropy g that a beam at normal incidence scatters into
 /// the backward hemisphere.
 pub fn hg_backward(g: f32) -> f32 {
-    let g = g.clamp(1e-3, 0.99);
+    let g = g.max(1e-3).min(0.99);
     (1.0 - g) / (2.0 * g) * ((1.0 + g) / (1.0 + g * g).sqrt() - 1.0)
 }
 
@@ -149,11 +180,17 @@ pub fn hg_backward(g: f32) -> f32 {
 /// 540 nm up); past that it returns more than the layer's multiple scattering would, but never more light than came
 /// in. Coefficients in mm^-1, thickness in mm.
 pub fn epidermis_beam(absorption: f32, reduced_scattering: f32, d: f32) -> (f32, f32) {
+    beam(absorption, reduced_scattering, d, f32::exp)
+}
+
+/// `epidermis_beam`, with what is left of the light after a depth from `left`.
+#[inline(always)]
+fn beam(absorption: f32, reduced_scattering: f32, d: f32, left: impl Fn(f32) -> f32) -> (f32, f32) {
     let g = EPIDERMIS_ANISOTROPY;
     let back = reduced_scattering / (1.0 - g) * hg_backward(g);
     let ext = 3.0 * absorption.max(1e-6);
-    let r = back * (1.0 - (-ext * d).exp()) / ext;
-    let t = ((-absorption * d).exp() - r).max(0.0);
+    let r = back * (1.0 - left(-ext * d)) / ext;
+    let t = (left(-absorption * d) - r).max(0.0);
     (r, t)
 }
 
@@ -168,13 +205,28 @@ pub struct Reflectance {
 }
 
 pub fn reflectance(p: &Pigment) -> Reflectance {
+    spectra(p, epidermis_beam, km_layer)
+}
+
+/// `reflectance` with a short series for the exponentials: for colours asked for at every point of a skin.
+fn quick_reflectance(p: &Pigment) -> Reflectance {
+    let waves = |x: f32| {
+        let up = exp(x);
+        let down = 1.0 / up;
+        (0.5 * (up - down), 0.5 * (up + down))
+    };
+    spectra(p, |a, s, d| beam(a, s, d, exp), |k, s, d| layer(k, s, d, waves))
+}
+
+#[inline(always)]
+fn spectra(p: &Pigment, beam: impl Fn(f32, f32, f32) -> (f32, f32), layer: impl Fn(f32, f32, f32) -> (f32, f32)) -> Reflectance {
     let o = Optics::of(p);
-    let mut total = [0.0; crate::spectral::SAMPLES];
-    let mut dermis = [0.0; crate::spectral::SAMPLES];
-    let mut trans = [0.0; crate::spectral::SAMPLES];
-    for i in 0..crate::spectral::SAMPLES {
-        let (r0, t0) = epidermis_beam(o.epidermis_absorption.0[i], o.epidermis_scattering.0[i], o.epidermis_mm);
-        let (r1, t1) = km_layer(2.0 * o.epidermis_absorption.0[i], 0.75 * o.epidermis_scattering.0[i], o.epidermis_mm);
+    let mut total = [0.0; SAMPLES];
+    let mut dermis = [0.0; SAMPLES];
+    let mut trans = [0.0; SAMPLES];
+    for i in 0..SAMPLES {
+        let (r0, t0) = beam(o.epidermis_absorption.0[i], o.epidermis_scattering.0[i], o.epidermis_mm);
+        let (r1, t1) = layer(2.0 * o.epidermis_absorption.0[i], 0.75 * o.epidermis_scattering.0[i], o.epidermis_mm);
         let r2 = km_infinite(2.0 * o.dermis_absorption.0[i], 0.75 * o.dermis_scattering.0[i]);
         total[i] = r0 + t0 * r2 * t1 / (1.0 - r1 * r2);
         dermis[i] = r2;
@@ -192,9 +244,19 @@ pub struct PigmentColor {
 }
 
 pub fn color(p: &Pigment) -> PigmentColor {
-    let r = reflectance(p);
-    let linear_srgb = linear_srgb(&r.total);
-    PigmentColor { linear_srgb, acescg: acescg(&r.total), optical_depth: -(luminance(linear_srgb).max(1e-6)).ln() }
+    seen(&reflectance(p))
+}
+
+/// `color` for every point of a skin: a quarter of the work, and at most 0.003 of full scale away from it. What is
+/// stored or baked takes `color`.
+pub fn quick_color(p: &Pigment) -> PigmentColor {
+    seen(&quick_reflectance(p))
+}
+
+#[inline(always)]
+fn seen(r: &Reflectance) -> PigmentColor {
+    let (linear_srgb, acescg) = both(&r.total);
+    PigmentColor { linear_srgb, acescg, optical_depth: -(luminance(linear_srgb).max(1e-6)).ln() }
 }
 
 /// How the gain's chroma is compressed in log space once the optical depth passes `onset`.
@@ -211,11 +273,22 @@ impl Default for Compression {
     }
 }
 
+thread_local! {
+    static REFERENCE: std::cell::Cell<Option<(Pigment, PigmentColor)>> = const { std::cell::Cell::new(None) };
+}
+
 /// The per-channel gain that carries an albedo authored for `reference` to the pigment state `p`: the ratio of the
 /// two pigment colours, with its chroma in log space scaled by 1 / (1 + strength * excess optical depth).
 pub fn gain(p: &Pigment, reference: &Pigment, compression: &Compression) -> [f32; 3] {
-    let a = color(p);
-    let b = color(reference);
+    let a = quick_color(p);
+    let b = REFERENCE.with(|held| match held.get() {
+        Some((r, c)) if r == *reference => c,
+        _ => {
+            let c = quick_color(reference);
+            held.set(Some((*reference, c)));
+            c
+        }
+    });
     let mut log = [0.0f32; 3];
     for c in 0..3 {
         log[c] = (a.linear_srgb[c].max(1e-6) / b.linear_srgb[c].max(1e-6)).ln();

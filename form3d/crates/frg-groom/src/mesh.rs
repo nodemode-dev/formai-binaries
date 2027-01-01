@@ -5,7 +5,7 @@ use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
 use crate::curve;
-use crate::field::Field;
+use crate::distance::Field;
 use crate::groom::{Followers, Groom, Guide};
 use crate::head::Head;
 use crate::rng::{hash, Rng};

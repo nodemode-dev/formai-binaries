@@ -39,19 +39,13 @@ impl Bytes {
 }
 
 pub(crate) fn floats<const N: usize>(items: &[[f32; N]]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(items.len() * N * 4);
-    for item in items {
-        for x in item {
-            out.extend_from_slice(&x.to_le_bytes());
-        }
-    }
+    let mut out = vec![0; items.len() * N * 4];
+    out.as_chunks_mut::<4>().0.iter_mut().zip(items.as_flattened()).for_each(|(b, x)| *b = x.to_le_bytes());
     out
 }
 
 pub(crate) fn words(items: &[u32]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(items.len() * 4);
-    for x in items {
-        out.extend_from_slice(&x.to_le_bytes());
-    }
+    let mut out = vec![0; items.len() * 4];
+    out.as_chunks_mut::<4>().0.iter_mut().zip(items).for_each(|(b, x)| *b = x.to_le_bytes());
     out
 }

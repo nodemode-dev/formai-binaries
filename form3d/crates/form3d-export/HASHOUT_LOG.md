@@ -31,6 +31,13 @@ The plan (full-scope 3, the exports row of spec 7.3) puts every export in a new 
 
 glTF 2.0 written by hand with serde_json: one buffer, buffer views four-byte aligned, accessors with min and max where the specification requires them (positions, morph positions, animation inputs). Integer accessors take the narrowest type that holds their largest value (bytes only where allowed, never for indices, which some engines refuse as bytes); a three-component byte or short accessor would get a padded stride, which no export here uses. Every float goes through `finite`, since JSON has no NaN. A sparse morph accessor has no buffer view of its own (glTF reads zeros) and lists only the non-zero deltas; one with none at all keeps neither view nor sparse block, which the specification allows. `split` is the reader's half: it checks the header, the version, the length and the chunk order, and is what the checks re-read every export with.
 
+## src/glb.rs · a sparse accessor whose every element is given
+- refers-to: src/glb.rs :: sparse_vec3
+- kind: fix
+- logged: v0.19.0 · 2027-01-01
+
+The declared bounds began at zero, which is right while some elements are left out and read as zero. A shape that moves every point of a small mesh (a tongue, teeth) has no such element, and the Khronos validator refused the file for bounds that no element reaches. They begin empty then.
+
 ## src/character.rs · the character as a skeleton and parts
 - refers-to: src/character.rs :: Character, Part, Joint, from_document, rigid
 - kind: decision

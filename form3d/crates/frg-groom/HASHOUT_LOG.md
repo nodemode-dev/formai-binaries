@@ -12,7 +12,7 @@ frg-groom/
     ├── rng.rs        SplitMix64 and a seed mixer
     ├── curve.rs      arc length, resampling, centripetal Catmull-Rom, rotation-minimising frames, softening
     ├── scalp.rs      bindings, density-weighted blue-noise roots, nearest point, chart, Horn's rigid fit
-    ├── field.rs      signed distance fields by closest-point transform, capsules
+    ├── distance.rs   signed distance fields measured where they are asked, capsules
     ├── pigment.rs    melanin, redness and dye to absorption and a preview colour
     ├── groom.rs      guides, followers settings, lock groups, sweeps, selections, the screen view
     ├── head.rs       the grooming head of a frg-body body: anchors, hairline, scalp, fields, capsules
@@ -27,11 +27,12 @@ frg-groom/
 
 ## Table of contents
 
+- form3d 0.19.0, hair made from a mesh · a field measures what is asked of it; followers without a sort or a map; the same fields, sooner; a head from any mesh; growth, keep, across_face; removing and lengthening
 - form3d 0.16.0, hair rebuilt · fields signed by winding, the head and the body apart; a gathered strand's band is a station; pushing out until clear; hair beside the face, slicked hair down the back; brows and lashes that read at a distance; why; follow.rs; coil.rs; rope, plies and plaits; recipe.rs whorl, braids and the face; strands.rs, brows and lashes; rider.rs; the parity items P-018 to P-024; compatibility; what was checked
 - the crate as a whole · why a new crate, its name and version; what it depends on; units and frames; determinism
 - src/head.rs · anchors from frg-facesolve's markers; the hairline; the skin it grows on; the two fields from the closed body; the capsules
 - src/scalp.rs · bindings; root sampling; Horn's fit
-- src/field.rs · the closest-point transform; values outside the grid
+- src/field.rs (now src/distance.rs) · the closest-point transform, until 0.19.0; values outside the grid
 - src/recipe.rs · the six-region length map; combing; holding hair off the head and body; fringe and hem; updos; texture
 - src/edit.rs · records rather than commands; units of the records; each edit's meaning; refit
 - src/fibre.rs · followers in the guide's frame; curl (the GroomLab-style lock curl and its licence check); taper and colour
@@ -41,6 +42,38 @@ frg-groom/
 - src/mesh.rs · our mesh-to-groom method; its settings; what it was checked on
 - src/file.rs · our own `.fgroom` format, not the reference app's; the layout; what was checked
 - what is not there yet
+
+## form3d 0.19.0, hair made from a mesh
+
+### a field measures what is asked of it
+- refers-to: src/distance.rs (was src/field.rs) :: Field::split, value, no_nearer_than, distance_within, distance_far; ../frg-body/src/tree.rs :: Tree; src/head.rs :: Head::from_body_on; src/headmesh.rs; src/recipe.rs :: push_out; src/edit.rs :: refit
+- why: the four fields of a head are 3.6 million grid points and hair asks for a few in a hundred of them, yet filling them was half of every slider release. A grid point is now measured when it is first read and kept, in blocks of 8 by 8 by 8 that copies share; the closest triangle comes from frg-body's tree of boxes, started from the triangle a neighbouring point was closest to. `split` gives the field of a part and of the whole from one tree, which is what a head needs twice. `values` is gone, because there is no array to hand out; `value(i, j, k)` reads one point.
+- why: `distance_within` answers "surely farther than this" from one point in each four cells, which is most of what pushing out and refitting ask.
+- why: `distance_far` reads every second grid point, for a caller that asks far from the skin and can take a tenth of a millimetre. Guides were grown with it once and it was taken out again: one strand in some thousands then chose the other side of a shoulder.
+- what may differ: the sweeps carried a neighbour's closest triangle and were at most a hundredth of a millimetre off in places; the tree is exact. Hair points moved by 0.01 to 0.03 mm in the mean, a handful of strands that stood on a knife edge between two ways round by up to 5 mm.
+- where: `Head::from_body_on` now hands over two jobs and not four.
+
+### followers without a sort or a map
+- refers-to: src/follow.rs :: Grid, interpolate, grow; src/coil.rs :: curl_path; src/rider.rs; src/shade.rs :: UNFELT; src/brow.rs :: Frontal
+- why: the neighbours of a root were gathered from a tree of cells and sorted whole to keep a few. The cells lie in one array and the few nearest are kept as they are met, in the same order as the sort gave. Clumps without a follower are not curled, a curl's step starts from the frame the last one ended on, turns that have run out are not computed, and the shade of a far strand that could not change an eight-bit colour is not summed. The ray at a brow or lash asks a 32 by 32 picture of the face which triangles lie behind it.
+
+### the same fields, sooner
+- refers-to: src/field.rs :: Field::in_box_closed; src/head.rs :: Head::from_body_on, Jobs
+- why: a head's four fields were half of what an app waits for after a body slider is let go. A triangle whose bounding ball lies farther off than the best distance so far is not measured; the sweep back does not ask the neighbours that the sweep forward already settled; a triangle just measured for a cell is not measured again. None of these can change the answer. `from_body_on` hands the four fields to the app, which may run them side by side: this crate starts no threads of its own, and `from_body` runs them one after another as before.
+- checked: on two whole bodies, at the head's and the body's cell sizes, old and new fields were the same to the bit, in 53 to 73 percent of the time.
+
+### a head from any mesh, bare patches, hair kept to its lock, hair before the face, whole strands out, longer hair
+- refers-to: src/headmesh.rs :: HeadMesh, Head::from_mesh, Anchors::from_shape, Anchors::scale; src/groom.rs :: Groom::growth, across_face, gone, plucked, Followers::keep; src/follow.rs :: interpolate, KEPT_IN, KEPT_BY; src/fibre.rs :: fibres_on; src/edit.rs :: Edit::Remove, Edit::Lengthen, grow_on; src/shade.rs :: scalp_shade
+- kind: feature
+- logged: v0.19.0 · 2027-01-01
+
+All of it is additive. Every new field has a default that changes nothing and is left out of the file when it holds that default, so old files open and are written as they were. An older reader that meets the new edit records refuses the file by name, which is right: it could not show that hair.
+
+`Head::from_mesh` is for a character that is not a frg-body body. It wants the skin weights of the head and neck joints when there are any, and the eye centres; the rest of the anchors are read from the profile on the middle plane (the nose the farthest point under the eyes, the chin the farthest point down and forward, the lips between, the nose base the deepest hollow over them). The hairline table is in adult millimetres, so it is asked at the head's size divided out. Welding by place before looking for what joins the top: an imported mesh repeats points along its texture seams and the scalp would fall into islands.
+
+`Followers::keep` does two things, and both are needed. Fibres of two locks that run alike were blended, which filled the groove between them. And a fibre stood as far outside its guides as its root did, half a guide spacing, so every lock came out about 5 mm too wide; with `keep` most of that offset is let go between a fifth and two thirds of the length, and a lock is as wide as its guides are. Neither starts at the root: done from the root, both opened bare lines on the scalp between neighbouring locks.
+
+`Edit::Remove` marks guides rather than deleting them: later records name guides by number. `strands` takes single fibre ids, as `Scissors` does. `Edit::Lengthen` is its own record and not `RootLength`, which lengthens at the root and moves the whole lock down; this one grows on from the tip with the bend of its last third, fading so a long extension does not curl into a ring.
 
 ## form3d 0.16.0, hair rebuilt
 

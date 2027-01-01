@@ -4,10 +4,115 @@ Context log for what form3d 0.14.0 and later add to `crates/form3d-view`. The re
 
 ## Table of contents
 
+- src/rig.rs, src/shaders/rig.wgsl, src/timing.rs, src/device.rs · rigged meshes posed on the GPU; frame timings (form3d 0.19.0)
+- src/shadow.rs, src/occlusion.rs, src/light.rs, src/environment.rs · shadows, occlusion, the reflected studio, the film curve, wet eyes (form3d 0.19.0)
+- src/texture.rs, src/scene.rs, src/render.rs · pictures through the model's own coordinates (form3d 0.19.0)
 - src/look.rs, src/render.rs, src/shaders/mesh.wgsl · tiled materials from maps (form3d 0.18.0)
+- src/hair.rs, src/shaders/hair.wgsl · hair lit at its points, and half of it while a view moves (form3d 0.19.0)
+- src/shadow.rs, src/shaders/ground.wgsl · the floor lies under what stands on it (form3d 0.19.0)
 - src/hair.rs, src/shaders/hair.wgsl · the hair pass (form3d 0.16.0); its patent check
 - src/scene.rs, src/render.rs · per-vertex colour and one viewport across scenes
 - Cargo.toml, README.md · the crate's version and what it now does
+
+## src/hair.rs, src/shaders/hair.wgsl · hair lit at its points, and half of it while a view moves
+- refers-to: src/hair.rs :: Volume::reached, HairPass::light, set_share; src/render.rs :: Viewport::set_hair_share, rig; src/light.rs :: LightSet::new; src/shaders/hair.wgsl :: vs_hair, optical_depths
+- kind: decision
+- logged: v0.19.0 · 2027-01-01
+
+Each pixel of each strand walked nine steps through the density grid toward each of three lights, worked out three scattering lobes for each and took up to sixteen shadow taps, and strands lie ten deep. On llvmpipe that was 1.0 of a frame's 1.2 seconds. A strand's place, direction and colour change only along it and its points are about a centimetre apart, so all of this is now done at the points and the pixel holds coverage and the film curve. No point of a straight style differs by more than 16 of 255; curls, which bend at most 18 degrees between points, look the same side by side.
+
+The walk is done once for the whole grid, at twice its cell width, on the processor: every cell steps to the same places beside it, so a step is a sum over rows, a few milliseconds for a head of long hair. It is done again when a light turns more than a quarter of a degree against the hair, which with lights that follow the camera is each turned frame. A byte holds the light let through to the power 0.4, so depths up to 13 fit.
+
+`set_hair_share` leaves out strands by the random number each already carries and draws the rest as much wider, so nothing is built or sent again and the hair covers the same. Brows and lashes keep all of theirs. The shadow map keeps all strands, so a shadow does not change when the view comes to rest.
+
+On this machine, a dressed woman with long hair at 960 by 760, whole frames: 1,430 to 540 ms from afar and 2,970 to 830 ms close up.
+
+## src/shadow.rs, src/shaders/ground.wgsl · the floor lies under what stands on it
+- refers-to: src/shadow.rs :: fit (low); src/light.rs :: LightRows::low; src/shaders/ground.wgsl :: vs_ground; src/shaders/mesh.wgsl :: fs_touch
+- kind: decision
+- logged: v0.19.0 · 2027-01-01
+
+The shadow sheet lay half a millimetre under zero, a tenth of a millimetre under the top of an app's podium, and broke through it as black specks. It is two millimetres lower now, and where something visible reaches below zero (a podium, at most 10 cm) it lies under that, so the podium's own shadow and the character's fall on the ground it stands on.
+
+## src/shadow.rs, src/occlusion.rs, src/light.rs, src/environment.rs · shadows, occlusion, the reflected studio, the film curve, wet eyes
+- refers-to: src/light.rs :: Quality, LightSet, LightRows, Mark, send; src/shadow.rs :: fit, ShadowPass; src/occlusion.rs :: Occlusion; src/environment.rs :: dome; src/render.rs :: Viewport::set_quality, lighting, caster, things; src/hair.rs :: HairPass::cast; src/mesh.rs :: MeshData::tear_line; src/scene.rs :: Scene::add_tear_line; src/shaders/light.wgsl, occlusion.wgsl, ground.wgsl, common.wgsl :: filmic; src/shaders/mesh.wgsl :: coated
+- kind: decision
+- logged: v0.19.0 · 2026-12-31
+
+Everything here is off in a new viewport, and with it off each new factor in the shader is exactly one or zero. The film curve has no switch of its own: it comes with the reflections, because a field added to `Quality` would break the apps that write it out in full, and bright reflections are what the old curve clips.
+
+Shadows: one map, fitted each time to the visible things narrowed to what the camera is turned to, so a face gets the whole map. When the picture takes in the floor the map widens to the whole height, or the shadow on the floor would be a cut-off hand. Each of the sixteen taps moves its depth along the receiver's own plane, which lets the edge be wide without acne and without a large bias; a tap pattern that starts at the rim lets a pixel that is wholly lit or wholly dark stop after five. Hair goes into a map of its own at half the width: it is already shadowed by its density grid, so it reads only the meshes' map, and meshes read both. A strand is far thinner than a texel there, so as many strands are kept as their true width covers, drawn one texel wide. The passes are drawn again only when the fingerprint of what they show changed: objects, poses, pictures, light, camera.
+
+The floor has no mesh, so shadow on it is a clear dark sheet half a millimetre under y = 0, which a real floor mesh hides. Where feet touch, a 256 pixel picture from below holds how near the lowest surface is. The fill and rim lights cast nothing, so they are dimmed by the occlusion instead, the rim twice, or they would shine inside mouths and sleeves.
+
+Occlusion: normals and depth at half size, depth split into a step and a share because half floats are too coarse for millimetres at three metres; twelve taps on a spiral, sixteen turns of it in a four by four pattern, and one smoothing pass of that same size, so the pattern cancels exactly. The radius follows the view's height: creases of a face close up, limbs from afar.
+
+Reflections are worked out and not looked up: the rig's lights as soft-edged panels, whose blurred edge has a closed form, over the sky and floor the style already has, and the light gathered by matte surfaces as three numbers a colour. That costs no texture, follows a light the moment it moves, and stays sharp in an eye at any zoom; a cube map would have to be made again for each change of colour. On rough surfaces the panels fade out, since the lights' own highlights already cover that range and both together turned red felt grey.
+
+The film curve is Uchimura's (a toe, a straight middle, an exponential shoulder; "HDR theory and practice", CEDEC 2017), part per channel and part on the brightest channel so strong colours keep their hue.
+
+Wet eyes: the clear coat has its own smooth lobe and its own reflection over whatever lies below and takes that light away from it. `tear_line` is a strip with a hollow section, so it catches a thin bright line from almost any side, as real tears do.
+
+One web search on 31 December 2026 for claims on screen-space occlusion; not a full search. US 8,698,805 (volumetric obscurance) and US 9,111,393 (sampling a hierarchical depth map) came up; their claims could not be opened and read. This pass keeps no hierarchy of depth maps and integrates no volume. Somebody should read both before a release.
+
+## src/shaders/common.wgsl, src/shaders/mesh.wgsl · one tone curve again, and a softer light on skin
+- refers-to: src/shaders/common.wgsl :: tonemap; src/shaders/mesh.wgsl :: shade (sleek, the rim on skin)
+- kind: decision
+- logged: v0.19.0 · 2027-01-01
+
+The film curve that came with the reflections (see the entry on shadows and reflections) is gone. Part of it kept each colour's hue as it got brighter, so skin went orange and pink where the old curve lets it pale to beige, and its lifted darks laid grey over cloth, felt and hair. Side by side on a realistic woman and man, two stylized people and an MHR body the old curve was better in every picture, and it holds the reflections well enough.
+
+On skin the rim light is 0.6 as strong, always broad, and has no oily second lobe: with it the arms had a hard white edge. The oily lobe's roughness runs from 0.25 to 0.95 instead of 0 to 1, since a point light on a nose stands for a lamp of some size. A lower value in a look is still shinier, and wet skin is as sharp as before. This shows with every `Quality`.
+
+## src/rig.rs, src/scene.rs, src/shaders/mesh.wgsl · rigs made ready elsewhere, and creases that turn away
+- refers-to: src/rig.rs :: ReadyRig, RigMesh::influences, Skin::new; src/scene.rs :: Scene::add_ready, share_colors; src/shaders/mesh.wgsl :: shade (above, face)
+- kind: decision
+- logged: v0.19.0 · 2027-01-01
+
+`add_rigged` packed every point on the thread that draws: 1.8 s for 770,000 points, in which the window stood still. `ReadyRig` is that work as a value of its own, so an app does it where it loads, for several meshes at once, and a clip or a second view shares it. `add_ready` and `share_colors` copy nothing.
+
+Where a lip folds into the mouth the smooth normal points away from the eye while the triangle still faces it. Such a point shone as if seen edge on, with the grey of the room: a ragged light line along the lips. The normal is now leaned until it is edge on, and what is reflected fades where the reflected ray runs into the triangle itself. A surface whose normals agree with its triangles looks as before.
+
+## src/scene.rs, src/render.rs, src/texture.rs · several materials on one mesh, and pictures that leave memory
+- refers-to: src/scene.rs :: Patch, Object::patches, Scene::set_patches, Scene::drop_pixels; src/render.rs :: worn, Draw, Viewport::objects, draw_mesh; src/texture.rs :: Textures::sync
+- kind: decision
+- logged: v0.19.0 · 2027-01-01
+
+A character's file often has one mesh in five materials. Cut into five objects it would be posed, picked, lit up and given live cloth five times, so a mesh stays one object and runs of its triangles name their material. Each run is a draw of its own with its own row of values and its own pictures, and every pass (shadow, occlusion, picking) already went through the same list of draws. A run always wears its set, so `double_sided` false hides backs there too. Triangles that no run names are not drawn.
+
+`drop_pixels` exists because ten pictures of 4096 square are 640 MB beside the copy the GPU holds. The scene does not do it by itself: a clone of the scene, or a second viewport, would have nothing to send.
+
+## src/texture.rs, src/scene.rs, src/render.rs · pictures through the model's own coordinates
+- refers-to: src/texture.rs :: TextureData, TextureSet, Textures; src/scene.rs :: Scene::add_texture, remove_texture, set_textures, Object::textures, Object::dressed; src/render.rs :: Shown, Wear, wear, ensure_worn, draw_worn; src/shaders/mips.wgsl; src/shaders/mesh.wgsl :: shade, bent, fs_cutout
+- kind: decision
+- logged: v0.19.0 · 2026-12-31
+
+Pictures belong to the scene and are named by id, so ten objects can wear one. They hang on the object beside its shading, not as a new shading mode, so a skin or an eye can wear them too; a tiled material cannot, since its coordinate slot carries the projection's shares. `dressed` is a clock of its own: new pictures make a new bind group and never send the mesh again. Each picture is uploaded once and its smaller copies are drawn on the GPU, averaged in linear light and weighted by alpha, so the colour hidden behind a leaf's cut-out does not bleed into its edge.
+
+The values mean what glTF 2.0 says they mean: each picture multiplies the material. The one thing that differs from a derived default is `normal_scale`, which starts at 1, because a map that is set and then drawn flat is never what was wanted. The tangent frame comes from screen derivatives, as for the tiled material, so mirrored coordinates need no handedness and a pose needs no tangents skinned.
+
+`double_sided` false hides back faces only on an object that wears a set; everything else keeps drawing both sides, as before. Cut-outs use alpha to coverage with the alpha sharpened by its own slope where there are samples, and a plain test where there are none. Clear surfaces are sorted by object, draw their far side first, write no depth, and keep their shine at full strength however clear they are.
+
+## src/rig.rs, src/shaders/rig.wgsl, src/timing.rs, src/device.rs · rigged meshes posed on the GPU; frame timings
+- refers-to: src/rig.rs :: RigMesh, MorphTarget, StrandsRig, Skin, Smooth, Rig, RigPass; src/shaders/rig.wgsl :: cs_rig; src/timing.rs :: FrameTimer, FrameTimings; src/device.rs :: limits, Gpu::compute; src/scene.rs :: Object::reshaped, Object::positions, Scene::add_rigged, set_rig, rigged_positions, set_strands_rig, strands_moved; src/render.rs :: Viewport::timings, set_rig_on_cpu, drawn_positions; src/hair.rs :: GpuHair::moved
+- kind: decision
+- logged: v0.19.0 · 2026-12-31
+
+One compute pass writes posed positions and normals into the vertex buffers every pipeline already binds, so the draws, shadows and picking need no second shader. Four storage buffers and one uniform, the least every compute adapter has: the rest mesh and the morph entries share one buffer of words, the pose buffer holds the joint rows (three a joint, or two for a dual quaternion) with the morph weights behind them. Morphs are gathered by vertex, not scattered by target: no atomics, and a vertex reads only what moves it. An object whose pose did not change sends nothing, a hidden one waits until it shows.
+
+The CPU twin reads the same packed words and does the same steps, so it serves adapters without compute, picking and cloth. It runs when somebody asks, once a pose. Bounds of a rigged object come from a box per joint, which is loose but costs nothing per vertex.
+
+Law 9, read against this: a vertex blends linearly or as dual quaternions, one or the other for the whole mesh, from the same rest vertex. No phases one after the other, no joint classes for scale, no compensation matrix, no support joint, no centre of rotation, no delta mush here. `rotation` takes a joint's axes at unit length, as frg-drive does. No new patent search was made, since the two methods are frg-drive's own.
+
+Normals turn by the joint matrices without their inverse transpose, as in frg-drive, so both paths shade alike; a joint scaled unevenly shades a little wrong in both. A morph target without normals gets them worked out when it is added: vertices at one place with one normal count as one, so texture seams stay closed and hard edges stay hard.
+
+`Object::reshaped` is apart from `revision`, so a new shape sends positions and normals and not the colours, coordinates and indices again. `set_shape` on a rigged object, for live cloth, shows until the next `set_rig`.
+
+Hair that follows a joint keeps its buffers and density grid as built; the vertex shader moves the fibres and the light is turned back into the built frame for the grid. Guide lines are few and are written again.
+
+Checked with `examples/rigged.rs` on llvmpipe (100,000 triangles, 51,534 vertices, 60 joints, 20 morphs): the GPU is at most 0.0005 mm from its twin and 0.0006 mm from frg-drive, in both blends, with 4 and 8 joints a vertex; also after a shape set over the pose and after new colours. The CPU's part of a frame, pose, upload and record, is 0.10 ms against 13.6 ms for `pose` as it was. 2,400 hairs that follow a joint cost 2.2 ms, nearly all of it the hair pass's 1,300 or so sorted draw calls, against 24 ms built again.
+
+GPU time is two timestamps, from the rig pass to the end of the main pass, read a frame or more late so nothing waits. The device now asks for compute limits and the timer where the adapter has them.
 
 ## src/look.rs, src/render.rs, src/shaders/mesh.wgsl · tiled materials from maps
 - refers-to: src/look.rs :: MapShading, MapShading::frame; src/scene.rs :: Scene::set_shading; src/render.rs :: tiled_view, halved, views_bind, same_images, look_rows, Viewport::upload_mesh, sync; src/shaders/mesh.wgsl :: tiled, tiled_side, fs_mesh mode 4

@@ -2,6 +2,15 @@
 
 Living context log for `crates/frg-face/`. The crate came from FormRig unchanged (see form3d's own log); this file holds the reasons for what form3d added to it. Newest entry first.
 
+## src/landmarks.rs
+
+### the pieces of a mesh found once
+- refers-to: src/landmarks.rs :: geometric_with
+- kind: decision
+- logged: v0.19.0 · 2027-01-01
+
+For every part that is skin or hair, `geometric_with` worked out the pieces and the world positions of that part's whole mesh. Hair made of hundreds of locks in one mesh is hundreds of parts, so one character of 1.1 million triangles took 11 seconds here. Both are kept for each mesh now: 0.7 seconds, and the same places to the bit.
+
 ## src/eyes.rs
 
 ### why here, and what it depends on

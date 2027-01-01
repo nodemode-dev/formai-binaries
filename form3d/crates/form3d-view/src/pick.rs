@@ -1,7 +1,6 @@
 use glam::{Mat4, Vec3};
 
 use crate::camera::Ray;
-use crate::mesh::MeshData;
 use crate::scene::ObjectId;
 
 /// What lies under a viewport pixel: the object, its triangle, the world point and its distance along the ray.
@@ -34,14 +33,14 @@ fn hit(ray: &Ray, a: Vec3, b: Vec3, c: Vec3) -> Option<f32> {
     Some(e2.dot(q) * inv)
 }
 
-/// The triangle of `mesh` (placed by `model`) that the depth pass saw at `distance` along `ray`: the ray hit
+/// The triangle of a mesh as shown (placed by `model`) that the depth pass saw at `distance` along `ray`: the ray hit
 /// nearest that distance, else the triangle whose centre is nearest the depth point (a pixel on a silhouette).
-pub(crate) fn triangle(mesh: &MeshData, model: &Mat4, ray: &Ray, distance: f32) -> Option<u32> {
-    let world: Vec<Vec3> = mesh.positions.iter().map(|p| model.transform_point3(Vec3::from(*p))).collect();
+pub(crate) fn triangle(positions: &[[f32; 3]], indices: &[u32], model: &Mat4, ray: &Ray, distance: f32) -> Option<u32> {
+    let world: Vec<Vec3> = positions.iter().map(|p| model.transform_point3(Vec3::from(*p))).collect();
     let point = ray.origin + ray.direction * distance;
     let mut best_hit: Option<(f32, u32)> = None;
     let mut best_near: Option<(f32, u32)> = None;
-    for (i, t) in mesh.indices.as_chunks::<3>().0.iter().enumerate() {
+    for (i, t) in indices.as_chunks::<3>().0.iter().enumerate() {
         let (Some(a), Some(b), Some(c)) = (world.get(t[0] as usize), world.get(t[1] as usize), world.get(t[2] as usize)) else { continue };
         if let Some(d) = hit(ray, *a, *b, *c) {
             let gap = (d - distance).abs();

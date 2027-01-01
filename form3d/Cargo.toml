@@ -11,7 +11,7 @@ rust-version = "1.88"
 publish = false
 
 [workspace.metadata.form3d]
-version = "0.18.0"
+version = "0.19.0"
 origin = "nodemode-dev/formrig native/crates at ed87c64"
 
 [workspace.dependencies]
@@ -45,6 +45,10 @@ frg-toon = { path = "crates/frg-toon" }
 form3d-export = { path = "crates/form3d-export" }
 frg-gnm = { path = "crates/frg-gnm" }
 frg-basemesh = { path = "crates/frg-basemesh" }
+frg-cloth = { path = "crates/frg-cloth" }
+frg-regroom = { path = "crates/frg-regroom" }
+frg-figure = { path = "crates/frg-figure" }
+frg-transfer = { path = "crates/frg-transfer" }
 glam = "0.34"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }

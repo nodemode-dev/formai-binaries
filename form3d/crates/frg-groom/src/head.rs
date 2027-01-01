@@ -1,17 +1,16 @@
 use frg_body::{BodyModel, Evaluated};
-use frg_facesolve::Face;
 use glam::{Quat, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 
-use crate::field::{Capsule, Field};
+use crate::distance::{Capsule, Field};
 use crate::scalp::{rigid_fit, vertex_normals, Scalp};
 
-const FIELD_CELL: f32 = 0.004;
-const FIELD_MARGIN: f32 = 0.05;
+pub(crate) const FIELD_CELL: f32 = 0.004;
+pub(crate) const FIELD_MARGIN: f32 = 0.05;
 const HAIRLINE_SOFT: f32 = 0.013;
 const EAR_MID: [f32; 2] = [-0.014, 0.009];
 const EAR_HALF: [f32; 2] = [0.033, 0.016];
-const BODY_CELL: f32 = 0.008;
+pub(crate) const BODY_CELL: f32 = 0.008;
 const BODY_REACH: f32 = 0.06;
 const BODY_BOX: [[f32; 3]; 2] = [[-0.42, -0.96, -0.36], [0.42, 0.08, 0.32]];
 
@@ -79,17 +78,6 @@ pub struct Head {
     pub whole: Field,
 }
 
-/// `own`, a field of part of a closed body, outside wherever `whole` (the same grid over the whole body) is nearer
-/// to the rest of the body than to that part, so the rest reads as empty space.
-fn only(mut own: Field, whole: &Field) -> Field {
-    for (v, w) in own.values.iter_mut().zip(&whole.values) {
-        if w.abs() + 1e-6 < v.abs() {
-            *v = v.abs();
-        }
-    }
-    own
-}
-
 fn lerp_table(table: &[(f32, f32)], x: f32) -> f32 {
     if x <= table[0].0 {
         return table[0].1;
@@ -103,7 +91,7 @@ fn lerp_table(table: &[(f32, f32)], x: f32) -> f32 {
     table[table.len() - 1].1
 }
 
-fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {
+pub(crate) fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {
     let t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
 }
@@ -193,7 +181,7 @@ fn head_and_neck_skin(model: &BodyModel, head: usize, head_skin: &[u32]) -> Vec<
 
 /// Clears the density of every vertex not joined to the top of the head through vertices that grow hair, so
 /// surfaces inside the mouth and nose, which meet the scalp only through bare skin, grow none.
-fn connected_to_top(p: &[Vec3], triangles: &[[u32; 3]], density: &mut [f32]) {
+pub(crate) fn connected_to_top(p: &[Vec3], triangles: &[[u32; 3]], density: &mut [f32]) {
     let Some(top) = (0..p.len()).filter(|v| density[*v] > 0.0).max_by(|a, b| p[*a].y.total_cmp(&p[*b].y)) else { return };
     let mut adj: Vec<Vec<u32>> = vec![Vec::new(); p.len()];
     for t in triangles {
@@ -237,11 +225,21 @@ fn segment_distance(p: Vec3, a: Vec3, b: Vec3) -> f32 {
     (a + ab * t).distance(p)
 }
 
+/// Independent pieces of work, for an app to run as it likes.
+pub type Jobs<'a> = Vec<Box<dyn FnOnce() + Send + 'a>>;
+
 impl Head {
     /// The head of an evaluated body: the face landmarks of frg-facesolve give the anchors, the head skin of the
     /// default body gives the mesh, and the body's own joints give the capsules.
     pub fn from_body(model: &BodyModel, body: &Evaluated) -> Result<Head, String> {
-        let face = Face::new(model)?;
+        Head::from_body_on(model, body, &|jobs| jobs.into_iter().for_each(|j| j()))
+    }
+
+    /// As `from_body`, with its two independent pairs of fields handed to `run`, which must finish them all before it
+    /// returns: an app with threads can work on them side by side. The result is the same.
+    pub fn from_body_on(model: &BodyModel, body: &Evaluated, run: &dyn Fn(Jobs)) -> Result<Head, String> {
+        let face = frg_facesolve::Head::new(model)?;
+        let marks = frg_facesolve::landmarks(model, &face)?;
         let head_joint = *model.role("head").and_then(|r| r.first()).ok_or("the body has no head joint")?;
         let world = |j: usize| -> Result<Vec3, String> { body.joints.get(j).map(|m| m.w_axis.truncate()).ok_or_else(|| format!("joint {j} is not evaluated")) };
         let origin = world(head_joint)?;
@@ -249,7 +247,7 @@ impl Head {
         if body.positions.len() < model.vertex_count() {
             return Err("the evaluated body does not match the model".into());
         }
-        let mark = |name: &str| -> Result<[f32; 3], String> { face.marker(name).map(|k| at(face.landmarks[k].vertex).to_array()).ok_or_else(|| format!("no {name} marker")) };
+        let mark = |name: &str| -> Result<[f32; 3], String> { marks.iter().find(|l| l.name == name).map(|l| at(l.vertex).to_array()).ok_or_else(|| format!("no {name} marker")) };
         let anchors = Anchors {
             top: mark("head_top")?,
             forehead: mark("forehead")?,
@@ -263,7 +261,7 @@ impl Head {
             jaw: [mark("jaw_l")?, mark("jaw_r")?],
         };
         let mut index = vec![u32::MAX; model.vertex_count()];
-        let vertices: Vec<u32> = head_and_neck_skin(model, head_joint, &face.head.skin);
+        let vertices: Vec<u32> = head_and_neck_skin(model, head_joint, &face.skin);
         for (k, v) in vertices.iter().enumerate() {
             index[*v as usize] = k as u32;
         }
@@ -288,14 +286,18 @@ impl Head {
         let moves: Vec<bool> = (0..model.vertex_count()).map(|v| model.influences_of(v).iter().filter(|(j, _)| model.descends_from(*j, head_joint)).map(|(_, w)| *w).sum::<f32>() >= 0.5).collect();
         let of_head = |t: &[u32; 3]| t.iter().all(|v| moves[*v as usize]);
         let near_head = near(skin_lo, skin_hi);
-        let head_tris: Vec<[u32; 3]> = near_head.iter().copied().filter(|t| of_head(t)).collect();
-        let whole = Field::in_box_closed(&all, &near_head, closed, FIELD_CELL, skin_lo, skin_hi)?;
-        let field = if head_tris.is_empty() { whole.clone() } else { only(Field::in_box_closed(&all, &head_tris, closed, FIELD_CELL, skin_lo, skin_hi)?, &whole) };
         let (lo, hi) = (Vec3::from(BODY_BOX[0]), Vec3::from(BODY_BOX[1]));
         let near_body = near(lo, hi);
-        let rest_tris: Vec<[u32; 3]> = near_body.iter().copied().filter(|t| !of_head(t)).collect();
-        let body_whole = Field::in_box_closed(&all, &near_body, closed, BODY_CELL, lo, hi)?;
-        let body_field = if rest_tris.is_empty() { body_whole } else { only(Field::in_box_closed(&all, &rest_tris, closed, BODY_CELL, lo, hi)?, &body_whole) };
+        let (mut head_made, mut body_made) = (None, None);
+        let (points, of_head) = (&all, &of_head);
+        let jobs: Jobs = vec![
+            Box::new(|| head_made = Some(Field::split(points, &near_head, closed, FIELD_CELL, skin_lo, skin_hi, of_head))),
+            Box::new(|| body_made = Some(Field::split(points, &near_body, closed, BODY_CELL, lo, hi, |t| !of_head(t)))),
+        ];
+        run(jobs);
+        let none = || Err("a field was not made".to_string());
+        let (field, whole) = head_made.unwrap_or_else(none)?;
+        let (body_field, _) = body_made.unwrap_or_else(none)?;
         let role = |name: &str| model.role(name).and_then(|r| r.first().copied());
         let strongest: Vec<usize> = (0..model.vertex_count()).map(|v| model.influences_of(v).first().map_or(usize::MAX, |i| i.0)).collect();
         let radius = |a: Vec3, b: Vec3, joints: &[usize], fallback: f32| -> f32 {

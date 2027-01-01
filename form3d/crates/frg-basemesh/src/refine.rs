@@ -66,26 +66,30 @@ impl Row {
 }
 
 fn edges(sizes: &[u32], corners: &[u32]) -> (Vec<[u32; 2]>, Vec<u32>) {
-    let mut keys = Vec::with_capacity(corners.len());
-    let mut at = 0;
-    for n in sizes {
-        let face = &corners[at..at + *n as usize];
-        for (k, a) in face.iter().enumerate() {
-            let b = face[(k + 1) % face.len()];
-            keys.push((((*a).min(b) as u64) << 32 | (*a).max(b) as u64, (at + k) as u32));
-        }
-        at += face.len();
+    let mut ends = Vec::with_capacity(corners.len());
+    for face in sizes.iter().scan(0, |at, n| { let from = *at; *at += *n as usize; corners.get(from..*at) }) {
+        ends.extend(face.iter().enumerate().map(|(k, a)| { let b = face[(k + 1) % face.len()]; ((*a).min(b), (*a).max(b)) }));
     }
-    keys.sort_unstable();
-    let mut edges: Vec<[u32; 2]> = Vec::with_capacity(keys.len() / 2 + 1);
+    let mut start = vec![0u32; corners.iter().max().map_or(0, |v| *v as usize + 1) + 1];
+    ends.iter().for_each(|e| start[e.0 as usize + 1] += 1);
+    (1..start.len()).for_each(|v| start[v] += start[v - 1]);
+    let mut next = start.clone();
+    let mut held = vec![(0u32, 0u32); ends.len()];
+    for (corner, (low, high)) in ends.into_iter().enumerate() {
+        held[next[low as usize] as usize] = (high, corner as u32);
+        next[low as usize] += 1;
+    }
+    let mut edges: Vec<[u32; 2]> = Vec::with_capacity(held.len() / 2 + 1);
     let mut of = vec![0u32; corners.len()];
-    let mut last = None;
-    for (key, corner) in keys {
-        if last != Some(key) {
-            edges.push([(key >> 32) as u32, key as u32]);
-            last = Some(key);
+    for low in 0..start.len() - 1 {
+        let about = &mut held[start[low] as usize..start[low + 1] as usize];
+        about.sort_unstable();
+        for (k, (high, corner)) in about.iter().enumerate() {
+            if k == 0 || about[k - 1].0 != *high {
+                edges.push([low as u32, *high]);
+            }
+            of[*corner as usize] = edges.len() as u32 - 1;
         }
-        of[corner as usize] = edges.len() as u32 - 1;
     }
     (edges, of)
 }

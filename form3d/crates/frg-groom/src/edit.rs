@@ -2,8 +2,8 @@ use glam::{Quat, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 
 use crate::curve;
+use crate::distance::{Capsule, Field};
 use crate::fibre::Fibres;
-use crate::field::{Capsule, Field};
 use crate::groom::{Curl, CurlShape, Followers, Groom, LockGroup, Selection, Sweep, Tint, View, Zone};
 use crate::head::Head;
 use crate::pigment::Pigment;
@@ -125,6 +125,13 @@ pub enum Edit {
     Group { name: String, #[serde(default)] guides: Vec<u32>, mode: GroupMode },
     Followers { followers: Followers },
     Colour { pigment: Pigment, #[serde(default)] tip_lighten: f32, #[serde(default)] grey: f32 },
+    /// Takes whole strands out: every guide `select` holds by half or more, with the hair it leads, and the single
+    /// fibres in `strands` (their ids). Guides keep their numbers, so later records still mean the same hair; `undo`
+    /// puts them back.
+    Remove { #[serde(default)] select: Option<Selection>, #[serde(default)] strands: Vec<u32>, #[serde(default)] undo: bool },
+    /// Makes hair longer by `amount` metres (shorter when negative), growing on from each tip the way the hair
+    /// already bends; `droop` (0 to 1) lets the new hair turn down.
+    Lengthen { #[serde(default)] select: Selection, amount: f32, #[serde(default)] droop: f32 },
 }
 
 fn zones(z: Zone) -> &'static [usize] {
@@ -151,9 +158,9 @@ pub fn refit(points: &mut [Vec3], ctx: &Context) {
     for i in 1..points.len() {
         let mut q = points[i];
         for _ in 0..3 {
+            let before = q;
             for f in [ctx.field, ctx.body].into_iter().flatten() {
-                let d = f.distance(q);
-                if d < REFIT_CLEARANCE {
+                if let Some(d) = f.distance_within(q, REFIT_CLEARANCE).filter(|d| *d < REFIT_CLEARANCE) {
                     q += f.gradient(q) * (REFIT_CLEARANCE - d);
                 }
             }
@@ -162,6 +169,9 @@ pub fn refit(points: &mut [Vec3], ctx: &Context) {
                 if d < REFIT_CLEARANCE {
                     q += n * (REFIT_CLEARANCE - d);
                 }
+            }
+            if q == before {
+                break;
             }
         }
         let dir = (q - points[i - 1]).try_normalize().unwrap_or(Vec3::NEG_Y);
@@ -535,8 +545,70 @@ pub fn apply(groom: &mut Groom, edit: &Edit, ctx: &Context) -> Result<(), String
             groom.tip_lighten = *tip_lighten;
             groom.grey = *grey;
         }
+        Edit::Remove { select, strands, undo } => {
+            let held: Vec<u32> = select.as_ref().map(|s| s.weights(groom)).unwrap_or_default().iter().enumerate().filter(|(_, w)| **w >= 0.5).map(|(i, _)| i as u32).collect();
+            if *undo {
+                held.iter().for_each(|g| {
+                    groom.gone.remove(g);
+                });
+                strands.iter().for_each(|s| {
+                    groom.plucked.remove(s);
+                });
+            } else {
+                groom.gone.extend(held);
+                groom.plucked.extend(strands.iter().copied());
+            }
+        }
+        Edit::Lengthen { select, amount, droop } => {
+            let weights = select.weights(groom);
+            for (g, w) in groom.guides.iter_mut().zip(weights) {
+                let extra = amount * w;
+                if extra.abs() < 1e-6 {
+                    continue;
+                }
+                let n = g.points.len();
+                let mut pts = curve::truncate(&g.stations(), g.end);
+                let len = curve::length(&pts);
+                if len <= 1e-6 {
+                    continue;
+                }
+                if extra > 0.0 {
+                    grow_on(&mut pts, extra, droop.clamp(0.0, 1.0));
+                    pts = curve::smooth_resample(&pts, n);
+                    refit(&mut pts, ctx);
+                } else {
+                    pts = curve::resample(&curve::truncate(&pts, ((len + extra) / len).clamp(0.05, 1.0)), n);
+                }
+                g.end = 1.0;
+                g.set_stations(&pts);
+            }
+        }
     }
     Ok(())
+}
+
+const GROW_STEP: f32 = 0.005;
+
+/// Grows `pts` on from its tip by `extra`, turning as its last third turns and fading that turn out, so a long
+/// extension runs straight rather than round in a ring.
+fn grow_on(pts: &mut Vec<Vec3>, extra: f32, droop: f32) {
+    let n = pts.len();
+    let way = |a: usize, b: usize| (pts[b] - pts[a]).try_normalize().unwrap_or(Vec3::NEG_Y);
+    let back = (n / 3).max(1).min(n - 1);
+    let (from, to) = (way(n - 1 - back, n - back), way(n - 2, n - 1));
+    let span: f32 = curve::length(&pts[n - 1 - back..]).max(1e-5);
+    let (axis, angle) = Quat::from_rotation_arc(from, to).to_axis_angle();
+    let steps = (extra / GROW_STEP).ceil().max(1.0) as usize;
+    let step = extra / steps as f32;
+    let mut dir = to;
+    let mut at = pts[n - 1];
+    for k in 0..steps {
+        let fade = (-(k as f32 * step) / span).exp();
+        dir = Quat::from_axis_angle(axis, (angle / span * step * fade).clamp(-0.35, 0.35)) * dir;
+        dir = (dir + Vec3::NEG_Y * (droop * step / 0.03)).try_normalize().unwrap_or(dir);
+        at += dir * step;
+        pts.push(at);
+    }
 }
 
 /// Replays `edits` in order on a copy of `base`.

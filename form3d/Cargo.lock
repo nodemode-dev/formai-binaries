@@ -163,7 +163,7 @@ checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 
 [[package]]
 name = "form3d-export"
-version = "0.16.0"
+version = "0.19.0"
 dependencies = [
  "frg-body",
  "frg-core",
@@ -181,7 +181,7 @@ dependencies = [
 
 [[package]]
 name = "form3d-view"
-version = "0.18.0"
+version = "0.19.0"
 dependencies = [
  "frg-body",
  "frg-core",
@@ -222,7 +222,7 @@ dependencies = [
 
 [[package]]
 name = "frg-basemesh"
-version = "0.17.0"
+version = "0.19.0"
 dependencies = [
  "frg-core",
  "frg-pose",
@@ -234,13 +234,22 @@ dependencies = [
 
 [[package]]
 name = "frg-body"
-version = "0.17.0"
+version = "0.19.0"
 dependencies = [
  "frg-core",
  "frg-drive",
  "glam",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "frg-cloth"
+version = "0.19.0"
+dependencies = [
+ "frg-core",
+ "glam",
+ "serde",
 ]
 
 [[package]]
@@ -305,11 +314,21 @@ dependencies = [
 
 [[package]]
 name = "frg-facesolve"
-version = "0.17.0"
+version = "0.19.0"
 dependencies = [
  "frg-body",
  "frg-core",
  "frg-face",
+ "glam",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "frg-figure"
+version = "0.19.0"
+dependencies = [
+ "frg-core",
  "glam",
  "serde",
  "serde_json",
@@ -330,7 +349,7 @@ dependencies = [
 
 [[package]]
 name = "frg-groom"
-version = "0.16.0"
+version = "0.19.0"
 dependencies = [
  "frg-body",
  "frg-facesolve",
@@ -369,7 +388,7 @@ dependencies = [
 
 [[package]]
 name = "frg-measure"
-version = "0.17.1"
+version = "0.19.0"
 dependencies = [
  "frg-body",
  "glam",
@@ -397,7 +416,7 @@ dependencies = [
 
 [[package]]
 name = "frg-mouth"
-version = "0.16.0"
+version = "0.19.0"
 dependencies = [
  "frg-body",
  "frg-facesolve",
@@ -427,6 +446,17 @@ dependencies = [
  "glam",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "frg-regroom"
+version = "0.19.0"
+dependencies = [
+ "form3d-view",
+ "frg-core",
+ "frg-groom",
+ "glam",
+ "serde",
 ]
 
 [[package]]
@@ -463,6 +493,13 @@ version = "0.16.0"
 dependencies = [
  "glam",
  "serde",
+]
+
+[[package]]
+name = "frg-transfer"
+version = "0.19.0"
+dependencies = [
+ "glam",
 ]
 
 [[package]]

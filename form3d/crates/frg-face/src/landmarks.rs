@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use frg_core::Document;
 use glam::Vec3;
 use serde_json::{json, Value};
@@ -285,9 +287,9 @@ pub fn geometric_with(doc: &Document, opts: &Options) -> Result<(Found, Value), 
     let z = zone(doc).ok_or("the model has no geometry")?;
     let mut cover: Vec<Vec3> = Vec::new();
     let mut bare: Vec<Vec3> = Vec::new();
+    let mut meshes: HashMap<usize, (Vec<u32>, Vec<Vec3>)> = HashMap::new();
     for part in s.parts.iter().filter(|p| p.role == "skin" || p.role == "hair") {
-        let ids = crate::state::components(&doc.meshes[part.mesh]);
-        let w = mesh_world(doc, part.mesh);
+        let (ids, w) = meshes.entry(part.mesh).or_insert_with(|| (crate::state::components(&doc.meshes[part.mesh]), mesh_world(doc, part.mesh)));
         let found = w.iter().enumerate().filter(|(v, _)| part.component.is_none_or(|c| ids[*v] as usize == c)).map(|(_, p)| *p);
         if part.role == "skin" {
             let kept: Vec<Vec3> = found.collect();

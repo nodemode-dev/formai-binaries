@@ -35,6 +35,8 @@ crates/frg-basemesh/
 
 Vertices keep their numbers, then edge middles in ascending order of the edge, then face centres. The order does not depend on winding, and the vertices of a level are the first ones of the next, so a sculpt at a fine level has the cage's vertices at its start. The refinement is only linear averaging: the shape of the finest level comes from the pack's offsets, made by the authors' subdivision and multiresolution sculpting. The creases are handed over for an app that subdivides the cage itself.
 
+Since 0.19.0 the edges are put in that order by a count over their lower vertex and a sort of the few that share one, and not by one sort of them all: the same list, in a fraction of the time. It was a third of opening a base mesh.
+
 ## src/mesh.rs
 
 ### levels between

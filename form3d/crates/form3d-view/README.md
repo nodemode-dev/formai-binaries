@@ -10,6 +10,15 @@ The Form family's real-time 3D viewport as a library: pure Rust over wgpu 30 (Vu
 | `WindowSurface` | a swap chain on a window or a native child view, from anything with a raw-window-handle (`new`) or from raw handles the shell owns (`unsafe from_raw`); picks an sRGB format when there is one |
 | `Scene`, `MeshData`, `Material` | meshes with positions, normals, UVs and indices, a transform, a physically based material (base colour, metallic, roughness, reflectance, emission, a UV checker); visibility, pickability, selection and hover |
 | `Scene::add_skinned`, `Scene::pose` | a mesh of a form3d `frg_core::Document`, deformed by `frg_drive::preview::evaluate` (linear, dual quaternion, the painted blend, direct delta mush) with joint locals and morph weights, or with the weights the document's drivers give through `frg_drive::apply`. No skinning code lives here (CLAUDE.md law 9, FormRig's law 13) |
+| `RigMesh`, `MorphTarget`, `Scene::add_rigged`, `Scene::set_rig` | a mesh that joints and sparse morph targets move on the GPU: linear or dual quaternion, 4 or 8 joints a vertex. A frame sends only joint matrices (world times inverse bind) and morph weights. `Scene::rigged_positions` gives the same pose from the CPU, for picking and cloth; without compute the whole pose is worked out there |
+| `TextureData`, `TextureSet`, `Scene::add_texture`, `remove_texture`, `set_textures` | pictures through the mesh's own texture coordinates, with the meaning glTF 2.0 gives them (each multiplies the `Material`): base colour, normal, metalness and roughness, occlusion, emission, alpha cutoff or blend, hidden back faces, a clear coat. Smaller copies are made on the GPU and read with 8x anisotropy. With cutoff or blend, a vertex colour's alpha is opacity |
+| `Quality`, `Viewport::set_quality` | shadows from the key light (or the first studio light when the rig is off) cast by meshes and hair, also on the floor; occlusion in creases at half the picture's size; reflections of a studio made from the rig. All off by default; `Quality::full()` is all on |
+| `MeshData::tear_line`, `Scene::add_tear_line` | the line of tears along an eyelid's rim; with `clearcoat: 1.0` on the eye it reads as wet |
+| `ReadyRig`, `Scene::add_ready`, `share_colors` | the slow part of `add_rigged` made on any thread and shared, with nothing copied |
+| `Patch`, `Scene::set_patches`, `drop_pixels` | runs of a mesh's triangles, each in a material and pictures of its own; pixels let go of once the GPU has them |
+| `Scene::set_strands_rig`, `StrandsRig` | hair that follows a rigged object's joint, or a transform of the app's, without being built again |
+| `Viewport::set_hair_share` | draws only a share of the fibres, each as much wider, while a view moves on a slow machine |
+| `Viewport::timings`, `FrameTimings` | what the last frame cost: CPU and GPU milliseconds, triangles, draw calls |
 | `Scene::add_strands` | hair guides or any polylines, drawn as line strips shaded from root to tip |
 | `Scene::set_colors` | per-vertex colours (linear RGBA) multiplying an object's base colour, for frg-mouth's tints and any painted mesh |
 | `Shading`, `Scene::set_shading` | the skin preview (`SkinShading::from_look`: frg-look's curvature lookup and two specular lobes; `skin_vertices` gives per-vertex albedo, oil, wetness, fuzz and shimmer from the regional modifiers and makeup), the eye preview (`EyeShading::from_look`: frg-look's eye texture read from the eyeball's own frame, the iris seen through a refracting cornea computed in the shader), the toon look (`ToonShading`: flat bands, a rim, frg-toon's silhouette and crease outlines for the current view), and since 0.18.0 a tiled material from its maps (`MapShading`: colour, normal, roughness and metalness, projected from three sides in the rest frame `MapShading::frame` gives, so a mesh needs no texture coordinates and the pattern stays on the surface as it is posed) |
@@ -54,6 +63,18 @@ cd form3d && cargo run -p form3d-view --release --example studio -- out.png /pat
 ```
 
 `frg-body` is a dev-dependency only: the viewport library itself does not depend on it.
+
+```
+cd form3d && cargo run -p form3d-view --release --example rigged -- out.png
+```
+
+Poses a creature of 100,000 triangles, 60 joints and 20 morph targets on the GPU, prints how far it is from the CPU's answer and what a frame costs beside `Scene::pose`, and writes a picture.
+
+```
+cd form3d && cargo run -p form3d-view --release --example textured -- folder
+```
+
+Writes four pictures of textured cloth, tiles, cut-out leaves, glass, lacquer, metal, hair and a wet eye: with every `Quality` part off, with all on, close to the eye, and under one studio softbox.
 
 ## Using it
 
