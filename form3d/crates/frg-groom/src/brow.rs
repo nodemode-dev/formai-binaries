@@ -1,3 +1,5 @@
+use std::cell::OnceCell;
+
 use glam::{Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 
@@ -62,13 +64,18 @@ impl Ribbons {
 /// binding to a head skin triangle and the skin normal there.
 pub struct Frontal<'a> {
     head: &'a Head,
-    normals: Vec<Vec3>,
+    normals: OnceCell<Vec<Vec3>>,
     triangles: Vec<u32>,
+    lo: Vec2,
+    step: Vec2,
+    cells: Vec<Vec<u32>>,
 }
+
+const ACROSS: usize = 32;
 
 impl<'a> Frontal<'a> {
     pub fn new(head: &'a Head, lo: Vec2, hi: Vec2) -> Frontal<'a> {
-        let triangles = head
+        let triangles: Vec<u32> = head
             .skin_triangles
             .iter()
             .enumerate()
@@ -80,13 +87,31 @@ impl<'a> Frontal<'a> {
             })
             .map(|(i, _)| i as u32)
             .collect();
-        Frontal { head, normals: vertex_normals(&head.skin, &head.skin_triangles), triangles }
+        let step = ((hi - lo) / ACROSS as f32).max(Vec2::splat(1e-9));
+        let mut cells = vec![Vec::new(); ACROSS * ACROSS];
+        for ti in &triangles {
+            let [a, b, c] = head.skin_triangles[*ti as usize].map(|v| (head.skin[v as usize].truncate() - lo) / step);
+            let least = (a.min(b).min(c) - 0.01).max(Vec2::ZERO).min(Vec2::splat(ACROSS as f32 - 1.0)).as_uvec2();
+            let most = (a.max(b).max(c) + 0.01).max(Vec2::ZERO).min(Vec2::splat(ACROSS as f32 - 1.0)).as_uvec2();
+            for j in least.y..=most.y {
+                for i in least.x..=most.x {
+                    cells[j as usize * ACROSS + i as usize].push(*ti);
+                }
+            }
+        }
+        Frontal { head, normals: OnceCell::new(), triangles, lo, step, cells }
     }
 
-    pub fn hit(&self, x: f32, y: f32) -> Option<(Vec3, Binding, Vec3)> {
+    fn over(&self, q: Vec2) -> &[u32] {
+        let g = (q - self.lo) / self.step;
+        let inside = g.cmpge(Vec2::ZERO).all() && g.cmplt(Vec2::splat(ACROSS as f32)).all();
+        if inside { &self.cells[g.y as usize * ACROSS + g.x as usize] } else { &self.triangles }
+    }
+
+    fn found(&self, x: f32, y: f32) -> Option<(f32, u32, [f32; 3])> {
         let q = Vec2::new(x, y);
         let mut best: Option<(f32, u32, [f32; 3])> = None;
-        for ti in &self.triangles {
+        for ti in self.over(q) {
             let t = self.head.skin_triangles[*ti as usize];
             let (a, b, c) = (self.head.skin[t[0] as usize], self.head.skin[t[1] as usize], self.head.skin[t[2] as usize]);
             let (a2, b2, c2) = (a.truncate(), b.truncate(), c.truncate());
@@ -105,15 +130,20 @@ impl<'a> Frontal<'a> {
                 best = Some((z, *ti, [u, v, w]));
             }
         }
-        let (z, ti, bary) = best?;
+        best
+    }
+
+    pub fn hit(&self, x: f32, y: f32) -> Option<(Vec3, Binding, Vec3)> {
+        let (z, ti, bary) = self.found(x, y)?;
         let t = self.head.skin_triangles[ti as usize];
-        let n = (self.normals[t[0] as usize] * bary[0] + self.normals[t[1] as usize] * bary[1] + self.normals[t[2] as usize] * bary[2]).try_normalize().unwrap_or(Vec3::Z);
+        let normals = self.normals.get_or_init(|| vertex_normals(&self.head.skin, &self.head.skin_triangles));
+        let n = (normals[t[0] as usize] * bary[0] + normals[t[1] as usize] * bary[1] + normals[t[2] as usize] * bary[2]).try_normalize().unwrap_or(Vec3::Z);
         Some((Vec3::new(x, y, z), Binding { triangle: ti, bary }, n))
     }
 
     /// The frontmost depth under (x, y), if any skin is there.
     pub fn depth(&self, x: f32, y: f32) -> Option<f32> {
-        self.hit(x, y).map(|h| h.0.z)
+        self.found(x, y).map(|h| h.0)
     }
 }
 
@@ -207,18 +237,19 @@ const HAIR_POINTS: usize = 6;
 const BROW_RADIUS: f32 = 0.00125;
 
 impl BrowStyle {
-    fn centre(&self, s: f32) -> Vec2 {
+    fn centres(&self) -> impl Fn(f32) -> Vec2 {
         let pts = [Vec2::from(self.inner), Vec2::from(self.peak), Vec2::from(self.tail)];
         let p3: Vec<Vec3> = pts.iter().map(|p| p.extend(0.0)).collect();
         let line = curve::spline(&p3, 16);
         let cum = curve::arc_lengths(&line);
-        curve::at(&line, &cum, s * cum.last().copied().unwrap_or(0.0)).truncate()
+        move |s| curve::at(&line, &cum, s * cum.last().copied().unwrap_or(0.0)).truncate()
     }
 
     /// Grows both brows on `head`.
     pub fn grow(&self, head: &Head) -> Result<Brows, String> {
         let mut out = Brows::default();
         let colour = self.pigment.coarse_colour();
+        let centre = self.centres();
         for side in 0..2usize {
             let sign = if side == 0 { 1.0 } else { -1.0 };
             let origin = Vec2::new(head.anchors.eye[side][0], head.anchors.brow[side][1]);
@@ -235,7 +266,7 @@ impl BrowStyle {
                 let s = (k as f32 + rng.unit()) / count.max(1) as f32;
                 let across = rng.signed();
                 let thick = profile(self.thickness, s) * (1.0 - 0.6 * smooth_end(s));
-                let c = self.centre(s) + Vec2::new(0.0, across * 0.5 * thick);
+                let c = centre(s) + Vec2::new(0.0, across * 0.5 * thick);
                 let at = to_head(c);
                 let Some((root, binding, normal)) = front.hit(at.x, at.y) else { continue };
                 let jitter = self.jitter.clamp(0.0, 1.0);
@@ -250,8 +281,7 @@ impl BrowStyle {
                 for _ in 1..HAIR_POINTS {
                     p += dir * (length / (HAIR_POINTS - 1) as f32);
                     dir = (dir - normal * (self.bend * 0.35)).try_normalize().unwrap_or(dir);
-                    let d = head.whole.distance(p);
-                    if d < 0.0002 {
+                    if let Some(d) = head.whole.distance_within(p, 0.0002).filter(|d| *d < 0.0002) {
                         p += head.whole.gradient(p) * (0.0002 - d);
                     }
                     hair.push(p);

@@ -1,3 +1,5 @@
+use std::sync::LazyLock;
+
 use glam::{Mat3, Vec3};
 
 pub const LAMBDA_MIN: f32 = 400.0;
@@ -72,22 +74,21 @@ pub fn cmf(nm: f32) -> [f32; 3] {
     [x, y, z]
 }
 
-fn cmf_sums() -> Vec3 {
-    let mut sum = Vec3::ZERO;
-    for i in 0..SAMPLES {
-        sum += Vec3::from(cmf(wavelength(i)));
-    }
-    sum
-}
+/// `cmf` at every sample, and their sum: the same for every colour.
+static MATCHING: LazyLock<([Vec3; SAMPLES], Vec3)> = LazyLock::new(|| {
+    let rows: [Vec3; SAMPLES] = std::array::from_fn(|i| Vec3::from(cmf(wavelength(i))));
+    (rows, rows.iter().fold(Vec3::ZERO, |sum, r| sum + *r))
+});
 
 /// Tristimulus values of a reflectance under the equal-energy illuminant E, each channel normalised so a perfect
 /// white reflector gives exactly (1, 1, 1).
 pub fn xyz(reflectance: &Spectrum) -> Vec3 {
+    let (rows, all) = &*MATCHING;
     let mut sum = Vec3::ZERO;
-    for (i, r) in reflectance.0.iter().enumerate() {
-        sum += Vec3::from(cmf(wavelength(i))) * *r;
+    for (row, r) in rows.iter().zip(&reflectance.0) {
+        sum += *row * *r;
     }
-    sum / cmf_sums()
+    sum / *all
 }
 
 /// A set of RGB primaries and white point as CIE xy chromaticities.
@@ -130,14 +131,17 @@ pub fn bradford(from: [f32; 2], to: [f32; 2]) -> Mat3 {
     b.inverse() * Mat3::from_diagonal(d / s) * b
 }
 
+static TO_SRGB: LazyLock<Mat3> = LazyLock::new(|| SRGB.from_xyz_e());
+static TO_ACESCG: LazyLock<Mat3> = LazyLock::new(|| ACESCG.from_xyz_e());
+
 /// Linear sRGB (D65 primaries) of a reflectance under E.
 pub fn linear_srgb(reflectance: &Spectrum) -> [f32; 3] {
-    (SRGB.from_xyz_e() * xyz(reflectance)).to_array()
+    (*TO_SRGB * xyz(reflectance)).to_array()
 }
 
 /// ACEScg (AP1) of a reflectance under E.
 pub fn acescg(reflectance: &Spectrum) -> [f32; 3] {
-    (ACESCG.from_xyz_e() * xyz(reflectance)).to_array()
+    (*TO_ACESCG * xyz(reflectance)).to_array()
 }
 
 /// Each sRGB channel's spectral response (the positive part of the CMFs carried into linear sRGB), normalised to sum

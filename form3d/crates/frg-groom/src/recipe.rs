@@ -2,6 +2,7 @@ use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
 use crate::curve;
+use crate::distance::Field;
 use crate::edit::{apply, Context, Edit};
 use crate::groom::{Curl, CurlShape, Followers, Groom, Guide, Plait, WIDTH};
 use crate::head::{over_ear, Head};
@@ -375,16 +376,17 @@ impl<'a> Grower<'a> {
 
     fn push_out(&self, mut q: Vec3, clearance: f32) -> Vec3 {
         let skin = BODY_SKIN + self.recipe.texture.radius.max(0.0);
+        let (whole, body) = (&self.head.whole, &self.head.body);
         for _ in 0..PUSH_PASSES {
-            let d = self.head.whole.distance(q);
-            if d < clearance {
-                q += self.head.whole.gradient(q) * (clearance - d);
+            let before = q;
+            if let Some(d) = whole.distance_within(q, clearance).filter(|d| *d < clearance) {
+                q += whole.gradient(q) * (clearance - d);
             }
-            let d = self.head.body.distance(q);
-            if d < skin {
-                q += self.head.body.gradient(q) * (skin - d);
+            if let Some(d) = body.distance_within(q, skin).filter(|d| *d < skin) {
+                q += body.gradient(q) * (skin - d);
             }
-            if self.head.whole.distance(q) >= clearance - 2e-4 && self.head.body.distance(q) >= skin - 2e-4 {
+            let clear = |field: &Field, least: f32| field.distance_within(q, least).is_none_or(|d| d >= least);
+            if q == before || clear(whole, clearance - 2e-4) && clear(body, skin - 2e-4) {
                 break;
             }
         }

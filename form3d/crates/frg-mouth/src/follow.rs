@@ -38,16 +38,21 @@ impl ArchMotion {
     }
 }
 
-struct Front {
+/// The skin in front of the mouth, its triangles sorted into the cells of a grid as seen from the front.
+pub(crate) struct Front {
     tris: Vec<[Vec3; 3]>,
-    grid: BTreeMap<Cell, Vec<u32>>,
+    low: Cell,
+    size: [i32; 2],
+    grid: Vec<Vec<u32>>,
 }
 
 impl Front {
-    fn new(skin: &Evaluated, skip: &BTreeSet<u32>, lo: Vec3, hi: Vec3) -> Front {
+    pub(crate) fn new(skin: &Evaluated, skip: &BTreeSet<u32>, lo: Vec3, hi: Vec3) -> Front {
         let p = |i: u32| Vec3::from(skin.positions[i as usize]);
         let mut tris = Vec::new();
-        let mut grid: BTreeMap<Cell, Vec<u32>> = BTreeMap::new();
+        let (low, high) = (cell(lo, GRID_M), cell(hi, GRID_M));
+        let size = [(high.0 - low.0 + 1).clamp(0, 4096), (high.1 - low.1 + 1).clamp(0, 4096)];
+        let mut grid: Vec<Vec<u32>> = vec![Vec::new(); (size[0] * size[1]) as usize];
         for (f, t) in skin.indices.as_chunks::<3>().0.iter().enumerate() {
             if skip.contains(&(f as u32)) {
                 continue;
@@ -60,18 +65,23 @@ impl Front {
             let k = tris.len() as u32;
             tris.push([a, b, c]);
             let (c0, c1) = (cell(mn, GRID_M), cell(mx, GRID_M));
-            for x in c0.0..=c1.0 {
-                for y in c0.1..=c1.1 {
-                    grid.entry((x, y)).or_default().push(k);
+            for y in (c0.1 - low.1).max(0)..=(c1.1 - low.1).min(size[1] - 1) {
+                for x in (c0.0 - low.0).max(0)..=(c1.0 - low.0).min(size[0] - 1) {
+                    grid[(y * size[0] + x) as usize].push(k);
                 }
             }
         }
-        Front { tris, grid }
+        Front { tris, low, size, grid }
     }
 
-    fn at(&self, w: Vec3, window: f32) -> Option<f32> {
+    /// The frontmost skin depth (z, metres) over `w`'s xy, counting only skin no more than `window` behind `w` (the far
+    /// side of the head, or skin seen through a parted mouth, does not count), or none.
+    pub(crate) fn at(&self, w: Vec3, window: f32) -> Option<f32> {
         let mut best: Option<f32> = None;
-        for k in self.grid.get(&cell(w, GRID_M)).into_iter().flatten() {
+        let c = cell(w, GRID_M);
+        let (x, y) = (c.0 - self.low.0, c.1 - self.low.1);
+        let here = if x >= 0 && y >= 0 && x < self.size[0] && y < self.size[1] { self.grid.get((y * self.size[0] + x) as usize) } else { None };
+        for k in here.into_iter().flatten() {
             let [a, b, c] = self.tris[*k as usize];
             let (a2, b2, c2, q) = (a.truncate(), b.truncate(), c.truncate(), w.truncate());
             let d = (b2 - a2).perp_dot(c2 - a2);

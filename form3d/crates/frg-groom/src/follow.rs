@@ -1,6 +1,4 @@
-use std::collections::BTreeMap as HashMap;
-
-use glam::{Quat, Vec2, Vec3};
+use glam::{IVec3, Quat, Vec2, Vec3};
 
 use crate::coil;
 use crate::curve::{self, Frame};
@@ -31,46 +29,79 @@ fn mix(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
     [0, 1, 2].map(|k| a[k] + (b[k] - a[k]) * t)
 }
 
-struct Grid {
+/// Points in cells, each cell's in a row, for the few nearest to a place.
+pub(crate) struct Grid {
     cell: f32,
-    cells: HashMap<(i32, i32, i32), Vec<u32>>,
+    low: IVec3,
+    size: IVec3,
+    start: Vec<u32>,
+    held: Vec<(Vec3, u32)>,
 }
 
+const WIDEST: i32 = 256;
+
 impl Grid {
-    fn new(points: &[Vec3], cell: f32) -> Grid {
-        let mut cells: HashMap<(i32, i32, i32), Vec<u32>> = HashMap::default();
-        for (i, p) in points.iter().enumerate() {
-            cells.entry(Grid::key(*p, cell)).or_default().push(i as u32);
+    pub(crate) fn new(points: &[Vec3], cell: f32) -> Grid {
+        let (lo, hi) = points.iter().fold((Vec3::INFINITY, Vec3::NEG_INFINITY), |(a, b), p| (a.min(*p), b.max(*p)));
+        let wide = if points.is_empty() { 0.0 } else { (hi - lo).max_element() };
+        let cell = cell.max(wide / (WIDEST - 2) as f32);
+        let (low, high) = ((lo / cell).floor().as_ivec3(), (hi / cell).floor().as_ivec3());
+        let size = if points.is_empty() { IVec3::ZERO } else { high - low + 1 };
+        let mut out = Grid { cell, low, size, start: vec![0; (size.x * size.y * size.z) as usize + 1], held: vec![(Vec3::ZERO, 0); points.len()] };
+        let home: Vec<usize> = points.iter().map(|p| out.at((*p / cell).floor().as_ivec3() - low)).collect();
+        home.iter().for_each(|c| out.start[c + 1] += 1);
+        (1..out.start.len()).for_each(|i| out.start[i] += out.start[i - 1]);
+        let mut next = out.start.clone();
+        for (i, c) in home.iter().enumerate() {
+            out.held[next[*c] as usize] = (points[i], i as u32);
+            next[*c] += 1;
         }
-        Grid { cell, cells }
+        out
     }
 
-    fn key(p: Vec3, cell: f32) -> (i32, i32, i32) {
-        ((p.x / cell).floor() as i32, (p.y / cell).floor() as i32, (p.z / cell).floor() as i32)
+    fn at(&self, c: IVec3) -> usize {
+        ((c.z * self.size.y + c.y) * self.size.x + c.x) as usize
     }
 
-    fn near(&self, points: &[Vec3], q: Vec3, k: usize, out: &mut Vec<(f32, u32)>) {
-        out.clear();
-        let c = Grid::key(q, self.cell);
-        let mut reach = 1i32;
-        loop {
+    /// The `k` nearest of the points about `q`, nearest first: as soon as the cells round it hold that many.
+    fn near(&self, q: Vec3, k: usize, out: &mut Vec<(f32, u32)>) {
+        self.look(q, k, false, out);
+    }
+
+    /// The `k` nearest of all the points up to six cells from `q`, nearest first.
+    pub(crate) fn nearest(&self, q: Vec3, k: usize, out: &mut Vec<(f32, u32)>) {
+        self.look(q, k, true, out);
+    }
+
+    fn look(&self, q: Vec3, k: usize, sure: bool, out: &mut Vec<(f32, u32)>) {
+        let c = (q / self.cell).floor().as_ivec3() - self.low;
+        for reach in 1..=6 {
             out.clear();
-            for dz in -reach..=reach {
-                for dy in -reach..=reach {
-                    for dx in -reach..=reach {
-                        if let Some(list) = self.cells.get(&(c.0 + dx, c.1 + dy, c.2 + dz)) {
-                            out.extend(list.iter().map(|i| (points[*i as usize].distance_squared(q), *i)));
+            let mut met = 0;
+            let (from, to) = ((c - reach).max(IVec3::ZERO), (c + reach).min(self.size - 1));
+            for z in from.z..=to.z {
+                for y in from.y..=to.y {
+                    if from.x > to.x {
+                        continue;
+                    }
+                    let row = self.start[self.at(IVec3::new(from.x, y, z))] as usize..self.start[self.at(IVec3::new(to.x, y, z)) + 1] as usize;
+                    met += row.len();
+                    for (p, i) in &self.held[row] {
+                        let found = (p.distance_squared(q), *i);
+                        let before = |a: &(f32, u32)| a.0 < found.0 || a.0 == found.0 && a.1 < found.1;
+                        if out.len() < k || !out.last().is_some_and(before) {
+                            let slot = out.iter().rposition(before).map_or(0, |s| s + 1);
+                            out.truncate(k.saturating_sub(1).max(slot));
+                            out.insert(slot, found);
                         }
                     }
                 }
             }
-            if out.len() >= k || reach >= 6 || out.len() == points.len() {
+            let close = !sure || out.last().is_some_and(|l| l.0 <= (reach as f32 * self.cell).powi(2));
+            if met >= k && close || met == self.held.len() {
                 break;
             }
-            reach += 1;
         }
-        out.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-        out.truncate(k);
     }
 }
 
@@ -105,9 +136,8 @@ fn coherent(a: &Source, b: &Source, gap: f32) -> bool {
 /// the scalp and parts into its locks as it hangs; a removed one does not count. With `keep` the path also comes in between
 /// its guides as it leaves the root, rather than staying as far beside them as the root is, so a lock is as wide as
 /// its guides and no wider. Returns the path and the nearest source.
-#[allow(clippy::too_many_arguments)]
-fn interpolate(sources: &[Source], roots: &[Vec3], grid: &Grid, root: Vec3, normal: Vec3, sigma: f32, keep: f32, scratch: &mut Vec<(f32, u32)>) -> (Vec<Vec3>, usize) {
-    grid.near(roots, root, NEIGHBOURS, scratch);
+fn interpolate(sources: &[Source], grid: &Grid, root: Vec3, normal: Vec3, sigma: f32, keep: f32, scratch: &mut Vec<(f32, u32)>) -> (Vec<Vec3>, usize) {
+    grid.near(root, NEIGHBOURS, scratch);
     let Some(&(_, first)) = scratch.first() else { return (vec![root], 0) };
     let nearest = &sources[first as usize];
     let n = nearest.offsets.len();
@@ -124,8 +154,9 @@ fn interpolate(sources: &[Source], roots: &[Vec3], grid: &Grid, root: Vec3, norm
         let (axis, angle) = q.to_axis_angle();
         let q = if angle > MAX_TURN { Quat::from_axis_angle(axis, MAX_TURN) } else { q };
         for (((a, o), arc), along) in acc.iter_mut().zip(&s.offsets).zip(&s.arc).zip(&nearest.arc) {
-            let w = w * (1.0 - other * smoothstep(0.0, long * APART_BY, *along));
-            a.0 += (Quat::IDENTITY.slerp(q, 1.0 - smoothstep(0.0, TURN_OVER, *arc)) * *o) * w;
+            let w = if other > 0.0 { w * (1.0 - other * smoothstep(0.0, long * APART_BY, *along)) } else { w };
+            let turned = 1.0 - smoothstep(0.0, TURN_OVER, *arc);
+            a.0 += if turned > 0.0 { Quat::IDENTITY.slerp(q, turned) * *o } else { *o } * w;
             a.1 += w;
             a.2 += s.root * w;
         }
@@ -219,7 +250,7 @@ pub(crate) fn grow(groom: &Groom, scalp: &Scalp, opts: &FibreOptions) -> Fibres 
         .map(|(b, _)| {
             let root = scalp.point(&b);
             let normal = scalp.normal(&b);
-            let (path, guide) = interpolate(&sources, &guide_roots, &guide_grid, root, normal, sigma, keep, &mut scratch);
+            let (path, guide) = interpolate(&sources, &guide_grid, root, normal, sigma, keep, &mut scratch);
             Follower { binding: b, root, normal, guide, clump: 0, path }
         })
         .collect();
@@ -233,7 +264,7 @@ pub(crate) fn grow(groom: &Groom, scalp: &Scalp, opts: &FibreOptions) -> Fibres 
             .map(|b| {
                 let root = scalp.point(&b);
                 let normal = scalp.normal(&b);
-                let (base, near) = interpolate(&sources, &guide_roots, &guide_grid, root, normal, sigma, keep, &mut scratch);
+                let (base, near) = interpolate(&sources, &guide_grid, root, normal, sigma, keep, &mut scratch);
                 Clump { root, normal, base, curled: Vec::new(), frames: Vec::new(), arc: Vec::new(), strength: f.clump, members: Vec::new(), loose: Vec::new(), group: sources[near].group, lock: sources[near].lock }
             })
             .collect()
@@ -244,7 +275,7 @@ pub(crate) fn grow(groom: &Groom, scalp: &Scalp, opts: &FibreOptions) -> Fibres 
     let clump_grid = Grid::new(&clump_roots, 2.0 * clump_spacing);
     for (k, fo) in followers.iter_mut().enumerate() {
         let me = Source { root: fo.root, normal: fo.normal, offsets: fo.path.iter().map(|p| *p - fo.root).collect(), arc: curve::arc_lengths(&fo.path), group: sources[fo.guide].group, lock: sources[fo.guide].lock, gone: false };
-        clump_grid.near(&clump_roots, fo.root, NEIGHBOURS, &mut scratch);
+        clump_grid.near(fo.root, NEIGHBOURS, &mut scratch);
         let same = scratch.iter().find(|(_, c)| (keep < 0.5 || clumps[*c as usize].lock == me.lock) && coherent(&me, &clump_sources[*c as usize], clump_sources[*c as usize].root.distance(fo.root)));
         fo.clump = same.or(scratch.first()).map_or(0, |c| c.1 as usize);
         if same.is_some() || f.rope > 0.0 {
@@ -253,7 +284,7 @@ pub(crate) fn grow(groom: &Groom, scalp: &Scalp, opts: &FibreOptions) -> Fibres 
             clumps[fo.clump].loose.push(k as u32);
         }
     }
-    for (ci, c) in clumps.iter_mut().enumerate() {
+    for (ci, c) in clumps.iter_mut().enumerate().filter(|(_, c)| !(c.members.is_empty() && c.loose.is_empty())) {
         let mut rng = Rng::derive(clump_seed, ci as u64);
         let near = sources.iter().enumerate().map(|(i, s)| (s.root.distance_squared(c.root), i)).fold((f32::INFINITY, 0), |m, x| if x.0 < m.0 { x } else { m }).1;
         let g = &groom.guides[near];
@@ -286,7 +317,7 @@ pub(crate) fn grow(groom: &Groom, scalp: &Scalp, opts: &FibreOptions) -> Fibres 
     let profile = |t: f32, early: f32| -> f32 { smoothstep(0.15, 1.0, t) * (1.0 - early) + smoothstep(0.0, 0.12, t) * early };
     let pull_seed = hash(groom.seed, 0x5C1A);
     let mut paths: Vec<Vec<Vec3>> = vec![Vec::new(); followers.len()];
-    for (ci, c) in clumps.iter().enumerate() {
+    for (ci, c) in clumps.iter().enumerate().filter(|(_, c)| !c.curled.is_empty()) {
         let n = c.curled.len();
         let along: Vec<Vec3> = (0..n).map(|k| c.curled[k] - c.base.get(k).copied().unwrap_or(c.curled[k])).collect();
         for m in &c.members {
@@ -374,6 +405,17 @@ pub(crate) fn grow(groom: &Groom, scalp: &Scalp, opts: &FibreOptions) -> Fibres 
     let base = groom.pigment;
     let fibre_seed = hash(groom.seed, 0xF1B2);
     let mut per_guide = vec![0u32; groom.guides.len()];
+    let stations: Vec<(f32, f32, [f32; 3])> = (0..samples)
+        .map(|k| {
+            let t = k as f32 / (samples - 1) as f32;
+            let (root, tip) = (1.0 - smoothstep(0.1, 0.35, t), smoothstep(0.6, 0.9, t));
+            (1.0 - 0.85 * smoothstep(0.8, 1.0, t), t.powf(1.5), [root, (1.0 - root - tip).max(0.0), tip])
+        })
+        .collect();
+    let wanted = (followers.len() + if opts.guides { sources.len() } else { 0 }) * samples;
+    out.points.reserve(wanted);
+    out.radius.reserve(wanted);
+    out.colour.reserve(wanted);
     let emit = |out: &mut Fibres, path: &[Vec3], gi: usize, id: u32, is_guide: bool, root: Vec3, scale_len: f32, scale_width: f32, rng: &mut Rng| {
         let g = &groom.guides[gi];
         let mut end = g.end * scale_len;
@@ -395,13 +437,11 @@ pub(crate) fn grow(groom: &Groom, scalp: &Scalp, opts: &FibreOptions) -> Fibres 
         let root_c = shade.colour();
         let tip_c = shade.lightened(groom.tip_lighten).colour();
         let width = groom.width * f.radius_scale * g.thickness * scale_width / opts.lod.clamp(0.05, 1.0).sqrt();
-        for (k, p) in pts.iter().enumerate() {
-            let t = k as f32 / (samples - 1) as f32;
+        for (p, (thin, tipward, zone)) in pts.iter().zip(&stations) {
             out.points.push(p.to_array());
-            out.radius.push(width * (1.0 - 0.85 * smoothstep(0.8, 1.0, t)));
-            let mut c = if grey { GREY } else { mix(root_c, tip_c, t.powf(1.5)) };
-            let zone = [1.0 - smoothstep(0.1, 0.35, t), 0.0, smoothstep(0.6, 0.9, t), if accent { 1.0 } else { 0.0 }];
-            let zone = [zone[0], (1.0 - zone[0] - zone[2]).max(0.0), zone[2], zone[3]];
+            out.radius.push(width * thin);
+            let mut c = if grey { GREY } else { mix(root_c, tip_c, *tipward) };
+            let zone = [zone[0], zone[1], zone[2], if accent { 1.0 } else { 0.0 }];
             for (z, tint) in g.tint.iter().enumerate() {
                 if tint.weight > 0.0 {
                     c = mix(c, tint.colour, tint.weight * zone[z]);

@@ -38,14 +38,20 @@ impl Rider {
         for i in 0..fibres.count() {
             let p = Vec3::from(fibres.fibre(i)[0]);
             let own = fibres.guide[i];
-            let mut near: Vec<(f32, u32)> = roots.iter().enumerate().map(|(k, r)| (r.distance_squared(p), k as u32)).collect();
-            near.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+            let mut near = [(f32::INFINITY, u32::MAX); RIDERS];
+            for (k, r) in roots.iter().enumerate() {
+                let d = r.distance_squared(p);
+                if d < near[RIDERS - 1].0 {
+                    near[RIDERS - 1] = (d, k as u32);
+                    near.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+                }
+            }
             let mut pick: Vec<(u32, f32)> = vec![(own, (-roots.get(own as usize).map_or(0.0, |r| r.distance_squared(p)) / (sigma * sigma)).exp() + 1e-6)];
             for (d2, k) in near {
                 if pick.len() == RIDERS {
                     break;
                 }
-                if k != own {
+                if k != own && k != u32::MAX {
                     pick.push((k, (-d2 / (sigma * sigma)).exp()));
                 }
             }

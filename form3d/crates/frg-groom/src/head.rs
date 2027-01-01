@@ -1,9 +1,8 @@
 use frg_body::{BodyModel, Evaluated};
-use frg_facesolve::Face;
 use glam::{Quat, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 
-use crate::field::{Capsule, Field};
+use crate::distance::{Capsule, Field};
 use crate::scalp::{rigid_fit, vertex_normals, Scalp};
 
 pub(crate) const FIELD_CELL: f32 = 0.004;
@@ -77,17 +76,6 @@ pub struct Head {
     pub capsules: Vec<Capsule>,
     pub anchors: Anchors,
     pub whole: Field,
-}
-
-/// `own`, a field of part of a closed body, outside wherever `whole` (the same grid over the whole body) is nearer
-/// to the rest of the body than to that part, so the rest reads as empty space.
-pub(crate) fn only(mut own: Field, whole: &Field) -> Field {
-    for (v, w) in own.values.iter_mut().zip(&whole.values) {
-        if w.abs() + 1e-6 < v.abs() {
-            *v = v.abs();
-        }
-    }
-    own
 }
 
 fn lerp_table(table: &[(f32, f32)], x: f32) -> f32 {
@@ -247,10 +235,11 @@ impl Head {
         Head::from_body_on(model, body, &|jobs| jobs.into_iter().for_each(|j| j()))
     }
 
-    /// As `from_body`, with its four independent fields handed to `run`, which must finish them all before it
+    /// As `from_body`, with its two independent pairs of fields handed to `run`, which must finish them all before it
     /// returns: an app with threads can work on them side by side. The result is the same.
     pub fn from_body_on(model: &BodyModel, body: &Evaluated, run: &dyn Fn(Jobs)) -> Result<Head, String> {
-        let face = Face::new(model)?;
+        let face = frg_facesolve::Head::new(model)?;
+        let marks = frg_facesolve::landmarks(model, &face)?;
         let head_joint = *model.role("head").and_then(|r| r.first()).ok_or("the body has no head joint")?;
         let world = |j: usize| -> Result<Vec3, String> { body.joints.get(j).map(|m| m.w_axis.truncate()).ok_or_else(|| format!("joint {j} is not evaluated")) };
         let origin = world(head_joint)?;
@@ -258,7 +247,7 @@ impl Head {
         if body.positions.len() < model.vertex_count() {
             return Err("the evaluated body does not match the model".into());
         }
-        let mark = |name: &str| -> Result<[f32; 3], String> { face.marker(name).map(|k| at(face.landmarks[k].vertex).to_array()).ok_or_else(|| format!("no {name} marker")) };
+        let mark = |name: &str| -> Result<[f32; 3], String> { marks.iter().find(|l| l.name == name).map(|l| at(l.vertex).to_array()).ok_or_else(|| format!("no {name} marker")) };
         let anchors = Anchors {
             top: mark("head_top")?,
             forehead: mark("forehead")?,
@@ -272,7 +261,7 @@ impl Head {
             jaw: [mark("jaw_l")?, mark("jaw_r")?],
         };
         let mut index = vec![u32::MAX; model.vertex_count()];
-        let vertices: Vec<u32> = head_and_neck_skin(model, head_joint, &face.head.skin);
+        let vertices: Vec<u32> = head_and_neck_skin(model, head_joint, &face.skin);
         for (k, v) in vertices.iter().enumerate() {
             index[*v as usize] = k as u32;
         }
@@ -297,26 +286,18 @@ impl Head {
         let moves: Vec<bool> = (0..model.vertex_count()).map(|v| model.influences_of(v).iter().filter(|(j, _)| model.descends_from(*j, head_joint)).map(|(_, w)| *w).sum::<f32>() >= 0.5).collect();
         let of_head = |t: &[u32; 3]| t.iter().all(|v| moves[*v as usize]);
         let near_head = near(skin_lo, skin_hi);
-        let head_tris: Vec<[u32; 3]> = near_head.iter().copied().filter(|t| of_head(t)).collect();
         let (lo, hi) = (Vec3::from(BODY_BOX[0]), Vec3::from(BODY_BOX[1]));
         let near_body = near(lo, hi);
-        let rest_tris: Vec<[u32; 3]> = near_body.iter().copied().filter(|t| !of_head(t)).collect();
-        let mut made: [Option<Result<Field, String>>; 4] = Default::default();
-        let wanted = [(&near_head, FIELD_CELL, skin_lo, skin_hi), (&head_tris, FIELD_CELL, skin_lo, skin_hi), (&near_body, BODY_CELL, lo, hi), (&rest_tris, BODY_CELL, lo, hi)];
-        let all_points = &all;
-        let jobs: Jobs = made.iter_mut().zip(wanted).filter(|(_, (t, ..))| !t.is_empty()).map(|(slot, (t, cell, lo, hi))| -> Box<dyn FnOnce() + Send + '_> { Box::new(move || *slot = Some(Field::in_box_closed(all_points, t, closed, cell, lo, hi))) }).collect();
+        let (mut head_made, mut body_made) = (None, None);
+        let (points, of_head) = (&all, &of_head);
+        let jobs: Jobs = vec![
+            Box::new(|| head_made = Some(Field::split(points, &near_head, closed, FIELD_CELL, skin_lo, skin_hi, of_head))),
+            Box::new(|| body_made = Some(Field::split(points, &near_body, closed, BODY_CELL, lo, hi, |t| !of_head(t)))),
+        ];
         run(jobs);
-        let [whole, field, body_whole, body_field] = made;
-        let none = || Err("a field needs triangles and a positive cell size".to_string());
-        let (whole, body_whole) = (whole.unwrap_or_else(none)?, body_whole.unwrap_or_else(none)?);
-        let field = match field {
-            Some(f) => only(f?, &whole),
-            None => whole.clone(),
-        };
-        let body_field = match body_field {
-            Some(f) => only(f?, &body_whole),
-            None => body_whole,
-        };
+        let none = || Err("a field was not made".to_string());
+        let (field, whole) = head_made.unwrap_or_else(none)?;
+        let (body_field, _) = body_made.unwrap_or_else(none)?;
         let role = |name: &str| model.role(name).and_then(|r| r.first().copied());
         let strongest: Vec<usize> = (0..model.vertex_count()).map(|v| model.influences_of(v).first().map_or(usize::MAX, |i| i.0)).collect();
         let radius = |a: Vec3, b: Vec3, joints: &[usize], fallback: f32| -> f32 {

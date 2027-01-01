@@ -5,7 +5,6 @@
 
 #![forbid(unsafe_code)]
 
-mod bvh;
 mod contour;
 mod crown;
 mod follow;
@@ -15,6 +14,7 @@ mod mesh;
 mod occlusion;
 mod opening;
 mod place;
+mod rays;
 mod rng;
 mod shadow;
 mod teeth;
@@ -31,7 +31,7 @@ pub use occlusion::{close_on_hinge, contact, contact_meshes, hinge, Contact, Hin
 pub use opening::{MouthOpening, OpenMouth, BAG_DEPTH_MM, BAG_HALF_HEIGHT_MM, BAG_RINGS};
 pub use place::{Jaw, Placement, PlacementParams, SEAT_LIMIT_MM, SKIN_CLEARANCE_MM};
 pub use rng::Rng;
-pub use shadow::{shadow, ShadowParams};
+pub use shadow::{shadow, CrownShadow, ShadowParams};
 pub use teeth::{upper_curve, ArchForm, Dentition, TeethParams, Tooth, ToothParams};
 pub use tint::{tints, tongue_tint, GumLook, TeethLook, Tints, TongueLook};
 pub use tongue::{corridor, supports, Support, Tongue, TongueParams};

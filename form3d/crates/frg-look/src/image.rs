@@ -95,28 +95,27 @@ impl Image {
         let kernel: Vec<f32> = (-radius..=radius).map(|i| (-(i * i) as f32 / (2.0 * sigma * sigma)).exp()).collect();
         let total: f32 = kernel.iter().sum();
         let kernel: Vec<f32> = kernel.iter().map(|k| k / total).collect();
-        let mut pass = Image::new(self.width, self.height, self.channels);
-        for y in 0..self.height {
-            for x in 0..self.width {
-                for c in 0..self.channels {
-                    let mut s = 0.0;
-                    for (k, w) in kernel.iter().enumerate() {
-                        s += w * self.at(x as isize + k as isize - radius, y as isize, c, wrap);
-                    }
-                    pass.set(x, y, c, s);
-                }
+        let (w, h, n) = (self.width, self.height, self.channels);
+        let row = w * n;
+        let mut out = Image::new(w, h, n);
+        if row == 0 || h == 0 {
+            return out;
+        }
+        let held = |i: isize, of: usize| if wrap { i.rem_euclid(of as isize) as usize } else { i.clamp(0, of as isize - 1) as usize };
+        let add = |to: &mut [f32], from: &[f32], share: f32| to.iter_mut().zip(from).for_each(|(s, v)| *s += share * v);
+        let mut pass = vec![0.0f32; row * h];
+        let mut wide = vec![0.0f32; row + 2 * radius as usize * n];
+        let columns: Vec<usize> = (-radius..w as isize + radius).map(|x| held(x, w) * n).collect();
+        for (to, from) in pass.chunks_exact_mut(row).zip(self.data.chunks_exact(row)) {
+            wide.chunks_exact_mut(n).zip(&columns).for_each(|(px, x)| px.copy_from_slice(&from[*x..*x + n]));
+            for (k, share) in kernel.iter().enumerate() {
+                add(to, &wide[k * n..k * n + row], *share);
             }
         }
-        let mut out = Image::new(self.width, self.height, self.channels);
-        for y in 0..self.height {
-            for x in 0..self.width {
-                for c in 0..self.channels {
-                    let mut s = 0.0;
-                    for (k, w) in kernel.iter().enumerate() {
-                        s += w * pass.at(x as isize, y as isize + k as isize - radius, c, wrap);
-                    }
-                    out.set(x, y, c, s);
-                }
+        for (y, to) in out.data.chunks_exact_mut(row).enumerate() {
+            for (k, share) in kernel.iter().enumerate() {
+                let from = held(y as isize + k as isize - radius, h) * row;
+                add(to, &pass[from..from + row], *share);
             }
         }
         out

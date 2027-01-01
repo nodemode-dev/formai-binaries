@@ -1,3 +1,5 @@
+use std::sync::LazyLock;
+
 use serde::{Deserialize, Serialize};
 
 use crate::spectral::{acescg, channel_weights, linear_srgb, luminance, per_channel, Spectrum};
@@ -102,12 +104,34 @@ pub struct Optics {
     pub epidermis_mm: f32,
 }
 
+/// What every pigment state is mixed from, at every sample of a `Spectrum`.
+struct Mixed {
+    eumelanin: Spectrum,
+    pheomelanin: Spectrum,
+    baseline: Spectrum,
+    oxygenated: Spectrum,
+    deoxygenated: Spectrum,
+    scattering: Spectrum,
+}
+
+static MIXED: LazyLock<Mixed> = LazyLock::new(|| Mixed {
+    eumelanin: Spectrum::from_fn(eumelanin),
+    pheomelanin: Spectrum::from_fn(pheomelanin),
+    baseline: Spectrum::from_fn(baseline),
+    oxygenated: Spectrum::from_fn(oxyhemoglobin),
+    deoxygenated: Spectrum::from_fn(deoxyhemoglobin),
+    scattering: Spectrum::from_fn(scattering),
+});
+
 impl Optics {
     pub fn of(p: &Pigment) -> Optics {
-        let p = p.clamped();
-        let epidermis_absorption = Spectrum::from_fn(|l| p.melanin * (p.eumelanin * eumelanin(l) + (1.0 - p.eumelanin) * pheomelanin(l)) + (1.0 - p.melanin) * baseline(l));
-        let dermis_absorption = Spectrum::from_fn(|l| p.hemoglobin * blood(l, p.oxygenation) + (1.0 - p.hemoglobin) * baseline(l));
-        let epidermis_scattering = Spectrum::from_fn(scattering);
+        let (p, m) = (p.clamped(), &*MIXED);
+        let molar = 150.0 / 64_500.0;
+        let strength = 0.1 * std::f32::consts::LN_10 * molar;
+        let each = |f: &dyn Fn(usize) -> f32| Spectrum(std::array::from_fn(f));
+        let epidermis_absorption = each(&|i| p.melanin * (p.eumelanin * m.eumelanin.0[i] + (1.0 - p.eumelanin) * m.pheomelanin.0[i]) + (1.0 - p.melanin) * m.baseline.0[i]);
+        let dermis_absorption = each(&|i| p.hemoglobin * (strength * (p.oxygenation * m.oxygenated.0[i] + (1.0 - p.oxygenation) * m.deoxygenated.0[i])) + (1.0 - p.hemoglobin) * m.baseline.0[i]);
+        let epidermis_scattering = m.scattering;
         let dermis_scattering = epidermis_scattering.scale(0.5);
         Optics { epidermis_absorption, epidermis_scattering, dermis_absorption, dermis_scattering, epidermis_mm: p.epidermis_um * 1e-3 }
     }
@@ -211,11 +235,22 @@ impl Default for Compression {
     }
 }
 
+thread_local! {
+    static REFERENCE: std::cell::Cell<Option<(Pigment, PigmentColor)>> = const { std::cell::Cell::new(None) };
+}
+
 /// The per-channel gain that carries an albedo authored for `reference` to the pigment state `p`: the ratio of the
 /// two pigment colours, with its chroma in log space scaled by 1 / (1 + strength * excess optical depth).
 pub fn gain(p: &Pigment, reference: &Pigment, compression: &Compression) -> [f32; 3] {
     let a = color(p);
-    let b = color(reference);
+    let b = REFERENCE.with(|held| match held.get() {
+        Some((r, c)) if r == *reference => c,
+        _ => {
+            let c = color(reference);
+            held.set(Some((*reference, c)));
+            c
+        }
+    });
     let mut log = [0.0f32; 3];
     for c in 0..3 {
         log[c] = (a.linear_srgb[c].max(1e-6) / b.linear_srgb[c].max(1e-6)).ln();

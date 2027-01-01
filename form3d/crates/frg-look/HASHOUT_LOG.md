@@ -18,6 +18,14 @@ Living context log for `crates/frg-look`. In-code comments stay near zero; the r
 - src/record.rs · the subsurface colour is the whole skin's albedo (S-formshot-011); one record for the whole look; bytes and versions; the OpenPBR mapping
 - examples/bake.rs · the looks pack's generator
 - src/lib.rs · one clippy lint allowed
+- form3d 0.19.0 · tables made once
+
+## form3d 0.19.0
+
+### tables made once
+- refers-to: src/spectral.rs; src/pigment.rs :: reflectance, gain; src/image.rs :: Image::blur
+- why: a skin colour is asked for at every vertex. The matching functions, the white, the matrices and the absorption of each pigment at each wavelength never change, so they are made once; the gain keeps its last reference, which is the same for a whole body. The blur walks rows and not columns, adding in the same order as before.
+- checked: body colours differ by at most 0.003 of full scale, 0.00002 in the mean; eye pictures not at all.
 
 ## the crate as a whole
 

@@ -2,8 +2,8 @@ use glam::{Quat, Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 
 use crate::curve;
+use crate::distance::{Capsule, Field};
 use crate::fibre::Fibres;
-use crate::field::{Capsule, Field};
 use crate::groom::{Curl, CurlShape, Followers, Groom, LockGroup, Selection, Sweep, Tint, View, Zone};
 use crate::head::Head;
 use crate::pigment::Pigment;
@@ -158,9 +158,9 @@ pub fn refit(points: &mut [Vec3], ctx: &Context) {
     for i in 1..points.len() {
         let mut q = points[i];
         for _ in 0..3 {
+            let before = q;
             for f in [ctx.field, ctx.body].into_iter().flatten() {
-                let d = f.distance(q);
-                if d < REFIT_CLEARANCE {
+                if let Some(d) = f.distance_within(q, REFIT_CLEARANCE).filter(|d| *d < REFIT_CLEARANCE) {
                     q += f.gradient(q) * (REFIT_CLEARANCE - d);
                 }
             }
@@ -169,6 +169,9 @@ pub fn refit(points: &mut [Vec3], ctx: &Context) {
                 if d < REFIT_CLEARANCE {
                     q += n * (REFIT_CLEARANCE - d);
                 }
+            }
+            if q == before {
+                break;
             }
         }
         let dir = (q - points[i - 1]).try_normalize().unwrap_or(Vec3::NEG_Y);

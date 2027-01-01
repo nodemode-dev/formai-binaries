@@ -73,8 +73,9 @@ fn facets(meshes: &[(u8, &Mesh)], down: bool, m: Option<&Mat4>) -> Vec<Facet> {
     out
 }
 
-fn clip(subject: &[DVec2], clipper: &[DVec2; 3]) -> Vec<DVec2> {
-    let mut poly = subject.to_vec();
+fn clip(subject: &[DVec2], clipper: &[DVec2; 3], poly: &mut Vec<DVec2>, input: &mut Vec<DVec2>) {
+    poly.clear();
+    poly.extend_from_slice(subject);
     for e in 0..3 {
         if poly.is_empty() {
             break;
@@ -82,7 +83,8 @@ fn clip(subject: &[DVec2], clipper: &[DVec2; 3]) -> Vec<DVec2> {
         let (a, b) = (clipper[e], clipper[(e + 1) % 3]);
         let edge = b - a;
         let side = |p: DVec2| edge.perp_dot(p - a);
-        let input = std::mem::take(&mut poly);
+        std::mem::swap(poly, input);
+        poly.clear();
         for i in 0..input.len() {
             let (p, q) = (input[i], input[(i + 1) % input.len()]);
             let (sp, sq) = (side(p), side(q));
@@ -94,7 +96,6 @@ fn clip(subject: &[DVec2], clipper: &[DVec2; 3]) -> Vec<DVec2> {
             }
         }
     }
-    poly
 }
 
 /// The exact first contact of `upper` (facing down) and `lower` (facing up) under a translation of the lower set
@@ -123,6 +124,7 @@ pub fn contact_meshes(upper: &[(u8, &Mesh)], lower: &[(u8, &Mesh)], lower_transf
     }
     let mut stamp = vec![usize::MAX; low.len()];
     let mut best: BTreeMap<(u8, u8), (f64, DVec2, f64)> = BTreeMap::new();
+    let (mut poly, mut spare) = (Vec::with_capacity(9), Vec::with_capacity(9));
     let mut pairs = 0usize;
     let mut global = f64::INFINITY;
     for (ui, u) in up.iter().enumerate() {
@@ -142,12 +144,12 @@ pub fn contact_meshes(upper: &[(u8, &Mesh)], lower: &[(u8, &Mesh)], lower_transf
                     if l.hi.x < u.lo.x || l.hi.y < u.lo.y || l.lo.x > u.hi.x || l.lo.y > u.hi.y {
                         continue;
                     }
-                    let poly = clip(&u.xz, &l.xz);
+                    clip(&u.xz, &l.xz, &mut poly, &mut spare);
                     if poly.is_empty() {
                         continue;
                     }
                     pairs += 1;
-                    for p in poly {
+                    for p in poly.iter().copied() {
                         let yu = u.height(p);
                         let g = yu - l.height(p);
                         global = global.min(g);

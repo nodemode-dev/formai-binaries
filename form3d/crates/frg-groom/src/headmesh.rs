@@ -1,7 +1,7 @@
 use glam::Vec3;
 
-use crate::field::Field;
-use crate::head::{chart_centre, connected_to_top, hairline_density, only, smoothstep, Anchors, Head, BODY_CELL, FIELD_CELL, FIELD_MARGIN};
+use crate::distance::Field;
+use crate::head::{chart_centre, connected_to_top, hairline_density, smoothstep, Anchors, Head, BODY_CELL, FIELD_CELL, FIELD_MARGIN};
 use crate::scalp::{vertex_normals, Scalp};
 
 const ADULT_HEAD: f32 = 0.225;
@@ -275,24 +275,13 @@ impl Head {
         let bounds = |p: &[Vec3]| p.iter().fold((Vec3::INFINITY, Vec3::NEG_INFINITY), |(a, b), q| (a.min(*q), b.max(*q)));
         let reach = Vec3::splat(0.06 * s);
         let near = |lo: Vec3, hi: Vec3| -> Vec<[u32; 3]> { triangles.iter().filter(|t| t.iter().any(|v| all[*v as usize].cmpge(lo - reach).all() && all[*v as usize].cmple(hi + reach).all())).copied().collect() };
-        let split = |tris: &[[u32; 3]], of_head: bool, whole: &Field| -> Result<Field, String> {
-            let own: Vec<[u32; 3]> = tris.iter().copied().filter(|t| t.iter().all(|v| on_head(*v as usize)) == of_head).collect();
-            if own.is_empty() {
-                return Ok(whole.clone());
-            }
-            Ok(only(Field::in_box_closed(&all, &own, &triangles, whole.cell, whole.origin, whole.origin + Vec3::new((whole.dims[0] - 1) as f32, (whole.dims[1] - 1) as f32, (whole.dims[2] - 1) as f32) * whole.cell)?, whole))
-        };
+        let split = |cell: f32, lo: Vec3, hi: Vec3, of_head: bool| Field::split(&all, &near(lo, hi), &triangles, cell, lo, hi, |t| t.iter().all(|v| on_head(*v as usize)) == of_head);
         let (a, b) = bounds(&skin);
-        let (lo, hi) = (a - Vec3::splat(FIELD_MARGIN * s), b + Vec3::splat(FIELD_MARGIN * s));
-        let near_head = near(lo, hi);
-        let whole = Field::in_box_closed(&all, &near_head, &triangles, FIELD_CELL * s, lo, hi)?;
-        let field = split(&near_head, true, &whole)?;
+        let (field, whole) = split(FIELD_CELL * s, a - Vec3::splat(FIELD_MARGIN * s), b + Vec3::splat(FIELD_MARGIN * s), true)?;
         let (a, b) = bounds(&triangles.iter().flatten().map(|v| all[*v as usize]).collect::<Vec<_>>());
         let box_reach = Vec3::from(BODY_REACH) * ADULT_HEAD * s;
         let (lo, hi) = ((a - reach).max(-box_reach), (b + reach).min(Vec3::new(box_reach.x, anchors.top[1] + 0.03 * s, box_reach.z)));
-        let near_body = near(lo, hi);
-        let body_whole = Field::in_box_closed(&all, &near_body, &triangles, BODY_CELL * s, lo, hi)?;
-        let body = split(&near_body, false, &body_whole)?;
+        let (body, _) = split(BODY_CELL * s, lo, hi, false)?;
         Ok(Head { origin, skin, skin_triangles, vertices, scalp, field, body, capsules: Vec::new(), anchors, whole })
     }
 }

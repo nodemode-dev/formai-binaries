@@ -18,7 +18,7 @@ frg-mouth/
     ├── gum.rs          the gingival cuff of each arch
     ├── occlusion.rs    the exact contact, by translation and on a hinge
     ├── tongue.rs       the lingual support lines, the corridor and the fitted tongue
-    ├── bvh.rs          a bounding volume hierarchy for the shadow rays
+    ├── rays.rs         a flat tree of boxes for the shadow rays
     ├── shadow.rs       the per-vertex crown shadow from neighbouring teeth
     ├── tint.rs         tooth, gum and tongue vertex colours
     ├── rng.rs          SplitMix64, lattice hash, value noise, its fractal sum, cell distance
@@ -46,6 +46,14 @@ frg-mouth/
 - src/opening.rs · MHR's mouth opens: the band where the lips part and the mouth bag (0.15.0)
 - src/place.rs · teeth seated inside the skin of every expression (0.15.0); no lingual relief (P-026); the face rig's jaw drives the lower arch; the mouth frame in a head; the jaw and the ride; the first lip contour; why frg-body and frg-facesolve
 - the crate as a whole · what is not there yet
+- form3d 0.19.0 · the same mouth, sooner
+
+## form3d 0.19.0
+
+### the same mouth, sooner
+- refers-to: src/place.rs :: seat_inside; src/follow.rs :: Front; src/rays.rs :: Rays (was src/bvh.rs); src/shadow.rs :: CrownShadow; src/occlusion.rs
+- why: seating the teeth inside the skin searched every face triangle for every crown point and took 620 ms of each slider release; it now asks the same dense picture of the face's front that `seat_depth` uses. The shadow rays walk a flat tree in order instead of a stack. `CrownShadow::new` and `tooth` let an app with threads do one tooth at a time; `shadow` does them one after another as before. Contact clipping reuses its buffers.
+- checked: teeth, gums, tongue and their colours came out the same to the bit on five bodies.
 
 ## the crate as a whole
 
