@@ -9,7 +9,7 @@ use crate::color::Rgb;
 use crate::look::Shading;
 use crate::ribbon::Fibres;
 use crate::mesh::{Bounds, MeshData};
-use crate::rig::{Rig, RigMesh, StrandsRig};
+use crate::rig::{ReadyRig, Rig, RigMesh, StrandsRig};
 use crate::texture::{TextureData, TextureId, TextureSet};
 use crate::{Error, Result};
 
@@ -191,6 +191,11 @@ impl Scene {
     /// Sets an object's per-vertex colours (linear RGBA, one per vertex) or clears them. The colour multiplies the
     /// base colour; the alpha scales the surface's gloss (1 leaves it, 0 is fully matte), as for a scalp under hair.
     pub fn set_colors(&mut self, id: ObjectId, colors: Option<Vec<[f32; 4]>>) -> Result<()> {
+        self.share_colors(id, colors.map(Arc::new))
+    }
+
+    /// The same with colours that someone else holds too; they are not copied.
+    pub fn share_colors(&mut self, id: ObjectId, colors: Option<Arc<Vec<[f32; 4]>>>) -> Result<()> {
         let revision = self.tick();
         let object = self.objects.get_mut(&id).ok_or_else(|| Error::Scene(format!("there is no object {id}")))?;
         if let Some(c) = &colors {
@@ -198,7 +203,7 @@ impl Scene {
                 return Err(Error::Scene(format!("{} colours for an object of {} vertices", c.len(), object.mesh.positions.len())));
             }
         }
-        object.colors = colors.map(Arc::new);
+        object.colors = colors;
         object.revision = revision;
         Ok(())
     }
@@ -331,12 +336,15 @@ impl Scene {
 
     /// Adds a mesh that joints and morph targets move on the GPU. It shows its rest shape until `set_rig`.
     pub fn add_rigged(&mut self, name: &str, mesh: RigMesh, material: Material) -> Result<ObjectId> {
-        let (rest, rig) = Rig::new(mesh)?;
-        let id = self.add_mesh(name, rest, material)?;
-        if let Some(o) = self.objects.get_mut(&id) {
-            o.rig = Some(rig);
-        }
-        Ok(id)
+        Ok(self.add_ready(name, &ReadyRig::new(mesh)?, material))
+    }
+
+    /// Adds a rigged mesh that was made ready before, as `add_rigged` does, without copying it.
+    pub fn add_ready(&mut self, name: &str, rig: &ReadyRig, material: Material) -> ObjectId {
+        let (id, revision) = (self.id(), self.tick());
+        let object = Object { name: name.into(), mesh: rig.mesh().clone(), transform: Mat4::IDENTITY, material, visible: true, pickable: true, skin: None, colors: None, shading: Shading::Standard, rig: Some(Rig::new(rig)), revision, reshaped: 0, textures: None, patches: Arc::default(), dressed: 0 };
+        self.objects.insert(id, object);
+        id
     }
 
     /// Poses a rigged object: one matrix per joint (its world matrix times its inverse bind matrix, in the object's

@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::{mpsc, Arc};
 
@@ -742,15 +743,10 @@ impl Viewport {
     }
 
     fn upload_mesh(gpu: &Gpu, mesh: &MeshData, colors: Option<&[[f32; 4]]>, params: Option<&[[f32; 4]]>, shares: Option<&[[f32; 2]]>, revision: u64, old: Option<GpuMesh>) -> GpuMesh {
-        let uvs: Vec<[f32; 2]> = if let Some(s) = shares.filter(|s| s.len() == mesh.positions.len()) { s.to_vec() } else if mesh.uvs.len() == mesh.positions.len() { mesh.uvs.clone() } else { vec![[0.0; 2]; mesh.positions.len()] };
-        let colors: Vec<[f32; 4]> = match colors {
-            Some(c) if c.len() == mesh.positions.len() => c.to_vec(),
-            _ => vec![[1.0; 4]; mesh.positions.len()],
-        };
-        let params: Vec<[f32; 4]> = match params {
-            Some(c) if c.len() == mesh.positions.len() => c.to_vec(),
-            _ => vec![[0.0; 4]; mesh.positions.len()],
-        };
+        let n = mesh.positions.len();
+        let uvs: Cow<[[f32; 2]]> = shares.filter(|s| s.len() == n).or(Some(mesh.uvs.as_slice()).filter(|u| u.len() == n)).map_or_else(|| vec![[0.0; 2]; n].into(), Cow::from);
+        let colors: Cow<[[f32; 4]]> = colors.filter(|c| c.len() == n).map_or_else(|| vec![[1.0; 4]; n].into(), Cow::from);
+        let params: Cow<[[f32; 4]]> = params.filter(|c| c.len() == n).map_or_else(|| vec![[0.0; 4]; n].into(), Cow::from);
         let vertex = wgpu::BufferUsages::VERTEX;
         let shaped = rig::vertex_usage(gpu);
         if let Some(g) = old.filter(|g| g.vertices == mesh.positions.len() && g.indices == mesh.indices.len()) {

@@ -57,9 +57,9 @@ pub struct RigMesh {
 }
 
 impl RigMesh {
-    fn check(&self) -> Result<()> {
-        self.mesh.check()?;
-        let n = self.mesh.positions.len();
+    fn check(&self, mesh: &MeshData) -> Result<()> {
+        mesh.check()?;
+        let n = mesh.positions.len();
         let same = |what: &str, len: usize| if len == n { Ok(()) } else { Err(Error::Scene(format!("{len} {what} for {n} vertices"))) };
         same("joint sets", self.joints.len())?;
         same("weight sets", self.weights.len())?;
@@ -78,21 +78,25 @@ impl RigMesh {
         Ok(())
     }
 
-    fn influences(&self, v: usize) -> Vec<(u16, f32)> {
+    fn influences<'a>(&self, v: usize, out: &'a mut [(u16, f32); 8]) -> &'a [(u16, f32)] {
         let more = self.more.as_ref().map(|(j, w)| (j[v], w[v]));
-        let mut out: Vec<(u16, f32)> = Vec::with_capacity(8);
+        let mut count = 0;
         for (joints, weights) in std::iter::once((self.joints[v], self.weights[v])).chain(more) {
             for (j, w) in joints.into_iter().zip(weights).filter(|(_, w)| *w > 0.0 && w.is_finite()) {
-                match out.iter_mut().find(|e| e.0 == j) {
+                match out[..count].iter_mut().find(|e| e.0 == j) {
                     Some(e) => e.1 += w,
-                    None => out.push((j, w)),
+                    None => {
+                        out[count] = (j, w);
+                        count += 1;
+                    }
                 }
             }
         }
-        out.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
-        let total: f32 = out.iter().map(|e| e.1).sum();
-        out.iter_mut().for_each(|e| e.1 /= total);
-        out
+        let held = &mut out[..count];
+        held.sort_unstable_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+        let total: f32 = held.iter().map(|e| e.1).sum();
+        held.iter_mut().for_each(|e| e.1 /= total);
+        held
     }
 }
 
@@ -197,13 +201,16 @@ pub(crate) struct Skin {
 }
 
 impl Skin {
-    fn new(source: &RigMesh) -> Skin {
-        let mesh = &source.mesh;
+    fn new(mesh: &MeshData, source: &RigMesh) -> Skin {
         let n = mesh.positions.len();
-        let each: Vec<Vec<(u16, f32)>> = (0..n).map(|v| source.influences(v)).collect();
-        let influences = if each.iter().any(|i| i.len() > 4) { 8 } else { 4 };
+        let mut room = [(0u16, 0.0f32); 8];
+        let (mut influences, mut joints) = (4, 0);
+        for v in 0..n {
+            let held = source.influences(v, &mut room);
+            influences = if held.len() > 4 { 8 } else { influences };
+            joints = held.iter().fold(joints, |m, e| m.max(e.0 as usize + 1));
+        }
         let stride = 8 + influences / 2 + influences;
-        let joints = each.iter().flatten().map(|e| e.0 as usize + 1).max().unwrap_or(0);
 
         let smooth = source.morphs.iter().any(|m| m.normals.is_empty() && !m.vertices.is_empty()).then(|| Smooth::new(mesh));
         let mut moved = vec![Vec3::ZERO; if smooth.is_some() { n } else { 0 }];
@@ -228,7 +235,13 @@ impl Skin {
 
         let mut out = Vec::with_capacity(n * stride + entries.len() * ENTRY);
         let mut next = 0;
-        for (v, inf) in each.iter().enumerate() {
+        let mut of_joint = vec![(Vec3::MAX, Vec3::MIN); joints + 1];
+        for v in 0..n {
+            let inf = source.influences(v, &mut room);
+            let here = Vec3::from(mesh.positions[v]);
+            for j in inf.iter().map(|e| e.0 as usize).chain(inf.is_empty().then_some(joints)) {
+                of_joint[j] = (of_joint[j].0.min(here), of_joint[j].1.max(here));
+            }
             let first = next;
             while entries.get(next).is_some_and(|e| e.0 as usize == v) {
                 next += 1;
@@ -246,15 +259,7 @@ impl Skin {
             out.extend(p.to_array().iter().chain(&q.to_array()).map(|x| x.to_bits()));
         }
 
-        let mut of_joint: Vec<Option<Bounds>> = vec![None; joints + 1];
-        for (v, inf) in each.iter().enumerate() {
-            let Some(here) = Bounds::of_points([&mesh.positions[v]]) else { continue };
-            let held = inf.iter().map(|e| e.0 as usize).chain(inf.is_empty().then_some(joints));
-            for j in held {
-                of_joint[j] = Some(of_joint[j].map_or(here, |b| b.union(here)));
-            }
-        }
-        let boxes = of_joint.into_iter().enumerate().filter_map(|(j, b)| b.map(|b| ((j < joints).then_some(j), b))).collect();
+        let boxes = of_joint.into_iter().enumerate().filter(|(_, b)| b.0.x <= b.1.x).map(|(j, b)| ((j < joints).then_some(j), Bounds { min: b.0, max: b.1 })).collect();
         let reach = source.morphs.iter().map(|m| m.deltas.iter().map(|d| Vec3::from(*d).length()).fold(0.0, f32::max)).collect();
         Skin { vertices: n, influences, stride, words: out, joints, targets: source.morphs.len(), dual: source.dual_quaternion, boxes, reach }
     }
@@ -369,6 +374,44 @@ struct Pose {
     posed: OnceLock<Vec<[f32; 3]>>,
 }
 
+/// A rigged mesh packed for the graphics card, which is nearly all the work of `Scene::add_rigged`. It can be made on
+/// any thread, kept, and given to several scenes with `Scene::add_ready`, which then share it.
+#[derive(Clone, Debug)]
+pub struct ReadyRig {
+    mesh: Arc<MeshData>,
+    skin: Arc<Skin>,
+}
+
+impl ReadyRig {
+    pub fn new(mut source: RigMesh) -> Result<ReadyRig> {
+        let mesh = Arc::new(std::mem::take(&mut source.mesh));
+        ReadyRig::over(mesh, &source)
+    }
+
+    /// The joints, weights and morphs of `source` over a mesh that someone else holds too. Its own is not looked at.
+    pub fn over(mut mesh: Arc<MeshData>, source: &RigMesh) -> Result<ReadyRig> {
+        source.check(&mesh)?;
+        if mesh.normals.len() != mesh.positions.len() {
+            Arc::make_mut(&mut mesh).compute_normals();
+        }
+        let skin = Arc::new(Skin::new(&mesh, source));
+        Ok(ReadyRig { mesh, skin })
+    }
+
+    /// The mesh at rest, with its normals.
+    pub fn mesh(&self) -> &Arc<MeshData> {
+        &self.mesh
+    }
+
+    /// The same points and rig with other triangles.
+    pub fn with_indices(&self, indices: Vec<u32>) -> Result<ReadyRig> {
+        let m = &self.mesh;
+        let mesh = MeshData { positions: m.positions.clone(), normals: m.normals.clone(), uvs: m.uvs.clone(), indices };
+        mesh.check()?;
+        Ok(ReadyRig { mesh: Arc::new(mesh), skin: self.skin.clone() })
+    }
+}
+
 /// An object's rig: the packed mesh, the current pose, and whether the pose (rather than a shape set over it) shows.
 #[derive(Clone, Debug)]
 pub(crate) struct Rig {
@@ -378,15 +421,10 @@ pub(crate) struct Rig {
 }
 
 impl Rig {
-    /// The mesh to show at rest (with its normals) and the rig that moves it.
-    pub fn new(mut source: RigMesh) -> Result<(MeshData, Rig)> {
-        source.check()?;
-        if source.mesh.normals.len() != source.mesh.positions.len() {
-            source.mesh.compute_normals();
-        }
-        let skin = Skin::new(&source);
+    pub fn new(ready: &ReadyRig) -> Rig {
+        let skin = ready.skin.clone();
         let pose = Pose { joints: Arc::new(vec![Mat4::IDENTITY; skin.joints]), morphs: vec![0.0; skin.targets], posed: OnceLock::new() };
-        Ok((source.mesh, Rig { skin: Arc::new(skin), pose: Arc::new(pose), live: true }))
+        Rig { skin, pose: Arc::new(pose), live: true }
     }
 
     /// Takes a pose; false when it is the one already shown.

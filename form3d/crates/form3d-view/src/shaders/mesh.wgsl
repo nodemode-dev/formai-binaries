@@ -494,6 +494,7 @@ fn shade(in: MeshOut, front: bool) -> vec4<f32> {
         n = m.normal;
         spec_n = n;
     }
+    n = normalize(n - v * min(dot(n, v), 0.0));
     let a = roughness * roughness;
     let a2 = a * a;
     let f0 = mix(vec3<f32>(0.16 * reflectance * reflectance), base, metallic);
@@ -515,7 +516,10 @@ fn shade(in: MeshOut, front: bool) -> vec4<f32> {
     if (light_set.view.x > 0.5) {
         open = open * near_occlusion(in.clip.xy, dot(in.world - frame.eye.xyz, frame.forward.xyz));
     }
-    let sheen_open = clamp(pow(nv + open, exp2(-16.0 * roughness - 1.0)) - 1.0 + open, 0.0, 1.0);
+    let across = cross(dpdx(in.world), dpdy(in.world));
+    let face = across * sign(dot(across, v)) / max(length(across), 1e-20);
+    let above = clamp(1.25 + 1.6 * dot(reflect(-v, n), face), 0.0, 1.0);
+    let sheen_open = clamp(pow(nv + open, exp2(-16.0 * roughness - 1.0)) - 1.0 + open, 0.0, 1.0) * above * above;
     if (mode == 3u) {
         let t = (dot(n, normalize(frame.key_dir.xyz)) * 0.5 + 0.5) * mix(0.45, 1.0, key_open);
         let bands = max(object.look0.x, 1.0);

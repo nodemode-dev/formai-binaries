@@ -33,6 +33,15 @@ Wet eyes: the clear coat has its own smooth lobe and its own reflection over wha
 
 One web search on 31 December 2026 for claims on screen-space occlusion; not a full search. US 8,698,805 (volumetric obscurance) and US 9,111,393 (sampling a hierarchical depth map) came up; their claims could not be opened and read. This pass keeps no hierarchy of depth maps and integrates no volume. Somebody should read both before a release.
 
+## src/rig.rs, src/scene.rs, src/shaders/mesh.wgsl · rigs made ready elsewhere, and creases that turn away
+- refers-to: src/rig.rs :: ReadyRig, RigMesh::influences, Skin::new; src/scene.rs :: Scene::add_ready, share_colors; src/shaders/mesh.wgsl :: shade (above, face)
+- kind: decision
+- logged: v0.19.0 · 2027-01-01
+
+`add_rigged` packed every point on the thread that draws: 1.8 s for 770,000 points, in which the window stood still. `ReadyRig` is that work as a value of its own, so an app does it where it loads, for several meshes at once, and a clip or a second view shares it. `add_ready` and `share_colors` copy nothing.
+
+Where a lip folds into the mouth the smooth normal points away from the eye while the triangle still faces it. Such a point shone as if seen edge on, with the grey of the room: a ragged light line along the lips. The normal is now leaned until it is edge on, and what is reflected fades where the reflected ray runs into the triangle itself. A surface whose normals agree with its triangles looks as before.
+
 ## src/scene.rs, src/render.rs, src/texture.rs · several materials on one mesh, and pictures that leave memory
 - refers-to: src/scene.rs :: Patch, Object::patches, Scene::set_patches, Scene::drop_pixels; src/render.rs :: worn, Draw, Viewport::objects, draw_mesh; src/texture.rs :: Textures::sync
 - kind: decision

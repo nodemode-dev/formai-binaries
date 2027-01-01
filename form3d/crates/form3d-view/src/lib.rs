@@ -30,7 +30,7 @@ pub use mesh::{Bounds, MeshData};
 pub use pick::Pick;
 pub use render::{Frame, Viewport, ViewportOptions};
 pub use ribbon::Fibres;
-pub use rig::{MorphTarget, RigMesh, StrandsRig};
+pub use rig::{MorphTarget, ReadyRig, RigMesh, StrandsRig};
 pub use scene::{Material, Object, ObjectId, Patch, Scene, SkinBinding, SkinMethod, Strands, StrandsId};
 pub use studio::{AreaLight, AreaShape, Flag, StudioLights, MAX_AREA_LIGHTS, MAX_FLAGS};
 pub use style::{Light, Studio, Style};

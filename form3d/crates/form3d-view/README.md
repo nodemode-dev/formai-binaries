@@ -14,6 +14,8 @@ The Form family's real-time 3D viewport as a library: pure Rust over wgpu 30 (Vu
 | `TextureData`, `TextureSet`, `Scene::add_texture`, `remove_texture`, `set_textures` | pictures through the mesh's own texture coordinates, with the meaning glTF 2.0 gives them (each multiplies the `Material`): base colour, normal, metalness and roughness, occlusion, emission, alpha cutoff or blend, hidden back faces, a clear coat. Smaller copies are made on the GPU and read with 8x anisotropy. With cutoff or blend, a vertex colour's alpha is opacity |
 | `Quality`, `Viewport::set_quality` | shadows from the key light (or the first studio light when the rig is off) cast by meshes and hair, also on the floor; occlusion in creases at half the picture's size; reflections of a studio made from the rig, with a film curve. All off by default; `Quality::full()` is all on |
 | `MeshData::tear_line`, `Scene::add_tear_line` | the line of tears along an eyelid's rim; with `clearcoat: 1.0` on the eye it reads as wet |
+| `ReadyRig`, `Scene::add_ready`, `share_colors` | the slow part of `add_rigged` made on any thread and shared, with nothing copied |
+| `Patch`, `Scene::set_patches`, `drop_pixels` | runs of a mesh's triangles, each in a material and pictures of its own; pixels let go of once the GPU has them |
 | `Scene::set_strands_rig`, `StrandsRig` | hair that follows a rigged object's joint, or a transform of the app's, without being built again |
 | `Viewport::timings`, `FrameTimings` | what the last frame cost: CPU and GPU milliseconds, triangles, draw calls |
 | `Scene::add_strands` | hair guides or any polylines, drawn as line strips shaded from root to tip |
