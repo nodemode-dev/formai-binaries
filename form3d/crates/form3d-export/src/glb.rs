@@ -127,8 +127,9 @@ impl Gltf {
     /// A VEC3 float accessor of `count` elements that are zero except at `indices` (ascending), stored sparse; with
     /// no non-zero element it has no data at all, which glTF reads as zeros.
     pub fn sparse_vec3(&mut self, count: usize, indices: &[u32], values: &[[f32; 3]]) -> usize {
-        let mut min = [0.0f32; 3];
-        let mut max = [0.0f32; 3];
+        let all = count > 0 && values.len() >= count;
+        let mut min = [if all { f32::INFINITY } else { 0.0 }; 3];
+        let mut max = [if all { f32::NEG_INFINITY } else { 0.0 }; 3];
         for v in values {
             for c in 0..3 {
                 min[c] = min[c].min(finite(v[c]));
