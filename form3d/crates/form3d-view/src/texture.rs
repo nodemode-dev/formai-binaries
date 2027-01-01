@@ -147,7 +147,7 @@ impl Textures {
     pub fn sync(&mut self, gpu: &Gpu, scene: &Scene) {
         self.views.retain(|id, _| scene.texture(*id).is_some());
         for (id, data) in scene.textures() {
-            if !self.views.contains_key(&id) {
+            if !self.views.contains_key(&id) && !data.rgba.is_empty() {
                 self.views.insert(id, self.upload(gpu, data));
             }
         }

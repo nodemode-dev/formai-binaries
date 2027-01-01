@@ -72,6 +72,17 @@ pub struct SkinBinding {
     pub method: SkinMethod,
 }
 
+/// A run of an object's triangles with a material and pictures of its own, for a mesh made of several materials that
+/// is still one object: one shape, one rig, one thing under the pointer.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Patch {
+    /// The first triangle and how many follow it.
+    pub first: u32,
+    pub count: u32,
+    pub material: Material,
+    pub textures: TextureSet,
+}
+
 #[derive(Clone, Debug)]
 pub struct Object {
     pub name: String,
@@ -93,6 +104,9 @@ pub struct Object {
     pub(crate) reshaped: u64,
     /// The pictures it wears through its own texture coordinates, set by `Scene::set_textures`.
     pub textures: Option<TextureSet>,
+    /// The runs of triangles drawn, each in its own material, set by `Scene::set_patches`. While there are any,
+    /// `material` and `textures` are not used.
+    pub patches: Arc<Vec<Patch>>,
     /// When the pictures last changed.
     pub(crate) dressed: u64,
 }
@@ -208,6 +222,18 @@ impl Scene {
                 t.forget(id);
                 o.dressed = now;
             }
+            if o.patches.iter().any(|p| p.textures.ids().contains(&Some(id))) {
+                Arc::make_mut(&mut o.patches).iter_mut().for_each(|p| p.textures.forget(id));
+                o.dressed = now;
+            }
+        }
+    }
+
+    /// Lets go of a picture's own bytes once it has been drawn: the copy on the GPU stays and nothing looks different.
+    /// Call it after a frame. A viewport that has not drawn the picture yet shows plain white in its place.
+    pub fn drop_pixels(&mut self, id: TextureId) {
+        if let Some(t) = self.textures.get_mut(&id) {
+            t.rgba = Arc::default();
         }
     }
 
@@ -228,6 +254,25 @@ impl Scene {
         let object = self.objects.get_mut(&id).ok_or_else(|| Error::Scene(format!("there is no object {id}")))?;
         object.textures = (set != TextureSet::default()).then_some(set);
         object.dressed = now;
+        Ok(())
+    }
+
+    /// Gives runs of an object's triangles materials and pictures of their own; only those runs are drawn. An empty list
+    /// gives the whole object its one material back.
+    pub fn set_patches(&mut self, id: ObjectId, patches: Vec<Patch>) -> Result<()> {
+        if let Some(missing) = patches.iter().flat_map(|p| p.textures.ids()).flatten().find(|t| !self.textures.contains_key(t)) {
+            return Err(Error::Scene(format!("there is no texture {missing}")));
+        }
+        let now = self.tick();
+        let object = self.objects.get_mut(&id).ok_or_else(|| Error::Scene(format!("there is no object {id}")))?;
+        let triangles = object.mesh.triangle_count() as u64;
+        if let Some(p) = patches.iter().find(|p| u64::from(p.first) + u64::from(p.count) > triangles) {
+            return Err(Error::Scene(format!("a run of {} triangles from {} on an object of {triangles}", p.count, p.first)));
+        }
+        if *object.patches != patches {
+            object.patches = Arc::new(patches);
+            object.dressed = now;
+        }
         Ok(())
     }
 
@@ -279,7 +324,7 @@ impl Scene {
             mesh.compute_normals();
         }
         let (id, revision) = (self.id(), self.tick());
-        let object = Object { name: name.into(), mesh: Arc::new(mesh), transform: Mat4::IDENTITY, material, visible: true, pickable: true, skin: None, colors: None, shading: Shading::Standard, rig: None, revision, reshaped: 0, textures: None, dressed: 0 };
+        let object = Object { name: name.into(), mesh: Arc::new(mesh), transform: Mat4::IDENTITY, material, visible: true, pickable: true, skin: None, colors: None, shading: Shading::Standard, rig: None, revision, reshaped: 0, textures: None, patches: Arc::default(), dressed: 0 };
         self.objects.insert(id, object);
         Ok(id)
     }
@@ -374,6 +419,9 @@ impl Scene {
         }
         if object.colors.as_ref().is_some_and(|c| c.len() != mesh.positions.len()) {
             object.colors = None;
+        }
+        if !object.patches.is_empty() && object.mesh.indices.len() != mesh.indices.len() {
+            object.patches = Arc::default();
         }
         object.mesh = Arc::new(mesh);
         object.skin = None;

@@ -15,12 +15,12 @@ use crate::occlusion::{Occlusion, OcclusionParts};
 use crate::ribbon::{RibbonBuffers, RIBBON_STRIDE};
 use crate::pick::{self, Pick};
 use crate::rig::{self, RigPass};
-use crate::scene::{Object, ObjectId, Scene, Strands, StrandsId};
+use crate::scene::{Material, Object, ObjectId, Scene, Strands, StrandsId};
 use crate::shadow::{self, Cast, CastParts, Fit, ShadowPass};
 use crate::studio::StudioLights;
 use crate::style::Style;
 use crate::surface::WindowSurface;
-use crate::texture::{TextureId, Textures, MAPS};
+use crate::texture::{TextureId, TextureSet, Textures, MAPS};
 use crate::timing::{FrameTimer, FrameTimings};
 use crate::{Error, Result};
 
@@ -157,6 +157,9 @@ const PLAIN: Wear = Wear { surface: Surface::Solid, hidden: None };
 #[derive(Clone, Copy)]
 struct Draw {
     id: ObjectId,
+    patch: u32,
+    from: u32,
+    to: u32,
     offset: u32,
     outline: bool,
     wear: Wear,
@@ -180,14 +183,14 @@ fn same(a: &Option<Arc<Image>>, b: &Option<Arc<Image>>) -> bool {
 }
 
 impl Shown {
-    fn of(object: &Object) -> Shown {
+    fn of(object: &Object, textures: Option<&TextureSet>) -> Shown {
         let (lut, tex) = match &object.shading {
             Shading::Skin(s) => (Some(s.lut.clone()), None),
             Shading::Eye(e) => (None, Some(e.texture.clone())),
             Shading::Maps(m) => (Some(m.surface.clone()), Some(m.color.clone())),
             _ => (None, None),
         };
-        let worn = object.textures.as_ref().filter(|_| !matches!(object.shading, Shading::Maps(_)));
+        let worn = textures.filter(|_| !matches!(object.shading, Shading::Maps(_)));
         Shown { lut, tex, maps: worn.map_or([None; MAPS], |t| t.ids()) }
     }
 
@@ -212,7 +215,7 @@ pub struct Viewport {
     tiled_sampler: wgpu::Sampler,
     look_default: wgpu::BindGroup,
     look_white: wgpu::TextureView,
-    looks: HashMap<ObjectId, (Shown, wgpu::BindGroup)>,
+    looks: HashMap<(ObjectId, u32), (Shown, wgpu::BindGroup)>,
     textures: Textures,
     quality: Quality,
     light: LightSet,
@@ -328,8 +331,14 @@ fn cut_layouts() -> Vec<Option<wgpu::VertexBufferLayout<'static>>> {
     out
 }
 
-fn wear(object: &Object) -> Wear {
-    let Some(t) = &object.textures else { return PLAIN };
+/// An object's looks: its one material, or each of its patches, with the indices it covers.
+fn worn(object: &Object) -> impl Iterator<Item = (u32, std::ops::Range<u32>, &Material, Option<&TextureSet>)> {
+    let whole = object.patches.is_empty().then(|| (0, 0..object.mesh.indices.len() as u32, &object.material, object.textures.as_ref()));
+    whole.into_iter().chain(object.patches.iter().enumerate().map(|(k, p)| (k as u32, p.first * 3..(p.first + p.count) * 3, &p.material, Some(&p.textures))))
+}
+
+fn wear(object: &Object, textures: Option<&TextureSet>) -> Wear {
+    let Some(t) = textures else { return PLAIN };
     let surface = if t.blend { Surface::Clear } else if t.alpha_cutoff.is_some() { Surface::Cut } else { Surface::Solid };
     let hidden = (!t.double_sided).then(|| if object.transform.determinant() < 0.0 { wgpu::Face::Front } else { wgpu::Face::Back });
     Wear { surface, hidden }
@@ -785,7 +794,7 @@ impl Viewport {
             self.forget_passes();
         }
         self.meshes.retain(|id, _| scene.object(*id).is_some());
-        self.looks.retain(|id, _| scene.object(*id).is_some());
+        self.looks.retain(|(id, k), _| scene.object(*id).is_some_and(|o| *k == 0 || (*k as usize) < o.patches.len()));
         self.bounds.retain(|id, _| scene.object(*id).is_some());
         for (id, object) in scene.objects() {
             if self.meshes.get(&id).is_some_and(|g| g.revision == object.revision) {
@@ -800,8 +809,8 @@ impl Viewport {
             self.meshes.insert(id, Viewport::upload_mesh(gpu, &object.mesh, object.colors.as_ref().map(|c| c.as_slice()), params, shares, object.revision, old));
         }
         self.textures.sync(gpu, scene);
-        for (id, object) in scene.objects() {
-            let shown = Shown::of(object);
+        for (id, object, set) in scene.objects().flat_map(|(id, o)| worn(o).map(move |(k, _, _, t)| ((id, k), o, t))) {
+            let shown = Shown::of(object, set);
             if shown.blank() {
                 self.looks.remove(&id);
                 continue;
@@ -938,8 +947,7 @@ impl Viewport {
         b.0.clear();
         let mut draws = std::mem::take(&mut self.draws);
         draws.clear();
-        for (id, object) in scene.objects().filter(|(_, o)| o.visible) {
-            let m = &object.material;
+        for (id, object, (patch, run, m, textures)) in scene.objects().filter(|(_, o)| o.visible).flat_map(|(id, o)| worn(o).map(move |w| (id, o, w))) {
             let (highlight, amount, width) = if scene.is_selected(id) {
                 (s.selection, 1.0, s.outline_px)
             } else if scene.hover() == Some(id) {
@@ -949,10 +957,11 @@ impl Viewport {
             };
             let (mode, rows) = look_rows(&object.shading);
             let offset = b.0.len();
-            let set = object.textures.unwrap_or_default();
-            let bits = object.textures.map_or(0, |t| t.bits(mode != 4));
-            let wear = wear(object);
-            let far = if wear.surface == Surface::Clear { object.transform.transform_point3(object.mesh.positions.first().map_or(Vec3::ZERO, |p| Vec3::from(*p))).distance(eye) } else { 0.0 };
+            let set = textures.copied().unwrap_or_default();
+            let bits = textures.map_or(0, |t| t.bits(mode != 4));
+            let wear = wear(object, textures);
+            let near = || object.mesh.indices.get(run.start as usize).and_then(|v| object.mesh.positions.get(*v as usize)).map_or(Vec3::ZERO, |p| Vec3::from(*p));
+            let far = if wear.surface == Surface::Clear { object.transform.transform_point3(near()).distance(eye) } else { 0.0 };
             b.mat4(&object.transform)
                 .mat4(&object.transform.inverse().transpose())
                 .rgb(m.base_color.linear(), m.metallic)
@@ -967,7 +976,7 @@ impl Viewport {
                 .vec4(rows[1])
                 .vec4(Vec4::new(set.normal_scale, set.alpha_cutoff.unwrap_or(0.0), set.clearcoat, 0.0))
                 .pad_to(offset + self.object_stride as usize);
-            draws.push(Draw { id, offset: offset as u32, outline: amount > 0.0 && width > 0.0, wear, far });
+            draws.push(Draw { id, patch, from: run.start, to: run.end, offset: offset as u32, outline: amount > 0.0 && width > 0.0, wear, far });
         }
         if draws.len() > self.object_capacity {
             self.object_capacity = draws.len().next_power_of_two();
@@ -1181,9 +1190,9 @@ impl Viewport {
     }
 
     fn draw_mesh(&self, pass: &mut wgpu::RenderPass<'_>, draw: &Draw, with_uv: bool) -> bool {
-        let Some(g) = self.meshes.get(&draw.id).filter(|g| g.indices > 0) else { return false };
+        let Some(g) = self.meshes.get(&draw.id).filter(|g| draw.from < draw.to && draw.to as usize <= g.indices) else { return false };
         pass.set_bind_group(1, &self.object_bind, &[draw.offset]);
-        pass.set_bind_group(2, self.looks.get(&draw.id).map_or(&self.look_default, |l| &l.1), &[]);
+        pass.set_bind_group(2, self.looks.get(&(draw.id, draw.patch)).map_or(&self.look_default, |l| &l.1), &[]);
         pass.set_vertex_buffer(0, g.positions.slice(..));
         pass.set_vertex_buffer(1, g.normals.slice(..));
         if with_uv {
@@ -1192,7 +1201,7 @@ impl Viewport {
             pass.set_vertex_buffer(4, g.params.slice(..));
         }
         pass.set_index_buffer(g.index.slice(..), wgpu::IndexFormat::Uint32);
-        pass.draw_indexed(0..g.indices as u32, 0, 0..1);
+        pass.draw_indexed(draw.from..draw.to, 0, 0..1);
         true
     }
 
@@ -1305,7 +1314,7 @@ impl Viewport {
     }
 
     fn tally(&self, scene: &Scene, draws: &[Draw]) -> (u64, u32) {
-        let meshes = draws.iter().filter_map(|d| self.meshes.get(&d.id).map(|g| (g.indices as u64 / 3, 1 + u64::from(d.outline))));
+        let meshes = draws.iter().map(|d| (u64::from(d.to - d.from) / 3, 1 + u64::from(d.outline)));
         let (mut triangles, mut count) = self.hair.tally(scene);
         for (t, times) in meshes.chain(self.outline_ribbons.iter().map(|g| (u64::from(g.count / 3), 1))) {
             triangles += t * times;

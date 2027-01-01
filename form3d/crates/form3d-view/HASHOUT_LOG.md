@@ -33,6 +33,15 @@ Wet eyes: the clear coat has its own smooth lobe and its own reflection over wha
 
 One web search on 31 December 2026 for claims on screen-space occlusion; not a full search. US 8,698,805 (volumetric obscurance) and US 9,111,393 (sampling a hierarchical depth map) came up; their claims could not be opened and read. This pass keeps no hierarchy of depth maps and integrates no volume. Somebody should read both before a release.
 
+## src/scene.rs, src/render.rs, src/texture.rs · several materials on one mesh, and pictures that leave memory
+- refers-to: src/scene.rs :: Patch, Object::patches, Scene::set_patches, Scene::drop_pixels; src/render.rs :: worn, Draw, Viewport::objects, draw_mesh; src/texture.rs :: Textures::sync
+- kind: decision
+- logged: v0.19.0 · 2027-01-01
+
+A character's file often has one mesh in five materials. Cut into five objects it would be posed, picked, lit up and given live cloth five times, so a mesh stays one object and runs of its triangles name their material. Each run is a draw of its own with its own row of values and its own pictures, and every pass (shadow, occlusion, picking) already went through the same list of draws. A run always wears its set, so `double_sided` false hides backs there too. Triangles that no run names are not drawn.
+
+`drop_pixels` exists because ten pictures of 4096 square are 640 MB beside the copy the GPU holds. The scene does not do it by itself: a clone of the scene, or a second viewport, would have nothing to send.
+
 ## src/texture.rs, src/scene.rs, src/render.rs · pictures through the model's own coordinates
 - refers-to: src/texture.rs :: TextureData, TextureSet, Textures; src/scene.rs :: Scene::add_texture, remove_texture, set_textures, Object::textures, Object::dressed; src/render.rs :: Shown, Wear, wear, ensure_worn, draw_worn; src/shaders/mips.wgsl; src/shaders/mesh.wgsl :: shade, bent, fs_cutout
 - kind: decision
