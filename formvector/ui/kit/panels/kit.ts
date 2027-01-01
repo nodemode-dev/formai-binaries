@@ -12,6 +12,7 @@ export function numField(label: string, unit: string, change: (v: number) => voi
   if (o.title) n.title = tr(o.title);
   const input = q<HTMLInputElement>(n, 'input');
   let last: number | null = null;
+  let typing = false;
   const commit = (): void => {
     const raw = input.value.trim();
     let v: number;
@@ -26,8 +27,20 @@ export function numField(label: string, unit: string, change: (v: number) => voi
     if (e.isComposing || e.keyCode === 229) return;
     if (e.key === 'Enter') { commit(); input.select(); }
     else if (e.key === 'Escape') { input.value = last === null ? '' : fmtNum(last); input.blur(); }
-    else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); const d = (o.step ?? 1) * (e.shiftKey ? 10 : 1) * (e.key === 'ArrowUp' ? 1 : -1); let v = (last ?? 0) + d; if (o.min !== undefined) v = Math.max(o.min, v); if (o.max !== undefined) v = Math.min(o.max, v); change(v); }
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      let v = last ?? 0;
+      if (typing) try { const w = evalNumber(input.value, q(n, '.cv-unit').textContent ?? ''); if (Number.isFinite(w)) v = w; } catch { v = last ?? 0; }
+      v += (o.step ?? 1) * (e.shiftKey ? 10 : 1) * (e.key === 'ArrowUp' ? 1 : -1);
+      if (o.min !== undefined) v = Math.max(o.min, v);
+      if (o.max !== undefined) v = Math.min(o.max, v);
+      last = v;
+      change(v);
+      input.value = last === null ? '' : fmtNum(last);
+    } else return;
+    typing = false;
   });
+  input.addEventListener('input', () => { typing = true; });
   input.addEventListener('change', commit);
   return {
     el: n,

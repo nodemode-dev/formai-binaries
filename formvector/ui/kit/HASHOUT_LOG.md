@@ -54,6 +54,17 @@ ui/kit/
 - stage.ts · a selected brush stroke shows its line
 - panels/brushes.ts, panels/libraries.ts, style-dialog.ts, form-dialog.ts, tool-dialogs.ts · brushes of one's own in both apps
 - stage.ts, tool-dialogs.ts, panels/properties.ts · turns in a stretched view
+- panels/kit.ts · arrow keys in a number field
+
+## 0.9.1
+
+### panels/kit.ts · arrow keys in a number field
+
+- 2027-01-01 · `setValue` leaves a field alone while it has the focus, so that a sync does not overwrite what is being typed. The arrow keys changed the object and relied on that sync, so the field kept its old number, and a number typed before the steps was written back on leaving. The step writes the field itself now.
+- `last` moves with the step, not with the next frame's sync: under load quick presses started from the same number and some were lost. It is read again after `change`, because Rotate and Shear set their field back to 0.
+- A step starts from the typed number when there is one (`typing`), else from the object's.
+
+Removed: `let v = (last ?? 0) + d; if (o.min !== undefined) v = Math.max(o.min, v); if (o.max !== undefined) v = Math.min(o.max, v); change(v);`
 
 ## 0.6.1
 

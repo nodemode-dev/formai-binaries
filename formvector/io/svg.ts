@@ -5,6 +5,7 @@ import { apply, emptyRect, inflate as inflateRect, isEmptyRect, mul, parseSvgD, 
 import { liveChildren } from '../engine/live';
 import { liveFaceNodes } from '../engine/livepaint';
 import { fxNode } from '../engine/groupfx';
+import { drawsOwn, ownArt } from '../engine/own-paint';
 import { derivedArt } from '../engine/shaper';
 import { meshQuads, meshRim, strayPatches } from '../engine/mesh';
 import { isMeshMime } from '../engine/modelmesh';
@@ -350,7 +351,7 @@ class Writer {
         const art = n.kind === 'group' ? derivedArt(n) : null;
         const body = n.kind === 'group' && n.livePaint ? liveFaceNodes(n).map((f) => this.node(f)).join('') + n.children.map((c) => this.node(c)).join('') : art ? art.map((c) => this.node(c)).join('') : this.kids(n, n.children);
         let extra = '';
-        if (n.ap.items.length) { const geo: PathData = []; const collect = (x: VNode): void => { if (x.kind === 'path') geo.push(...x.d); else if (x.kind === 'compound') x.children.forEach((c) => geo.push(...c.d)); else childrenOf(x)?.forEach(collect); }; collect(n); if (geo.length) extra = this.shape(n, geo, 'nonzero'); }
+        if (n.ap.items.length && drawsOwn(n)) { const own = ownArt(n); extra = (own.d.length ? this.shape(n, own.d, 'nonzero') : '') + own.type.map((c) => this.node(c)).join(''); }
         if (n.kind === 'layer') { const fx = rasterEffects(n); return `<g id="${esc(n.id)}" data-name="${esc(n.name ?? 'Layer')}"${n.opacity < 1 ? ` opacity="${num(n.opacity)}"` : ''}${n.blend !== 'normal' ? ` style="mix-blend-mode:${BLEND_CSS.get(n.blend) ?? 'normal'}"` : ''}${fx.length ? ` filter="url(#${this.filter(fx)})"` : ''}>${body}${extra}</g>`; }
         return this.wrap(n, `<g>${body}${extra}</g>`);
       }

@@ -5,6 +5,7 @@ import { emptyRect, inflate, mul, toSvgD, transformPath, unionRect } from './geo
 import { glyphBox, glyphMat, glyphOutline, glyphShape, layoutText, weightOf, type Glyph } from './text';
 import { lowerDoc } from './kinds';
 import { liveChildren } from './live';
+import { drawsOwn, ownArt } from './own-paint';
 import { meshQuads, meshRim, strayPatches } from './mesh';
 import { cssColor, gradientAt, perceptualStops, resolvePaint } from './paint';
 import { latticeCopies, patternLattice } from './pattern';
@@ -212,7 +213,8 @@ class Writer {
           return this.wrap(n, this.node(only(false)) + (cp ? `<g clip-path="url(#${cp})">${this.kids(clipped)}</g>` : this.kids(clipped)) + this.node(only(true)));
         }
         if (n.clip && kids.length > 1) return this.wrap(n, this.kids(kids.slice(0, -1)), this.clipId(kids[kids.length - 1]));
-        return this.wrap(n, this.kids(kids));
+        const own = n.ap.items.length && drawsOwn(n) ? ownArt(n) : null;
+        return this.wrap(n, this.kids(kids) + (own ? (own.d.length ? this.shape(n, own.d, 'nonzero') : '') + own.type.map((c) => this.node(c)).join('') : ''));
       }
       case 'blend': case 'envelope': case 'repeat': return this.wrap(n, this.kids(liveChildren(this.doc, n)));
       case 'symbol': { const art = instanceArt(this.doc, n); return art ? this.wrap(n, `<g transform="${mat(n.xf, this.p)}">${this.node(art)}</g>`) : ''; }

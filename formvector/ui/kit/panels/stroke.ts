@@ -1,19 +1,18 @@
-import type { Engine, StrokeItem } from '../../../engine';
+import type { Engine, StrokeItem, VNode } from '../../../engine';
 import { freeName } from '../../../engine/doc';
 import { ARROWHEADS, CUSTOM_WIDTH_PROFILES, WIDTH_PROFILES } from '../../../engine/effects';
-import { firstStroke, stroke as makeStroke } from '../../../engine/paint';
+import { onlyType, strokeOf } from '../../../engine/own-paint';
+import { stroke as makeStroke } from '../../../engine/paint';
 import { el, q, setDisabled, setHidden } from '../dom';
 import { askForm } from '../form-dialog';
 import { icon, t, tf, whenDone } from '../host';
 import { customProfileNames, deleteWidthProfile, isCustomProfile, onWidthProfiles, resetWidthProfiles, saveWidthProfile } from '../width-profiles';
 import { check, numField, row, section, seg, selectCtl } from './kit';
 
+function targets(e: Engine): VNode[] { const n = e.appearanceTarget(); return n?.kind === 'layer' ? [n] : e.selected(); }
+
 function currentStroke(e: Engine): StrokeItem {
-  for (const n of e.selected()) {
-    if (n.kind === 'text') { const st = n.spans[0]?.style; if (st) return makeStroke(st.stroke, st.strokeWidth); }
-    const s = firstStroke(n.ap);
-    if (s) return s;
-  }
+  for (const n of targets(e)) { const s = strokeOf(n); if (s) return s; }
   return makeStroke(e.strokePaint, e.strokeWidth);
 }
 
@@ -139,6 +138,8 @@ export class StrokePanel {
     const sig = JSON.stringify(s.profile);
     const prof = s.profile ? [...Object.entries(WIDTH_PROFILES), ...Object.entries(CUSTOM_WIDTH_PROFILES)].find(([, v]) => JSON.stringify(v) === sig)?.[0] ?? '__custom' : 'uniform';
     this.profile.set(prof);
+    const picked = targets(this.engine), takes = !picked.length || !picked.every(onlyType);
+    for (const c of [this.cap, this.join, this.miter, this.align, this.dashed, this.startArrow, this.endArrow, this.startScale, this.endScale, this.arrowAlign, this.profile]) c.enable(takes);
     const has = !!s.profile?.length;
     setDisabled(this.profBtns.along, !has);
     setDisabled(this.profBtns.across, !has);
