@@ -313,19 +313,20 @@ impl Surface {
     }
 
     pub fn inside(&self, p: Vec3A) -> bool {
-        [Vec3A::new(0.48, 0.60, 0.64), Vec3A::new(-0.64, 0.48, -0.60)].into_iter().any(|d| {
+        let votes = [Vec3A::new(0.48, 0.60, 0.64), Vec3A::new(-0.64, 0.48, -0.60), Vec3A::new(0.36, -0.48, -0.80)].into_iter().filter(|&d| {
             let mut turns = 0;
             self.ray(p, d, 4.0, |t, _, _| turns += if self.face(t).dot(d) > 0.0 { 1 } else { -1 });
             turns > 0
-        })
+        });
+        votes.count() >= 2
     }
 
-    pub fn sure(&self, p: Vec3A, near: &Near) -> (f32, Vec3A) {
+    pub fn sure(&self, p: Vec3A, near: &Near) -> (f32, Vec3A, bool) {
         let (sd, n) = self.signed(p, near);
         if sd < -DOUBT && !self.inside(p) {
-            (-sd, -n)
+            (-sd, -n, false)
         } else {
-            (sd, n)
+            (sd, n, true)
         }
     }
 
@@ -355,14 +356,6 @@ impl Surface {
         if d < best.dist2 {
             *best = Near { tri, point: q, bary: w, dist2: d, feature };
         }
-    }
-
-    pub fn nearest_from(&self, p: Vec3A, reach: f32, corner: u32, trust: f32) -> Option<Near> {
-        let near = self.walk(p, corner)?;
-        if near.dist2 < trust * trust {
-            return Some(near);
-        }
-        self.nearest(p, reach, near.tri)
     }
 
     pub fn nearest(&self, p: Vec3A, reach: f32, hint: u32) -> Option<Near> {

@@ -9,9 +9,10 @@ const STIFF_MAX: f32 = 1200.0;
 const STIFF_MIN: f32 = 120.0;
 const LIMIT_STIFF: f32 = 5000.0;
 const BUCKLE: f32 = 0.25;
-const BEND_FLOOR: f32 = 1.2e-5;
+const BEND_COARSE: f32 = 10.0;
+const BEND_FLOOR: f32 = 1.5e-4;
 const LAPLACE: f32 = 0.577 * 6.0;
-const HOME: f32 = 5.0;
+const HOME: f32 = 9.0;
 const HOME_HELD: f32 = 60.0;
 const SETTLED: f32 = 0.85;
 const DRAG: f32 = 6.0;
@@ -25,19 +26,23 @@ const STRANGE: f32 = 0.15;
 const THROUGH: f32 = 0.008;
 const THROUGH_LOOK: f32 = 0.06;
 const MEET: f32 = 0.03;
-const TRUST: f32 = 0.010;
+const TRUST: f32 = 0.020;
+const LOST: f32 = 0.03;
 const MEET_NEAR: f32 = 0.022;
 const FACING: f32 = 0.03;
 const OTHER: f32 = 0.10;
 const LAYER_CUT: f32 = 0.4;
+const CREEP: f32 = 0.0002;
 const LAYER_LOOK: f32 = 0.02;
 const LAYER_GAP: f32 = 0.0003;
 const FOLD_LOOK: f32 = 0.01;
 const PUSH_MAX: f32 = 0.004;
+const STAY: f32 = 0.0003;
+const CUSHION: f32 = 0.0025;
+const CUSHION_RATE: f32 = 3.0;
 const GRIP: f32 = 150.0;
 const GRIP_MAX: f32 = 40.0;
-const STILL: f32 = 0.001;
-use crate::tune;
+const STILL: f32 = 0.003;
 
 
 pub(crate) struct Spring {
@@ -70,6 +75,7 @@ pub(crate) struct Solver {
     pub touch: Vec<Touch>,
     pub close: Vec<bool>,
     pub mixed: Vec<bool>,
+    pub free: Vec<f32>,
     lost: Vec<u32>,
     beat: u32,
     own: Vec<u32>,
@@ -81,7 +87,7 @@ pub(crate) struct Solver {
     load: Vec<f32>,
     skip: Vec<f32>,
     hints: Vec<u32>,
-    room: Vec<(f32, Vec3A)>,
+    room: Vec<(f32, Vec3A, Vec3A)>,
     kb: Vec<f32>,
     pull: Vec<(f32, Vec3A)>,
     diag: Vec<Mat3A>,
@@ -105,7 +111,6 @@ pub(crate) struct Step<'a> {
     pub iterations: u32,
     pub ground: Option<f32>,
     pub self_contact: bool,
-    pub first: bool,
     pub rest: &'a [Vec3A],
 }
 
@@ -139,11 +144,11 @@ impl Solver {
                 let rest = d.length().max(1e-5);
                 let along = (d / rest).dot((warp[a] + warp[b]).try_normalize().unwrap_or(Vec3A::Y));
                 let bias = 4.0 * along * along * (1.0 - along * along).max(0.0);
-                let k = p.fabric.stretch.min(tune(6, STIFF_MAX)) * (1.0 - bias) + (4.0 * p.fabric.shear).min(STIFF_MAX) * bias;
+                let k = p.fabric.stretch.min(STIFF_MAX) * (1.0 - bias) + (4.0 * p.fabric.shear).min(STIFF_MAX) * bias;
                 Spring { a: e[0], b: e[1], rest, k: k.max(STIFF_MIN), give: p.fabric.give() * (1.0 + bias) }
             })
             .collect();
-        let stiff = p.fabric.bend * 1e-6 * tune(0, 10.0) + tune(1, 1.5e-4);
+        let stiff = p.fabric.bend * 1e-6 * BEND_COARSE + BEND_FLOOR;
         let lap: Vec<f32> = (0..n).map(|i| LAPLACE / p.ring_of(i).len().max(1) as f32).collect();
         let lap0 = (0..n).map(|i| p.ring_of(i).iter().map(|&j| s.rest[j as usize] - s.rest[i]).sum::<Vec3A>() * lap[i]).collect();
         let gap = (0..n)
@@ -163,18 +168,19 @@ impl Solver {
             lap0,
             gap,
             pinned: s.hold.iter().map(|h| *h >= PIN).collect(),
-            home: s.hold.iter().map(|h| tune(2, 9.0) + HOME_HELD * h / (1.02 - h)).collect(),
+            home: s.hold.iter().map(|h| HOME + HOME_HELD * h / (1.02 - h)).collect(),
             t0: (0..n).map(|i| Mat3A::from_cols(warp[i], p.n0[i].cross(warp[i]), p.n0[i])).collect(),
             touch: vec![AWAY; n],
             close: vec![false; n],
             mixed: vec![false; n],
+            free: vec![0.0; n],
             lost: Vec::new(),
             beat: 0,
             own: s.rest.iter().map(|q| body.nearest(*q, 1.0, 0).map_or(0, |near| body.corner_near(&near))).collect(),
             load: vec![0.0; n],
             skip: vec![0.0; n],
             hints: vec![u32::MAX; n],
-            room: vec![(LOOK, Vec3A::ZERO); n],
+            room: vec![(LOOK, Vec3A::ZERO, Vec3A::ZERO); n],
             kb: vec![0.0; n],
             pull: vec![(0.0, Vec3A::ZERO); s.edges.len()],
             diag: vec![Mat3A::ZERO; n],
@@ -190,6 +196,7 @@ impl Solver {
 
     pub fn forget(&mut self) {
         self.skip.fill(0.0);
+        self.free.fill(0.0);
         self.load.fill(0.0);
         self.touch.fill(AWAY);
     }
@@ -200,11 +207,29 @@ impl Solver {
                 let Some(near) = body.nearest(*x, LOOK, self.touch[i].tri) else { break };
                 let (sd, n) = body.signed(*x, &near);
                 self.touch[i].tri = near.tri;
+                self.touch[i].corner = body.corner_near(&near);
                 if sd >= self.gap[i] {
                     break;
                 }
                 *x += n * (self.gap[i] - sd);
             }
+        }
+    }
+
+    pub fn measure(&mut self, p: &Piece, body: &Surface) {
+        for (i, x) in p.x.iter().enumerate() {
+            let hint = if self.touch[i].tri == u32::MAX { u32::MAX } else { body.walk(*x, self.touch[i].corner).map_or(u32::MAX, |near| near.tri) };
+            self.free[i] = match body.nearest(*x, TRUST, hint) {
+                Some(near) => {
+                    self.touch[i].tri = near.tri;
+                    self.touch[i].corner = body.corner_near(&near);
+                    let (sd, n, clear) = body.sure(*x, &near);
+                    self.touch[i].n = n;
+                    if clear { sd } else { 0.0 }
+                }
+                None if body.inside(*x) => 0.0,
+                None => TRUST,
+            };
         }
     }
 
@@ -260,7 +285,7 @@ impl Solver {
                             }
                             let own = self.own[k] as usize;
                             let apart = rest[v].distance_squared(rest[own]);
-                            self.mixed[k] = apart > OTHER * OTHER || (apart > FACING * FACING && rest_n[v].dot(rest_n[own]) < 0.2);
+                            self.mixed[k] = apart > OTHER * OTHER || (apart > FACING * FACING && (rest_n[v].dot(rest_n[own]) < 0.2 || body.face(body.ring_of(v as u32)[0]).dot(self.touch[k].n) < 0.0));
                         }
                     }
                 }
@@ -277,40 +302,51 @@ impl Solver {
         self.beat = self.beat.wrapping_add(1);
         for (i, x) in p.x.iter().enumerate() {
             self.skip[i] -= st.travel;
+            self.free[i] -= st.travel;
             self.touch[i].on = false;
-            if self.skip[i] > 0.0 {
+            if self.skip[i] > 0.0 && st.to < 1.0 {
                 self.touch[i].seen = false;
                 continue;
             }
             let t = self.touch[i];
-            crate::bench::tally(5);
-            if self.mixed[i] {
-                crate::bench::tally(6);
-            }
+            let mut free = LOOK;
             let mut near = if t.tri == u32::MAX {
                 st.body.nearest(*x, LOOK, t.tri)
-            } else if self.mixed[i] {
-                st.body.nearest_from(*x, LOOK, t.corner, 0.0)
             } else {
-                st.body.nearest_from(*x, LOOK, t.corner, if st.first { TRUST } else { 2.0 * TRUST })
+                let near = st.body.walk(*x, t.corner);
+                if self.mixed[i] || st.to >= 1.0 {
+                    free = if self.mixed[i] { TRUST } else { 0.6 * TRUST };
+                    st.body.nearest(*x, free, near.map_or(u32::MAX, |near| near.tri)).or(near)
+                } else if near.is_none_or(|near| near.dist2 > LOOK * LOOK) {
+                    st.body.nearest(*x, LOOK, u32::MAX)
+                } else {
+                    free = 0.0;
+                    near
+                }
             };
             if let Some(hit) = near.filter(|hit| self.strange(i, st.body.corner_near(hit), st.rest)) {
                 let goal = p.target_from[i].lerp(p.target[i], st.to);
                 let through = st.body.nearest(goal, THROUGH_LOOK, hit.tri).is_some_and(|g| self.strange(i, st.body.corner_near(&g), st.rest) && st.body.signed(goal, &g).0 < -THROUGH);
                 if through {
                     near = st.body.walk(*x, self.own[i]);
+                    free = 0.0;
                 }
             }
             let t = &mut self.touch[i];
             match near {
                 Some(near) => {
-                    let (sd, n) = st.body.sure(*x, &near);
+                    let (sd, n, clear) = st.body.sure(*x, &near);
                     *t = Touch { n, vel: st.body.motion(&near) * rate, sd, want: 0.0, tri: near.tri, corner: st.body.corner_near(&near), on: false, seen: true };
                     self.skip[i] = sd - self.gap[i] - SLACK;
+                    self.free[i] = if clear { free.min(sd) } else { 0.0 };
+                    if sd < -LOST {
+                        self.lost.push(i as u32);
+                    }
                 }
                 None => {
                     *t = AWAY;
                     self.skip[i] = LOOK - self.gap[i] - SLACK;
+                    self.free[i] = LOOK;
                     if (i as u32 + self.beat).is_multiple_of(6) && st.body.inside(*x) {
                         self.lost.push(i as u32);
                     }
@@ -319,31 +355,28 @@ impl Solver {
         }
     }
 
-    fn multiply(&mut self, ring_at: &[u32], ring: &[u32]) {
-        for (q, (d, p)) in self.q.iter_mut().zip(self.diag.iter().zip(&self.p)) {
+    fn multiply(&mut self, edges: &[[u32; 2]]) {
+        for ((q, s), (d, p)) in self.q.iter_mut().zip(&mut self.s).zip(self.diag.iter().zip(&self.p)) {
             *q = *d * *p;
+            *s = Vec3A::ZERO;
         }
-        for (s, (k, b)) in self.springs.iter().zip(&self.pull) {
-            let e = self.p[s.a as usize] - self.p[s.b as usize];
-            let f = e * *k + *b * b.dot(e);
-            self.q[s.a as usize] += f;
-            self.q[s.b as usize] -= f;
+        for (&[a, b], (k, pull)) in edges.iter().zip(&self.pull) {
+            let (a, b) = (a as usize, b as usize);
+            let e = self.p[a] - self.p[b];
+            let f = e * *k + *pull * pull.dot(e);
+            self.q[a] += f;
+            self.q[b] -= f;
+            self.s[a] -= e;
+            self.s[b] += e;
         }
-        for i in 0..self.p.len() {
-            let list = &ring[ring_at[i] as usize..ring_at[i + 1] as usize];
-            let mut l = self.p[i] * -(list.len() as f32);
-            for &j in list {
-                l += self.p[j as usize];
-            }
-            self.s[i] = l * self.kb[i];
+        for (s, k) in self.s.iter_mut().zip(&self.kb) {
+            *s *= *k;
         }
-        for i in 0..self.p.len() {
-            let list = &ring[ring_at[i] as usize..ring_at[i + 1] as usize];
-            let mut l = self.s[i] * -(list.len() as f32);
-            for &j in list {
-                l += self.s[j as usize];
-            }
-            self.q[i] += l;
+        for &[a, b] in edges {
+            let (a, b) = (a as usize, b as usize);
+            let f = self.s[b] - self.s[a];
+            self.q[a] += f;
+            self.q[b] -= f;
         }
     }
 
@@ -351,22 +384,21 @@ impl Solver {
         let n = p.x.len();
         let h = st.h;
         let h2 = h * h;
-        tick!(1);
         self.look(p, st);
         while let Some(i) = self.lost.pop() {
             let i = i as usize;
             p.x[i] = p.target_from[i].lerp(p.target[i], st.to);
             p.v[i] = (p.target[i] - p.target_from[i]) / st.frame;
             self.skip[i] = 0.0;
+            self.free[i] = 0.0;
         }
-        tick!(3);
         p.frames();
         for (d, (m, r)) in self.diag.iter_mut().zip(self.mass.iter().zip(&mut self.r)) {
             *d = Mat3A::from_diagonal(glam::Vec3::splat(*m));
             *r = Vec3A::ZERO;
         }
         let rate = 1.0 / st.frame;
-        let drag = tune(9, DRAG) + 6.0 * p.fabric.damping;
+        let drag = DRAG + 6.0 * p.fabric.damping;
         for i in 0..n {
             let goal = p.target_from[i].lerp(p.target[i], st.to);
             let speed = (p.target[i] - p.target_from[i]) * rate;
@@ -385,9 +417,8 @@ impl Solver {
             let m = self.mass[i];
             let ahead = p.x[i] + p.v[i] * h;
             let w2 = self.home[i] * self.home[i];
-            let near = (-(p.x[i] - goal).length_squared() / 0.0016).exp() * tune(4, SETTLED);
             let turned = p.turn_from[i] * (1.0 - st.to) + p.turn[i] * st.to;
-            let weight = st.gravity - turned * st.gravity * near;
+            let weight = st.gravity - turned * st.gravity * SETTLED;
             let mut f = weight * m + (goal - ahead) * (m * w2) - (p.v[i] - speed) * (m * drag);
             if st.wind != Vec3A::ZERO {
                 let rel = st.wind - p.v[i];
@@ -397,12 +428,18 @@ impl Solver {
             let mut a = h2 * m * w2 + h * m * drag;
             let t = &mut self.touch[i];
             if t.seen {
-                let d = t.sd + (p.v[i] * h).dot(t.n);
-                if d < self.gap[i] || (self.load[i] > 0.0 && d < self.gap[i] + 0.0003) {
+                let near = 1.0 - ((t.sd - self.gap[i]) / CUSHION).clamp(0.0, 1.0);
+                if near > 0.0 {
+                    let c = near * CUSHION_RATE * m / h;
+                    f -= t.n * (c * (p.v[i] - t.vel).dot(t.n));
+                    self.diag[i] += outer(t.n, t.n) * (h * c);
+                }
+                let reach = self.gap[i] + if self.load[i] > 0.0 { STAY } else { 0.0 };
+                if t.sd < reach {
                     t.on = true;
                     let kc = CONTACT * m / h2 + CONTACT_STIFF;
-                    t.want = self.gap[i].min(t.sd + (t.vel.dot(t.n) * h).max(0.0) + PUSH_MAX);
-                    f += t.n * (kc * (t.want - d));
+                    t.want = self.gap[i].min(t.sd + 2.0 * PUSH_MAX);
+                    f += t.n * (kc * (t.want - t.sd - h * p.v[i].dot(t.n)));
                     self.diag[i] += outer(t.n, t.n) * (h2 * kc);
                     let slide = p.v[i] - t.vel;
                     let slide = slide - t.n * slide.dot(t.n);
@@ -412,10 +449,10 @@ impl Solver {
                 }
             }
             if let Some(y) = st.ground {
-                let d = ahead.y - y - CLEAR - p.sheet.depth[i];
+                let d = p.x[i].y - y - CLEAR - p.sheet.depth[i];
                 if d < 0.0 {
                     let kc = CONTACT * m / h2 + CONTACT_STIFF;
-                    f.y -= kc * d.max(-PUSH_MAX);
+                    f.y -= kc * (d.max(-PUSH_MAX) + h * p.v[i].y);
                     f -= Vec3A::new(p.v[i].x, 0.0, p.v[i].z) * (10.0 * m / h);
                     self.diag[i] += outer(Vec3A::Y, Vec3A::Y) * (h2 * kc);
                     a += 10.0 * m;
@@ -468,7 +505,7 @@ impl Solver {
                 let f = s.k * over;
                 (f, s.k, f / len)
             } else {
-                (s.k * tune(5, BUCKLE) * over, s.k * tune(5, BUCKLE), 0.0)
+                (s.k * BUCKLE * over, s.k * BUCKLE, 0.0)
             };
             let damp = 0.01 * p.fabric.damping * s.k;
             let along = (h2 * (tangent - side).max(0.0) + h * damp).sqrt();
@@ -505,12 +542,9 @@ impl Solver {
             self.r[i] += f;
             self.pre[i] = (self.pre[i] + Mat3A::from_diagonal(glam::Vec3::splat(d))).inverse();
         }
-        tick!(4);
         let most = st.iterations as f32 * (n as f32 / 1200.0).sqrt().max(1.0);
         let used = self.conjugate(p, most as u32);
-        tick!(5);
         self.advance(p, st);
-        tick!(6);
         used
     }
 
@@ -520,40 +554,38 @@ impl Solver {
         let mut stop = 0.0f32;
         for i in 0..n {
             if self.pinned[i] {
-                self.r[i] = Vec3A::ZERO;
+                self.pre[i] = Mat3A::ZERO;
             }
             self.z[i] = self.pre[i] * self.r[i];
             self.p[i] = self.z[i];
             stop += self.mass[i];
         }
-        stop *= tune(3, 0.002).powi(2);
+        stop *= STILL * STILL;
         let dot = |a: &[Vec3A], b: &[Vec3A]| a.iter().zip(b).map(|(x, y)| *x * *y).sum::<Vec3A>().element_sum();
         let mut rz = dot(&self.r, &self.z);
         for round in 0..most {
             if rz <= stop || !rz.is_finite() {
                 return round;
             }
-            self.multiply(&p.ring_at, &p.ring);
-            for i in 0..n {
-                if self.pinned[i] {
-                    self.q[i] = Vec3A::ZERO;
-                }
-            }
+            self.multiply(&p.sheet.edges);
             let pq = dot(&self.p, &self.q);
             if pq <= 0.0 {
                 return round;
             }
             let a = rz / pq;
-            for i in 0..n {
-                self.dv[i] += self.p[i] * a;
-                self.r[i] -= self.q[i] * a;
-                self.z[i] = self.pre[i] * self.r[i];
+            let mut sum = Vec3A::ZERO;
+            let vectors = self.dv.iter_mut().zip(&self.p).zip(self.r.iter_mut().zip(&self.q)).zip(self.z.iter_mut().zip(&self.pre));
+            for (((dv, p), (r, q)), (z, pre)) in vectors {
+                *dv += *p * a;
+                *r -= *q * a;
+                *z = *pre * *r;
+                sum += *r * *z;
             }
-            let next = dot(&self.r, &self.z);
+            let next = sum.element_sum();
             let b = next / rz;
             rz = next;
-            for i in 0..n {
-                self.p[i] = self.z[i] + self.p[i] * b;
+            for (p, z) in self.p.iter_mut().zip(&self.z) {
+                *p = *z + *p * b;
             }
         }
         most
@@ -566,18 +598,24 @@ impl Solver {
             if self.pinned[i] {
                 p.x[i] += p.v[i] * h;
                 self.skip[i] -= p.v[i].length() * h;
+                self.free[i] -= p.v[i].length() * h;
                 self.load[i] = 0.0;
                 continue;
             }
             let mut v = p.v[i] + self.dv[i];
             let mut step = v * h;
-            let (room, along) = self.room[i];
+            let (room, vel, n) = self.room[i];
             if room < LAYER_LOOK {
+                let along = (p.target[i] - p.target_from[i]) * (h / st.frame);
                 let rel = step - along;
-                let most = LAYER_CUT * room;
+                let most = (LAYER_CUT * room).max(CREEP);
                 let len = rel.length();
                 if len > most {
                     step = along + rel * (most / len);
+                    let into = (v - vel).dot(n);
+                    if into < 0.0 {
+                        v -= n * into;
+                    }
                 }
             }
             let t = self.touch[i];
@@ -586,9 +624,8 @@ impl Solver {
             let mut to = from + step;
             if t.seen {
                 let floor = (self.gap[i] - 0.001).max(CLEAR);
-                let ahead = t.sd + step.dot(t.n);
-                if far > CUT * t.sd || ahead < floor {
-                    let (end, n) = self.cut(st.body, from, step, t, floor);
+                if far > (CUT * t.sd).min(t.sd - floor) {
+                    let (end, n) = self.cut(st.body, from, step, t.vel * h, t, floor);
                     to = end;
                     if let Some(n) = n {
                         let into = (v - t.vel).dot(n);
@@ -599,8 +636,7 @@ impl Solver {
                 }
                 if t.on {
                     let kc = CONTACT * self.mass[i] / (h * h) + CONTACT_STIFF;
-                    let d = t.sd + (v * h).dot(t.n);
-                    self.load[i] = (kc * (t.want - d)).clamp(0.0, 2.0);
+                    self.load[i] = (kc * (t.want - t.sd - h * v.dot(t.n))).clamp(0.0, 2.0);
                     let away = (v - t.vel).dot(t.n);
                     if self.load[i] > 0.0 && away > 0.0 {
                         v -= t.n * away;
@@ -611,17 +647,26 @@ impl Solver {
             } else {
                 self.load[i] = 0.0;
             }
+            self.free[i] -= to.distance(from);
             p.v[i] = v;
             p.x[i] = to;
         }
     }
 
-    fn cut(&self, body: &Surface, from: Vec3A, step: Vec3A, t: Touch, floor: f32) -> (Vec3A, Option<Vec3A>) {
-        let mut at = from;
-        let mut left = step;
-        let mut sd = t.sd;
-        let mut n = t.n;
-        let mut corner = t.corner;
+    fn cut(&self, body: &Surface, from: Vec3A, step: Vec3A, ride: Vec3A, t: Touch, floor: f32) -> (Vec3A, Option<Vec3A>) {
+        let mut at = from + ride;
+        let mut left = step - ride;
+        let Some(near) = body.walk(at, t.corner) else { return (from + step, None) };
+        let (mut sd, mut n) = body.signed(at, &near);
+        let mut corner = body.corner_near(&near);
+        if sd < floor {
+            at += n * (floor - sd);
+            sd = floor;
+            let into = left.dot(n);
+            if into < 0.0 {
+                left -= n * into;
+            }
+        }
         for _ in 0..6 {
             let len = left.length();
             if len < 1e-7 {
@@ -647,7 +692,7 @@ impl Solver {
     }
 
     fn layers(&mut self, p: &Piece, st: &Step, others: &[Other], me: usize) {
-        self.room.fill((LAYER_LOOK, Vec3A::ZERO));
+        self.room.fill((LAYER_LOOK, Vec3A::ZERO, Vec3A::ZERO));
         self.close.fill(false);
         let h = st.h;
         for (k, o) in others.iter().enumerate() {
@@ -661,25 +706,29 @@ impl Solver {
                 if self.pinned[i] {
                     continue;
                 }
-                if o.surface.at_border(&near) {
-                    continue;
-                }
                 let t = o.surface.tris[near.tri as usize].map(|v| o.sheet[v as usize] as usize);
                 let n = o.surface.normal(&near);
                 let d = (p.x[i] - near.point).dot(n);
                 let vel = o.v[t[0]] * near.bary[0] + o.v[t[1]] * near.bary[1] + o.v[t[2]] * near.bary[2];
+                let border = o.surface.at_border(&near);
+                let far = near.dist2.sqrt();
+                if (border || (d > 0.0) == above) && far > CLEAR && far < self.room[i].0 {
+                    self.room[i] = (far, vel, (p.x[i] - near.point) / far);
+                }
+                if border {
+                    continue;
+                }
                 let depth = if above { p.sheet.depth[i] } else { o.depth[t[0]] * near.bary[0] + o.depth[t[1]] * near.bary[1] + o.depth[t[2]] * near.bary[2] };
                 let (n, d) = if above { (n, d) } else { (-n, -d) };
                 let want = depth + LAYER_GAP;
-                let ahead = d + ((p.v[i] - vel) * h).dot(n);
-                if ahead >= want {
+                if d >= want {
                     continue;
                 }
                 let held = (0..3).any(|k| o.held[t[k]]);
                 let half = if held { 1.0 } else { 0.5 };
                 let m = self.mass[i];
                 let kc = 0.3 * (CONTACT * m / (h * h) + CONTACT_STIFF);
-                let push = (want - ahead).min(PUSH_MAX) * half;
+                let push = (want - d).min(PUSH_MAX) * half - h * (p.v[i] - vel).dot(n);
                 self.r[i] += n * (kc * push * h);
                 self.diag[i] += outer(n, n) * (h * h * kc);
                 let slide = p.v[i] - vel;
@@ -708,13 +757,14 @@ impl Solver {
             let t = own.surface.tris[near.tri as usize].map(|v| own.sheet[v as usize] as usize);
             let n = (p.x[i] - near.point) / d;
             let vel = own.v[t[0]] * near.bary[0] + own.v[t[1]] * near.bary[1] + own.v[t[2]] * near.bary[2];
-            self.room[i] = (d, vel * h);
+            if d < self.room[i].0 {
+                self.room[i] = (d, vel, n);
+            }
             let want = p.sheet.depth[i].max(p.fabric.thickness_m) + LAYER_GAP;
-            let ahead = d + ((p.v[i] - vel) * h).dot(n);
-            if ahead < want {
+            if d < want {
                 let m = self.mass[i];
                 let kc = 0.3 * (CONTACT * m / (h * h) + CONTACT_STIFF);
-                self.r[i] += n * (kc * 0.5 * (want - ahead).min(PUSH_MAX) * h);
+                self.r[i] += n * (kc * (0.5 * (want - d).min(PUSH_MAX) - h * (p.v[i] - vel).dot(n)) * h);
                 self.diag[i] += outer(n, n) * (h * h * kc);
             }
         }

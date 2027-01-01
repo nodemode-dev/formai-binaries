@@ -14,6 +14,7 @@ const OVER_GAP: f32 = 0.0003;
 const FAR: f32 = 0.3;
 const EASY: f32 = 0.0025;
 const NEXT: f32 = 0.005;
+const AIR: f32 = 0.0015;
 
 pub(crate) struct Piece {
     pub sheet: Sheet,
@@ -251,10 +252,6 @@ impl Piece {
             let (i, c, w) = self.drawn.riders[k];
             let i = i as usize;
             let l = self.lift[c[0] as usize] * w[0] + self.lift[c[1] as usize] * w[1] + self.lift[c[2] as usize] * w[2];
-            if l == Vec3A::ZERO && !self.drawn.bind[i].iter().any(|&b| solver.mixed[b as usize]) && c.iter().all(|&j| self.slack[j as usize] > EASY) {
-                self.slack[i] = 0.0;
-                continue;
-            }
             self.full[i] += l;
             check(self, i);
             self.lift[i] += l;
@@ -269,10 +266,17 @@ impl Piece {
 
     fn clear_point(&mut self, i: usize, body: &Surface, solver: &Solver) -> f32 {
         let p = self.full[i];
+        let first = self.drawn.bind[i][0] as usize;
+        let free = solver.free[first];
+        let reach = if free > 0.0 { self.x[first].distance(p) - free + AIR } else { FAR };
+        if reach <= 0.0 {
+            self.slack[i] = -reach;
+            self.last[i] = p;
+            return 0.0;
+        }
         let moved = p - self.last[i];
         self.last[i] = p;
         let hint = self.hint[i];
-        crate::bench::tally(0);
         let mut tri = u32::MAX;
         let mut known = None;
         if (hint as usize) < body.pos.len() {
@@ -287,10 +291,6 @@ impl Piece {
                     return 0.0;
                 }
             }
-            crate::bench::tally(1);
-            if mixed {
-                crate::bench::tally(2);
-            }
             let (v, d2) = body.climb(p, hint);
             self.hint[i] = v;
             let high = body.above(v, p);
@@ -303,18 +303,16 @@ impl Piece {
             tri = near.map_or(u32::MAX, |near| near.tri);
             known = near.filter(|near| alone && near.dist2 < NEXT * NEXT);
         }
-        let Some(near) = known.or_else(|| body.nearest(p, REACH, tri)).or_else(|| body.nearest(p, FAR, tri)) else {
+        let Some(near) = known.or_else(|| body.nearest(p, reach.min(REACH), tri)).or_else(|| if reach > REACH { body.nearest(p, FAR, tri) } else { None }) else {
             self.slack[i] = 0.0;
             return 0.0;
         };
         self.hint[i] = body.corner_near(&near);
-        crate::bench::tally(3);
-        let (mut sd, mut n) = body.sure(p, &near);
+        let (mut sd, mut n, _) = body.sure(p, &near);
         self.slack[i] = sd - CLEAR;
         if sd >= CLEAR {
             return 0.0;
         }
-        crate::bench::tally(4);
         let mut best = (sd, p);
         let mut q = p;
         let mut tri = near.tri;
@@ -324,7 +322,7 @@ impl Piece {
                 best = (CLEAR, q);
                 break;
             };
-            (sd, n) = body.sure(q, &near);
+            (sd, n, _) = body.sure(q, &near);
             tri = near.tri;
             if sd > best.0 {
                 best = (sd, q);
