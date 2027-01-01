@@ -4,6 +4,7 @@ use glam::Vec3A;
 
 const LEAF: usize = 6;
 const LEAF_BIT: u32 = 0x8000_0000;
+const DOUBT: f32 = 0.004;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(crate) enum Feature {
@@ -279,9 +280,8 @@ impl Surface {
                 let mut lo = Vec3A::splat(f32::MAX);
                 let mut hi = Vec3A::splat(f32::MIN);
                 for &v in &self.leaf_points[self.leaf_at[leaf] as usize..self.leaf_at[leaf + 1] as usize] {
-                    let (p, q) = (self.from[v as usize], self.to[v as usize]);
-                    lo = lo.min(p).min(q);
-                    hi = hi.max(p).max(q);
+                    lo = lo.min(self.pos[v as usize]);
+                    hi = hi.max(self.pos[v as usize]);
                 }
                 self.lo[n] = lo;
                 self.hi[n] = hi;
@@ -304,10 +304,28 @@ impl Surface {
     pub fn sweep(&mut self, t: f32) {
         if t >= 1.0 {
             self.pos.copy_from_slice(&self.to);
-            return;
+        } else {
+            for ((p, a), b) in self.pos.iter_mut().zip(&self.from).zip(&self.to) {
+                *p = *a + (*b - *a) * t;
+            }
         }
-        for ((p, a), b) in self.pos.iter_mut().zip(&self.from).zip(&self.to) {
-            *p = *a + (*b - *a) * t;
+        self.fit();
+    }
+
+    pub fn inside(&self, p: Vec3A) -> bool {
+        [Vec3A::new(0.48, 0.60, 0.64), Vec3A::new(-0.64, 0.48, -0.60)].into_iter().any(|d| {
+            let mut turns = 0;
+            self.ray(p, d, 4.0, |t, _, _| turns += if self.face(t).dot(d) > 0.0 { 1 } else { -1 });
+            turns > 0
+        })
+    }
+
+    pub fn sure(&self, p: Vec3A, near: &Near) -> (f32, Vec3A) {
+        let (sd, n) = self.signed(p, near);
+        if sd < -DOUBT && !self.inside(p) {
+            (-sd, -n)
+        } else {
+            (sd, n)
         }
     }
 
@@ -337,6 +355,11 @@ impl Surface {
         if d < best.dist2 {
             *best = Near { tri, point: q, bary: w, dist2: d, feature };
         }
+    }
+
+    pub fn nearest_from(&self, p: Vec3A, reach: f32, corner: u32) -> Option<Near> {
+        let hint = self.walk(p, corner).map_or(u32::MAX, |near| near.tri);
+        self.nearest(p, reach, hint)
     }
 
     pub fn nearest(&self, p: Vec3A, reach: f32, hint: u32) -> Option<Near> {

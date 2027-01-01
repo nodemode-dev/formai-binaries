@@ -271,6 +271,7 @@ impl Piece {
         let moved = p - self.last[i];
         self.last[i] = p;
         let hint = self.hint[i];
+        crate::bench::tally(0);
         let mut tri = u32::MAX;
         if (hint as usize) < body.pos.len() {
             let bind = self.drawn.bind[i];
@@ -284,11 +285,15 @@ impl Piece {
                     return 0.0;
                 }
             }
-            let (v, _) = body.climb(p, hint);
+            crate::bench::tally(1);
+            if mixed {
+                crate::bench::tally(2);
+            }
+            let (v, d2) = body.climb(p, hint);
             self.hint[i] = v;
-            tri = body.ring_of(v)[0];
+            tri = body.walk(p, v).map_or(u32::MAX, |near| near.tri);
             let high = body.above(v, p);
-            if high > EASY && alone(tri) {
+            if high > EASY && d2.sqrt() < high + EASY && alone(body.ring_of(v)[0]) {
                 self.slack[i] = high - 0.5 * EASY;
                 return 0.0;
             }
@@ -298,26 +303,34 @@ impl Piece {
             return 0.0;
         };
         self.hint[i] = body.corner_near(&near);
-        let (sd, n) = body.signed(p, &near);
+        crate::bench::tally(3);
+        let (mut sd, mut n) = body.sure(p, &near);
         self.slack[i] = sd - CLEAR;
         if sd >= CLEAR {
             return 0.0;
         }
-        let mut q = p + n * (CLEAR - sd);
-        let mut under = 0.0;
-        for _ in 0..4 {
-            under = 0.0;
-            let Some(near) = body.nearest(q, REACH, near.tri) else { break };
-            let (sd, n) = body.signed(q, &near);
+        crate::bench::tally(4);
+        let mut best = (sd, p);
+        let mut q = p;
+        let mut tri = near.tri;
+        for _ in 0..6 {
+            q += n * (CLEAR - sd);
+            let Some(near) = body.nearest(q, REACH, tri) else {
+                best = (CLEAR, q);
+                break;
+            };
+            (sd, n) = body.sure(q, &near);
+            tri = near.tri;
+            if sd > best.0 {
+                best = (sd, q);
+            }
             if sd >= CLEAR * 0.5 {
                 break;
             }
-            under = -sd;
-            q += n * (CLEAR - sd);
         }
-        self.lift[i] += q - p;
-        self.full[i] = q;
-        under
+        self.lift[i] += best.1 - p;
+        self.full[i] = best.1;
+        (-best.0).max(0.0)
     }
 
     pub fn publish(&mut self) {

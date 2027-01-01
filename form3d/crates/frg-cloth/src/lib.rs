@@ -192,7 +192,6 @@ impl Cloth {
                 s.forget();
             }
         }
-        self.body.fit();
         if leap {
             self.body.sweep(1.0);
             for (p, s) in self.pieces.iter_mut().zip(&mut self.solvers) {

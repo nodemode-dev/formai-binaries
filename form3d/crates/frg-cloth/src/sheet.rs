@@ -479,6 +479,29 @@ pub(crate) fn build(g: &Garment, body: &Surface, count: usize) -> Result<(Sheet,
         let start: Vec<(u32, u32)> = seeds.iter().enumerate().map(|(c, &s)| (s, c as u32)).collect();
         graph.flood(&start, &mut dist, &mut owner);
     }
+    {
+        let covered: f32 = (0..n).filter(|&i| pick[i]).map(|i| point_area[i]).sum();
+        let least = 0.45 * (covered / seeds.len().max(1) as f32).sqrt();
+        let mut drop = vec![false; seeds.len()];
+        for &(a, b, _) in &pairs {
+            let (x, y) = (owner[a as usize], owner[b as usize]);
+            if x != y && x != NONE && y != NONE {
+                let (x, y) = (x.min(y) as usize, x.max(y) as usize);
+                if !drop[x] && !drop[y] && rest[seeds[x] as usize].distance(rest[seeds[y] as usize]) < least {
+                    drop[y] = true;
+                }
+            }
+        }
+        let mut c = 0;
+        seeds.retain(|_| {
+            c += 1;
+            !drop[c - 1]
+        });
+        dist.fill(f32::INFINITY);
+        owner.fill(NONE);
+        let start: Vec<(u32, u32)> = seeds.iter().enumerate().map(|(c, &s)| (s, c as u32)).collect();
+        graph.flood(&start, &mut dist, &mut owner);
+    }
 
     let k = seeds.len();
     let order = {

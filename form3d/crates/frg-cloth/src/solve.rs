@@ -68,6 +68,8 @@ pub(crate) struct Solver {
     pub touch: Vec<Touch>,
     pub close: Vec<bool>,
     pub mixed: Vec<bool>,
+    lost: Vec<u32>,
+    beat: u32,
     own: Vec<u32>,
     bend: Vec<f32>,
     lap: Vec<f32>,
@@ -164,6 +166,8 @@ impl Solver {
             touch: vec![AWAY; n],
             close: vec![false; n],
             mixed: vec![false; n],
+            lost: Vec::new(),
+            beat: 0,
             own: s.rest.iter().map(|q| body.nearest(*q, 1.0, 0).map_or(0, |near| body.corner_near(&near))).collect(),
             load: vec![0.0; n],
             skip: vec![0.0; n],
@@ -265,6 +269,7 @@ impl Solver {
 
     fn look(&mut self, p: &Piece, st: &Step) {
         let rate = 1.0 / st.frame;
+        self.beat = self.beat.wrapping_add(1);
         for (i, x) in p.x.iter().enumerate() {
             self.skip[i] -= st.travel;
             self.touch[i].on = false;
@@ -273,7 +278,11 @@ impl Solver {
                 continue;
             }
             let t = self.touch[i];
-            let mut near = if st.first || self.mixed[i] || t.tri == u32::MAX { st.body.nearest(*x, LOOK, t.tri) } else { st.body.walk(*x, t.corner) };
+            crate::bench::tally(5);
+            if self.mixed[i] {
+                crate::bench::tally(6);
+            }
+            let mut near = if st.first || self.mixed[i] || t.tri == u32::MAX { st.body.nearest_from(*x, LOOK, t.corner) } else { st.body.walk(*x, t.corner) };
             if let Some(hit) = near.filter(|hit| self.strange(i, st.body.corner_near(hit), st.rest)) {
                 let goal = p.target_from[i].lerp(p.target[i], st.to);
                 let through = st.body.nearest(goal, THROUGH_LOOK, hit.tri).is_some_and(|g| self.strange(i, st.body.corner_near(&g), st.rest) && st.body.signed(goal, &g).0 < -THROUGH);
@@ -284,13 +293,16 @@ impl Solver {
             let t = &mut self.touch[i];
             match near {
                 Some(near) => {
-                    let (sd, n) = st.body.signed(*x, &near);
+                    let (sd, n) = st.body.sure(*x, &near);
                     *t = Touch { n, vel: st.body.motion(&near) * rate, sd, want: 0.0, tri: near.tri, corner: st.body.corner_near(&near), on: false, seen: true };
                     self.skip[i] = sd - self.gap[i] - SLACK;
                 }
                 None => {
                     *t = AWAY;
                     self.skip[i] = LOOK - self.gap[i] - SLACK;
+                    if (i as u32 + self.beat).is_multiple_of(6) && st.body.inside(*x) {
+                        self.lost.push(i as u32);
+                    }
                 }
             }
         }
@@ -330,6 +342,12 @@ impl Solver {
         let h2 = h * h;
         tick!(1);
         self.look(p, st);
+        while let Some(i) = self.lost.pop() {
+            let i = i as usize;
+            p.x[i] = p.target_from[i].lerp(p.target[i], st.to);
+            p.v[i] = (p.target[i] - p.target_from[i]) / st.frame;
+            self.skip[i] = 0.0;
+        }
         tick!(3);
         p.frames();
         for (d, (m, r)) in self.diag.iter_mut().zip(self.mass.iter().zip(&mut self.r)) {
