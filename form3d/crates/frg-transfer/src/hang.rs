@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use glam::{Mat3, Vec3};
 
 use crate::carry::Carried;
@@ -10,7 +12,8 @@ const NEAR: f32 = 0.05;
 const FAR: f32 = 0.22;
 const SNUG: f32 = 0.0025;
 const SOLID: f32 = 0.11;
-const CLEAR: usize = 3;
+const CLEAR: usize = 4;
+const LAYER: f32 = 0.012;
 
 /// What kind of thing hangs on a body.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -30,6 +33,46 @@ struct Hold {
     much: f32,
 }
 
+/// The room around a garment in cells, so that layers of cloth that lie on each other move as one and none comes through.
+struct Room {
+    cells: usize,
+    corners: Vec<[(u32, f32); 8]>,
+}
+
+impl Room {
+    fn new(points: &[Vec3]) -> Room {
+        let mut of: HashMap<[i32; 3], u32> = HashMap::new();
+        let corners = points
+            .iter()
+            .map(|p| {
+                let at = *p / LAYER;
+                let low = at.floor();
+                let (f, low) = (at - low, low.as_ivec3().to_array());
+                std::array::from_fn(|k| {
+                    let on = [k & 1, k >> 1 & 1, k >> 2 & 1];
+                    let w: f32 = (0..3).map(|a| if on[a] == 1 { f[a] } else { 1.0 - f[a] }).product();
+                    let next = of.len() as u32;
+                    (*of.entry(std::array::from_fn(|a| low[a] + on[a] as i32)).or_insert(next), w)
+                })
+            })
+            .collect();
+        Room { cells: of.len(), corners }
+    }
+
+    fn even(&self, field: &mut [Vec3]) {
+        let mut sums = vec![(Vec3::ZERO, 0.0f32); self.cells];
+        for (d, c) in field.iter().zip(&self.corners) {
+            for (k, w) in c {
+                let s = &mut sums[*k as usize];
+                *s = (s.0 + *d * *w, s.1 + w);
+            }
+        }
+        for (d, c) in field.iter_mut().zip(&self.corners) {
+            *d = c.iter().filter(|x| x.1 > 0.0).map(|(k, w)| sums[*k as usize].0 * (w / sums[*k as usize].1.max(1e-9))).sum();
+        }
+    }
+}
+
 /// Points that hang on a body, tied to it once so that they follow any change of it.
 pub struct Hung {
     of: Vec<u32>,
@@ -38,6 +81,7 @@ pub struct Hung {
     holds: Vec<Option<Hold>>,
     beside: Beside,
     solid: Vec<Vec<u32>>,
+    room: Option<Room>,
     kind: Hang,
 }
 
@@ -100,7 +144,8 @@ impl Fit {
         } else {
             Vec::new()
         };
-        Hung { of, points: own, rows, holds, beside, solid, kind }
+        let room = (kind == Hang::Cloth).then(|| Room::new(&own));
+        Hung { of, points: own, rows, holds, beside, solid, room, kind }
     }
 
     /// The same points on the target after a change, one for each point `hang` was given.
@@ -128,8 +173,11 @@ impl Fit {
         };
         hung.beside.even(&mut extra, rounds, |_| share);
         let mut out: Vec<Vec3> = hung.points.iter().zip(&hung.rows).zip(&extra).map(|((p, r), x)| on(r, *p) + *x).collect();
-        if hung.kind == Hang::Cloth {
-            for round in 0..CLEAR {
+        if let Some(room) = hung.room.as_ref() {
+            let mut moves: Vec<Vec3> = out.iter().zip(&hung.points).map(|(a, b)| *a - *b).collect();
+            room.even(&mut moves);
+            out.iter_mut().zip(hung.points.iter().zip(moves)).for_each(|(o, (p, d))| *o = *p + d);
+            for _ in 0..CLEAR {
                 let mut push: Vec<Vec3> = hung
                     .holds
                     .iter()
@@ -143,9 +191,8 @@ impl Fit {
                         if short > 0.0 { way * short } else { Vec3::ZERO }
                     })
                     .collect();
-                if round + 1 < CLEAR {
-                    hung.beside.even(&mut push, 2, |_| 0.5);
-                }
+                hung.beside.even(&mut push, 2, |_| 0.5);
+                room.even(&mut push);
                 out.iter_mut().zip(push).for_each(|(p, d)| *p += d);
             }
             for piece in &hung.solid {

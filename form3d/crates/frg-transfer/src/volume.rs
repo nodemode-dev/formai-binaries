@@ -4,7 +4,11 @@ use glam::{Mat3, Mat4, Quat, Vec3};
 
 const CREASE: f32 = 0.35;
 const LEAST: f32 = 2e-5;
-const TWO: [f32; 2] = [0.5, 1.0];
+const FEW: [f32; 2] = [0.55, 1.0];
+const MORE: [f32; 3] = [0.45, 0.75, 1.0];
+const FAR: f32 = 100.0;
+/// Past this the blend of a joint's two sides is so thin that a shape would have to overreach.
+const MOST: f32 = 125.0;
 
 /// A shape that gives a bent joint back the flesh that plain skinning takes from it: raised from nought at `from` to
 /// whole at `whole`, and, when something follows it, back to nought at `to`.
@@ -25,6 +29,8 @@ pub struct Bend {
 pub struct Bends {
     pub of: Vec<Bend>,
     under: Vec<Vec<bool>>,
+    /// For each bend the same one of the joints beside it, such as the other thigh's: where two share a point, neither pushes it.
+    beside: Vec<Vec<usize>>,
     joints: Vec<Vec3>,
 }
 
@@ -73,9 +79,11 @@ impl Bends {
             if axis == Vec3::ZERO {
                 return;
             }
-            let whole = most.to_radians();
-            of.push(Bend { joint: *j, over: *o, axis, toward, much, from: 0.0, whole: whole * TWO[0], to: Some(whole) });
-            of.push(Bend { joint: *j, over: *o, axis, toward, much, from: whole * TWO[0], whole, to: None });
+            let steps: &[f32] = if most > FAR { &MORE } else { &FEW };
+            let at = |k: usize| most.min(MOST).to_radians() * steps[k];
+            for k in 0..steps.len() {
+                of.push(Bend { joint: *j, over: *o, axis, toward, much, from: if k == 0 { 0.0 } else { at(k - 1) }, whole: at(k), to: (k + 1 < steps.len()).then(|| at(k + 1)) });
+            }
         };
         for side in ["left", "right"] {
             let out = Vec3::X * if side == "left" { 1.0 } else { -1.0 };
@@ -113,7 +121,9 @@ impl Bends {
             .iter()
             .map(|b| (0..joints.len()).map(|j| std::iter::successors(Some(j), |k| parents[*k]).take(joints.len() + 1).any(|k| k == b.joint)).collect())
             .collect();
-        Bends { of, under, joints: joints.to_vec() }
+        let same = |a: &Bend, b: &Bend| a.over == b.over && a.joint != b.joint && a.whole == b.whole && (a.toward.abs() - b.toward.abs()).length() < 0.3;
+        let beside = of.iter().map(|a| (0..of.len()).filter(|k| same(a, &of[*k])).collect()).collect();
+        Bends { of, under, beside, joints: joints.to_vec() }
     }
 
     /// The shapes of a skinned mesh, one for each bend, as moves of its points at rest. Skin and clothes each have
@@ -135,13 +145,14 @@ impl Bends {
                     shares[*k] += w;
                 }
             });
-            for k in touched.drain(..) {
+            let alone: Vec<f32> = touched.iter().map(|k| 1.0 - (self.beside[*k].iter().map(|b| shares[*b]).fold(0.0, f32::max) / shares[*k].max(1e-6)).min(1.0)).collect();
+            for (k, alone) in touched.drain(..).zip(alone) {
                 let m = std::mem::take(&mut shares[k]);
                 if m > 0.004 && m < 0.996 {
                     let b = &self.of[k];
                     let from = Vec3::from(*p) - self.joints[b.joint];
                     let side = (0.5 - from.normalize_or_zero().dot(b.toward)).clamp(0.0, 1.0);
-                    let d = kept(from, b.axis, b.whole, m) * (b.much * (CREASE + (1.0 - CREASE) * side));
+                    let d = kept(from, b.axis, b.whole, m) * (alone * b.much * (CREASE + (1.0 - CREASE) * side));
                     if d.length_squared() > LEAST * LEAST {
                         out[k].push((v as u32, d));
                     }
