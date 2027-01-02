@@ -1,5 +1,15 @@
 # formvector changes
 
+## v0.10.0 · 2027-01-02
+
+No name or signature an app uses has changed; what is new is optional.
+
+- **A ruler guide moves where it is pressed, also over an object.** Before, the Selection and Direct Selection tools took the object under the guide. The handles of the selection still come first, a click on a guide without a drag selects the object under it, and a guide that has not moved leaves no step to undo.
+- **One click of the Eyedropper takes the color of a picture.** The same for a gradient mesh and for an object with no fill and stroke of its own. Before, only a press and drag did; a click gave the selection an empty fill.
+- **The Gradient panel is laid out anew:** Fill and Stroke with Swap, the type and the stroke mode as icons, Edit Gradient, presets, Method, Angle and Aspect, and for the chosen stop its Location, Opacity, color and hex value. A click on the ramp applies a gradient where there is none.
+- **An eyedropper beside the color of a gradient stop,** and of a freeform point, takes a color from anywhere in the window.
+- For hosts: `pickFromWindow()` gives the color of the next click, `sampleThrough(element)` keeps an overlay out of color samples, `PropertiesHost.sections` adds an app's own parts to Properties, `newDocument` takes `background`, `bleed` and `rasterPpi` (`NewDocOptions`), and a tool may have `grips(ctx, p)`, which says that a press takes one of its handles.
+
 ## v0.9.1 · 2027-01-01
 
 - **The stroke of a group can be changed.** Weight, Cap, Corner, Align Stroke, Dashed Line, Arrowheads and Profile change the group's own stroke where it has one, and the strokes inside it where it has none, and the Stroke panel and Properties show what they change. Before, they read one and changed the other, so a value went back at once. The same for the fill, Swap, Default, width profiles, the gradient on a stroke, and a targeted layer.
