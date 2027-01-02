@@ -9,7 +9,7 @@ export { OptionsBar, type OptionGroup } from './options';
 export { Stage, stageMarkup, drawBox, drawFrame, boxHandles, traceDoc, type ScreenView, type StageHost, type TypeRequest } from './stage';
 export { docAwareOverlay, type DocMap } from './overlay-space';
 export { paint, invalidatePaint, type StagePaint } from './palette';
-export { SampleChip, sampleAt, sampleLayer } from './color-sampler';
+export { pickFromWindow, SampleChip, sampleAt, sampleLayer, sampleThrough } from './color-sampler';
 export { TextEditor, typing } from './text-editor';
 export { askForm, FormDialog, formHooks, type Field, type FieldValue, type FormOpts } from './form-dialog';
 export { editWidthPoint } from './width-point-dialog';

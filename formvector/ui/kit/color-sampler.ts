@@ -1,6 +1,7 @@
 import type { RGB } from '../../engine';
 import { el, setHidden, setStyleVar, setText } from './dom';
 import { newCanvas, sampleRoot, whenDone } from './host';
+import { CURSORS } from '../cursors';
 
 const hex2 = (n: number): string => Math.round(n).toString(16).padStart(2, '0');
 const toHex = (c: RGB): string => `#${hex2(c.r)}${hex2(c.g)}${hex2(c.b)}`;
@@ -50,6 +51,10 @@ function own(e: Element): (RGB & { a: number }) | null {
 const layers = new Set<HTMLCanvasElement>();
 export function sampleLayer(c: HTMLCanvasElement): void { layers.add(c); whenDone(() => layers.delete(c)); }
 
+const through = new WeakSet<Element>();
+/** Marks an element whose pixels are not art (guides, selection outlines), so a sample takes what lies under it. */
+export function sampleThrough(e: Element): void { through.add(e); }
+
 export function sampleAt(x: number, y: number): RGB | null {
   let r = 0, g = 0, b = 0, a = 0;
   const seen = new Set<Element>(), add = (c: (RGB & { a: number }) | null): boolean => {
@@ -61,11 +66,47 @@ export function sampleAt(x: number, y: number): RGB | null {
   const inside = (c: HTMLCanvasElement): boolean => { const q = c.getBoundingClientRect(); return x >= q.left && x < q.right && y >= q.top && y < q.bottom; };
   outer: for (const e of document.elementsFromPoint(x, y)) {
     for (const c of layers) if (!seen.has(c) && c !== e && c.isConnected && e.contains(c) && inside(c)) { seen.add(c); if (add(canvasPixel(c, x, y))) break outer; }
+    if (seen.has(e)) continue;
     seen.add(e);
+    if (through.has(e)) continue;
     if (add(e instanceof HTMLCanvasElement ? canvasPixel(e, x, y) : e instanceof HTMLImageElement ? imagePixel(e, x, y) : own(e))) break;
   }
   if (a <= 0.01) return null;
   return { r: Math.round(Math.min(255, r / a)), g: Math.round(Math.min(255, g / a)), b: Math.round(Math.min(255, b / a)) };
+}
+
+let stopPick: (() => void) | null = null;
+
+/** Lets the person take one color shown anywhere in the window: the next click, or a press and drag, gives the color under
+ *  the pointer where it ends. Escape, another button or a second call gives null. Nothing under the pointer gets the press. */
+export function pickFromWindow(): Promise<RGB | null> {
+  stopPick?.();
+  return new Promise((resolve) => {
+    const veil = el('<div class="cv-sample-veil"></div>'), chip = new SampleChip(), off: Array<() => void> = [];
+    let done = false;
+    const on = <K extends keyof WindowEventMap>(type: K, fn: (e: WindowEventMap[K]) => void): void => {
+      const run = (e: WindowEventMap[K]): void => { e.preventDefault(); e.stopImmediatePropagation(); if (!done) fn(e); };
+      window.addEventListener(type, run, true);
+      off.push(() => window.removeEventListener(type, run, true));
+    };
+    const finish = (c: RGB | null): void => {
+      if (done) return;
+      done = true;
+      stopPick = null;
+      chip.enable(false);
+      resolve(c);
+      setTimeout(() => { for (const f of off) f(); veil.remove(); chip.remove(); }, 0);
+    };
+    veil.style.cursor = CURSORS.eyedropper;
+    sampleRoot().appendChild(veil);
+    on('pointerdown', (e) => { if (e.button !== 0) finish(null); });
+    on('pointerup', (e) => finish(sampleAt(e.clientX, e.clientY)));
+    on('pointercancel', () => finish(null));
+    for (const k of ['mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu'] as const) on(k, () => undefined);
+    on('keydown', (e) => { if (e.key === 'Escape') finish(null); });
+    stopPick = () => finish(null);
+    chip.enable(true);
+  });
 }
 
 export class SampleChip {
@@ -92,6 +133,8 @@ export class SampleChip {
       if (this.node) setHidden(this.node, true);
     }
   }
+
+  remove(): void { this.enable(false); this.node?.remove(); this.node = null; }
 
   private paint(): void {
     if (!this.at) return;
