@@ -1,6 +1,8 @@
 import { cmyk, cssColor, defaultGradient, gradientAt, gray, hex, hsbToRgb, parseColor, resolvePaint, rgb, rgbToHsb, setGradientBlend, setGradientDither, solid, stop, toCmyk, toGray, toRgb, BLACK, WHITE, NONE } from '../../../engine/paint';
 import type { Color, Engine, Gradient, GradientStop, Paint, Swatch } from '../../../engine';
-import { el, patchList, q, setClass, setHidden, setStyleVar, setText, setTitle } from '../dom';
+import { SWATCH_LIBRARIES } from '../../../engine/swatch-libraries';
+import { pickFromWindow } from '../color-sampler';
+import { el, patchList, q, setClass, setDisabled, setHidden, setStyleVar, setText, setTitle, setValue } from '../dom';
 import { icon, localized, readStore, t, tf, writeStore } from '../host';
 import { askForm } from '../form-dialog';
 import { paintCss } from '../rail';
@@ -375,6 +377,8 @@ export function swatchPaint(sw: Swatch): Paint {
   return sw.paint;
 }
 
+const BUILT_IN: ReadonlyArray<{ key: string; name: string; paint: Paint }> = SWATCH_LIBRARIES.flatMap((l) => l.groups.flatMap((g) => g.swatches.filter((s) => s.paint.type === 'gradient').map((s) => ({ key: `lib:${l.id}:${s.name}`, name: s.name, paint: s.paint }))));
+
 export class GradientPanel {
   readonly body = el('<div class="cv-kit-page cv-gradp"></div>');
   private readonly bar = el('<div class="cv-gradp-bar"><div class="cv-gradp-ramp"></div><div class="cv-gradp-stops"></div></div>');
@@ -385,6 +389,12 @@ export class GradientPanel {
   private readonly opacity: Ctl<number | null>;
   private readonly strokeMode: Ctl<string>;
   private readonly method: Ctl<string>;
+  private readonly fillChip: HTMLButtonElement;
+  private readonly strokeChip: HTMLButtonElement;
+  private readonly hexInput: HTMLInputElement;
+  private readonly picks: HTMLButtonElement[] = [];
+  private readonly presets = el('<div class="cv-gradp-presets" role="listbox" aria-label="Presets"></div>');
+  private readonly start = el('<p class="cv-note cv-gradp-start" data-kit-say>Click the ramp or a type button to apply a gradient.</p>');
   private readonly dither = el<HTMLInputElement>('<input type="checkbox" aria-label="Dither">');
   private readonly ditherRow = el('<label class="cv-kit-row cv-gradp-dither"><span data-kit-say>Dither</span></label>');
   private readonly chip: HTMLButtonElement;
@@ -399,7 +409,14 @@ export class GradientPanel {
   constructor(private readonly engine: Engine, private readonly pickColor: (c: Color) => Promise<Color | null>) {
     const swatch = el<HTMLButtonElement>('<button class="cv-gradp-preview" type="button" title="Apply a gradient to the active Fill or Stroke" aria-label="Apply gradient"></button>');
     swatch.addEventListener('click', () => { const g = this.gradient(); if (g?.kind === 'freeform') engine.setFreeform(g.mode ?? 'points'); else this.set(g ?? defaultGradient()); });
-    this.kind = seg([{ id: 'linear', label: 'Linear' }, { id: 'radial', label: 'Radial' }, { id: 'freeform', label: 'Freeform' }], (id) => {
+    const fs = el('<div class="cv-colorp-fs cv-gradp-fs"><button class="cv-fs-mini cv-fs-mini-fill" type="button" title="Fill" aria-label="Fill"></button><button class="cv-fs-mini cv-fs-mini-stroke" type="button" title="Stroke" aria-label="Stroke"></button></div>');
+    this.fillChip = q<HTMLButtonElement>(fs, '.cv-fs-mini-fill');
+    this.strokeChip = q<HTMLButtonElement>(fs, '.cv-fs-mini-stroke');
+    this.fillChip.addEventListener('click', () => engine.setActiveSlot('fill'));
+    this.strokeChip.addEventListener('click', () => engine.setActiveSlot('stroke'));
+    const swap = el<HTMLButtonElement>(`<button class="cv-icon-btn cv-gradp-swap" type="button" title="Swap Fill and Stroke" aria-label="Swap Fill and Stroke">${icon('fillStrokeSwap', 14)}</button>`);
+    swap.addEventListener('click', () => engine.swapFillStroke());
+    this.kind = seg([{ id: 'linear', label: 'Linear', icon: 'gradLinear' }, { id: 'radial', label: 'Radial', icon: 'gradRadial' }, { id: 'freeform', label: 'Freeform', icon: 'gradFreeform' }], (id) => {
       if (id === 'freeform') {
         if (engine.activeSlot === 'stroke') { engine.notice('Freeform gradients fill objects; switch to Fill.'); return; }
         if (!engine.setFreeform(this.ffOwner()?.g.mode ?? 'points')) { engine.fillPaint = { type: 'gradient', gradient: { ...defaultGradient(), kind: 'freeform', points: [], mode: 'points' } }; engine.emit('colors', null); }
@@ -416,39 +433,78 @@ export class GradientPanel {
     const ffDel = el<HTMLButtonElement>(`<button class="cv-icon-btn" type="button" title="Delete Point" aria-label="Delete Point">${icon('delete', 16)}</button>`);
     ffDel.addEventListener('click', () => { const o = this.ffOwner(), pts = o?.g.points ?? []; if (!o || FF.sel < 0 || pts.length < 2) return; engine.setFill({ type: 'gradient', gradient: { ...o.g, points: pts.filter((_, i) => i !== FF.sel) } }, [o.id]); FF.sel = Math.min(FF.sel, pts.length - 2); this.queue(); });
     const ffRow = el('<div class="cv-kit-row cv-gradp-stoprow"></div>');
-    ffRow.append(this.ffChip, this.ffSpread.el, ffDel);
+    ffRow.append(this.ffChip, this.picker((c) => this.editPoint({ color: this.inMode(c, this.ffOwner()?.g.points?.[FF.sel]?.color) })), this.ffSpread.el, ffDel);
     const ffNote = el('<p class="cv-note"></p>');
     ffNote.dataset.kitSay = '';
     setText(ffNote, 'With the Gradient tool, click inside the object to add a point, drag a point to move it, drag the square on its ring to spread it. Lines joins the points so color runs along them.');
     this.ffBox.append(this.ffMode.el, ffRow, ffNote);
     this.angle = numField('Angle', '°', (v) => { const g = this.gradient(); if (g) this.set({ ...g, angle: v, geom: null }); }, { min: -360, max: 360 });
     this.aspect = numField('Aspect', '%', (v) => { const g = this.gradient(); if (g) this.set({ ...g, aspect: v / 100 }); }, { min: 1, max: 1000 });
-    this.strokeMode = seg([{ id: 'within', label: 'Within' }, { id: 'along', label: 'Along' }, { id: 'across', label: 'Across' }], (id) => { const g = this.gradient(); if (g) this.set({ ...g, strokeMode: id as 'within' }); });
+    this.strokeMode = seg([{ id: 'within', label: 'Within', icon: 'gradWithin' }, { id: 'along', label: 'Along', icon: 'gradAlong' }, { id: 'across', label: 'Across', icon: 'gradAcross' }], (id) => { const g = this.gradient(); if (g) this.set({ ...g, strokeMode: id as 'within' }); });
     this.chip = el<HTMLButtonElement>('<button class="cv-gradp-chip" type="button" title="Stop color (click to change)" aria-label="Stop color"></button>');
     this.chip.addEventListener('click', () => void this.recolor());
     this.loc = numField('Location', '%', (v) => this.editStop({ offset: v / 100 }), { min: 0, max: 100 });
     this.opacity = numField('Opacity', '%', (v) => this.editStop({ opacity: v / 100 }), { min: 0, max: 100 });
-    const reverse = el<HTMLButtonElement>(`<button class="cv-icon-btn" type="button" title="Reverse Gradient" aria-label="Reverse Gradient">${icon('refresh', 16)}</button>`);
+    const reverse = el<HTMLButtonElement>(`<button class="cv-icon-btn" type="button" title="Reverse Gradient" aria-label="Reverse Gradient">${icon('gradReverse', 16)}</button>`);
     reverse.addEventListener('click', () => { const g = this.gradient(); if (g) this.set({ ...g, stops: g.stops.map((s) => ({ ...s, offset: 1 - s.offset, mid: 1 - s.mid })) }); });
     const del = el<HTMLButtonElement>(`<button class="cv-icon-btn" type="button" title="Delete Stop" aria-label="Delete Stop">${icon('delete', 16)}</button>`);
     del.addEventListener('click', () => { const g = this.gradient(); if (g && g.stops.length > 2) { const stops = this.sorted(g).filter((_, i) => i !== this.sel); this.sel = Math.max(0, this.sel - 1); this.set({ ...g, stops }); } });
     const top = el('<div class="cv-kit-row cv-gradp-top"></div>');
-    top.append(swatch, this.kind.el, reverse);
+    top.append(fs, swap, swatch, this.kind.el);
+    const edit = el<HTMLButtonElement>('<button class="cv-btn cv-gradp-edit" type="button" title="Gradient Tool" data-kit-say>Edit Gradient</button>');
+    edit.addEventListener('click', () => { if (!this.gradient()) this.set(defaultGradient()); engine.setTool('gradient'); });
+    this.presets.addEventListener('click', (ev) => {
+      const key = (ev.target as HTMLElement).closest<HTMLElement>('.cv-sw-tile')?.dataset.key, x = this.presetList().find((p) => p.key === key);
+      if (x) { this.sel = 0; engine.setActivePaint(x.paint); }
+    });
+    const labeled = (label: string, ...kids: HTMLElement[]): HTMLElement => {
+      const r = el('<div class="cv-kit-row cv-gradp-labeled"><span class="cv-pf-label" data-kit-say></span></div>');
+      setText(q(r, 'span'), label);
+      r.append(...kids);
+      return r;
+    };
     const stopRow = el('<div class="cv-kit-row cv-gradp-stoprow"></div>');
-    stopRow.append(this.chip, this.loc.el, this.opacity.el, del);
-    const geo = el('<div class="cv-kit-row"></div>');
-    geo.append(this.angle.el, this.aspect.el);
-    this.method = seg([{ id: 'linear', label: 'Classic' }, { id: 'perceptual', label: 'Perceptual' }], (id) => { const g = this.gradient(); if (g) this.set(setGradientBlend(g, id === 'perceptual' ? 'perceptual' : 'linear')); });
+    stopRow.append(this.loc.el, this.opacity.el, del);
+    const hexBox = el('<span class="cv-num cv-gradp-hex"><span class="cv-unit">#</span><input type="text" maxlength="7" spellcheck="false" aria-label="Hex color"></span>');
+    this.hexInput = q<HTMLInputElement>(hexBox, 'input');
+    this.hexInput.addEventListener('keydown', (ev) => { ev.stopPropagation(); if (ev.key === 'Enter') this.hexInput.blur(); });
+    this.hexInput.addEventListener('change', () => { const c = parseColor(`#${this.hexInput.value.trim().replace(/^#/, '')}`); if (c) this.colorStop(c); else this.sync(); });
+    const geo = el('<div class="cv-kit-row cv-gradp-geo"></div>');
+    geo.append(this.angle.el, reverse, this.aspect.el);
+    this.method = selectCtl('', [['linear', 'Classic'], ['perceptual', 'Perceptual']], (id) => { const g = this.gradient(); if (g) this.set(setGradientBlend(g, id === 'perceptual' ? 'perceptual' : 'linear')); });
     this.dither.addEventListener('change', () => { const g = this.gradient(); if (g) this.set(setGradientDither(g, this.dither.checked)); });
     this.ditherRow.prepend(this.dither);
     const methodRow = el('<div class="cv-kit-row cv-gradp-method" title="Method: Classic mixes each pair of stops in the color space directly; Perceptual mixes in OKLab for smoother, more natural transitions"><span data-kit-say>Method</span></div>');
     methodRow.append(this.method.el);
-    this.linearBox.append(geo, this.bar, stopRow, this.strokeMode.el, methodRow, this.ditherRow);
-    this.body.append(top, this.linearBox, this.ffBox);
+    this.linearBox.append(labeled('Stroke', this.strokeMode.el), methodRow, geo, this.bar, stopRow, labeled('Color', this.chip, hexBox, this.picker((c) => this.colorStop(c))), this.ditherRow, this.start);
+    this.body.append(top, edit, labeled('Presets', this.presets), this.linearBox, this.ffBox);
     localized(this.body);
     this.bindBar();
     for (const k of ['colors', 'selection', 'active', 'doc', 'options'] as const) engine.on(k, () => this.queue());
     this.sync();
+  }
+
+  /** An eyedropper button: the next click anywhere in the window gives the color. */
+  private picker(take: (c: Color) => void): HTMLButtonElement {
+    const b = el<HTMLButtonElement>(`<button class="cv-icon-btn cv-gradp-pick" type="button" title="Eyedropper" aria-label="Eyedropper">${icon('vEyedropper', 16)}</button>`);
+    b.addEventListener('click', () => void (async () => {
+      setClass(b, 'is-active', true);
+      const c = await pickFromWindow();
+      setClass(b, 'is-active', false);
+      if (c) take(rgb(c.r, c.g, c.b));
+    })());
+    this.picks.push(b);
+    return b;
+  }
+
+  /** A color taken or typed, in the ink model of the one it replaces. */
+  private inMode(c: Color, was?: Color): Color { return was?.kind === 'cmyk' ? toCmyk(c) : c; }
+  private colorStop(c: Color): void { const g = this.gradient(), s = g ? this.sorted(g)[this.sel] : null; if (s) this.editStop({ color: this.inMode(c, s.color) }); }
+
+  /** The document's gradient swatches, then the built-in ones. */
+  private presetList(): Array<{ key: string; name: string; paint: Paint }> {
+    const own = (this.engine.doc?.swatches ?? []).filter((s) => s.paint.type === 'gradient').map((s) => ({ key: s.id, name: s.name, paint: swatchPaint(s) }));
+    return [...own, ...BUILT_IN.map((x) => ({ ...x, name: t(x.name) }))];
   }
 
   private ffOwner(): { id: string; g: Gradient } | null {
@@ -491,7 +547,7 @@ export class GradientPanel {
     const at = (ev: PointerEvent): number => { const r = ramp.getBoundingClientRect(); return Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)); };
     stopsEl.addEventListener('pointerdown', (ev) => {
       const g = this.gradient();
-      if (!g) return;
+      if (!g) { this.sel = 0; this.set(defaultGradient()); return; }
       const t = (ev.target as HTMLElement).closest<HTMLElement>('[data-i]');
       stopsEl.setPointerCapture(ev.pointerId);
       this.engine.beginGesture();
@@ -559,11 +615,22 @@ export class GradientPanel {
     this.kind.set(shown.kind);
     this.angle.set(shown.angle);
     this.aspect.set(Math.round(shown.aspect * 100));
-    setHidden(this.aspect.el, shown.kind !== 'radial');
+    this.aspect.enable(shown.kind === 'radial');
+    setStyleVar(this.fillChip, '--paint', paintCss(e.fillPaint, e));
+    setStyleVar(this.strokeChip, '--paint', paintCss(e.strokePaint, e));
+    setClass(this.fillChip, 'is-front', e.activeSlot === 'fill');
+    setClass(this.strokeChip, 'is-front', e.activeSlot === 'stroke');
+    if (document.activeElement !== this.hexInput) setValue(this.hexInput, s ? hex(s.color).slice(1) : '');
+    setDisabled(this.hexInput, !g);
+    patchList(this.presets, this.presetList(), {
+      key: (x) => x.key,
+      create: (x) => { const b = el('<button class="cv-sw-tile" type="button" role="option"></button>'); setStyleVar(b, '--paint', paintCss(x.paint, e)); setTitle(b, x.name); b.setAttribute('aria-label', x.name); return b; },
+      update: (b, x) => { setStyleVar(b, '--paint', paintCss(x.paint, e)); if (b.title !== x.name) { setTitle(b, x.name); b.setAttribute('aria-label', x.name); } },
+    });
     this.strokeMode.set(shown.strokeMode ?? 'within');
     this.method.set(shown.blend === 'perceptual' ? 'perceptual' : 'linear');
     if (this.dither.checked !== (shown.dither === true)) this.dither.checked = shown.dither === true;
-    setHidden(this.strokeMode.el, e.activeSlot !== 'stroke');
+    this.strokeMode.enable(!!g && e.activeSlot === 'stroke');
     setClass(this.body, 'is-inactive', !g);
     setText(q(this.body, '.cv-gradp-preview'), '');
     const ff = shown.kind === 'freeform', owner = ff ? this.ffOwner() : null, pt = owner?.g.points?.[FF.sel];
@@ -573,5 +640,7 @@ export class GradientPanel {
     setStyleVar(this.ffChip, '--sw', pt ? cssColor(pt.color) : 'transparent');
     this.ffSpread.set(pt ? Math.round(pt.spread * 10) / 10 : null);
     this.ffSpread.enable(!!pt);
+    setDisabled(this.picks[0], !pt);
+    setDisabled(this.picks[1], !g);
   }
 }
