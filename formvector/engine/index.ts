@@ -1,6 +1,6 @@
 import { geomBounds, invalidateBounds, nodePath, selectionBounds, visualBounds } from './bounds';
 import { artGuides, bristleKind, defaultBrushes, TILE_KEYS } from './brushes';
-import { allNodes, ancestors, childrenOf, clip, clipIndexOf, cloneNode, cloneNodes, findNode, freeName, inDocOrder, insertInto, isContainer, isLocked, isVisible, layerOf, makeLayer, newDoc, newId, nodeAt, nodeLabel, parentOf, pathOf, removeNodes, topObjects, topSelectable, updateNodes, walk, type IndexPath } from './doc';
+import { allNodes, ancestors, childrenOf, clip, clipIndexOf, cloneNode, cloneNodes, findNode, freeName, inDocOrder, insertInto, isContainer, isLocked, isVisible, layerOf, makeLayer, newDoc, newId, nodeAt, nodeLabel, parentOf, pathOf, removeNodes, topObjects, topSelectable, updateNodes, walk, type IndexPath, type NewDocOptions } from './doc';
 import { EFFECT_IDS, effectDef, effectDefaults, has3d, onTraceReady, setTraceDraft, flipProfile, normalizeWidthPoints, widthProfileNamed } from './effects';
 import { gradientGeom, invalidateLayers } from './render';
 import { Emitter } from './events';
@@ -219,7 +219,7 @@ export class Engine extends Emitter<EngineEvents> {
   }
   repaint(): void { this.emit('render', null); }
 
-  newDocument(w: number, h: number, opts: { title?: string; units?: Units; colorMode?: 'rgb' | 'cmyk'; artboards?: number } = {}): Project {
+  newDocument(w: number, h: number, opts: NewDocOptions = {}): Project {
     const d = newDoc(w, h, opts);
     d.brushes = defaultBrushes(newId);
     this.fillPicked = false; this.fillPaint = solid(WHITE); this.strokePaint = solid(BLACK); this.strokeWidth = 1;

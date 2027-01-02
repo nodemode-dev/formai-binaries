@@ -24,7 +24,7 @@ export { BrushesPanel, brushOptions, newBrush } from './panels/brushes';
 export { newLineStyle } from './style-dialog';
 export { SwatchLibraryPanel, SwatchLibraryMenu, BrushLibraryPanel, BrushLibraryMenu, type BrushFiles, keepMyBrush, myBrushes, swatchInfo, userSwatchLibraries, keepUserSwatchLibrary, userBrushLibraries, keepUserBrushLibrary, userSymbolLibraries, keepUserSymbolLibrary } from './panels/libraries';
 export { PatternOptionsPanel } from './panels/pattern-options';
-export { PropertiesPanel, TransformPanel, ShapeFields, refPoint, type PropertiesHost } from './panels/properties';
+export { PropertiesPanel, TransformPanel, ShapeFields, refPoint, type PropertiesHost, type PropertiesSection } from './panels/properties';
 export { StrokePanel } from './panels/stroke';
 export { customProfileNames, deleteWidthProfile, isCustomProfile, onWidthProfiles, resetWidthProfiles, saveWidthProfile } from './width-profiles';
 export { GraphDataWindow } from './panels/graph-data';
