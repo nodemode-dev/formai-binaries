@@ -54,6 +54,8 @@ A tool may also carry `continues(ctx, p)`: true when a press at `p` goes on with
 if (!getTool(engine.tool)?.continues?.(ctx, p)) addDrawing();
 ```
 
+And it may carry `grips(ctx, p)`: true when a press at `p` takes a handle of the tool's own. The Stage asks it before it lets a ruler guide in the same place have the press.
+
 ## Drawing aids
 
 - **The line as it will be.** The Pencil, the Paintbrush and the Blob Brush draw the finished line on the overlay while the pointer moves (`tools/live-stroke.ts`), with a ring of its width at the pointer.
@@ -90,6 +92,7 @@ Exporters that do not know a kind call `lowerDoc(doc, { guides? })` first: every
 | `anchorUi` in `tools/util.ts` | The size of points and handles on the canvas in screen pixels, `node` and `handle`, and `scale`, which multiplies both and the reach of a press |
 | `penFor(matrix)`, `RenderContext.pen`, `HitOpts.pen`, `engine.pen` | Lines that are as wide all round where the document is shown stretched or slanted: `penFor` (`engine/pen.ts`) takes the matrix from the document to what is seen (null when it is even), the render context and the hit test take the pen. `engine.pen` has it for the view given to `setShown`, and the kit's Stage uses that. `penBounds(doc, node, pen)` is the box of what is then painted |
 | `engine.clipStyle`, `clipUnder` | `'top'` (the default) is Illustrator's clipping mask: the top object clips, and Make strips its paint. `'under'` is Rive's: Make Clipping Mask and the Layers panel's button set `clipUnder`, the bottom object clips the ones above it, its fill draws under them and its stroke over them, and it keeps its paint. The Inside drawing mode makes a clip group of the same kind; with `'top'` it keeps the shape's fill under the new art and its stroke over it. `clipIndexOf(node)` and `clipParts(node)` find the clipper of either kind |
+| `engine.newDocument(w, h, options)` | `NewDocOptions`: `title`, `units`, `colorMode`, `artboards`, and `background` (the color of every artboard, transparent when left out), `bleed` in points and `rasterPpi` |
 | `setDirectFalloff(on, radius)` | Shows Direct Selection's Falloff field and turns it on; off by default |
 | `vectorLanguage(code)` | Maps `zh-CN`, `zh-SG`, `zh-TW`, `zh-HK`, `pt`, `no`, `sr` and `sr-Latn-RS` to the tables' codes; `vectorStrings` and `extraStrings` accept them |
 | `useVectorLanguage(code, more?)`, `setVectorText(code, table)` | The language of the strings the library makes at run time (see Strings) |
@@ -187,6 +190,8 @@ A template's key is the template with its named placeholders numbered in order o
 | `TextEditor` | the type tools' editor |
 | panels | Color, Swatches, Gradient, Swatch Libraries (with ASE in and out and User Defined), Brushes, Brush Libraries (with My Brushes, User Defined and, through the host's `BrushFiles`, brush files), Pattern Options, the registered panels (Linked Palette, Style Palette, Brush Strokes, each with its hint), Layers (FormMorpheus's Objects) with FormPath's right-click menu |
 | dialogs | the form dialog and live preview, Color Picker, Width Point Edit, Graph Data, Graph Type, Column, Marker and Design, Define Grid and its presets, New Brush, Brush Options and New Style with a picture of the result, the transform and corner dialogs behind `toolHost.run` (`hostToolCommands`) |
+| `PropertiesPanel` | Properties; `PropertiesHost.sections` adds an app's own parts under the Quick Actions, each with a title, an element and a `sync()` that says whether it is shown for the selection |
+| `pickFromWindow()` | a promise of the color the person clicks next, anywhere in the window, or null on Escape; nothing under the pointer gets the click. `sampleThrough(element)` marks an overlay whose pixels are not art |
 
 The app gives the kit what is its own through one `KitHost`, once at boot:
 

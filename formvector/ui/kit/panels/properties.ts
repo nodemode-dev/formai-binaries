@@ -170,7 +170,11 @@ class TransformFields {
 /** Where a Properties panel's Document part and Quick Actions send their commands. `has` says which the app can run;
  *  a button for one it cannot is left out. `document` false leaves out the Document part (an app with no documents or
  *  artboards of its own). */
-export interface PropertiesHost { run(cmd: string): void; has?(cmd: string): boolean; document?: boolean }
+export interface PropertiesHost { run(cmd: string): void; has?(cmd: string): boolean; document?: boolean; sections?: PropertiesSection[] }
+
+/** A part an app adds under the Quick Actions, such as its type fields. `sync` shows what the selection has and says
+ *  whether the part is shown for it; it runs after every change, with something selected. */
+export interface PropertiesSection { title: string; el: HTMLElement; sync(): boolean }
 
 /**
  * The Properties panel: the selection's Transform, Appearance (fill, stroke and its weight, opacity), Quick Actions and
@@ -200,6 +204,7 @@ export class PropertiesPanel {
   private quickKey = '';
   private readonly shape: ShapeFields;
   private readonly shapeHead = section('Shape');
+  private readonly extra: Array<{ s: PropertiesSection; head: HTMLElement }> = [];
   private readonly has: (cmd: string) => boolean;
 
   constructor(private readonly engine: Engine, private readonly host: PropertiesHost) {
@@ -222,6 +227,12 @@ export class PropertiesPanel {
     q(app, '.cv-propsp-paint:last-child').appendChild(this.weight.el);
     this.opacity = slider(engine, 'Opacity', 0, 100, (v) => engine.setObjectProps({ opacity: v / 100 }), { unit: '%' });
     this.selBox.append(section('Transform'), this.xform.el, section('Appearance'), app, this.opacity.el, section('Quick Actions'), this.quick, this.shapeHead, this.shape.el);
+    for (const s of host.sections ?? []) {
+      const head = section(s.title);
+      setHidden(head, true); setHidden(s.el, true);
+      this.extra.push({ s, head });
+      this.selBox.append(head, s.el);
+    }
     this.units = selectCtl('Units', [['pt', 'Points'], ['px', 'Pixels'], ['in', 'Inches'], ['mm', 'Millimeters'], ['cm', 'Centimeters'], ['pc', 'Picas']], (v) => engine.documentSetup({ units: v as Units }));
     this.boards = selectCtl('Artboard', [], (v) => { engine.setActiveArtboard(Number(v)); engine.fit(); });
     const flagsBox = el('<div class="cv-propsp-flags"></div>');
@@ -305,6 +316,7 @@ export class PropertiesPanel {
     if (has) {
       this.xform.sync();
       setHidden(this.shapeHead, !this.shape.sync());
+      for (const x of this.extra) { const on = x.s.sync(); setHidden(x.head, !on); setHidden(x.s.el, !on); }
       const look = e.appearanceTarget() ?? n, st = shape ? null : strokeOf(look), f = shape ? shape.fill : fillOf(look), s = shape ? shape.stroke : st?.paint;
       setStyleVar(this.fillChip, '--paint', paintCss(f ?? { type: 'none' }, e));
       setStyleVar(this.strokeChip, '--paint', paintCss(s ?? { type: 'none' }, e));
@@ -314,6 +326,7 @@ export class PropertiesPanel {
     } else {
       setHidden(this.shapeHead, false);
       this.shape.reserve();
+      for (const x of this.extra) { setHidden(x.head, true); setHidden(x.s.el, true); }
       this.fillQuick(this.widest.filter(([, cmd]) => this.has(cmd)));
     }
     if (!has && p && this.host.document !== false) {

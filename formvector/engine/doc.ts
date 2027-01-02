@@ -1,5 +1,5 @@
 import { basicAppearance, BLACK, defaultSwatches, emptyAppearance, NONE, solid, WHITE } from './paint';
-import type { Artboard, ContainerNode, Doc, LayerNode, Units, VNode } from './types';
+import type { Artboard, Color, ContainerNode, Doc, LayerNode, Units, VNode } from './types';
 import { clampArtboardSide } from './types';
 import { nodeKind } from './kinds';
 import { vf } from '../i18n/text';
@@ -37,11 +37,14 @@ export function makeLayer(name: string, index: number): LayerNode {
   return { id: newId('l'), kind: 'layer', name, children: [], color: LAYER_COLORS[index % LAYER_COLORS.length], opacity: 1, blend: 'normal', ap: emptyAppearance(), printable: true };
 }
 
-export function newDoc(w0: number, h0: number, opts: { title?: string; units?: Units; colorMode?: 'rgb' | 'cmyk'; artboards?: number } = {}): Doc {
+/** What a new document starts with. `background` is the color of every artboard (null or left out: transparent), `bleed` is in points. */
+export interface NewDocOptions { title?: string; units?: Units; colorMode?: 'rgb' | 'cmyk'; artboards?: number; background?: Color | null; bleed?: Doc['bleed']; rasterPpi?: number }
+
+export function newDoc(w0: number, h0: number, opts: NewDocOptions = {}): Doc {
   const w = clampArtboardSide(w0), h = clampArtboardSide(h0);
   const count = Math.max(1, Math.min(100, opts.artboards ?? 1)), gap = 20, cols = Math.ceil(Math.sqrt(count));
   const artboards: Artboard[] = [];
-  for (let i = 0; i < count; i++) artboards.push({ id: newId('a'), name: vf('Artboard {n}', { n: i + 1 }), x: (i % cols) * (w + gap), y: Math.floor(i / cols) * (h + gap), w, h, bg: null });
+  for (let i = 0; i < count; i++) artboards.push({ id: newId('a'), name: vf('Artboard {n}', { n: i + 1 }), x: (i % cols) * (w + gap), y: Math.floor(i / cols) * (h + gap), w, h, bg: opts.background ?? null });
   const swatches = [
     { id: newId('s'), name: '[None]', paint: NONE, global: false, spot: false },
     { id: newId('s'), name: '[Registration]', paint: solid(BLACK), global: true, spot: false },
@@ -51,7 +54,8 @@ export function newDoc(w0: number, h0: number, opts: { title?: string; units?: U
     version: 1, title: opts.title ?? 'Untitled', units: opts.units ?? 'pt', colorMode: opts.colorMode ?? 'rgb',
     artboards, layers: [makeLayer(vf('Layer {n}', { n: 1 }), 0)], swatches, symbols: [], styles: [
       { id: newId('g'), name: 'Default Graphic Style', ap: basicAppearance(solid(WHITE), solid(BLACK), 1), opacity: 1, blend: 'normal' },
-    ], brushes: [], patterns: [], charStyles: [], paraStyles: [], guides: [], grid: { spacing: 72, subdivisions: 8 }, images: {}, rasterPpi: 300,
+    ], brushes: [], patterns: [], charStyles: [], paraStyles: [], guides: [], grid: { spacing: 72, subdivisions: 8 }, images: {}, rasterPpi: opts.rasterPpi ?? 300,
+    ...(opts.bleed ? { bleed: { ...opts.bleed } } : {}),
   };
 }
 

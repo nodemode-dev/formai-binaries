@@ -30,10 +30,8 @@ registerTool({
     ED.on = false;
     const e = ctx.engine, pr = e.current;
     if (!pr) return;
-    const h = ED.moved ? null : e.hit(p.doc);
-    if (!h) { const c = ctx.sample?.(p.screen); if (c) e.setActivePaint(solid(rgb(c.r, c.g, c.b))); return; }
-    const src = findNode(pr.doc, h.id);
-    if (!src) return;
+    const h = ED.moved ? null : e.hit(p.doc), src = h ? findNode(pr.doc, h.id) : null;
+    if (!src || src.kind === 'image' || src.kind === 'mesh' || (src.kind !== 'text' && !src.ap.items.length)) { const c = ctx.sample?.(p.screen); if (c) e.setActivePaint(solid(rgb(c.r, c.g, c.b))); return; }
     if (src.kind === 'text') {
       const st = src.spans[0]?.style;
       if (!st) return;

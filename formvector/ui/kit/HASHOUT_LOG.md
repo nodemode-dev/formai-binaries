@@ -55,6 +55,38 @@ ui/kit/
 - panels/brushes.ts, panels/libraries.ts, style-dialog.ts, form-dialog.ts, tool-dialogs.ts · brushes of one's own in both apps
 - stage.ts, tool-dialogs.ts, panels/properties.ts · turns in a stretched view
 - panels/kit.ts · arrow keys in a number field
+- stage.ts · a ruler guide over an object
+- color-sampler.ts · one color from anywhere in the window
+- panels/color.ts, kit.css · the Gradient panel laid out anew
+- panels/properties.ts · parts an app adds
+
+## 0.10.0
+
+### stage.ts · a ruler guide over an object
+
+- 2027-01-02 · `guideUnder(p)` is the one answer for the press, the cursor and the hover outline, so the three cannot disagree. It asks the tool's `grips` first. Why is in the library's log, tools/registry.ts.
+- A guide moves after 3 px. A press that stays within that is a click, and goes to the tool at the place it was pressed, so an object under a guide can still be selected and no empty undo step is made.
+- A second finger clears the guide being dragged with the rest of the press.
+
+Removed: `if (gid && !this.engine.hit(p.doc)) {` with the guide looked up inside it, and the same lookup in `updateCursor`.
+
+### color-sampler.ts · one color from anywhere in the window
+
+- 2027-01-02 · `pickFromWindow` lays a clear veil over the window for its cursor and takes every pointer, mouse and key event in the capture phase, so the click does not press a button, close a menu or change the selection. The listeners stay one task longer than the pick, because the `click` comes after the `pointerup` that ends it.
+- `sampleThrough` marks the Stage's overlay. Without it a sample on a guide or an outline gave the color of the guide.
+
+### panels/color.ts, kit.css · the Gradient panel laid out anew
+
+- 2027-01-02 · Asked for in formpath issue 64. The rows go from the whole gradient to one stop. Words became icons where three of them shared a row, since they did not fit in German or Russian; the words are their tooltips.
+- Angle and Aspect, and Location and Opacity, share a row and wrap when the words are long. A number field is never narrower than 56 px: with a fixed row "Seitenverhältnis" left it no room at all.
+- Controls that do not apply (Aspect of a linear gradient, the stroke mode while Fill is active) are dimmed, not hidden, so the rows stay where they are.
+- There is no Spread (Pad, Reflect, Repeat): a gradient here holds its end colors and has nowhere to keep another choice.
+
+Removed: the text segments for the type, `strokeMode` and `method`, `icon('refresh', 16)` on Reverse, and `if (!g) return;` in the ramp's press, which now applies a gradient.
+
+### panels/properties.ts · parts an app adds
+
+- 2027-01-02 · FormPath wanted Character and Paragraph fields here, and those panels are FormPath's own (its fonts, its editor). `sections` lets an app add a part without the kit knowing what it is. The elements are made once; only whether they are shown changes.
 
 ## 0.9.1
 

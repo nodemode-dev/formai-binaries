@@ -29,13 +29,13 @@ formvector/
 - the library as a whole · a loop belongs to a key; motion and fx stand alone; where it comes from
 - engine/intertwine.ts · a new Interlace weaves; the Smooth tool's missed corners; a lock deselects
 - io/svg.ts · FormPath's SVG in and out; a gradient that mirrors or repeats on import
-- tools/registry.ts · a press that goes on with work; every tool edits through the hidden or locked check; acts, kinds and panels
+- tools/registry.ts · a tool's own handles go ahead of a ruler guide; a press that goes on with work; every tool edits through the hidden or locked check; acts, kinds and panels
 - tools/live-stroke.ts · the line as it will be, while it is drawn
 - tools/snap-ends.ts · one Snap for every drawing tool, and the box that shows the place
 - tools/loop.ts · Freehand selection
 - tools/acts.ts · the Eraser cuts brush strokes; the stroke kind in the tools' acts; the kinds of FormPath's tools
 - tools/host.ts · the app seams
-- tools/paint.ts · the Gradient tool on a stroke, a group and a linked swatch
+- tools/paint.ts · the Eyedropper on a picture; the Gradient tool on a stroke, a group and a linked swatch
 - tools/freehand.ts · the Pencil starts where it is pressed
 - tools/blob.ts · the Blob Brush is a Vector Brush line that becomes a shape
 - tools/select.ts · a line is picked with its fill; Direct Selection on a stroke's centre line; the Falloff a host turns on
@@ -134,6 +134,13 @@ An `Engine` takes the traced-picture and 3D-model callbacks in its constructor, 
 A gradient here holds its end colors, as SVG's `pad` does, so `spreadMethod` reflect and repeat came in as flat ends. `spreadOver` writes the turns out as ordinary stops, as far as the object's box reaches and at most 256 turns, so nothing else has to know about them and they stay editable. A shape stretched afterwards does not get more turns, and a wide stroke past the box holds the last color.
 
 ## tools/registry.ts
+
+### tools/registry.ts · a tool's own handles go ahead of a ruler guide
+- refers-to: tools/registry.ts :: Tool.grips; tools/select.ts :: selection and direct grips; ui/kit/stage.ts :: guideUnder
+- kind: fix (formpath issue 64)
+- logged: v0.10.0 · 2027-01-02
+
+The Stage gave a press on a guide to the guide only where there was no object, so a guide over art could not be moved. Turning that round would have taken the scale handles and points that lie on a guide, which is where snapping puts them. Only the tool knows its handles, so it says so itself. The turn zones outside the corners are left out: they are wide, and a guide through one could not be taken.
 
 ### tools/registry.ts · a press that goes on with work
 - refers-to: tools/registry.ts :: Tool.continues; tools/pen.ts, tools/type.ts, tools/dimension.ts, tools/shaper.ts, tools/paint.ts, tools/freehand.ts :: continues
@@ -239,6 +246,15 @@ One entry per registered FormPath tool id (86, the shape, graph and symbolism fa
 `typing` is the same singleton FormPath's `ui/text-editor.ts` exported; the app's editor must set `typing.editor` on this object, so the app imports it from here and re-exports it. `TypingEditor` lists only what the type tools call. The font functions start empty and the app installs its own with `setFontSource` at boot; until then the Font and Style lists are empty.
 
 ## tools/paint.ts
+
+### tools/paint.ts · the Eyedropper on a picture
+- refers-to: tools/paint.ts :: eyedropper up; ui/kit/stage.ts :: ctx.sample
+- kind: fix (formpath issue 64)
+- logged: v0.10.0 · 2027-01-02
+
+A click copied the appearance of the object under it. A picture and a mesh have none, and a group often has none, so the selection got an empty fill, which looked as if the click did nothing; only a press and drag read the pixels. Such objects have their shown color taken now. Type is left out of the test: its color is in its runs, which the copy reads.
+
+Removed: `if (!h) { const c = ctx.sample?.(p.screen); if (c) e.setActivePaint(solid(rgb(c.r, c.g, c.b))); return; }`
 
 ### tools/paint.ts · the Gradient tool on a stroke, a group and a linked swatch
 - refers-to: tools/paint.ts :: freeformTarget, gradientObjects, slotGradient, gradientTargets, withGradient; ui/kit/panels/color.ts :: GradientPanel.set

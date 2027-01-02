@@ -312,6 +312,11 @@ registerTool({
     if (h >= 0) return cursorFor(h);
     return p.alt && hover ? CURSORS.selectCopy : CURSORS.select;
   },
+  grips: (ctx, p) => {
+    if (L.id || bracketAt(ctx, p) || outPortAt(ctx, p) || widgetAt(ctx, p) || sliceGuideAt(ctx, p) || pivotHit(ctx, p)) return true;
+    const h = handleAt(ctx, p);
+    return h >= 0 && h < 100;
+  },
   down: (ctx, p) => {
     const e = ctx.engine, pr = e.current;
     if (!pr) return;
@@ -897,6 +902,10 @@ registerTool({
   ],
   hint: () => 'Click an anchor or segment to edit it, drag handles to reshape curves, Alt-drag a handle to break it. Drag a marquee to select anchors.',
   cursor: (_ctx, p) => (p && hoverAnchor ? CURSORS.directPoint : CURSORS.direct),
+  grips: (ctx, p) => {
+    const pr = ctx.engine.current;
+    return !!pr && !!(bracketAt(ctx, p) || pathWidgetAt(ctx, p) || envelopePointHit(ctx, p) || anchorHit(pr.doc, selectedLeaves(ctx.engine), p.doc, nodeTol(ctx), (id) => pr.anchors.get(id) ?? null));
+  },
   down: (ctx, p) => { if (!bracketDown(ctx, p)) directDown(ctx, p, false); },
   move: (ctx, p) => { if (CD.on) cornerMove(ctx, p); else if (BR.on) bracketMove(ctx, p); else directMove(ctx, p); },
   up: (ctx, p) => { if (CD.on) cornerUp(ctx); else if (BR.on) bracketUp(ctx); else directUp(ctx, p); },

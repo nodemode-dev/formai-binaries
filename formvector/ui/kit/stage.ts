@@ -11,14 +11,14 @@ import { cssColor } from '../../engine/paint';
 import { activeProof, applyProof, setPreviewRender, type Lut } from '../../engine/color-management';
 import { gridGeometry, gridOf, vanishing } from '../../engine/perspective';
 import { latticeCopies, tileOutline } from '../../engine/pattern';
-import { UNIT_PT, type Doc, type Engine, type Mat, type PathData, type Pt, type Rect, type TextNode, type VNode } from '../../engine';
+import { UNIT_PT, type Doc, type Engine, type Guide, type Mat, type PathData, type Pt, type Rect, type TextNode, type VNode } from '../../engine';
 import type { Project } from '../../engine/project';
 import { getTool, type SnapAt, type Tool, type ToolContext, type ToolPointer, type ViewInfo } from '../../tools/registry';
 import { anchorUi, handleRound, nodeSize, unitLabel } from '../../tools/util';
 import { el, escapeHtml, isMac, q, setClass, setHidden, setStyleVar } from './dom';
 import { icon, listen, newCanvas, observeSize, t, whenDone, type KitStageHost } from './host';
 import { paint, type StagePaint } from './palette';
-import { SampleChip, sampleAt, sampleLayer } from './color-sampler';
+import { SampleChip, sampleAt, sampleLayer, sampleThrough } from './color-sampler';
 import { docAwareOverlay } from './overlay-space';
 
 const RULER = 18;
@@ -35,7 +35,7 @@ function ownLine(n: VNode): PathData | null {
 export interface ScreenView { zoom: number; m: Mat; toScreen(x: number | Pt, y?: number): Pt; toDoc(x: number | Pt, y?: number): Pt }
 
 export interface TypeRequest { id?: string; x?: number; y?: number; box?: { w: number; h: number }; path?: string; caret?: number; vertical?: boolean }
-interface GuideDraft { vertical: boolean; pos: number; id: string | null }
+interface GuideDraft { vertical: boolean; pos: number; id: string | null; press?: ToolPointer; moved?: boolean }
 
 /** What a host view lends the Stage (FormMorpheus’s Stage); see `KitStageHost`. */
 export type StageHost = KitStageHost;
@@ -93,6 +93,7 @@ export class Stage {
     this.scene = q<HTMLCanvasElement>(host, '.cv-scene');
     sampleLayer(this.scene);
     this.overlay = q<HTMLCanvasElement>(host, '.cv-overlay-canvas');
+    sampleThrough(this.overlay);
     this.rulerH = q<HTMLCanvasElement>(host, '.cv-ruler-h');
     this.rulerV = q<HTMLCanvasElement>(host, '.cv-ruler-v');
     for (const [r, vertical] of [[this.rulerH, false], [this.rulerV, true]] as const) this.bindRuler(r, vertical);
@@ -1019,6 +1020,13 @@ export class Stage {
     return null;
   }
 
+  /** The ruler guide a press at `p` would drag: with a selection tool, over any object, but under the tool’s own handles. */
+  private guideUnder(p: ToolPointer): Guide | null {
+    const t = this.engine.tool, id = t === 'selection' || t === 'direct' ? this.guideAt(p.screen) : null;
+    if (!id || this.tool()?.grips?.(this.ctx, p)) return null;
+    return this.engine.current?.doc.guides.find((x) => x.id === id) ?? null;
+  }
+
   docPoint(clientX: number, clientY: number): Pt | null {
     const r = this.rect ?? this.host.getBoundingClientRect();
     const v = this.engine.current?.viewport;
@@ -1034,10 +1042,11 @@ export class Stage {
   }
 
   private updateCursor(p: ToolPointer | null = this.hover): void {
+    const guide = p && this.dragId === null && !this.space ? this.guideUnder(p) : null;
     if (!this.engine.current) this.setCursor('default');
     else if (this.panLast) this.setCursor('grabbing');
     else if (this.space) this.setCursor('grab');
-    else if (p && this.dragId === null && this.guideAt(p.screen) && (this.engine.tool === 'selection' || this.engine.tool === 'direct')) this.setCursor(this.engine.current.doc.guides.find((x) => x.id === this.guideAt(p.screen))?.vertical ? 'ew-resize' : 'ns-resize');
+    else if (guide) this.setCursor(guide.vertical ? 'ew-resize' : 'ns-resize');
     else this.setCursor(this.tool()?.cursor?.(this.ctx, p) ?? 'default');
   }
 
@@ -1076,7 +1085,7 @@ export class Stage {
       if (!g) {
         if (this.dragId !== null) {
           const id = this.dragId;
-          this.dragId = null; this.panLast = null; this.tool()?.cancel?.(this.ctx);
+          this.dragId = null; this.panLast = null; this.draft = null; this.tool()?.cancel?.(this.ctx);
           if (o.hasPointerCapture(id)) o.releasePointerCapture(id);
         }
         const all = [...touches.values()];
@@ -1144,12 +1153,8 @@ export class Stage {
       if (now && this.fm.blocked?.(now, p)) return;
       o.setPointerCapture(e.pointerId);
       this.dragId = e.pointerId;
-      const t = this.engine.tool;
-      const gid = t === 'selection' || t === 'direct' ? this.guideAt(p.screen) : null;
-      if (gid && !this.engine.hit(p.doc)) {
-        const gd = this.engine.current.doc.guides.find((x) => x.id === gid);
-        if (gd) { this.draft = { vertical: gd.vertical, pos: gd.pos, id: gid }; this.queue(false, true); return; }
-      }
+      const gd = this.guideUnder(p);
+      if (gd) { this.draft = { vertical: gd.vertical, pos: gd.pos, id: gd.id, press: p }; this.queue(false, true); return; }
       try { this.tool()?.down?.(this.ctx, p); } catch (err) { console.error(err); this.engine.notice(String(err), 'error'); }
       this.updateCursor(p);
     });
@@ -1162,7 +1167,15 @@ export class Stage {
           this.panLast = p0.screen;
           return;
         }
-        if (this.draft && this.draft.id) { const q2 = this.snapGuide(p0.doc); this.draft.pos = this.draft.vertical ? q2.x : q2.y; this.queue(false, true); return; }
+        const gd = this.draft, from = gd?.press;
+        if (gd && gd.id) {
+          if (!gd.moved && from && Math.hypot(p0.screen.x - from.screen.x, p0.screen.y - from.screen.y) < 3) return;
+          gd.moved = true;
+          const q2 = this.snapGuide(p0.doc);
+          gd.pos = gd.vertical ? q2.x : q2.y;
+          this.queue(false, true);
+          return;
+        }
         const t = this.tool();
         if (!t?.move) return;
         const events = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [];
@@ -1171,7 +1184,7 @@ export class Stage {
       }
       if (this.dragId !== null) return;
       this.hover = p0;
-      try { this.tool()?.hover?.(this.ctx, p0); } catch (err) { console.error(err); }
+      try { this.tool()?.hover?.(this.ctx, this.guideUnder(p0) ? null : p0); } catch (err) { console.error(err); }
       this.updateCursor(p0);
       if (this.engine.view.rulers) this.queue(false, true);
     });
@@ -1188,7 +1201,13 @@ export class Stage {
         const off = p.screen.x < 0 || p.screen.y < 0 || p.screen.x > this.hostW || p.screen.y > this.hostH;
         const onRuler = this.engine.view.rulers && (gd.vertical ? p.screen.x < RULER : p.screen.y < RULER);
         if (cancel) this.queue(false, true);
-        else if (off || onRuler) this.engine.removeGuide(gd.id);
+        else if (!gd.moved && gd.press) {
+          const t = this.tool();
+          try { t?.down?.(this.ctx, gd.press); t?.up?.(this.ctx, p); } catch (err) { console.error(err); this.engine.notice(String(err), 'error'); }
+          this.engine.clearOverlay();
+          this.queue(false, true);
+          this.updateCursor(p);
+        } else if (off || onRuler) this.engine.removeGuide(gd.id);
         else this.engine.moveGuide(gd.id, gd.pos);
         return;
       }

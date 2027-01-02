@@ -49,6 +49,8 @@ export interface Tool {
   cursor?(ctx: ToolContext, p: ToolPointer | null): string;
   /** Whether a press at `p` goes on with work that is there (a path being drawn, text under the pointer) and starts no new mark. */
   continues?(ctx: ToolContext, p: ToolPointer): boolean;
+  /** Whether a press at `p` takes a handle of the tool’s own, which goes ahead of a ruler guide in the same place. */
+  grips?(ctx: ToolContext, p: ToolPointer): boolean;
   down?(ctx: ToolContext, p: ToolPointer): void;
   move?(ctx: ToolContext, p: ToolPointer): void;
   up?(ctx: ToolContext, p: ToolPointer): void;
